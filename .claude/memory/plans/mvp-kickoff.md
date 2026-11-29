@@ -1,6 +1,6 @@
 # MVP kickoff — netcode, kiến trúc lắp ghép, phase, task cả team
 
-> Trạng thái: **v5** (2026-11-29) — bảng task (module-first, prompt cho AI) ở Sheet tab List Tasks; quyết định netcode vẫn chờ team duyệt. Trước đó: v3 (2026-11-26). v3: VFX do Huy chọn + order owner gắn; Thơ chỉ 2D, mọi 3D/rig/anim
+> Trạng thái: **v6** (2026-11-29) — bảng task (module-first, prompt chỉ ghi kết quả + luật bắt buộc) ở Sheet tab List Tasks; quyết định netcode vẫn chờ team duyệt. Trước đó: v3 (2026-11-26). v3: VFX do Huy chọn + order owner gắn; Thơ chỉ 2D, mọi 3D/rig/anim
 > là Vũ (AI); sound do Vinh + Hoàng; thêm việc còn sót (cheat/debug, kiểm phiên bản, HUD đồng đội, camera mờ tường, danh sách
 > thế giới, sprite 4 hướng, ánh sáng, đa ngôn ngữ, preset ngoại hình, license); Must/Should + đánh giá sức người.
 > v2: thêm Huy (GD) + Thơ (art), tách **Owner mảng** khỏi **Người làm**, cân tải dev, dời Steam sang tháng 3,
@@ -103,7 +103,7 @@ Luật cắm/rút:
 | Game flow + nạp scene (network scene management) | P1-01 |
 | `SaveService` 1 slot → world (host) + profile + settings; chưa giữ `.bak` (GDD yêu cầu) | P1-02 |
 | Vòng ngày 5 pha ở host | P1-03, P3-01 |
-| Input actions + rebind; camera 45° + billboard (Cinemachine chưa cài) | P0-12, P0-13, P1-16 |
+| Input actions + rebind; camera 45° + hiển thị sprite 2D (cách làm tự chọn) | P0-12, P0-13, P1-16 |
 | `ContentDatabase` + importer JSON → SO; spec xuất art | P0-16, P0-14 |
 | Interaction (nhấn/giữ E) dùng chung | P0-08 |
 | CI/build, audio, LAN discovery + kiểm phiên bản, rớt mạng/vào lại, dedicated | P1-04, P2-13, P2-02, P2-03, P5-05 |
@@ -122,7 +122,7 @@ Owner tự làm phần lõi; phần quanh rìa chia cho dev khác để cân t�
 | **PLT** Platform | Hào (code owner kiến trúc) | Net/session/transport/Steam/dedicated, game flow + scene, vòng ngày, save, CI/build, tài liệu kiến trúc | `Boot`, `Scripts/Core`, `Scripts/Net` |
 | **EXP** Expedition | Vũ | Player motor, Interaction, Oxy/Ngạt, combat/lưới, Driftlife + boss, map ghép mảnh + map nhánh, hazard, điểm khai thác, dụng cụ; **mọi model 3D (dựng bằng AI) + rig + animation** | `Expedition` |
 | **STA** Station & Economy | Vinh | Túi/Khối, kho chung, Tally, sửa khoang, xưởng, động cơ, giao thương, shop, nâng cấp, hạng cảng, người vớt; tìm + gắn sound phần trạm/giao thương | `Station` |
-| **PRE** Presentation, Content & QA | Hoàng | Input, camera/billboard, UI kit + màn chung, audio service, importer dữ liệu, truyện/thoại/Sổ tay/tutorial, đa ngôn ngữ, test case + kịch bản build, CI chạy test; tìm + gắn nhạc + sound phần chuyến/UI | `MainMenu` |
+| **PRE** Presentation, Content & QA | Hoàng | Input, camera + hiển thị sprite, UI kit + màn chung, audio service, importer dữ liệu, truyện/thoại/Sổ tay/tutorial, đa ngôn ngữ, test case + kịch bản build, CI chạy test; tìm + gắn nhạc + sound phần chuyến/UI | `MainMenu` |
 | **DES** Design | Huy | GDD, số liệu/JSON, spec hệ thống, mảnh map + layout trạm (lắp trong Unity), UI flow + tích hợp UI art, ánh sáng; **chọn VFX và order owner gắn**; danh sách sound; playtest/cân bằng (nhánh `config`) | `Prefabs/World/Chunks`, `Configs` (dữ liệu) |
 | **ART** Art 2D | Thơ | **Chỉ 2D**: concept, map trong/ngoài, nhân vật 4 hướng, Driftlife (bản 2D để Vũ dựng 3D khi cần), item, tàu, UI skin — chỉ repo asset | repo `the-novent-assets` |
 
@@ -184,11 +184,12 @@ Nhịp: check-in cuối tuần (theo họp) trùng ngày ra build: 28/11, 05/12,
 
 ## 5. Task — nguồn chính là Sheet
 
-Bảng task (v5, 29/11) ở Sheet GDD, tab **List Tasks** (sheetId 900): 162 task, Sprint 1–4 + Backlog tháng 1. Sửa task trên Sheet, không sửa ở đây.
+Bảng task (v6, 29/11) ở Sheet GDD, tab **List Tasks** (sheetId 900): 162 task, Sprint 1–4 + Backlog tháng 1. Sửa task trên Sheet, không sửa ở đây.
 
 - **Module trước, nối sau**: nhóm A/B mỗi sprint là module độc lập (asmdef riêng, chỉ tham chiếu Core + Gameplay.Shared, tự chạy trong
   `Scenes/Dev/<Module>_Test`, test EditMode riêng); nhóm C là task "Nối" qua EventBus (event struct ở `Gameplay.Shared/Events`) + build demo.
-- Cột mô tả là **prompt dán cho AI**; task không có prompt là việc tay. Không estimate giờ. Chỉ bàn phím + chuột (bỏ tay cầm).
+- Cột mô tả là **prompt dán cho AI**, chỉ ghi kết quả phải đạt + luật bắt buộc (.claude/rules); tên class, pattern, package không bắt buộc
+  (vd Cinemachine, billboard) để người làm tự chọn. Số hướng vẽ sprite chưa chốt — 1A-14 chốt cùng Huy + Thơ. Task không có prompt là việc tay. Không estimate giờ. Chỉ bàn phím + chuột (bỏ tay cầm).
 - Lịch tính lại từ 29/11 (26–28/11 chưa có commit code). S1 B1 05/12 · S2 B2 12/12 · S3 freeze 20/12 · S4 `mvp-1.0` 31/12.
 
 ## 7. Rủi ro lớn nhất

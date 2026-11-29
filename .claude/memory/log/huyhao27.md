@@ -1,5 +1,11 @@
 # Session log — huyhao27 (mới nhất trên cùng, giữ ≤ 15 mục)
 
+## 2026-11-29 — bảng task v6: bỏ tech/pattern không bắt buộc
+- **Đã làm**: viết lại prompt mọi task code trên Sheet List Tasks — chỉ hành vi cần có + luật bắt buộc (module riêng, event qua Shared, host-authority,
+  scene Dev + EditMode); bỏ tên class, Cinemachine/billboard, NetworkVariable, GameCI, AudioMixer, "4 hướng"; số hướng sprite để 1A-14 chốt.
+- **Verify**: đọc lại Sheet hàng 16–18, 92–95, 181–183 (ID khớp nội dung); script quét từ cấm.
+- **Tiếp theo**: 1A-01..1A-08; chốt số hướng sprite + camera có xoay không (Huy).
+
 ## 2026-11-29 — bảng task v5: module độc lập + prompt cho AI
 - **Đã làm**: Sheet tab List Tasks v5 — 162 task; nhóm A/B = module tự chạy/tự test (chỉ Core + Gameplay.Shared), nhóm C = nối qua EventBus;
   cột mô tả viết thành prompt cho AI; bỏ cột giờ; bỏ tay cầm. Plan §5 cập nhật.
