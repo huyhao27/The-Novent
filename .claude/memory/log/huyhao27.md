@@ -1,5 +1,11 @@
 # Session log — huyhao27 (mới nhất trên cùng, giữ ≤ 15 mục)
 
+## 2026-11-29 — làm lại bảng task (Sheet tab List Tasks v4)
+- **Đã làm**: 153 task ≤8 giờ, Sprint 1–4 (A làm ngay → B → C ráp/kiểm) + backlog tháng 1; cột Mô tả chi tiết, Điều kiện hoàn thành,
+  Owner/Người làm, Priority, Giờ. Lịch tính lại từ 29/11 vì 26–28/11 chưa có commit code. Plan §5 giờ trỏ về Sheet.
+- **Verify**: đọc lại Sheet (header, dòng đầu/cuối, ngày, giờ); script kiểm mọi ID phụ thuộc tồn tại.
+- **Tiếp theo**: báo team ở check-in; làm 1A-01..1A-07.
+
 ## 2026-11-26 — kế hoạch khởi động MVP (nhánh `chore/mvp-kickoff-plan`)
 - **Đã làm**: `plans/mvp-kickoff.md` v3 — chốt đề xuất NGO 2.x + Multiplayer Services (FishNet là đường lùi), kiến trúc asmdef theo feature
   + `IGameModule`/`IRequestChannel`, 7 phase (feature freeze 20/12, `mvp-1.0` 31/12), owner mảng vs người làm, 122 task Must/Should/Plan.
