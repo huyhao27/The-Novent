@@ -1,6 +1,6 @@
 # MVP kickoff — netcode, kiến trúc lắp ghép, phase, task cả team
 
-> Trạng thái: **v4** (2026-11-29) — bảng task đã lên Sheet tab List Tasks; quyết định netcode vẫn chờ team duyệt. Trước đó: v3 (2026-11-26). v3: VFX do Huy chọn + order owner gắn; Thơ chỉ 2D, mọi 3D/rig/anim
+> Trạng thái: **v5** (2026-11-29) — bảng task (module-first, prompt cho AI) ở Sheet tab List Tasks; quyết định netcode vẫn chờ team duyệt. Trước đó: v3 (2026-11-26). v3: VFX do Huy chọn + order owner gắn; Thơ chỉ 2D, mọi 3D/rig/anim
 > là Vũ (AI); sound do Vinh + Hoàng; thêm việc còn sót (cheat/debug, kiểm phiên bản, HUD đồng đội, camera mờ tường, danh sách
 > thế giới, sprite 4 hướng, ánh sáng, đa ngôn ngữ, preset ngoại hình, license); Must/Should + đánh giá sức người.
 > v2: thêm Huy (GD) + Thơ (art), tách **Owner mảng** khỏi **Người làm**, cân tải dev, dời Steam sang tháng 3,
@@ -184,15 +184,12 @@ Nhịp: check-in cuối tuần (theo họp) trùng ngày ra build: 28/11, 05/12,
 
 ## 5. Task — nguồn chính là Sheet
 
-Bảng task chi tiết (v4, 29/11) nằm ở Sheet GDD, tab **List Tasks** (sheetId 900): 153 task ≤8 giờ, chia Sprint 1–4 + Backlog tháng 1,
-mỗi sprint có nhóm A (làm ngay) → B → C (ráp + kiểm build); mỗi task có Mô tả chi tiết, Điều kiện hoàn thành, Phụ thuộc, Owner,
-Người làm, Priority, Giờ. Sửa task trên Sheet, không sửa ở đây.
+Bảng task (v5, 29/11) ở Sheet GDD, tab **List Tasks** (sheetId 900): 162 task, Sprint 1–4 + Backlog tháng 1. Sửa task trên Sheet, không sửa ở đây.
 
-- Lịch tính lại từ 29/11 vì 26–28/11 chưa có commit code nào (Sprint 1 = 29/11–05/12).
-- Sprint: S1 nền móng + greybox co-op (B1 05/12) · S2 một ngày chơi được (B2 12/12) · S3 đủ tính năng, freeze 20/12 (B3) ·
-  S4 ráp art + ổn định → `mvp-1.0` 31/12. Lịch phase §4 dời theo (P0+P1 gộp thành S1, P2→S2, P3→S3, P4→S4).
-- Tải Must mỗi người mỗi sprint ~32–38 giờ; Thơ ~98 giờ đến 15/12 (không còn đệm).
-- Bản sinh bảng: script trong scratchpad session 29/11 (không commit); sửa trực tiếp trên Sheet từ giờ.
+- **Module trước, nối sau**: nhóm A/B mỗi sprint là module độc lập (asmdef riêng, chỉ tham chiếu Core + Gameplay.Shared, tự chạy trong
+  `Scenes/Dev/<Module>_Test`, test EditMode riêng); nhóm C là task "Nối" qua EventBus (event struct ở `Gameplay.Shared/Events`) + build demo.
+- Cột mô tả là **prompt dán cho AI**; task không có prompt là việc tay. Không estimate giờ. Chỉ bàn phím + chuột (bỏ tay cầm).
+- Lịch tính lại từ 29/11 (26–28/11 chưa có commit code). S1 B1 05/12 · S2 B2 12/12 · S3 freeze 20/12 · S4 `mvp-1.0` 31/12.
 
 ## 7. Rủi ro lớn nhất
 0. **Sức người**: Must vừa khít, Vũ quá tải nhẹ (§3). Check-in mỗi cuối tuần so tiến độ với Sheet; trễ >3 ngày thì cắt theo thứ tự ở §3.

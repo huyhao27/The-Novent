@@ -7,4 +7,4 @@
 | meetings.md | Biên bản họp nhóm (cũ trên, mới dưới — buổi mới thêm ở cuối) + chỗ lệch với memory | Sống | 2026-11-26 |
 | story.md | Cốt truyện, nhân vật, thế giới, ràng buộc truyện lên code | Nháp theo GDD v0.5 | 2026-11-23 |
 | log/`<git-user>`.md | Session log từng người (mới nhất trên cùng, ≤ 15 mục) — chỉ chủ file sửa | Sống | 2026-11-25 |
-| plans/ | Plan đang làm (`novent-plan`), xoá khi xong — `mvp-kickoff.md`: netcode, kiến trúc lắp ghép, phase; task chi tiết ở Sheet tab List Tasks (153 task, 4 sprint) | Chờ duyệt netcode vào knowledge | 2026-11-29 |
+| plans/ | Plan đang làm (`novent-plan`), xoá khi xong — `mvp-kickoff.md`: netcode, kiến trúc lắp ghép, phase; task ở Sheet tab List Tasks (162 task, module độc lập → nối qua EventBus, prompt cho AI) | Chờ duyệt netcode vào knowledge | 2026-11-29 |
