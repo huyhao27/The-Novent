@@ -1,0 +1,31 @@
+using UnityEngine;
+
+namespace Novent.Gameplay.Shared.Input
+{
+    /// <summary>
+    /// The local player's input, by context. Get it with Services.Get&lt;IGameInput&gt;(); never
+    /// reference the Input module directly. Per machine: input is never shared state.
+    /// </summary>
+    public interface IGameInput
+    {
+        /// <summary>The context receiving input now (UI while any panel is open).</summary>
+        InputContext Context { get; }
+
+        /// <summary>Context to use when no panel is open: Flight outside, Walk in the station, UI in menus.</summary>
+        void SetBaseContext(InputContext context);
+
+        /// <summary>A panel opened. Input switches to UI until every pushed panel is popped.</summary>
+        void PushUI();
+
+        /// <summary>A panel closed. Returns false (and changes nothing) when no panel was pushed.</summary>
+        bool PopUI();
+
+        /// <summary>Move of the live context; zero in UI.</summary>
+        Vector2 Move { get; }
+
+        bool IsHeld(InputCommand command);
+
+        /// <summary>True only in the frame the button went down.</summary>
+        bool WasPressed(InputCommand command);
+    }
+}

@@ -1,0 +1,109 @@
+using System;
+using Novent.Core.Events;
+using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Input;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Novent.Gameplay.Input
+{
+    /// <summary>
+    /// Keeps exactly one action map of the game's actions asset enabled: the map named after the live
+    /// context. Panels stack on top of the base context with a counter, so closing one of two open
+    /// panels stays in UI and closing the last returns to whatever the base context is by then.
+    /// </summary>
+    public sealed class GameInput : IGameInput, IDisposable
+    {
+        private const string MoveAction = "Move";
+
+        private readonly InputActionAsset _actions;
+        private InputContext _baseContext;
+        private int _uiDepth;
+        private InputActionMap _liveMap;
+
+        public GameInput(InputActionAsset actions, InputContext baseContext)
+        {
+            _actions = actions != null ? actions : throw new ArgumentNullException(nameof(actions));
+            foreach (var context in (InputContext[])Enum.GetValues(typeof(InputContext)))
+            {
+                _actions.FindActionMap(context.ToString(), throwIfNotFound: true);
+            }
+            _actions.Disable();
+            _baseContext = baseContext;
+            EnableMap(Context);
+        }
+
+        public InputContext Context => _uiDepth > 0 ? InputContext.UI : _baseContext;
+
+        public Vector2 Move
+        {
+            get
+            {
+                var move = _liveMap?.FindAction(MoveAction);
+                return move != null ? move.ReadValue<Vector2>() : Vector2.zero;
+            }
+        }
+
+        public void SetBaseContext(InputContext context)
+        {
+            ChangeContext(() => _baseContext = context);
+        }
+
+        public void PushUI()
+        {
+            ChangeContext(() => _uiDepth++);
+        }
+
+        public bool PopUI()
+        {
+            if (_uiDepth == 0)
+            {
+                return false;
+            }
+            ChangeContext(() => _uiDepth--);
+            return true;
+        }
+
+        public bool IsHeld(InputCommand command)
+        {
+            var action = FindLive(command);
+            return action != null && action.IsPressed();
+        }
+
+        public bool WasPressed(InputCommand command)
+        {
+            var action = FindLive(command);
+            return action != null && action.WasPressedThisFrame();
+        }
+
+        public void Dispose()
+        {
+            _actions.Disable();
+            _liveMap = null;
+        }
+
+        private void ChangeContext(Action change)
+        {
+            var previous = Context;
+            change();
+            if (Context == previous)
+            {
+                return;
+            }
+            EnableMap(Context);
+            EventBus<InputContextChangedEvent>.Publish(new InputContextChangedEvent(previous, Context));
+        }
+
+        private void EnableMap(InputContext context)
+        {
+            _liveMap?.Disable();
+            _liveMap = _actions.FindActionMap(context.ToString(), throwIfNotFound: true);
+            _liveMap.Enable();
+        }
+
+        private InputAction FindLive(InputCommand command)
+        {
+            return _liveMap?.FindAction(command.ToString());
+        }
+    }
+}
