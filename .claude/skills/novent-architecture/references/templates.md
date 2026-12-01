@@ -1,6 +1,8 @@
 # Templates — The Novent modules
 
 ## Contents
+- Module (IGameModule)
+- Shared contract
 - Feature (model + view)
 - Config
 - Event
@@ -8,9 +10,58 @@
 - Panel
 - Service
 - Net (after netcode is chosen)
-- asmdef: Gameplay, Net, Editor, PlayMode tests
+- asmdef: module, Net, Editor, PlayMode tests
 
 Replace `Oxygen` with the feature name. Numbers come from the GDD; cite the section once.
+
+## Module
+
+`Assets/_Project/Scripts/Gameplay/Oxygen/OxygenModule.cs` — the module's only entry point:
+
+```csharp
+using System;
+using System.Collections.Generic;
+using Novent.Core;
+using Novent.Core.Modules;
+using Novent.Core.Requests;
+using Novent.Gameplay.Shared.Oxygen;
+
+namespace Novent.Gameplay.Oxygen
+{
+    [Serializable]
+    public sealed class OxygenModule : IGameModule
+    {
+        private static readonly Type[] s_required = { typeof(IRequestChannel) };
+
+        public IReadOnlyList<Type> RequiredServices => s_required;
+
+        [NonSerialized] private OxygenService _service;   // runtime only; serialized fields are settings
+
+        public void Install()
+        {
+            _service = new OxygenService();
+            Services.Register<IOxygen>(_service);
+            Services.Get<IRequestChannel>().Register<ShareOxygenRequest>(_service.HandleShareOxygen);
+        }
+
+        public void Uninstall()
+        {
+            Services.Get<IRequestChannel>().Unregister<ShareOxygenRequest>(_service.HandleShareOxygen);
+            Services.Unregister<IOxygen>();
+        }
+    }
+}
+```
+
+It appears in `Assets/_Project/Resources/ModuleCatalog.asset` by itself (Editor); commit the
+asset change. Renaming the class later needs `[MovedFrom]`.
+
+## Shared contract
+
+`Assets/_Project/Scripts/Gameplay/Shared/Oxygen/IOxygen.cs` (`Novent.Gameplay.Shared.Oxygen`):
+interfaces, ids and request structs only — no logic, no MonoBehaviour. The owning module
+implements it; other modules read it with `Services.Get<IOxygen>()`. Changing a Shared file
+needs the Platform owner's review.
 
 ## Feature
 
@@ -104,12 +155,14 @@ Create the asset with `mcp__UnityMCP__manage_asset` (or `Create > Novent > Confi
 
 ## Event
 
-`Assets/_Project/Scripts/Gameplay/Oxygen/OxygenEvents.cs`:
+Crossing a module border: `Assets/_Project/Scripts/Gameplay/Shared/Events/SuffocationStartedEvent.cs`
+(one file per event, namespace `Novent.Gameplay.Shared.Events`; rules in the README there).
+Heard only inside the module: `Assets/_Project/Scripts/Gameplay/Oxygen/OxygenEvents.cs`.
 
 ```csharp
 using Novent.Core.Session;
 
-namespace Novent.Gameplay.Oxygen
+namespace Novent.Gameplay.Shared.Events
 {
     public readonly struct SuffocationStartedEvent
     {
@@ -176,33 +229,35 @@ Prefab: root has `RectTransform` + `CanvasGroup` + the panel script, saved under
 ## Service
 
 1. Plain class in the module that owns it (`Novent.Gameplay.Trade.TradeSchedule`).
-2. Register in `Assets/_Project/Scripts/Boot/GameBootstrap.cs` after the services it needs:
-   `Services.Register(new TradeSchedule(Services.Get<SaveService>()));`
-3. If `Novent.Boot` does not yet reference that module's asmdef, add it to `references`.
-4. Consumers cache it: `_trade = Services.Get<TradeSchedule>();` in `Awake`.
+2. Register it in the module's `IGameModule.Install` (list what it needs in `RequiredServices`);
+   only Core services are registered in `Assets/_Project/Scripts/Boot/GameBootstrap.cs`.
+3. Other modules see it only through an interface in `Gameplay.Shared`.
+4. Consumers cache it: `_trade = Services.Get<ITradeSchedule>();` in `Awake`.
 
-## Net (after netcode is chosen)
+## Net (NGO 2.x — versions and docs in knowledge.md)
 
-The netcode session implements `INetSession` and replaces the offline one:
-`Services.Unregister<INetSession>(); Services.Register<INetSession>(session);`.
-`Scripts/Net/<Feature>/<Feature>Net.cs` is a `NetworkBehaviour` that holds the synced values,
-forwards `Request…` from clients to the host, calls the model's `Apply…` on the host, and pushes
-the result to the model on clients. Netcode types never appear outside `Scripts/Net/`.
+`Novent.Net` implements `ISessionLauncher` and `INetSession` and swaps the session:
+`Services.Unregister<INetSession>(); Services.Register<INetSession>(session);`. Requests: on a
+client it sets `RequestChannel.Forwarder`; on the host it calls `RequestChannel.DeliverBoxed(sender, request)`
+— module handlers stay registered across sessions. `Scripts/Net/<Feature>/<Feature>Net.cs` is a
+`NetworkBehaviour` that holds the synced values and pushes them to the module on clients.
+Netcode types never appear outside `Scripts/Net/`.
 
-## asmdef: Gameplay
+## asmdef: module
 
-`Assets/_Project/Scripts/Gameplay/Novent.Gameplay.asmdef`:
+`Assets/_Project/Scripts/Gameplay/Oxygen/Novent.Gameplay.Oxygen.asmdef`:
 
 ```json
 {
-    "name": "Novent.Gameplay",
-    "rootNamespace": "Novent.Gameplay",
-    "references": ["Novent.Core", "Unity.InputSystem"],
+    "name": "Novent.Gameplay.Oxygen",
+    "rootNamespace": "Novent.Gameplay.Oxygen",
+    "references": ["Novent.Core", "Novent.Gameplay.Shared"],
     "autoReferenced": true
 }
 ```
 
-Then add `"Novent.Gameplay"` to `Novent.UI`, `Novent.Boot` and `Novent.Tests.EditMode` references.
+Add Unity packages it needs (e.g. `Unity.InputSystem`), never another `Novent.Gameplay.<Module>`.
+Then add it to `Novent.Boot` and `Novent.Tests.EditMode` references.
 
 ## asmdef: Net
 
@@ -210,7 +265,7 @@ Then add `"Novent.Gameplay"` to `Novent.UI`, `Novent.Boot` and `Novent.Tests.Edi
 {
     "name": "Novent.Net",
     "rootNamespace": "Novent.Net",
-    "references": ["Novent.Core", "Novent.Gameplay", "<netcode assembly, e.g. Unity.Netcode.Runtime>"],
+    "references": ["Novent.Core", "Novent.Gameplay.Shared", "Unity.Netcode.Runtime", "Unity.Networking.Transport", "Unity.Services.Multiplayer"],
     "autoReferenced": true
 }
 ```
@@ -223,7 +278,7 @@ Add `"Novent.Net"` to `Novent.Boot`.
 {
     "name": "Novent.Editor",
     "rootNamespace": "Novent.Editor",
-    "references": ["Novent.Core", "Novent.Gameplay", "Novent.UI"],
+    "references": ["Novent.Core", "Novent.Gameplay.Shared", "Novent.UI"],
     "includePlatforms": ["Editor"],
     "autoReferenced": false
 }
