@@ -26,6 +26,8 @@ namespace Novent.Boot
             // session with the seed stored in that world's save (or the netcode session when hosting
             // or joining), so the same world always regenerates the same map and loot.
             Services.Register<INetSession>(new OfflineSession(Environment.TickCount));
+            // Fake until Novent.Net implements ISessionLauncher; the delay lets menus show their connecting state.
+            Services.Register<ISessionLauncher>(new FakeSessionLauncher(0.5f));
 
             Services.MarkReady();
         }
