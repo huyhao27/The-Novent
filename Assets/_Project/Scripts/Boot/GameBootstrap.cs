@@ -23,7 +23,9 @@ namespace Novent.Boot
             var root = new GameObject("[Services]");
             Object.DontDestroyOnLoad(root);
 
-            Services.Register(new SaveService(new FileSaveStore()));
+            var saveStore = new FileSaveStore();
+            Services.Register<ISaveStore>(saveStore);
+            Services.Register(new SaveService(saveStore));
             Services.Register(new PoolService(root.transform));
             // Placeholder until a world is created or loaded: the world flow then re-registers the
             // session with the seed stored in that world's save (or the netcode session when hosting
