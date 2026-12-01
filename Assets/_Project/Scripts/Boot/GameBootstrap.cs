@@ -1,5 +1,6 @@
 using System;
 using Novent.Core;
+using Novent.Core.Modules;
 using Novent.Core.Pooling;
 using Novent.Core.Requests;
 using Novent.Core.Save;
@@ -35,7 +36,36 @@ namespace Novent.Boot
             // Fake until Novent.Net implements ISessionLauncher; the delay lets menus show their connecting state.
             Services.Register<ISessionLauncher>(new FakeSessionLauncher(0.5f));
 
+            InstallModules();
+
             Services.MarkReady();
+        }
+
+        // Modules come after the core services they may require; Services.Reset disposes the
+        // installer, which uninstalls them.
+        private static void InstallModules()
+        {
+            var installer = new ModuleInstaller();
+            Services.Register(installer);
+
+            var catalog = Resources.Load<ModuleCatalog>(ModuleCatalog.ResourcesPath);
+            if (catalog == null)
+            {
+                Debug.LogWarning($"No ModuleCatalog at Resources/{ModuleCatalog.ResourcesPath}; no gameplay module installed.");
+                return;
+            }
+#if UNITY_EDITOR
+            catalog.SyncWithCode();
+#endif
+            try
+            {
+                installer.Install(catalog.EnabledModules());
+            }
+            catch (InvalidOperationException exception)
+            {
+                // Log instead of aborting: the core services above must stay usable so the scene still plays.
+                Debug.LogException(exception);
+            }
         }
     }
 }
