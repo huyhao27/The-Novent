@@ -9,7 +9,7 @@ using UnityEngine.TestTools;
 
 namespace Novent.Tests.Core
 {
-    public class LocalRequestChannelTests
+    public class RequestChannelTests
     {
         [Serializable]
         private struct PickUpRequest
@@ -23,28 +23,13 @@ namespace Novent.Tests.Core
             public int Slot;
         }
 
-        private sealed class HostSession : INetSession
-        {
-            public HostSession(PlayerId localPlayer)
-            {
-                LocalPlayer = localPlayer;
-            }
-
-            public bool IsHost => true;
-            public PlayerId LocalPlayer { get; }
-            public IReadOnlyList<PlayerId> Players => new[] { LocalPlayer };
-            public int WorldSeed => 0;
-            public event Action<PlayerId> PlayerJoined { add { } remove { } }
-            public event Action<PlayerId> PlayerLeft { add { } remove { } }
-        }
-
         private static readonly PlayerId s_hostPlayer = new(7);
-        private LocalRequestChannel _channel;
+        private RequestChannel _channel;
 
         [SetUp]
         public void SetUp()
         {
-            _channel = new LocalRequestChannel(new HostSession(s_hostPlayer));
+            _channel = new RequestChannel(() => s_hostPlayer);
         }
 
         [Test]
@@ -127,6 +112,55 @@ namespace Novent.Tests.Core
             LogAssert.Expect(LogType.Exception, new Regex("boom"));
 
             Assert.DoesNotThrow(() => _channel.Send(new PickUpRequest()));
+        }
+
+        private sealed class RecordingForwarder : IRequestForwarder
+        {
+            public readonly List<object> Forwarded = new();
+
+            public void Forward<TRequest>(TRequest request) where TRequest : struct
+            {
+                Forwarded.Add(request);
+            }
+        }
+
+        [Test]
+        public void Send_WithForwarder_ForwardsAndDoesNotRunHandler()
+        {
+            var calls = 0;
+            var forwarder = new RecordingForwarder();
+            _channel.Register<PickUpRequest>((_, _) => calls++);
+            _channel.Forwarder = forwarder;
+
+            _channel.Send(new PickUpRequest { ItemId = "ore_copper" });
+
+            Assert.That(calls, Is.Zero);
+            Assert.That(forwarder.Forwarded, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void DeliverBoxed_RunsHandlerWithRemoteSender()
+        {
+            var remote = new PlayerId(42);
+            PlayerId? sender = null;
+            _channel.Register<PickUpRequest>((from, _) => sender = from);
+
+            _channel.DeliverBoxed(remote, new PickUpRequest());
+
+            Assert.That(sender, Is.EqualTo(remote));
+        }
+
+        [Test]
+        public void Handlers_SurviveForwarderSwitch()
+        {
+            var calls = 0;
+            _channel.Register<PickUpRequest>((_, _) => calls++);
+            _channel.Forwarder = new RecordingForwarder();
+
+            _channel.Forwarder = null;
+            _channel.Send(new PickUpRequest());
+
+            Assert.That(calls, Is.EqualTo(1));
         }
     }
 }

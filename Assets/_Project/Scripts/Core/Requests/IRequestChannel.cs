@@ -7,8 +7,11 @@ namespace Novent.Core.Requests
     /// Get it with Services.Get&lt;IRequestChannel&gt;().
     ///
     /// Request types are [Serializable] structs whose data are public fields (no properties) of
-    /// primitives, strings, enums or other such structs, so the networked channel can send them.
-    /// Never put the sender in the request: the host gets it from the connection, a client cannot fake it.
+    /// primitives, strings, enums or other such structs: the networked forwarder sends them as
+    /// JsonUtility text keyed by the type's full name. Never put the sender in the request: the
+    /// host takes it from the connection, so a client cannot pretend to be someone else.
+    /// A rejected request changes nothing; feedback the player needs ("túi đầy") comes from the
+    /// owning feature's synced state or events, not from Send.
     /// </summary>
     public interface IRequestChannel
     {
