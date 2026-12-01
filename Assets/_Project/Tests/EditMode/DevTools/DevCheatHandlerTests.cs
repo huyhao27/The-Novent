@@ -31,6 +31,11 @@ namespace Novent.Tests.DevTools
                 TripsTaken = tripsTaken;
                 IsTripActive = isTripActive;
             }
+
+            public void Restore(int day, DayPhase phase, int tripsTaken, bool isTripActive)
+            {
+                ApplySynced(day, phase, tripsTaken, isTripActive);
+            }
         }
 
         private RequestChannel _requests;

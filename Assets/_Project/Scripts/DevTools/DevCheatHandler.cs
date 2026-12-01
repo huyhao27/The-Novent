@@ -53,6 +53,8 @@ namespace Novent.DevTools
         }
 
         // Walks the day forward one phase, ending a trip that is out; End of Day wraps to a new day.
+        // Jumping to a trip phase counts that trip as taken, so after "next phase" into Trip 2 the
+        // airlock stays shut — expected for a cheat, not a bug.
         private void AdvancePhase()
         {
             WithDay(day =>
