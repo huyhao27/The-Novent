@@ -1,5 +1,15 @@
 # Session log — huyhao27 (mới nhất trên cùng, giữ ≤ 15 mục)
 
+## 2026-12-01 — hợp đồng Platform 1A (session, request, module) + netcode
+- **Đã làm**:
+  - PR #6 (1A-07 ISessionLauncher + FakeSessionLauncher), #7 (1A-06 RequestChannel + Forwarder), #9 (1A-05 IGameModule/ModuleCatalog) — PR chồng nhau, merge theo thứ tự.
+  - PR #8 (1A-03: NGO 2.14.0 / MPS 2.5.0 / MPPM 2.0.2, knowledge chốt netcode + giữ glTFast); PR #10 (README Shared/Events).
+  - Lên main: rule + skill architecture theo luật module (1A-08), CLAUDE.md git flow + AGENTS.md (1A-02).
+  - 1A-01: tạo nhánh `config`, đặt `dev` làm mặc định.
+- **Verify**: MCP compile 0 lỗi, EditMode 114/114 (đỉnh #9), 75/75 (#8), play mode sạch. Đã chạy reviewer và sửa theo review.
+- **Tiếp theo**: merge #6→#7→#9, #8, #10 → 1B-01 (Net offline + IP), 1B-05 (Save thế giới), 1B-04 (Flow). 1A-04 (Unity Cloud + Relay) làm tay.
+- **Vướng**: đổi nhánh khác gói khi Editor mở làm hỏng cache compile (đã ghi bẫy trong knowledge, PR #8).
+
 ## 2026-11-29 — bảng task v6: bỏ tech/pattern không bắt buộc
 - **Đã làm**: viết lại prompt mọi task code trên Sheet List Tasks — chỉ hành vi cần có + luật bắt buộc (module riêng, event qua Shared, host-authority,
   scene Dev + EditMode); bỏ tên class, Cinemachine/billboard, NetworkVariable, GameCI, AudioMixer, "4 hướng"; số hướng sprite để 1A-14 chốt.
