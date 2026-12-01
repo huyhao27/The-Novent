@@ -65,10 +65,28 @@ Thông tin riêng từng máy (đường dẫn Unity, tool cài riêng) không g
 - `unity projects verify <project> --json`: exit ≠ 0 kèm `success: true` thường chỉ là thông báo có bản CLI mới — đọc `data`.
 - Hook của `.claude/settings.json` gọi `python` → `python3` → `py -3`; máy không có Python 3 thì hook không chạy (không báo lỗi).
 
+## Netcode (chốt 2026-12-01, task 1A-03) — Phạm vi: cả team
+- **Luật**: Netcode for GameObjects **2.14.0** + Multiplayer Services **2.5.0** (Sessions/Relay, thay gói Lobby/Relay riêng)
+  + Multiplayer Play Mode **2.0.2**, listen-host client-server. Unity Transport do NGO/MPS kéo theo (đang ra **2.7.4**, không ghim riêng).
+  Version ghim cứng trong `Packages/manifest.json`; nâng version = PR riêng, Hào duyệt.
+- **Docs đúng bản** (đừng đọc docs bản khác, API đổi giữa các bản):
+  [NGO 2.14](https://docs.unity3d.com/Packages/com.unity.netcode.gameobjects@2.14/manual/index.html) ·
+  [Multiplayer Services 2.5](https://docs.unity3d.com/Packages/com.unity.services.multiplayer@2.5/manual/index.html) ·
+  [MPPM 2.0](https://docs.unity3d.com/Packages/com.unity.multiplayer.playmode@2.0/manual/index.html) ·
+  [Transport 2.7](https://docs.unity3d.com/Packages/com.unity.transport@2.7/manual/index.html)
+- **Vì sao**: Unity 6000.3 chỉ chạy NGO 2.x (3.x cần 6000.7+); một codebase cho offline/LAN/Relay/dedicated; Relay free đủ cho
+  đồ án; MPPM test 2–4 người trên 1 máy. Plan ghi MPS "2.2.x" — lúc cài (01/12) bản ổn định mới nhất là 2.5.0 (cần 6000.0+), lấy bản mới nhất.
+- **Đã cân nhắc và bỏ**: FishNet (đường Steam tốt hơn nhưng docs/AI ít, 1 tác giả) — là đường lùi nếu spike NGO + Steam (tháng 2–3) thất bại;
+  Mirror, Photon Fusion (gắn cloud Photon), PurrNet; Distributed Authority (không hợp "host giữ thế giới"). So sánh: `plans/mvp-kickoff.md` §1.
+- Kiểu netcode chỉ nằm trong `Novent.Net` / `*.Net` (`.claude/rules/coop.md`); gameplay chỉ biết `INetSession`, `ISessionLauncher`, `IRequestChannel`.
+
+## Package glTFast (2026-12-01) — Phạm vi: cả team
+- **Luật**: giữ `com.unity.cloud.gltfast` **6.21.0** — nạp model 3D dựng bằng AI (`.glb`) của Vũ.
+- **Vì sao**: Vũ thêm ở 1A-19; Hào chốt giữ 01/12. Gỡ thì mọi `.glb` trong project mất importer.
+
 ## Chờ chốt (Claude đề xuất — team duyệt rồi chuyển thành entry chính thức)
 | Quyết định | Đề xuất | Lý do ngắn |
 |---|---|---|
-| **Netcode** | Netcode for GameObjects **2.x** (Unity 6.3 chỉ hỗ trợ 2.x; 3.0 cần 6000.7+) + **Multiplayer Services Sessions API** (`com.unity.services.multiplayer`, thay gói Lobby/Relay riêng đã deprecated), listen-host client-server; test bằng **Multiplayer Play Mode 2.0** (tối đa 3 virtual player) | Co-op 1–4 online là MVP; phải chọn trước khi viết hệ thống có state chung. Seam `INetSession` đã sẵn |
 | Camera | Cinemachine + sprite billboard (URP đã chốt) | Chưa cài Cinemachine |
 | Dữ liệu | Import TSV/CSV từ Google Sheet → ScriptableObject (tool ở `Novent.Editor`) | GDD quy định Sheet là nguồn số duy nhất |
 | Input | Viết lại `InputSystem_Actions` thành actions asset của game + rebind UI | Hỗ trợ gamepad + màn Đổi phím |
