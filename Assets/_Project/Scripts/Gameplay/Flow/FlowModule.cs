@@ -26,7 +26,8 @@ namespace Novent.Gameplay.Flow
                 Services.Get<IRequestChannel>(),
                 Services.Get<SceneLoader>(),
                 Services.Get<ISessionLauncher>(),
-                () => SceneManager.GetActiveScene().name);
+                () => SceneManager.GetActiveScene().name,
+                () => Services.Get<INetSession>());
             Services.Register<ISceneFlow>(_flow);
         }
 

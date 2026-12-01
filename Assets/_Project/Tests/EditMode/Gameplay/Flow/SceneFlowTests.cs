@@ -42,7 +42,8 @@ namespace Novent.Tests.Gameplay.Flow
                 _activeScene = name;
             });
             _launcher = new FakeSessionLauncher();
-            _flow = new SceneFlow(_requests, _loader, _launcher, () => _activeScene);
+            var session = new OfflineSession(1);
+            _flow = new SceneFlow(_requests, _loader, _launcher, () => _activeScene, () => session);
         }
 
         [TearDown]
@@ -89,6 +90,26 @@ namespace Novent.Tests.Gameplay.Flow
             _flow.GoTo(GameScene.Expedition);
 
             Assert.That(network.Loaded, Is.EqualTo(new[] { "Expedition" }));
+            Assert.That(_localLoads, Is.Empty);
+        }
+
+        [Test]
+        public void ChangeSceneRequest_FromClient_IsRefused()
+        {
+            LogAssert.Expect(LogType.Warning, new Regex("only the host"));
+
+            _requests.DeliverBoxed(new PlayerId(5), new ChangeSceneRequest { Scene = GameScene.Station });
+
+            Assert.That(_localLoads, Is.Empty);
+        }
+
+        [Test]
+        public void GoTo_CurrentScene_DoesNothingSilently()
+        {
+            _activeScene = "Station";
+
+            _flow.GoTo(GameScene.Station);
+
             Assert.That(_localLoads, Is.Empty);
         }
 

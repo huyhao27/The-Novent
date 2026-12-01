@@ -17,13 +17,20 @@ namespace Novent.Gameplay.Flow
         private readonly SceneLoader _loader;
         private readonly ISessionLauncher _launcher;
         private readonly Func<string> _activeSceneName;
+        private readonly Func<INetSession> _session;
 
-        public SceneFlow(IRequestChannel requests, SceneLoader loader, ISessionLauncher launcher, Func<string> activeSceneName)
+        public SceneFlow(
+            IRequestChannel requests,
+            SceneLoader loader,
+            ISessionLauncher launcher,
+            Func<string> activeSceneName,
+            Func<INetSession> session)
         {
             _requests = requests ?? throw new ArgumentNullException(nameof(requests));
             _loader = loader ?? throw new ArgumentNullException(nameof(loader));
             _launcher = launcher ?? throw new ArgumentNullException(nameof(launcher));
             _activeSceneName = activeSceneName ?? throw new ArgumentNullException(nameof(activeSceneName));
+            _session = session ?? throw new ArgumentNullException(nameof(session));
             _requests.Register<ChangeSceneRequest>(HandleChangeScene);
             _launcher.StatusChanged += HandleSessionStatus;
         }
@@ -61,14 +68,21 @@ namespace Novent.Gameplay.Flow
 
         private void HandleChangeScene(PlayerId sender, ChangeSceneRequest request)
         {
+            // Moving the whole group is the host's call (GDD: the host leads); a group vote comes
+            // later with the Vote module and will send its result from the host.
+            if (sender != _session().LocalPlayer)
+            {
+                Debug.LogWarning($"Scene change to {request.Scene} from {sender} refused: only the host moves the group.");
+                return;
+            }
             var current = Current;
+            if (current == request.Scene)
+            {
+                return;
+            }
             if (!IsAllowed(current, request.Scene))
             {
                 Debug.LogWarning($"Scene change {current} → {request.Scene} from {sender} refused.");
-                return;
-            }
-            if (current == request.Scene)
-            {
                 return;
             }
             _loader.Load(request.Scene.ToString());
