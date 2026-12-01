@@ -27,6 +27,7 @@ namespace Novent.Boot
             var saveStore = new FileSaveStore();
             Services.Register<ISaveStore>(saveStore);
             Services.Register(new SaveService(saveStore));
+            Services.Register(new LocalSaves(saveStore));
             Services.Register(new PoolService(root.transform));
             Services.Register(new SceneLoader());
             // Placeholder until a world is created or loaded: the world flow then re-registers the

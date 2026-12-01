@@ -3,9 +3,11 @@ using UnityEngine;
 
 namespace Novent.Core.Save
 {
-    /// <summary>Saves to persistentDataPath/saves/&lt;slot&gt;.json.</summary>
+    /// <summary>Saves to persistentDataPath/saves/&lt;slot&gt;.json; the previous version stays as &lt;slot&gt;.json.bak.</summary>
     public sealed class FileSaveStore : ISaveStore
     {
+        private const string BackupSuffix = ".bak";
+
         private readonly string _folder;
 
         public FileSaveStore() : this(Path.Combine(Application.persistentDataPath, "saves"))
@@ -29,6 +31,18 @@ namespace Novent.Core.Save
             return true;
         }
 
+        public bool TryReadBackup(string slot, out string json)
+        {
+            var path = PathFor(slot) + BackupSuffix;
+            if (!File.Exists(path))
+            {
+                json = null;
+                return false;
+            }
+            json = File.ReadAllText(path);
+            return true;
+        }
+
         public void Write(string slot, string json)
         {
             Directory.CreateDirectory(_folder);
@@ -38,7 +52,7 @@ namespace Novent.Core.Save
             File.WriteAllText(temp, json);
             if (File.Exists(path))
             {
-                File.Replace(temp, path, null);
+                File.Replace(temp, path, path + BackupSuffix);
             }
             else
             {
@@ -52,6 +66,10 @@ namespace Novent.Core.Save
             if (File.Exists(path))
             {
                 File.Delete(path);
+            }
+            if (File.Exists(path + BackupSuffix))
+            {
+                File.Delete(path + BackupSuffix);
             }
         }
 
