@@ -105,6 +105,15 @@ namespace Novent.Tests.Gameplay.DayCycle
         }
 
         [Test]
+        public void NewModel_InvalidPhaseOrTrips_FallsBackToStartOfDay()
+        {
+            var model = new DayCycleModel(3, (DayPhase)42, 9);
+
+            Assert.That(model.Phase, Is.EqualTo(DayPhase.Preparation));
+            Assert.That(model.TripsTaken, Is.EqualTo(DayCycleModel.MaxTripsPerDay));
+        }
+
+        [Test]
         public void NewModel_ClampsDayToAtLeastOne()
         {
             Assert.That(new DayCycleModel(0).Day, Is.EqualTo(1));

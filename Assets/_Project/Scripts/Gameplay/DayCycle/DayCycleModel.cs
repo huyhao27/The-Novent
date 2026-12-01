@@ -1,3 +1,4 @@
+using System;
 using Novent.Gameplay.Shared.DayCycle;
 
 namespace Novent.Gameplay.DayCycle
@@ -12,11 +13,12 @@ namespace Novent.Gameplay.DayCycle
         /// <summary>GDD II.1.3: "Tối đa 2 chuyến mỗi ngày".</summary>
         public const int MaxTripsPerDay = 2;
 
+        /// <remarks>Out-of-range values (a hand-edited or damaged save) fall back to the start of the day.</remarks>
         public DayCycleModel(int day = 1, DayPhase phase = DayPhase.Preparation, int tripsTaken = 0)
         {
             Day = day < 1 ? 1 : day;
-            Phase = phase;
-            TripsTaken = tripsTaken;
+            Phase = Enum.IsDefined(typeof(DayPhase), phase) ? phase : DayPhase.Preparation;
+            TripsTaken = Math.Clamp(tripsTaken, 0, MaxTripsPerDay);
         }
 
         public int Day { get; private set; }

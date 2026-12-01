@@ -40,17 +40,25 @@ namespace Novent.Gameplay.DayCycle
 
         public bool CanStartTrip => _model.CanStartTrip;
 
-        /// <summary>Replaces the whole state (world loaded, or a client receiving the host's values) and announces it.</summary>
+        /// <summary>
+        /// A live change from the host (a client receiving it, or a host-side cheat): replaces the
+        /// state and announces it, with DayStartedEvent only when the day moved forward.
+        /// </summary>
         public void ApplySynced(int day, DayPhase phase, int tripsTaken, bool isTripActive)
         {
-            var dayChanged = day != _model.Day;
-            _model = new DayCycleModel(day, phase, tripsTaken);
-            if (isTripActive)
-            {
-                // A trip in progress is only ever restored on clients mid-session, never from a save.
-                _model = RestoreActiveTrip(_model);
-            }
-            Announce(dayChanged);
+            var isNewDay = day > _model.Day;
+            Replace(day, phase, tripsTaken, isTripActive);
+            Announce(isNewDay);
+        }
+
+        /// <summary>
+        /// A snapshot, not an event: a world just loaded or a client just joined. Announces the phase
+        /// but never DayStartedEvent, so modules that react to a new day do not run on load or join.
+        /// </summary>
+        public void Restore(int day, DayPhase phase, int tripsTaken, bool isTripActive)
+        {
+            Replace(day, phase, tripsTaken, isTripActive);
+            Announce(false);
         }
 
         public void Dispose()
@@ -112,9 +120,19 @@ namespace Novent.Gameplay.DayCycle
             EventBus<DayPhaseChangedEvent>.Publish(new DayPhaseChangedEvent(_model.Day, _model.Phase, _model.IsTripActive));
         }
 
+        private void Replace(int day, DayPhase phase, int tripsTaken, bool isTripActive)
+        {
+            _model = new DayCycleModel(day, phase, tripsTaken);
+            if (isTripActive)
+            {
+                _model = RestoreActiveTrip(_model);
+            }
+        }
+
+        // Rebuilds "trip N is out" by replaying the start, so phase and trip count stay consistent.
         private static DayCycleModel RestoreActiveTrip(DayCycleModel model)
         {
-            var restored = new DayCycleModel(model.Day, DayPhase.Preparation, model.TripsTaken - 1);
+            var restored = new DayCycleModel(model.Day, DayPhase.Preparation, Math.Max(1, model.TripsTaken) - 1);
             restored.TryStartTrip();
             return restored;
         }

@@ -93,6 +93,25 @@ namespace Novent.Tests.Gameplay.DayCycle
         }
 
         [Test]
+        public void Restore_DoesNotAnnounceNewDay()
+        {
+            _service.Restore(5, DayPhase.Trade, 2, false);
+
+            Assert.That(_service.Day, Is.EqualTo(5));
+            Assert.That(_daysStarted, Is.Empty);
+            Assert.That(_phases, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void ApplySynced_ActiveTripWithZeroTrips_StaysConsistent()
+        {
+            _service.ApplySynced(1, DayPhase.Trip1, 0, true);
+
+            Assert.That(_service.Phase, Is.EqualTo(DayPhase.Trip1));
+            Assert.That(_service.TripsTaken, Is.EqualTo(1));
+        }
+
+        [Test]
         public void ApplySynced_ReplacesStateAndAnnouncesNewDay()
         {
             _service.ApplySynced(5, DayPhase.Trip2, 2, true);
