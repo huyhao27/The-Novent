@@ -122,8 +122,13 @@ namespace Novent.Net
                 BeginSession(options.WorldSeed, null);
                 SetStatus(new SessionStatus(SessionState.Running, SessionMode.Relay, true, null, 0, joinCode, SessionError.None));
             }
-            catch (Exception exception) when (attempt == _attempt)
+            catch (Exception exception)
             {
+                // Left or restarted while waiting: the newer attempt owns the status now.
+                if (attempt != _attempt)
+                {
+                    return;
+                }
                 Debug.LogWarning($"{LogPrefix} Relay host failed: {exception.Message}");
                 Fail(SessionMode.Relay, true, ToSessionError(exception));
             }
@@ -156,8 +161,13 @@ namespace Novent.Net
                 Debug.Log($"{LogPrefix} Joining Relay code {code}");
                 StartClient(attempt, SessionMode.Relay);
             }
-            catch (Exception exception) when (attempt == _attempt)
+            catch (Exception exception)
             {
+                // Left or restarted while waiting: the newer attempt owns the status now.
+                if (attempt != _attempt)
+                {
+                    return;
+                }
                 Debug.LogWarning($"{LogPrefix} Relay join failed: {exception.Message}");
                 Fail(SessionMode.Relay, false, ToSessionError(exception));
             }
