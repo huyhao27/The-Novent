@@ -84,6 +84,13 @@ Thông tin riêng từng máy (đường dẫn Unity, tool cài riêng) không g
 - **Luật**: giữ `com.unity.cloud.gltfast` **6.21.0** — nạp model 3D dựng bằng AI (`.glb`) của Vũ.
 - **Vì sao**: Vũ thêm ở 1A-19; Hào chốt giữ 01/12. Gỡ thì mọi `.glb` trong project mất importer.
 
+## Bẫy Unity: đổi nhánh khi Editor đang mở (2026-12-01) — Phạm vi: cả team
+- **Bẫy**: `git checkout` giữa hai nhánh khác `Packages/manifest.json` (vd có/không NGO) khi Editor đang mở làm crash
+  AssetImportWorker; sau đó Unity **bỏ sót file .cs mới** khỏi assembly (lỗi `CS0234 namespace ... does not exist` dù file có trên đĩa,
+  Reimport không ăn). Kiểm: `CompilationPipeline.GetAssemblies()` không liệt kê file đó.
+- **Cách chữa**: đổi tên thư mục/file qua `AssetDatabase.MoveAsset` rồi đổi lại (GUID giữ nguyên), hoặc khởi động lại Editor.
+  Tránh: đóng Editor trước khi đổi sang nhánh khác gói, hoặc dùng `git worktree` cho việc không cần Unity.
+
 ## Chờ chốt (Claude đề xuất — team duyệt rồi chuyển thành entry chính thức)
 | Quyết định | Đề xuất | Lý do ngắn |
 |---|---|---|
