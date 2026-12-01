@@ -291,6 +291,11 @@ namespace Novent.Net
             config.ConnectionApproval = true;
             config.PlayerPrefab = _config != null ? _config.PlayerPrefab : null;
             config.EnableSceneManagement = true;
+            // Host and clients must know the same prefabs or spawned objects fail on clients.
+            if (_config != null && _config.NetworkPrefabs != null)
+            {
+                config.Prefabs.NetworkPrefabsLists.Add(_config.NetworkPrefabs);
+            }
 
             _network.ConnectionApprovalCallback = HandleApproval;
             _network.OnConnectionEvent += HandleConnectionEvent;
@@ -435,6 +440,7 @@ namespace Novent.Net
                 scenes.NetworkLoader = _network.IsServer ? new NgoSceneLoader(_network) : null;
             }
             _network.SceneManager.OnSceneEvent += HandleSceneEvent;
+            SpawnWorldState();
             Debug.Log($"{LogPrefix} Session: local {_session.LocalPlayer}, {_session.Players.Count} player(s), seed {seed}, scene {SceneManager.GetActiveScene().name}");
         }
 
@@ -461,6 +467,22 @@ namespace Novent.Net
             {
                 scenes.NetworkLoader = null;
             }
+        }
+
+        // Host only. Kept across scene loads; clients (late joiners too) get it with the first sync.
+        private void SpawnWorldState()
+        {
+            if (!_network.IsServer)
+            {
+                return;
+            }
+            var prefab = _config != null ? _config.WorldStatePrefab : null;
+            if (prefab == null || prefab.GetComponent<NetworkObject>() == null)
+            {
+                Debug.LogWarning($"{LogPrefix} NetConfig has no World State prefab with a NetworkObject; shared state (day…) will not reach clients.");
+                return;
+            }
+            Object.Instantiate(prefab).GetComponent<NetworkObject>().Spawn(destroyWithScene: false);
         }
 
         private void HandleSceneEvent(SceneEvent sceneEvent)

@@ -1,3 +1,4 @@
+using Unity.Netcode;
 using UnityEngine;
 
 namespace Novent.Net
@@ -11,6 +12,12 @@ namespace Novent.Net
         [Tooltip("Spawned by the host for every player that connects. Needs a NetworkObject. Empty = no avatar.")]
         [SerializeField] private GameObject _playerPrefab;
 
+        [Tooltip("Spawned by the host when a session starts; holds the synced shared state (day…). Needs a NetworkObject.")]
+        [SerializeField] private GameObject _worldStatePrefab;
+
+        [Tooltip("Every networked prefab: Assets/DefaultNetworkPrefabs, which NGO keeps up to date as prefabs with a NetworkObject are added.")]
+        [SerializeField] private NetworkPrefabsList _networkPrefabs;
+
         [Tooltip("Milliseconds per connection attempt when joining.")]
         [SerializeField] private int _connectTimeoutMs = 1000;
 
@@ -21,6 +28,10 @@ namespace Novent.Net
         [SerializeField] private float _sessionDataTimeoutSeconds = 10f;
 
         public GameObject PlayerPrefab => _playerPrefab;
+
+        public GameObject WorldStatePrefab => _worldStatePrefab;
+
+        public NetworkPrefabsList NetworkPrefabs => _networkPrefabs;
 
         public int ConnectTimeoutMs => _connectTimeoutMs;
 

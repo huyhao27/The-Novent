@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using Novent.Core;
 using Novent.Core.Modules;
 using Novent.Core.Requests;
+using Novent.Core.Save;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.DayCycle;
+using Novent.Gameplay.Shared.Worlds;
 
 namespace Novent.Gameplay.DayCycle
 {
@@ -12,7 +14,7 @@ namespace Novent.Gameplay.DayCycle
     [Serializable]
     public sealed class DayCycleModule : IGameModule
     {
-        private static readonly Type[] s_required = { typeof(IRequestChannel), typeof(INetSession) };
+        private static readonly Type[] s_required = { typeof(IRequestChannel), typeof(INetSession), typeof(SaveService) };
 
         [NonSerialized] private DayCycleService _service;
 
@@ -20,15 +22,19 @@ namespace Novent.Gameplay.DayCycle
 
         public void Install()
         {
-            _service = new DayCycleService(Services.Get<IRequestChannel>(), () => Services.Get<INetSession>());
+            _service = new DayCycleService(
+                Services.Get<IRequestChannel>(),
+                () => Services.Get<INetSession>(),
+                Services.Get<SaveService>(),
+                () => Services.TryGet<IWorldLibrary>(out var worlds) ? worlds : null);
             Services.Register<IDayCycle>(_service);
-            Services.Register(_service);
+            Services.Register<ISyncedDayCycle>(_service);
         }
 
         public void Uninstall()
         {
             Services.Unregister<IDayCycle>();
-            Services.Unregister<DayCycleService>();
+            Services.Unregister<ISyncedDayCycle>();
             _service?.Dispose();
             _service = null;
         }
