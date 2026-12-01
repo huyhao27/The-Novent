@@ -39,7 +39,9 @@ namespace Novent.Boot
             var requests = new RequestChannel(() => Services.Get<INetSession>().LocalPlayer);
             Services.Register(requests);
             Services.Register<IRequestChannel>(requests);
-            Services.Register<ISessionLauncher>(new NgoSessionLauncher(Resources.Load<NetConfig>(NetConfig.ResourcesPath)));
+            var launcher = new NgoSessionLauncher(Resources.Load<NetConfig>(NetConfig.ResourcesPath));
+            Services.Register<ISessionLauncher>(launcher);
+            Services.Register<INetDiagnostics>(launcher);
 
             InstallModules();
 
