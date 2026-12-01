@@ -43,7 +43,9 @@ namespace Novent.Core.Modules
             {
                 if (entry.IsEnabled && entry.Module != null)
                 {
-                    yield return entry.Module;
+                    // A copy: Install must not write runtime state into the asset, which in the Editor
+                    // would dirty it and, with domain reload off, carry state into the next play.
+                    yield return (IGameModule)JsonUtility.FromJson(JsonUtility.ToJson(entry.Module), entry.Module.GetType());
                 }
             }
         }
@@ -86,12 +88,19 @@ namespace Novent.Core.Modules
 
 #if UNITY_EDITOR
         /// <summary>
-        /// Lists every module class in the project and drops entries whose class was deleted.
-        /// Editor only: builds read the saved list, so save the asset after a sync adds a module.
+        /// Lists every module class in the project and drops entries whose class no longer exists.
+        /// Editor only; BuildSync also runs it and saves the asset before every build.
         /// </summary>
         public void SyncWithCode()
         {
-            var hasChanged = _entries.RemoveAll(entry => entry == null || entry.Module == null) > 0;
+            var removed = _entries.RemoveAll(entry => entry == null || entry.Module == null);
+            if (removed > 0)
+            {
+                Debug.LogWarning(
+                    $"ModuleCatalog dropped {removed} entries whose module class no longer exists. " +
+                    "If a module was renamed, add [MovedFrom] to it and revert the asset.", this);
+            }
+            var hasChanged = removed > 0;
             foreach (var type in UnityEditor.TypeCache.GetTypesDerivedFrom<IGameModule>())
             {
                 // Test assemblies define throwaway modules; they must never reach a build.
@@ -119,6 +128,24 @@ namespace Novent.Core.Modules
         private void OnValidate()
         {
             SyncWithCode();
+        }
+
+        // Builds read the saved asset, so a module class added since the last save would be missing
+        // from the build while present in Play mode.
+        private sealed class BuildSync : UnityEditor.Build.IPreprocessBuildWithReport
+        {
+            public int callbackOrder => 0;
+
+            public void OnPreprocessBuild(UnityEditor.Build.Reporting.BuildReport report)
+            {
+                var catalog = Resources.Load<ModuleCatalog>(ResourcesPath);
+                if (catalog == null)
+                {
+                    return;
+                }
+                catalog.SyncWithCode();
+                UnityEditor.AssetDatabase.SaveAssetIfDirty(catalog);
+            }
         }
 #endif
     }

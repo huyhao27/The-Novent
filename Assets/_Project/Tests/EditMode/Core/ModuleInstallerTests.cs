@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Novent.Core;
 using Novent.Core.Modules;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
 namespace Novent.Tests.Core
@@ -136,6 +138,34 @@ namespace Novent.Tests.Core
         }
 
         [Test]
+        public void Install_ModuleThrowsAfterRegistering_UninstallsIt()
+        {
+            Assert.Throws<InvalidOperationException>(
+                () => _installer.Install(new IGameModule[] { new HalfInstalledModule() }));
+
+            Assert.That(Services.IsRegistered(typeof(StorageService)), Is.False);
+        }
+
+        [Test]
+        public void Install_SameTypeTwice_InstallsOnce()
+        {
+            LogAssert.Expect(LogType.Warning, new Regex(nameof(StorageModule)));
+
+            _installer.Install(new IGameModule[] { new StorageModule(), new StorageModule() });
+
+            Assert.That(_installer.Installed, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void Catalog_EnabledModules_ReturnsCopies()
+        {
+            var listed = new StorageModule();
+            _catalog.Add(listed);
+
+            Assert.That(_catalog.EnabledModules().Single(), Is.Not.SameAs(listed));
+        }
+
+        [Test]
         public void Catalog_DisabledModule_IsNotInstalled()
         {
             _catalog.Add(new StorageModule());
@@ -177,6 +207,23 @@ namespace Novent.Tests.Core
             Assert.DoesNotThrow(Services.Reset);
 
             Assert.That(_installer.Installed, Is.Empty);
+        }
+
+        [Serializable]
+        private sealed class HalfInstalledModule : IGameModule
+        {
+            public IReadOnlyList<Type> RequiredServices => Array.Empty<Type>();
+
+            public void Install()
+            {
+                Services.Register(new StorageService());
+                throw new InvalidOperationException("boom");
+            }
+
+            public void Uninstall()
+            {
+                Services.Unregister<StorageService>();
+            }
         }
 
         [Serializable]

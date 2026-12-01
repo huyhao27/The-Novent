@@ -43,10 +43,17 @@ namespace Novent.Core.Modules
             var pending = new List<IGameModule>();
             foreach (var module in modules)
             {
-                if (module != null && !_installed.Contains(module))
+                if (module == null)
                 {
-                    pending.Add(module);
+                    continue;
                 }
+                // Two instances of one module would register the same services twice.
+                if (IsTypeListed(_installed, module.GetType()) || IsTypeListed(pending, module.GetType()))
+                {
+                    Debug.LogWarning($"Module {module.GetType().Name} is listed twice; installing it once.");
+                    continue;
+                }
+                pending.Add(module);
             }
 
             // Repeat passes so a module may come before the module that registers the service it needs.
@@ -104,10 +111,31 @@ namespace Novent.Core.Modules
             }
             catch (Exception exception)
             {
+                // Undo whatever it registered before failing, so a retry or the next play starts clean.
+                try
+                {
+                    module.Uninstall();
+                }
+                catch (Exception uninstallException)
+                {
+                    Debug.LogException(uninstallException);
+                }
                 throw new InvalidOperationException(
                     $"Module {module.GetType().Name} failed to install: {exception.Message}", exception);
             }
             _installed.Add(module);
+        }
+
+        private static bool IsTypeListed(List<IGameModule> modules, Type type)
+        {
+            for (var i = 0; i < modules.Count; i++)
+            {
+                if (modules[i].GetType() == type)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static bool HasRequirements(IGameModule module)
