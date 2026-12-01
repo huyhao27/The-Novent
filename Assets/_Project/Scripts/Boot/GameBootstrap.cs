@@ -5,6 +5,7 @@ using Novent.Core.Pooling;
 using Novent.Core.Requests;
 using Novent.Core.Save;
 using Novent.Core.Session;
+using Novent.Net;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -33,8 +34,7 @@ namespace Novent.Boot
             var requests = new RequestChannel(() => Services.Get<INetSession>().LocalPlayer);
             Services.Register(requests);
             Services.Register<IRequestChannel>(requests);
-            // Fake until Novent.Net implements ISessionLauncher; the delay lets menus show their connecting state.
-            Services.Register<ISessionLauncher>(new FakeSessionLauncher(0.5f));
+            Services.Register<ISessionLauncher>(new NgoSessionLauncher(Resources.Load<NetConfig>(NetConfig.ResourcesPath)));
 
             InstallModules();
 
