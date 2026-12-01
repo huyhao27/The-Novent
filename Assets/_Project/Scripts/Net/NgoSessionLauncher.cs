@@ -135,6 +135,8 @@ namespace Novent.Net
 
         public void Dispose()
         {
+            // A join still waiting for the host must not time out against a destroyed NetworkManager.
+            _attempt++;
             if (_network == null)
             {
                 return;
@@ -307,7 +309,7 @@ namespace Novent.Net
             {
                 return;
             }
-            if (attempt == _attempt && Status.State == SessionState.Starting)
+            if (attempt == _attempt && Status.State == SessionState.Starting && _network != null)
             {
                 Debug.LogWarning($"{LogPrefix} Join timed out.");
                 _pendingError = SessionError.Timeout;
