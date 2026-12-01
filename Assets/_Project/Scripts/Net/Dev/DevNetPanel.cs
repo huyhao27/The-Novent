@@ -2,19 +2,21 @@ using System;
 using System.Text;
 using Novent.Core;
 using Novent.Core.Session;
+using Novent.Gameplay.Shared.Session;
 using UnityEngine;
 
 namespace Novent.Net.Dev
 {
     /// <summary>
     /// Test buttons for the Net module (Scenes/Dev/Net_Test). Command line for two-instance tests:
-    /// "-novent-host [port]" hosts by IP, "-novent-join address [port]" joins.
+    /// "-novent-host [port]" hosts by IP, "-novent-join address [port]" joins, "-novent-join-code CODE" joins by Relay.
     /// </summary>
     public sealed class DevNetPanel : MonoBehaviour
     {
         [SerializeField] private string _address = "127.0.0.1";
         [SerializeField] private string _port = "7777";
         [SerializeField] private int _worldSeed = 12345;
+        [SerializeField] private string _joinCode = "";
 
         private ISessionLauncher _launcher;
         private INetSession _sessionForDisplay;
@@ -34,6 +36,10 @@ namespace Novent.Net.Dev
                 {
                     _launcher.HostDirect(new HostOptions(_worldSeed), ParsePort(args, i + 1));
                 }
+                else if (args[i] == "-novent-join-code" && i + 1 < args.Length)
+                {
+                    _launcher.JoinRelay(args[i + 1]);
+                }
                 else if (args[i] == "-novent-join" && i + 1 < args.Length)
                 {
                     _launcher.JoinDirect(args[i + 1], ParsePort(args, i + 2));
@@ -48,7 +54,7 @@ namespace Novent.Net.Dev
 
         private void OnGUI()
         {
-            GUILayout.BeginArea(new Rect(10, 10, 360, 400), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(10, 10, 360, 520), GUI.skin.box);
             var status = _launcher.Status;
             GUILayout.Label($"State: {status.State}  Mode: {status.Mode}  Host: {status.IsHost}");
             GUILayout.Label($"Address: {status.Address}:{status.Port}  Code: {status.JoinCode}  Error: {status.Error}");
@@ -80,6 +86,22 @@ namespace Novent.Net.Dev
             if (GUILayout.Button("Join IP"))
             {
                 _launcher.JoinDirect(_address, port);
+            }
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Code", GUILayout.Width(40));
+            _joinCode = GUILayout.TextField(_joinCode, GUILayout.Width(120));
+            GUILayout.EndHorizontal();
+            if (GUILayout.Button("Host Relay"))
+            {
+                _launcher.HostRelay(new HostOptions(_worldSeed));
+            }
+            if (GUILayout.Button("Join Relay"))
+            {
+                _launcher.JoinRelay(_joinCode);
+            }
+            if (status.Error != SessionError.None)
+            {
+                GUILayout.Label(SessionErrorText.ToPlayerText(status.Error));
             }
             if (GUILayout.Button("Leave"))
             {

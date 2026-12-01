@@ -8,6 +8,8 @@ using Novent.Core.Session;
 using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
+using Unity.Services.Relay;
+using Unity.Services.Relay.Models;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
@@ -23,6 +25,8 @@ namespace Novent.Net
     {
         private const string SessionDataMessage = "Novent.SessionData";
         private const string LogPrefix = "[Net]";
+        // DTLS: encrypted Relay traffic, supported on every desktop platform the game ships on.
+        private const string RelayProtocol = "dtls";
 
         private readonly NetConfig _config;
         private NetworkManager _network;
@@ -36,6 +40,7 @@ namespace Novent.Net
         public NgoSessionLauncher(NetConfig config)
         {
             _config = config;
+            UgsSignIn.BeginAtStartup();
         }
 
         public SessionStatus Status { get; private set; } = SessionStatus.Idle;
@@ -81,41 +86,93 @@ namespace Novent.Net
 
             EnsureNetworkManager();
             _transport.SetConnectionData(host, port);
-            _transport.ConnectTimeoutMS = _config != null ? _config.ConnectTimeoutMs : 1000;
-            _transport.MaxConnectAttempts = _config != null ? _config.MaxConnectAttempts : 10;
-            _network.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(Application.version);
-            _network.CustomMessagingManager?.UnregisterNamedMessageHandler(SessionDataMessage);
-
             var attempt = BeginAttempt(new SessionStatus(
                 SessionState.Starting, SessionMode.Direct, false, host, port, null, SessionError.None));
             Debug.Log($"{LogPrefix} Joining {host}:{port}");
-            if (!_network.StartClient())
-            {
-                Fail(SessionMode.Direct, false, SessionError.ConnectionFailed);
-                return;
-            }
-            _network.CustomMessagingManager.RegisterNamedMessageHandler(SessionDataMessage, HandleSessionData);
-            WaitForSessionData(attempt);
+            StartClient(attempt, SessionMode.Direct);
         }
 
-        public void HostRelay(HostOptions options)
+        public async void HostRelay(HostOptions options)
         {
             if (!CanStart(SessionMode.Relay))
             {
                 return;
             }
-            Debug.LogWarning($"{LogPrefix} Relay hosting arrives with task 1B-02.");
-            Fail(SessionMode.Relay, true, SessionError.ServiceUnavailable);
+            EnsureNetworkManager();
+            _hostOptions = options;
+            var attempt = BeginAttempt(new SessionStatus(
+                SessionState.Starting, SessionMode.Relay, true, null, 0, null, SessionError.None));
+            try
+            {
+                await UgsSignIn.EnsureSignedInAsync();
+                // The host's own slot is not a Relay connection.
+                var allocation = await RelayService.Instance.CreateAllocationAsync(Math.Max(1, options.MaxPlayers - 1));
+                var joinCode = await RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId);
+                if (attempt != _attempt)
+                {
+                    return;
+                }
+                _transport.SetRelayServerData(AllocationUtils.ToRelayServerData(allocation, RelayProtocol));
+                Debug.Log($"{LogPrefix} Hosting Relay, code {joinCode}, seed {options.WorldSeed}");
+                if (!_network.StartHost())
+                {
+                    Fail(SessionMode.Relay, true, SessionError.ConnectionFailed);
+                    return;
+                }
+                BeginSession(options.WorldSeed, null);
+                SetStatus(new SessionStatus(SessionState.Running, SessionMode.Relay, true, null, 0, joinCode, SessionError.None));
+            }
+            catch (Exception exception) when (attempt == _attempt)
+            {
+                Debug.LogWarning($"{LogPrefix} Relay host failed: {exception.Message}");
+                Fail(SessionMode.Relay, true, ToSessionError(exception));
+            }
         }
 
-        public void JoinRelay(string joinCode)
+        public async void JoinRelay(string joinCode)
         {
             if (!CanStart(SessionMode.Relay))
             {
                 return;
             }
-            Debug.LogWarning($"{LogPrefix} Relay joining arrives with task 1B-02.");
-            Fail(SessionMode.Relay, false, SessionError.ServiceUnavailable);
+            var code = joinCode?.Trim().ToUpperInvariant();
+            if (string.IsNullOrEmpty(code))
+            {
+                Fail(SessionMode.Relay, false, SessionError.RoomNotFound);
+                return;
+            }
+            EnsureNetworkManager();
+            var attempt = BeginAttempt(new SessionStatus(
+                SessionState.Starting, SessionMode.Relay, false, null, 0, code, SessionError.None));
+            try
+            {
+                await UgsSignIn.EnsureSignedInAsync();
+                var allocation = await RelayService.Instance.JoinAllocationAsync(code);
+                if (attempt != _attempt)
+                {
+                    return;
+                }
+                _transport.SetRelayServerData(AllocationUtils.ToRelayServerData(allocation, RelayProtocol));
+                Debug.Log($"{LogPrefix} Joining Relay code {code}");
+                StartClient(attempt, SessionMode.Relay);
+            }
+            catch (Exception exception) when (attempt == _attempt)
+            {
+                Debug.LogWarning($"{LogPrefix} Relay join failed: {exception.Message}");
+                Fail(SessionMode.Relay, false, ToSessionError(exception));
+            }
+        }
+
+        /// <summary>Relay and sign-in failures as the error the menu shows.</summary>
+        public static SessionError ToSessionError(Exception exception)
+        {
+            return exception switch
+            {
+                RelayServiceException { Reason: RelayExceptionReason.JoinCodeNotFound or RelayExceptionReason.InvalidRequest
+                    or RelayExceptionReason.AllocationNotFound or RelayExceptionReason.EntityNotFound } => SessionError.RoomNotFound,
+                RelayServiceException { Reason: RelayExceptionReason.RequestTimeOut or RelayExceptionReason.GatewayTimeout } => SessionError.Timeout,
+                _ => SessionError.ServiceUnavailable
+            };
         }
 
         public void Leave()
@@ -151,6 +208,21 @@ namespace Novent.Net
             EndSession();
             Object.Destroy(_network.gameObject);
             _network = null;
+        }
+
+        private void StartClient(int attempt, SessionMode mode)
+        {
+            _transport.ConnectTimeoutMS = _config != null ? _config.ConnectTimeoutMs : 1000;
+            _transport.MaxConnectAttempts = _config != null ? _config.MaxConnectAttempts : 10;
+            _network.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(Application.version);
+            _network.CustomMessagingManager?.UnregisterNamedMessageHandler(SessionDataMessage);
+            if (!_network.StartClient())
+            {
+                Fail(mode, false, SessionError.ConnectionFailed);
+                return;
+            }
+            _network.CustomMessagingManager.RegisterNamedMessageHandler(SessionDataMessage, HandleSessionData);
+            WaitForSessionData(attempt);
         }
 
         private void StartHost(SessionMode mode, HostOptions options, string shownAddress, ushort port, string listenAddress)
