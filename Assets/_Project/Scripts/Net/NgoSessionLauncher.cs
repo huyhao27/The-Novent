@@ -3,11 +3,13 @@ using System.Collections.Generic;
 using System.Text;
 using Novent.Core;
 using Novent.Core.Requests;
+using Novent.Core.Scenes;
 using Novent.Core.Session;
 using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
 namespace Novent.Net
@@ -345,7 +347,13 @@ namespace Novent.Net
             {
                 requests.Forwarder = _network.IsServer ? null : new PendingRequestForwarder();
             }
-            Debug.Log($"{LogPrefix} Session: local {_session.LocalPlayer}, {_session.Players.Count} player(s), seed {seed}");
+            if (Services.TryGet<SceneLoader>(out var scenes))
+            {
+                // Clients never load gameplay scenes themselves; NGO moves them with the host.
+                scenes.NetworkLoader = _network.IsServer ? new NgoSceneLoader(_network) : null;
+            }
+            _network.SceneManager.OnSceneEvent += HandleSceneEvent;
+            Debug.Log($"{LogPrefix} Session: local {_session.LocalPlayer}, {_session.Players.Count} player(s), seed {seed}, scene {SceneManager.GetActiveScene().name}");
         }
 
         private void EndSession()
@@ -355,6 +363,10 @@ namespace Novent.Net
                 return;
             }
             var seed = _session.WorldSeed;
+            if (_network.SceneManager != null)
+            {
+                _network.SceneManager.OnSceneEvent -= HandleSceneEvent;
+            }
             _session.Dispose();
             _session = null;
             Services.Unregister<INetSession>();
@@ -362,6 +374,18 @@ namespace Novent.Net
             if (Services.TryGet<RequestChannel>(out var requests))
             {
                 requests.Forwarder = null;
+            }
+            if (Services.TryGet<SceneLoader>(out var scenes))
+            {
+                scenes.NetworkLoader = null;
+            }
+        }
+
+        private void HandleSceneEvent(SceneEvent sceneEvent)
+        {
+            if (sceneEvent.SceneEventType == SceneEventType.LoadComplete && sceneEvent.ClientId == _network.LocalClientId)
+            {
+                Debug.Log($"{LogPrefix} Scene loaded: {sceneEvent.SceneName}");
             }
         }
 
