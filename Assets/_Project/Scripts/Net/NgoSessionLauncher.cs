@@ -21,7 +21,7 @@ namespace Novent.Net
     /// the whole run. While a session runs it registers an NgoSession as INetSession, and on clients
     /// plugs a forwarder into the RequestChannel so no client applies shared-state requests itself.
     /// </summary>
-    public sealed class NgoSessionLauncher : ISessionLauncher, IDisposable
+    public sealed class NgoSessionLauncher : ISessionLauncher, INetDiagnostics, IDisposable
     {
         private const string SessionDataMessage = "Novent.SessionData";
         private const string LogPrefix = "[Net]";
@@ -46,6 +46,11 @@ namespace Novent.Net
         public SessionStatus Status { get; private set; } = SessionStatus.Idle;
 
         public event Action<SessionStatus> StatusChanged;
+
+        public float RoundTripMs =>
+            _network != null && _network.IsConnectedClient && !_network.IsServer
+                ? _transport.GetCurrentRtt(NetworkManager.ServerClientId)
+                : 0f;
 
         /// <summary>The NetworkManager, once any session was started. Net-side code only.</summary>
         public NetworkManager Network => _network;
@@ -349,8 +354,12 @@ namespace Novent.Net
             }
             else if (data.EventType == ConnectionEvent.ClientDisconnected && !network.IsServer && data.ClientId == network.LocalClientId)
             {
-                var fallback = Status.State == SessionState.Running ? SessionError.Disconnected : SessionError.ConnectionFailed;
-                _pendingError = DisconnectReasons.ToError(network.DisconnectReason, fallback);
+                // Keep a reason already decided here (the join timeout) over the generic one.
+                if (_pendingError == SessionError.None)
+                {
+                    var fallback = Status.State == SessionState.Running ? SessionError.Disconnected : SessionError.ConnectionFailed;
+                    _pendingError = DisconnectReasons.ToError(network.DisconnectReason, fallback);
+                }
             }
         }
 
