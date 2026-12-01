@@ -12,7 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 70d34bffc9671174a9358fa04d25a506, type: 3}
   m_Name: ModuleCatalog
   m_EditorClassIdentifier: Novent.Core::Novent.Core.Modules.ModuleCatalog
-  _entries: []
+  _entries:
+  - _isEnabled: 1
+    _module:
+      rid: 4576773251813343314
   references:
     version: 2
-    RefIds: []
+    RefIds:
+    - rid: 4576773251813343314
+      type: {class: WorldsModule, ns: Novent.Gameplay.Worlds, asm: Novent.Gameplay.Worlds}
+      data: 
