@@ -1,6 +1,7 @@
 using System;
 using Novent.Core;
 using Novent.Core.Pooling;
+using Novent.Core.Requests;
 using Novent.Core.Save;
 using Novent.Core.Session;
 using UnityEngine;
@@ -26,6 +27,8 @@ namespace Novent.Boot
             // session with the seed stored in that world's save (or the netcode session when hosting
             // or joining), so the same world always regenerates the same map and loot.
             Services.Register<INetSession>(new OfflineSession(Environment.TickCount));
+            // Solo is host with no clients, so requests are handled locally until Novent.Net swaps in its channel.
+            Services.Register<IRequestChannel>(new LocalRequestChannel(Services.Get<INetSession>()));
             // Fake until Novent.Net implements ISessionLauncher; the delay lets menus show their connecting state.
             Services.Register<ISessionLauncher>(new FakeSessionLauncher(0.5f));
 
