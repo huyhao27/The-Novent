@@ -7,7 +7,8 @@ namespace Novent.Gameplay.Shared.Worlds
     /// Worlds saved on this machine. Only the host creates, opens and saves (clients never write
     /// files); the calls return false on a client. Each module saves its own part by listening to
     /// WorldSavingEvent / WorldOpenedEvent and using SaveService with its own key.
-    /// Get it with Services.Get&lt;IWorldLibrary&gt;().
+    /// Order: create or open the world first, then host with new HostOptions(world.Seed) — the
+    /// session keeps that seed until it ends. Get it with Services.Get&lt;IWorldLibrary&gt;().
     /// </summary>
     public interface IWorldLibrary
     {

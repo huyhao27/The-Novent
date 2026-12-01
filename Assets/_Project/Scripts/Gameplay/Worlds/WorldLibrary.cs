@@ -90,12 +90,16 @@ namespace Novent.Gameplay.Worlds
                 if (!_save.Load(entry.Slot) || !_save.TryGet(MetaKey, out world))
                 {
                     Debug.LogWarning($"World '{entry.Name}' has no data in slot {entry.Slot}.");
+                    // SaveService now points at the empty slot; keeping the old world current would
+                    // write its state there on the next save.
+                    Current = null;
                     world = null;
                     return false;
                 }
             }
             catch (InvalidOperationException exception)
             {
+                // Load leaves the previously open slot untouched when the file is unreadable.
                 Debug.LogException(exception);
                 return false;
             }
@@ -108,6 +112,11 @@ namespace Novent.Gameplay.Worlds
         {
             if (Current == null || !IsHost(nameof(SaveCurrent)))
             {
+                return false;
+            }
+            if (_save.Slot != Current.Slot)
+            {
+                Debug.LogError($"World '{Current.Name}' is not the open save slot ({_save.Slot}); not saved.");
                 return false;
             }
             // Modules write their sections synchronously in their handlers, before the file is written.
@@ -130,7 +139,8 @@ namespace Novent.Gameplay.Worlds
                 return false;
             }
             var index = ReadIndex();
-            var entry = index.worlds.Find(w => w.Name == name);
+            var trimmed = name?.Trim();
+            var entry = index.worlds.Find(w => w.Name == trimmed);
             if (entry == null)
             {
                 return false;
@@ -169,8 +179,9 @@ namespace Novent.Gameplay.Worlds
             }
             var index = ReadIndex();
             var slot = SlotPrefix + slug;
-            // Names that differ only in accents or symbols ("Trạm 1", "Trạm-1") share a slug.
-            for (var i = 2; index.worlds.Exists(w => w.Slot == slot); i++)
+            // Names that differ only in accents or symbols ("Trạm 1", "Trạm-1") share a slug; a file
+            // left by a lost index must not hand its old sections to the new world.
+            for (var i = 2; index.worlds.Exists(w => w.Slot == slot) || _store.TryRead(slot, out _); i++)
             {
                 slot = $"{SlotPrefix}{slug}_{i}";
             }

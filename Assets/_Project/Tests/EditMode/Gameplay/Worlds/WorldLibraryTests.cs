@@ -154,6 +154,30 @@ namespace Novent.Tests.Gameplay.Worlds
         }
 
         [Test]
+        public void TryOpen_SlotWithoutData_ClosesCurrentSoSaveCannotHitWrongSlot()
+        {
+            var library = NewLibrary();
+            library.TryCreate("Broken", 1, out var broken);
+            library.TryCreate("Ember", 2, out _);
+            _store.Delete(broken.Slot);
+            LogAssert.Expect(LogType.Warning, new Regex("no data"));
+
+            Assert.That(library.TryOpen("Broken", out _), Is.False);
+            Assert.That(library.Current, Is.Null);
+            Assert.That(library.SaveCurrent(), Is.False);
+        }
+
+        [Test]
+        public void TryCreate_LeftoverFileForSlot_GetsFreshSlot()
+        {
+            _store.Write("world-ember", "{\"version\":1,\"entries\":[]}");
+
+            NewLibrary().TryCreate("Ember", 1, out var world);
+
+            Assert.That(world.Slot, Is.Not.EqualTo("world-ember"));
+        }
+
+        [Test]
         public void TryOpen_Unknown_Fails()
         {
             Assert.That(NewLibrary().TryOpen("Nowhere", out _), Is.False);
