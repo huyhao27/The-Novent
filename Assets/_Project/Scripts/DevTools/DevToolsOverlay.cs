@@ -34,11 +34,12 @@ namespace Novent.DevTools
 
         private void Awake()
         {
+            // Dev-only key outside the game's actions asset, so release builds carry no cheat binding.
+            // Created before the service lookups so OnEnable/OnDestroy still work if one of them throws.
+            _toggleMenu = new InputAction("DevMenu", InputActionType.Button, "<Keyboard>/f1");
             _launcher = Services.Get<ISessionLauncher>();
             _requests = Services.Get<IRequestChannel>();
             _handler = new DevCheatHandler(_requests, () => Services.TryGet<ISyncedDayCycle>(out var day) ? day : null);
-            // Dev-only key outside the game's actions asset, so release builds carry no cheat binding.
-            _toggleMenu = new InputAction("DevMenu", InputActionType.Button, "<Keyboard>/f1");
         }
 
         private void OnEnable()
@@ -55,7 +56,7 @@ namespace Novent.DevTools
 
         private void OnDestroy()
         {
-            _handler.Dispose();
+            _handler?.Dispose();
             _toggleMenu.Dispose();
         }
 
