@@ -1,9 +1,11 @@
 using System;
 using Novent.Core.Events;
 using Novent.Core.Requests;
+using Novent.Core.Save;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Worlds;
 using UnityEngine;
 
 namespace Novent.Gameplay.DayCycle
@@ -11,18 +13,26 @@ namespace Novent.Gameplay.DayCycle
     /// <summary>
     /// Runs the day on the host: listens to trip/trade events from other modules and to player
     /// requests, applies DayCycleModel and announces each change. On clients it ignores those inputs;
-    /// the synced state reaches it through ApplySynced (task 2A-02).
+    /// the host's values arrive through ApplySynced from the netcode adapter. The host saves the day
+    /// with the world and autosaves at the GDD's three points: after a trip, after trading, on sleep.
     /// </summary>
-    public sealed class DayCycleService : IDayCycle, IDisposable
+    public sealed class DayCycleService : ISyncedDayCycle, IDisposable
     {
         private readonly IRequestChannel _requests;
         private readonly Func<INetSession> _session;
+        private readonly SaveService _save;
+        private readonly Func<IWorldLibrary> _worlds;
         private DayCycleModel _model = new();
 
-        public DayCycleService(IRequestChannel requests, Func<INetSession> session)
+        /// <param name="worlds">Null result = no world module installed; the day then runs unsaved.</param>
+        public DayCycleService(IRequestChannel requests, Func<INetSession> session, SaveService save, Func<IWorldLibrary> worlds)
         {
             _requests = requests ?? throw new ArgumentNullException(nameof(requests));
             _session = session ?? throw new ArgumentNullException(nameof(session));
+            _save = save ?? throw new ArgumentNullException(nameof(save));
+            _worlds = worlds ?? throw new ArgumentNullException(nameof(worlds));
+            EventBus<WorldOpenedEvent>.Subscribe(HandleWorldOpened);
+            EventBus<WorldSavingEvent>.Subscribe(HandleWorldSaving);
             _requests.Register<SleepRequest>(HandleSleep);
             _requests.Register<OpenTradeRequest>(HandleOpenTrade);
             EventBus<TripStartedEvent>.Subscribe(HandleTripStarted);
@@ -68,6 +78,25 @@ namespace Novent.Gameplay.DayCycle
             EventBus<TripStartedEvent>.Unsubscribe(HandleTripStarted);
             EventBus<TripEndedEvent>.Unsubscribe(HandleTripEnded);
             EventBus<TradeEndedEvent>.Unsubscribe(HandleTradeEnded);
+            EventBus<WorldOpenedEvent>.Unsubscribe(HandleWorldOpened);
+            EventBus<WorldSavingEvent>.Unsubscribe(HandleWorldSaving);
+        }
+
+        private void HandleWorldOpened(WorldOpenedEvent e)
+        {
+            // A save is only ever taken with everyone in the station, so no trip is restored as active.
+            var data = _save.TryGet(DayCycleSaveData.Key, out DayCycleSaveData saved) ? saved : new DayCycleSaveData();
+            ApplySynced(data.day, (DayPhase)data.phase, data.tripsTaken, false);
+        }
+
+        private void HandleWorldSaving(WorldSavingEvent e)
+        {
+            _save.Set(DayCycleSaveData.Key, new DayCycleSaveData
+            {
+                day = _model.Day,
+                phase = (int)_model.Phase,
+                tripsTaken = _model.TripsTaken
+            });
         }
 
         private void HandleTripStarted(TripStartedEvent e)
@@ -77,12 +106,18 @@ namespace Novent.Gameplay.DayCycle
 
         private void HandleTripEnded(TripEndedEvent e)
         {
-            Apply(_model.TryEndTrip, "end a trip");
+            if (Apply(_model.TryEndTrip, "end a trip"))
+            {
+                Autosave();
+            }
         }
 
         private void HandleTradeEnded(TradeEndedEvent e)
         {
-            Apply(_model.TryEndTrade, "end trading");
+            if (Apply(_model.TryEndTrade, "end trading"))
+            {
+                Autosave();
+            }
         }
 
         private void HandleOpenTrade(PlayerId sender, OpenTradeRequest request)
@@ -92,23 +127,36 @@ namespace Novent.Gameplay.DayCycle
 
         private void HandleSleep(PlayerId sender, SleepRequest request)
         {
-            Apply(_model.TrySleep, $"sleep for {sender}");
+            if (Apply(_model.TrySleep, $"sleep for {sender}"))
+            {
+                Autosave();
+            }
         }
 
         // The host check comes before the step: on a client the model only changes through ApplySynced.
-        private void Apply(Func<bool> step, string what)
+        private bool Apply(Func<bool> step, string what)
         {
             if (!_session().IsHost)
             {
-                return;
+                return false;
             }
             var day = _model.Day;
             if (!step())
             {
                 Debug.LogWarning($"Day {_model.Day} {_model.Phase}: cannot {what} now.");
-                return;
+                return false;
             }
             Announce(day != _model.Day);
+            return true;
+        }
+
+        private void Autosave()
+        {
+            var worlds = _worlds();
+            if (worlds?.Current != null)
+            {
+                worlds.SaveCurrent();
+            }
         }
 
         private void Announce(bool dayChanged)

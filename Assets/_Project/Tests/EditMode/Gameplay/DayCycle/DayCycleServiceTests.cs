@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using Novent.Core.Events;
 using Novent.Core.Requests;
+using Novent.Core.Save;
 using Novent.Core.Session;
 using Novent.Gameplay.DayCycle;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Worlds;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -30,6 +32,9 @@ namespace Novent.Tests.Gameplay.DayCycle
         private RequestChannel _requests;
         private TestSession _session;
         private DayCycleService _service;
+        private MemorySaveStore _store;
+        private SaveService _save;
+        private WorldLibrary _worlds;
 
         [SetUp]
         public void SetUp()
@@ -38,7 +43,10 @@ namespace Novent.Tests.Gameplay.DayCycle
             _daysStarted.Clear();
             _requests = new RequestChannel(() => PlayerId.Local);
             _session = new TestSession();
-            _service = new DayCycleService(_requests, () => _session);
+            _store = new MemorySaveStore();
+            _save = new SaveService(_store);
+            _worlds = new WorldLibrary(_store, _save, () => _session);
+            _service = new DayCycleService(_requests, () => _session, _save, () => _worlds);
             EventBus<DayPhaseChangedEvent>.Subscribe(_phases.Add);
             EventBus<DayStartedEvent>.Subscribe(e => _daysStarted.Add(e.Day));
         }
@@ -109,6 +117,49 @@ namespace Novent.Tests.Gameplay.DayCycle
 
             Assert.That(_service.Phase, Is.EqualTo(DayPhase.Trip1));
             Assert.That(_service.TripsTaken, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void SleepThenReopenWorld_RestoresTheDay()
+        {
+            _worlds.TryCreate("Ember", 1, out _);
+            _requests.Send(new OpenTradeRequest());
+            EventBus<TradeEndedEvent>.Publish(default);
+            _requests.Send(new SleepRequest());
+            _service.Dispose();
+
+            var save = new SaveService(_store);
+            var worlds = new WorldLibrary(_store, save, () => _session);
+            _service = new DayCycleService(_requests, () => _session, save, () => worlds);
+            worlds.TryOpen("Ember", out _);
+
+            Assert.That(_service.Day, Is.EqualTo(2));
+            Assert.That(_service.Phase, Is.EqualTo(DayPhase.Preparation));
+        }
+
+        [Test]
+        public void TripEnded_AutosavesTheWorld()
+        {
+            _worlds.TryCreate("Ember", 1, out _);
+            EventBus<TripStartedEvent>.Publish(default);
+
+            EventBus<TripEndedEvent>.Publish(default);
+
+            var save = new SaveService(_store);
+            new WorldLibrary(_store, save, () => _session).TryOpen("Ember", out _);
+            Assert.That(save.TryGet(DayCycleSaveData.Key, out DayCycleSaveData saved), Is.True);
+            Assert.That(saved.tripsTaken, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void NewWorld_StartsAtDayOne()
+        {
+            _service.ApplySynced(4, DayPhase.Trade, 2, false);
+
+            _worlds.TryCreate("Fresh", 1, out _);
+
+            Assert.That(_service.Day, Is.EqualTo(1));
+            Assert.That(_service.Phase, Is.EqualTo(DayPhase.Preparation));
         }
 
         [Test]
