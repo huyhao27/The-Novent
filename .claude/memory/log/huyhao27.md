@@ -1,5 +1,23 @@
 # Session log — huyhao27 (mới nhất trên cùng, giữ ≤ 15 mục)
 
+## 2026-11-29 — bảng task v6: bỏ tech/pattern không bắt buộc
+- **Đã làm**: viết lại prompt mọi task code trên Sheet List Tasks — chỉ hành vi cần có + luật bắt buộc (module riêng, event qua Shared, host-authority,
+  scene Dev + EditMode); bỏ tên class, Cinemachine/billboard, NetworkVariable, GameCI, AudioMixer, "4 hướng"; số hướng sprite để 1A-14 chốt.
+- **Verify**: đọc lại Sheet hàng 16–18, 92–95, 181–183 (ID khớp nội dung); script quét từ cấm.
+- **Tiếp theo**: 1A-01..1A-08; chốt số hướng sprite + camera có xoay không (Huy).
+
+## 2026-11-29 — bảng task v5: module độc lập + prompt cho AI
+- **Đã làm**: Sheet tab List Tasks v5 — 162 task; nhóm A/B = module tự chạy/tự test (chỉ Core + Gameplay.Shared), nhóm C = nối qua EventBus;
+  cột mô tả viết thành prompt cho AI; bỏ cột giờ; bỏ tay cầm. Plan §5 cập nhật.
+- **Verify**: đọc lại Sheet (đầu, giữa, cuối); script kiểm ID phụ thuộc.
+- **Tiếp theo**: 1A-01..1A-08; Gameplay.Shared/Events + cập nhật rule architecture (1A-08) trước khi team bắt đầu module.
+
+## 2026-11-29 — làm lại bảng task (Sheet tab List Tasks v4)
+- **Đã làm**: 153 task ≤8 giờ, Sprint 1–4 (A làm ngay → B → C ráp/kiểm) + backlog tháng 1; cột Mô tả chi tiết, Điều kiện hoàn thành,
+  Owner/Người làm, Priority, Giờ. Lịch tính lại từ 29/11 vì 26–28/11 chưa có commit code. Plan §5 giờ trỏ về Sheet.
+- **Verify**: đọc lại Sheet (header, dòng đầu/cuối, ngày, giờ); script kiểm mọi ID phụ thuộc tồn tại.
+- **Tiếp theo**: báo team ở check-in; làm 1A-01..1A-07.
+
 ## 2026-11-26 — kế hoạch khởi động MVP (nhánh `chore/mvp-kickoff-plan`)
 - **Đã làm**: `plans/mvp-kickoff.md` v3 — chốt đề xuất NGO 2.x + Multiplayer Services (FishNet là đường lùi), kiến trúc asmdef theo feature
   + `IGameModule`/`IRequestChannel`, 7 phase (feature freeze 20/12, `mvp-1.0` 31/12), owner mảng vs người làm, 122 task Must/Should/Plan.
