@@ -45,7 +45,10 @@ Hook `guard.py` chặn sửa text `.unity/.prefab/.asset/.meta`, `Packages/`, `L
 Lượt nào sẽ sửa `.cs`, prefab, scene hay ScriptableObject thì nạp `novent-verify` ngay đầu lượt.
 
 ## Làm việc nhóm
-- Mỗi việc một nhánh `feat/<việc>` hoặc `fix/<việc>` từ `main`, PR để merge. Không commit thẳng `main`.
+- Git flow: **code** (`Assets/`, `Packages/`, `ProjectSettings/`) đi nhánh `feat/<việc>` hoặc `fix/<việc>` tạo từ `dev`
+  → PR vào `dev` (owner mảng duyệt) → `dev` lên `main` khi build ổn. Không commit thẳng `dev`/`main`.
+- **Không phải code** (`.claude/memory/` trừ `knowledge.md`, `Docs/`, `CLAUDE.md`, `AGENTS.md`, skill/rule): commit thẳng `main` + push.
+  `knowledge.md` là luật cả team → PR. Nhánh `config`: GD chỉnh số liệu/cân bằng.
 - Trước khi sửa: `git pull`; file/scene của người khác đang làm (xem `project-overview.md` § phân công,
   `git log`) thì hỏi trước.
 - Commit nhỏ, message nói gì + vì sao. Không thêm dòng ghi công Claude (settings đã tắt).
