@@ -32,6 +32,7 @@ namespace Novent.Net.DayCycle
             }
             _state.OnValueChanged += HandleStateChanged;
             var snapshot = _state.Value;
+            Debug.Log($"[Net] Day snapshot from host: day {snapshot.Day}, {(DayPhase)snapshot.Phase}, trips {snapshot.TripsTaken}");
             _day.Restore(snapshot.Day, (DayPhase)snapshot.Phase, snapshot.TripsTaken, snapshot.IsTripActive);
         }
 
