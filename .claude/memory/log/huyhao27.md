@@ -1,5 +1,13 @@
 # Session log — huyhao27 (mới nhất trên cùng, giữ ≤ 15 mục)
 
+## 2026-12-01 (chiều) — Sprint 1B + Sprint 2A của Platform
+- **Đã làm**: PR xếp chồng sau #9 — #11 Net IP (1B-01), #12 Worlds lưu/mở (1B-05), #13 Flow scene (1B-04), #14 Relay (1B-02),
+  #15 DayCycle (2A-01), #16 đồng bộ ngày + tự lưu (2A-02), #17 .bak + profile/settings (2A-03), #18 format mảnh map + `Docs/chunk-guide.md` (2A-05),
+  #19 DevTools F1 + overlay (2A-04). Hai lượt reviewer, đã sửa hết mục "nên sửa".
+- **Verify**: 206/206 EditMode; 2 instance thật (Editor host + bản build `-novent-join`): join IP, seed, theo scene, người vào sau nhận ngày, cheat qua mạng; build release không có DevTools.
+- **Tiếp theo**: Hào review + merge theo thứ tự PR; 1A-04 (cloud project) để thử Relay thật; 1B-03 (Vũ) mở khoá request client→host → mới thử được cheat/vote từ client; 3A-01..03.
+- **Vướng/bẫy**: NetworkManager tạo lúc chạy không tự biết prefab mạng → phải nạp `DefaultNetworkPrefabs` (đã sửa). Build làm đổi `Assets/Settings/*` + `ProjectSettings.asset` — đừng commit.
+
 ## 2026-12-01 — hợp đồng Platform 1A (session, request, module) + netcode
 - **Đã làm**:
   - PR #6 (1A-07 ISessionLauncher + FakeSessionLauncher), #7 (1A-06 RequestChannel + Forwarder), #9 (1A-05 IGameModule/ModuleCatalog) — PR chồng nhau, merge theo thứ tự.
