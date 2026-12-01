@@ -121,6 +121,13 @@ namespace Novent.Tests.Core
             Assert.That(_published.ConvertAll(s => s.State), Is.EqualTo(new[] { SessionState.Stopping, SessionState.Idle }));
         }
 
+        [TestCase(0, 1)]
+        [TestCase(9, HostOptions.MaxPlayersLimit)]
+        public void HostOptions_MaxPlayersOutOfRange_IsClamped(int requested, int expected)
+        {
+            Assert.That(new HostOptions(1, requested).MaxPlayers, Is.EqualTo(expected));
+        }
+
         [Test]
         public void Leave_WhenIdle_PublishesNothing()
         {

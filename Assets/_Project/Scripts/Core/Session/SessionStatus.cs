@@ -31,7 +31,10 @@ namespace Novent.Core.Session
         /// <summary>True when this machine opened the room (also true for Offline).</summary>
         public bool IsHost { get; }
 
-        /// <summary>Direct mode: the address hosted on or joined. Null otherwise.</summary>
+        /// <summary>
+        /// Direct mode: the address clients connect to (host: an address of this machine friends can type;
+        /// client: the address joined). Null otherwise.
+        /// </summary>
         public string Address { get; }
 
         /// <summary>Direct mode: the port hosted on or joined. 0 otherwise.</summary>

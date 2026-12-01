@@ -1,3 +1,5 @@
+using System;
+
 namespace Novent.Core.Session
 {
     /// <summary>What the host decides when opening a room.</summary>
@@ -9,13 +11,13 @@ namespace Novent.Core.Session
         public HostOptions(int worldSeed, int maxPlayers = MaxPlayersLimit)
         {
             WorldSeed = worldSeed;
-            MaxPlayers = maxPlayers;
+            MaxPlayers = Math.Clamp(maxPlayers, 1, MaxPlayersLimit);
         }
 
         /// <summary>Seed stored in the world save; every client receives it through INetSession.WorldSeed.</summary>
         public int WorldSeed { get; }
 
-        /// <summary>Including the host. Clamped to 1..MaxPlayersLimit by launchers.</summary>
+        /// <summary>Including the host, clamped to 1..MaxPlayersLimit.</summary>
         public int MaxPlayers { get; }
     }
 }

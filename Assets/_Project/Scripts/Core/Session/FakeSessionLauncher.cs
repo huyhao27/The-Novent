@@ -57,7 +57,7 @@ namespace Novent.Core.Session
         {
             Debug.Log($"{LogPrefix} HostDirect seed={options.WorldSeed} maxPlayers={options.MaxPlayers} port={port}");
             var error = port == 0 ? SessionError.InvalidAddress : SessionError.None;
-            Begin(SessionMode.Direct, true, "0.0.0.0", port, error);
+            Begin(SessionMode.Direct, true, "127.0.0.1", port, error);
         }
 
         public void JoinDirect(string address, ushort port = ISessionLauncher.DefaultPort)
@@ -120,7 +120,15 @@ namespace Novent.Core.Session
 
         private async void CompleteAfterDelay(int attempt, SessionError error)
         {
-            await Awaitable.WaitForSecondsAsync(_delaySeconds);
+            try
+            {
+                await Awaitable.WaitForSecondsAsync(_delaySeconds);
+            }
+            catch (OperationCanceledException)
+            {
+                // Play mode stopped while "connecting"; nothing left to complete.
+                return;
+            }
             if (attempt == _attempt)
             {
                 Complete(error);
