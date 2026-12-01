@@ -4,6 +4,7 @@ using Novent.Core.Modules;
 using Novent.Core.Pooling;
 using Novent.Core.Requests;
 using Novent.Core.Save;
+using Novent.Core.Scenes;
 using Novent.Core.Session;
 using Novent.Net;
 using UnityEngine;
@@ -27,6 +28,7 @@ namespace Novent.Boot
             Services.Register<ISaveStore>(saveStore);
             Services.Register(new SaveService(saveStore));
             Services.Register(new PoolService(root.transform));
+            Services.Register(new SceneLoader());
             // Placeholder until a world is created or loaded: the world flow then re-registers the
             // session with the seed stored in that world's save (or the netcode session when hosting
             // or joining), so the same world always regenerates the same map and loot.
