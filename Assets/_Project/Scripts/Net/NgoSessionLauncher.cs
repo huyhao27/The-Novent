@@ -472,13 +472,17 @@ namespace Novent.Net
         // Host only. Kept across scene loads; clients (late joiners too) get it with the first sync.
         private void SpawnWorldState()
         {
-            var prefab = _config != null ? _config.WorldStatePrefab : null;
-            if (!_network.IsServer || prefab == null)
+            if (!_network.IsServer)
             {
                 return;
             }
-            var instance = Object.Instantiate(prefab);
-            instance.GetComponent<NetworkObject>().Spawn(destroyWithScene: false);
+            var prefab = _config != null ? _config.WorldStatePrefab : null;
+            if (prefab == null || prefab.GetComponent<NetworkObject>() == null)
+            {
+                Debug.LogWarning($"{LogPrefix} NetConfig has no World State prefab with a NetworkObject; shared state (day…) will not reach clients.");
+                return;
+            }
+            Object.Instantiate(prefab).GetComponent<NetworkObject>().Spawn(destroyWithScene: false);
         }
 
         private void HandleSceneEvent(SceneEvent sceneEvent)

@@ -31,7 +31,8 @@ namespace Novent.Net.DayCycle
                 return;
             }
             _state.OnValueChanged += HandleStateChanged;
-            Push(_state.Value);
+            var snapshot = _state.Value;
+            _day.Restore(snapshot.Day, (DayPhase)snapshot.Phase, snapshot.TripsTaken, snapshot.IsTripActive);
         }
 
         public override void OnNetworkDespawn()

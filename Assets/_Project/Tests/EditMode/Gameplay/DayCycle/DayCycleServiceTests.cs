@@ -152,6 +152,37 @@ namespace Novent.Tests.Gameplay.DayCycle
         }
 
         [Test]
+        public void SaveDuringTrip_ReopensBeforeThatTrip()
+        {
+            _worlds.TryCreate("Ember", 1, out _);
+            EventBus<TripStartedEvent>.Publish(default);
+            _worlds.SaveCurrent();
+            _service.Dispose();
+
+            var save = new SaveService(_store);
+            var worlds = new WorldLibrary(_store, save, () => _session);
+            _service = new DayCycleService(_requests, () => _session, save, () => worlds);
+            worlds.TryOpen("Ember", out _);
+
+            Assert.That(_service.Phase, Is.EqualTo(DayPhase.Preparation));
+            Assert.That(_service.CanStartTrip, Is.True);
+        }
+
+        [Test]
+        public void OpeningSavedWorld_DoesNotAnnounceNewDay()
+        {
+            _worlds.TryCreate("Ember", 1, out _);
+            _service.ApplySynced(4, DayPhase.Preparation, 0, false);
+            _worlds.SaveCurrent();
+            _daysStarted.Clear();
+
+            _worlds.TryOpen("Ember", out _);
+
+            Assert.That(_service.Day, Is.EqualTo(4));
+            Assert.That(_daysStarted, Is.Empty);
+        }
+
+        [Test]
         public void NewWorld_StartsAtDayOne()
         {
             _service.ApplySynced(4, DayPhase.Trade, 2, false);

@@ -84,18 +84,21 @@ namespace Novent.Gameplay.DayCycle
 
         private void HandleWorldOpened(WorldOpenedEvent e)
         {
-            // A save is only ever taken with everyone in the station, so no trip is restored as active.
             var data = _save.TryGet(DayCycleSaveData.Key, out DayCycleSaveData saved) ? saved : new DayCycleSaveData();
-            ApplySynced(data.day, (DayPhase)data.phase, data.tripsTaken, false);
+            Restore(data.day, (DayPhase)data.phase, data.tripsTaken, false);
         }
 
         private void HandleWorldSaving(WorldSavingEvent e)
         {
+            // GDD: quitting mid-trip resumes at the last save point, before that trip. A save taken
+            // while a trip is out therefore records the moment the airlock opened, not the trip itself.
+            var trips = _model.IsTripActive ? _model.TripsTaken - 1 : _model.TripsTaken;
+            var phase = _model.IsTripActive ? (trips == 0 ? DayPhase.Preparation : DayPhase.Trip1) : _model.Phase;
             _save.Set(DayCycleSaveData.Key, new DayCycleSaveData
             {
                 day = _model.Day,
-                phase = (int)_model.Phase,
-                tripsTaken = _model.TripsTaken
+                phase = (int)phase,
+                tripsTaken = trips
             });
         }
 
