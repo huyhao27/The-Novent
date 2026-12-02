@@ -23,14 +23,13 @@ namespace Novent.Gameplay.Inventory
         public const int DefaultBagCapacity = 80;
 
         private readonly IRequestChannel _requests;
-        private readonly Func<INetSession> _session;
         private readonly SaveService _save;
         private readonly IItemVolumeProvider _volumes;
         private readonly int _defaultBagCapacity;
         private readonly int _storageCapacity;
         private readonly ItemContainerModel _storage;
         private readonly Dictionary<PlayerId, ItemContainerModel> _bags = new();
-        private INetSession _currentSession;
+        private readonly InventorySessionTracker _sessions;
         private int _bagCapacity;
 
         public InventoryService(
@@ -42,13 +41,21 @@ namespace Novent.Gameplay.Inventory
             int storageCapacity = 0)
         {
             _requests = requests ?? throw new ArgumentNullException(nameof(requests));
-            _session = session ?? throw new ArgumentNullException(nameof(session));
+            if (session == null)
+            {
+                throw new ArgumentNullException(nameof(session));
+            }
             _save = save ?? throw new ArgumentNullException(nameof(save));
             _volumes = volumes ?? throw new ArgumentNullException(nameof(volumes));
             _defaultBagCapacity = defaultBagCapacity > 0 ? defaultBagCapacity : DefaultBagCapacity;
             _bagCapacity = _defaultBagCapacity;
             _storageCapacity = storageCapacity < 0 ? 0 : storageCapacity;
             _storage = new ItemContainerModel(_volumes, _storageCapacity, allowZeroVolume: true);
+            _sessions = new InventorySessionTracker(
+                session,
+                HandleSessionReset,
+                player => GetOrCreateBag(player),
+                player => _bags.Remove(player));
 
             SyncSession();
 
@@ -228,12 +235,7 @@ namespace Novent.Gameplay.Inventory
 
         public void Dispose()
         {
-            if (_currentSession != null)
-            {
-                _currentSession.PlayerJoined -= HandlePlayerJoined;
-                _currentSession.PlayerLeft -= HandlePlayerLeft;
-                _currentSession = null;
-            }
+            _sessions.Dispose();
             _requests.Unregister<TransferItemRequest>(HandleTransferRequest);
             EventBus<WorldOpenedEvent>.Unsubscribe(HandleWorldOpened);
             EventBus<WorldSavingEvent>.Unsubscribe(HandleWorldSaving);
@@ -242,54 +244,14 @@ namespace Novent.Gameplay.Inventory
 
         private INetSession SyncSession()
         {
-            var session = _session();
-            if (ReferenceEquals(session, _currentSession))
-            {
-                return _currentSession;
-            }
+            return _sessions.Sync();
+        }
 
-            if (_currentSession != null)
-            {
-                _currentSession.PlayerJoined -= HandlePlayerJoined;
-                _currentSession.PlayerLeft -= HandlePlayerLeft;
-            }
-
-            _currentSession = session;
+        private void HandleSessionReset(INetSession _)
+        {
             _bags.Clear();
             _bagCapacity = _defaultBagCapacity;
             _storage.ReplaceSnapshot(Array.Empty<ItemStack>(), _storageCapacity, 0);
-
-            if (_currentSession != null)
-            {
-                _currentSession.PlayerJoined += HandlePlayerJoined;
-                _currentSession.PlayerLeft += HandlePlayerLeft;
-                if (_currentSession.IsHost)
-                {
-                    InitializeHostBags(_currentSession);
-                }
-            }
-
-            return _currentSession;
-        }
-
-        private void HandlePlayerJoined(PlayerId player)
-        {
-            var session = SyncSession();
-            if (session == null || !session.IsHost)
-            {
-                return;
-            }
-            GetOrCreateBag(player);
-        }
-
-        private void HandlePlayerLeft(PlayerId player)
-        {
-            var session = SyncSession();
-            if (session == null || !session.IsHost)
-            {
-                return;
-            }
-            _bags.Remove(player);
         }
 
         private void HandleTransferRequest(PlayerId sender, TransferItemRequest request)
@@ -451,20 +413,6 @@ namespace Novent.Gameplay.Inventory
             if (!TryAddToBag(e.Player, e.Request.ItemId, e.Request.Amount))
             {
                 Debug.LogWarning($"[DevTools] AddItem rejected for {e.Player}: {e.Request.ItemId} x{e.Request.Amount}.");
-            }
-        }
-
-        private void InitializeHostBags(INetSession session)
-        {
-            GetOrCreateBag(session.LocalPlayer);
-            var players = session.Players;
-            if (players == null)
-            {
-                return;
-            }
-            for (var i = 0; i < players.Count; i++)
-            {
-                GetOrCreateBag(players[i]);
             }
         }
 
