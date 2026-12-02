@@ -389,5 +389,21 @@ namespace Novent.Tests.Gameplay.Inventory
             Assert.That(_service.BagCapacity, Is.EqualTo(126));
             Assert.That(_service.LocalBag.Capacity, Is.EqualTo(126));
         }
+
+        [Test]
+        public void PlayerLeft_OnClient_RemovesSyncedPeerBag()
+        {
+            var peer = new PlayerId(5);
+            var clientSession = new TestSession { IsHost = false, LocalPlayer = new PlayerId(3) };
+            clientSession.SetPlayers(new PlayerId(3), peer);
+            _session = clientSession;
+
+            _service.RestoreBag(peer, new[] { new ItemStack("RES-101", 1) }, 80, 1);
+            Assert.That(_service.TryGetBag(peer, out _), Is.True);
+
+            clientSession.RaisePlayerLeft(peer);
+
+            Assert.That(_service.TryGetBag(peer, out _), Is.False);
+        }
     }
 }

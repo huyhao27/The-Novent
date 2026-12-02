@@ -19,28 +19,45 @@ namespace Novent.Gameplay.Inventory
             IReadOnlyList<string> starterToolIds = null)
         {
             _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+            _slots.AddRange(CreateStarterSlots(_catalog, slotCount, starterToolIds));
+            ActiveSlotIndex = 0;
+        }
+
+        internal static string[] CreateStarterSlots(
+            IToolCatalogProvider catalog,
+            int slotCount,
+            IReadOnlyList<string> starterToolIds)
+        {
+            if (catalog == null)
+            {
+                throw new ArgumentNullException(nameof(catalog));
+            }
             var normalizedCount = slotCount < 1 ? 1 : slotCount;
+            var slots = new string[normalizedCount];
             for (var i = 0; i < normalizedCount; i++)
             {
-                _slots.Add(string.Empty);
+                slots[i] = string.Empty;
             }
 
-            if (starterToolIds != null)
+            if (starterToolIds == null || starterToolIds.Count == 0)
             {
-                var nextSlot = 0;
-                for (var i = 0; i < starterToolIds.Count && nextSlot < _slots.Count; i++)
-                {
-                    var toolId = starterToolIds[i];
-                    if (string.IsNullOrWhiteSpace(toolId) || !_catalog.IsValidTool(toolId) || HasTool(toolId))
-                    {
-                        continue;
-                    }
-                    _slots[nextSlot] = toolId;
-                    nextSlot++;
-                }
+                return slots;
             }
 
-            ActiveSlotIndex = 0;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var nextSlot = 0;
+            for (var i = 0; i < starterToolIds.Count && nextSlot < normalizedCount; i++)
+            {
+                var toolId = starterToolIds[i];
+                if (string.IsNullOrWhiteSpace(toolId) || !catalog.IsValidTool(toolId) || !seen.Add(toolId))
+                {
+                    continue;
+                }
+                slots[nextSlot] = toolId;
+                nextSlot++;
+            }
+
+            return slots;
         }
 
         public int SlotCount => _slots.Count;

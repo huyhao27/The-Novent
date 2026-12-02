@@ -240,6 +240,10 @@ namespace Novent.Tests.Gameplay.Inventory
             Assert.That(_service.LocalBelt.ActiveToolId, Is.EqualTo("TOL-102"));
             Assert.That(_beltEvents, Has.Count.EqualTo(1));
             Assert.That(_activeEvents, Has.Count.EqualTo(1));
+            Assert.That(_activeEvents[0].PreviousSlotIndex, Is.EqualTo(-1));
+            Assert.That(_activeEvents[0].PreviousToolId, Is.EqualTo(string.Empty));
+            Assert.That(_activeEvents[0].CurrentSlotIndex, Is.EqualTo(1));
+            Assert.That(_activeEvents[0].CurrentToolId, Is.EqualTo("TOL-102"));
 
             _beltEvents.Clear();
             _activeEvents.Clear();
@@ -326,6 +330,60 @@ namespace Novent.Tests.Gameplay.Inventory
             Assert.That(Services.TryGet<IToolBelt>(out _), Is.False);
             Assert.That(Services.TryGet<IToolBeltAuthority>(out _), Is.False);
             Assert.That(Services.TryGet<ISyncedToolBelt>(out _), Is.False);
+        }
+
+        [Test]
+        public void RestoreBelt_WhenOverwritingExistingBelt_ReportsPreviousActiveSlotAndTool()
+        {
+            _requests.Send(new EquipToolRequest { SlotIndex = 2, ToolId = "TOL-103" });
+            _requests.Send(new SelectToolSlotRequest { SlotIndex = 2 });
+            _beltEvents.Clear();
+            _activeEvents.Clear();
+
+            _service.RestoreBelt(PlayerId.Local, new[] { "TOL-101", "TOL-102", string.Empty }, 0);
+
+            Assert.That(_beltEvents, Has.Count.EqualTo(1));
+            Assert.That(_activeEvents, Has.Count.EqualTo(1));
+            Assert.That(_activeEvents[0].PreviousSlotIndex, Is.EqualTo(2));
+            Assert.That(_activeEvents[0].PreviousToolId, Is.EqualTo("TOL-103"));
+            Assert.That(_activeEvents[0].CurrentSlotIndex, Is.EqualTo(0));
+            Assert.That(_activeEvents[0].CurrentToolId, Is.EqualTo("TOL-101"));
+        }
+
+        [Test]
+        public void PlayerLeft_OnClient_RemovesSyncedPeerBelt()
+        {
+            var peer = new PlayerId(5);
+            var clientSession = new TestSession { IsHost = false, LocalPlayer = new PlayerId(3) };
+            clientSession.SetPlayers(new PlayerId(3), peer);
+            _session = clientSession;
+
+            _service.RestoreBelt(peer, new[] { "TOL-101", "TOL-102", string.Empty }, 0);
+            Assert.That(_service.TryGetBelt(peer, out _), Is.True);
+
+            clientSession.RaisePlayerLeft(peer);
+
+            Assert.That(_service.TryGetBelt(peer, out _), Is.False);
+        }
+
+        [Test]
+        public void InventoryConfig_WithEmptyTools_DoesNotAcceptDefaultTools()
+        {
+            var config = ScriptableObject.CreateInstance<InventoryConfig>();
+            try
+            {
+                var serialized = new UnityEditor.SerializedObject(config);
+                serialized.FindProperty("_tools").ClearArray();
+                serialized.FindProperty("_starterTools").ClearArray();
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+
+                Assert.That(config.IsValidTool("TOL-101"), Is.False);
+                Assert.That(config.StarterToolIds, Is.Empty);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(config);
+            }
         }
     }
 }

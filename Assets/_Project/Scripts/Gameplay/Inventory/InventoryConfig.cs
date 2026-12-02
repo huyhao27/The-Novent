@@ -12,8 +12,6 @@ namespace Novent.Gameplay.Inventory
     [CreateAssetMenu(menuName = "Novent/Config/Inventory", fileName = "InventoryConfig")]
     public sealed class InventoryConfig : ScriptableObject, IItemVolumeProvider, IToolCatalogProvider
     {
-        private static readonly string[] s_defaultStarterTools = ToolCatalogTable.CreateDefaultStarterToolIds();
-
         [Tooltip("Default per-player bag capacity in Khoi at suit tier 0 (GDD Upgrade: 80, 100, 126, 168, 216).")]
         [SerializeField, Min(1)] private int _defaultBagCapacity = InventoryService.DefaultBagCapacity;
 
@@ -43,10 +41,7 @@ namespace Novent.Gameplay.Inventory
 
         public IReadOnlyList<ToolEntry> Tools => _tools;
 
-        public IReadOnlyList<string> StarterToolIds =>
-            (_tools == null || _tools.Count == 0) && (_starterTools == null || _starterTools.Count == 0)
-                ? s_defaultStarterTools
-                : _starterTools;
+        public IReadOnlyList<string> StarterToolIds => _starterTools;
 
         public bool TryGetVolume(string itemId, out int volume)
         {
@@ -131,12 +126,8 @@ namespace Novent.Gameplay.Inventory
             }
 
             _toolLookup = new HashSet<string>(StringComparer.Ordinal);
-            if (_tools == null || _tools.Count == 0)
+            if (_tools == null)
             {
-                foreach (var entry in ToolCatalogTable.CreateDefaultEntries())
-                {
-                    _toolLookup.Add(entry.ToolId);
-                }
                 return;
             }
 
