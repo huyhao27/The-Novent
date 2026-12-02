@@ -1,0 +1,393 @@
+using System;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using Novent.Core;
+using Novent.Core.Events;
+using Novent.Core.Requests;
+using Novent.Core.Save;
+using Novent.Core.Session;
+using Novent.Gameplay.Inventory;
+using Novent.Gameplay.Shared.DevTools;
+using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Inventory;
+using Novent.Gameplay.Worlds;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace Novent.Tests.Gameplay.Inventory
+{
+    public class InventoryServiceTests
+    {
+        private sealed class TestSession : INetSession
+        {
+            private readonly List<PlayerId> _players = new() { PlayerId.Local };
+
+            public bool IsHost { get; set; } = true;
+            public PlayerId LocalPlayer { get; set; } = PlayerId.Local;
+            public IReadOnlyList<PlayerId> Players => _players;
+            public int WorldSeed => 123;
+            public event Action<PlayerId> PlayerJoined;
+            public event Action<PlayerId> PlayerLeft;
+
+            public void RaisePlayerJoined(PlayerId player)
+            {
+                if (!_players.Contains(player))
+                {
+                    _players.Add(player);
+                }
+                PlayerJoined?.Invoke(player);
+            }
+
+            public void RaisePlayerLeft(PlayerId player)
+            {
+                _players.Remove(player);
+                PlayerLeft?.Invoke(player);
+            }
+
+            public void SetPlayers(params PlayerId[] players)
+            {
+                _players.Clear();
+                _players.AddRange(players);
+            }
+        }
+
+        private readonly List<BagChangedEvent> _bagEvents = new();
+        private readonly List<StorageChangedEvent> _storageEvents = new();
+        private RequestChannel _requests;
+        private TestSession _session;
+        private MemorySaveStore _store;
+        private SaveService _save;
+        private WorldLibrary _worlds;
+        private ItemVolumeTable _volumes;
+        private InventoryService _service;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _bagEvents.Clear();
+            _storageEvents.Clear();
+            _requests = new RequestChannel(() => _session.LocalPlayer);
+            _session = new TestSession();
+            _store = new MemorySaveStore();
+            _save = new SaveService(_store);
+            _worlds = new WorldLibrary(_store, _save, () => _session);
+            _volumes = ItemVolumeTable.CreateDefault();
+            _service = new InventoryService(_requests, () => _session, _save, _volumes, 80, 0);
+
+            EventBus<BagChangedEvent>.Subscribe(_bagEvents.Add);
+            EventBus<StorageChangedEvent>.Subscribe(_storageEvents.Add);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _service?.Dispose();
+            EventBusRegistry.ClearAll();
+            Services.Reset();
+        }
+
+        [Test]
+        public void LocalBag_StartsEmptyWithDefaultCapacityOnHost()
+        {
+            Assert.That(_service.LocalBag, Is.Not.Null);
+            Assert.That(_service.LocalBag.Capacity, Is.EqualTo(80));
+            Assert.That(_service.LocalBag.UsedVolume, Is.EqualTo(0));
+            Assert.That(_service.Storage.Capacity, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void TryAddAndRemoveBag_OnHost_UpdatesBagAndPublishesEvents()
+        {
+            Assert.That(_service.TryAddToBag(PlayerId.Local, "RES-103", 5), Is.True);
+            Assert.That(_service.TryAddToBag(PlayerId.Local, "RES-103", 3), Is.True);
+            Assert.That(_service.TryRemoveFromBag(PlayerId.Local, "RES-103", 2), Is.True);
+
+            Assert.That(_service.LocalBag.GetCount("RES-103"), Is.EqualTo(6));
+            Assert.That(_service.LocalBag.UsedVolume, Is.EqualTo(12));
+            Assert.That(_bagEvents, Has.Count.EqualTo(3));
+            Assert.That(_bagEvents[0].Delta, Is.EqualTo(5));
+            Assert.That(_bagEvents[1].Delta, Is.EqualTo(3));
+            Assert.That(_bagEvents[1].NewAmount, Is.EqualTo(8));
+            Assert.That(_bagEvents[2].Delta, Is.EqualTo(-2));
+            Assert.That(_bagEvents[2].NewAmount, Is.EqualTo(6));
+        }
+
+        [Test]
+        public void TryAddToBag_WhenFull_ReturnsFalseAndPublishesNothing()
+        {
+            Assert.That(_service.TryAddToBag(PlayerId.Local, "RES-103", 40), Is.True); // 80/80 Khoi
+            _bagEvents.Clear();
+
+            Assert.That(_service.TryAddToBag(PlayerId.Local, "RES-101", 1), Is.False);
+            Assert.That(_service.LocalBag.UsedVolume, Is.EqualTo(80));
+            Assert.That(_bagEvents, Is.Empty);
+        }
+
+        [Test]
+        public void OnClient_AuthorityAndRequestsAreRejected()
+        {
+            _session.IsHost = false;
+
+            Assert.That(_service.TryAddToBag(PlayerId.Local, "RES-101", 1), Is.False);
+            Assert.That(_service.TryRemoveFromBag(PlayerId.Local, "RES-101", 1), Is.False);
+            Assert.That(_service.TryAddToStorage("RES-101", 1), Is.False);
+            Assert.That(_service.TryRemoveFromStorage("RES-101", 1), Is.False);
+            Assert.That(_service.SetBagCapacity(100), Is.False);
+
+            _requests.Send(new TransferItemRequest
+            {
+                Direction = TransferDirection.BagToStorage,
+                ItemId = "RES-101",
+                Amount = 1
+            });
+
+            EventBus<DevCheatEvent>.Publish(new DevCheatEvent(PlayerId.Local, new DevCheatRequest
+            {
+                Cheat = DevCheat.AddItem,
+                ItemId = "RES-101",
+                Amount = 5
+            }));
+
+            Assert.That(_bagEvents, Is.Empty);
+            Assert.That(_storageEvents, Is.Empty);
+        }
+
+        [Test]
+        public void TransferRequest_BagToStorageAndBack_MovesItemsAtomically()
+        {
+            _service.TryAddToBag(PlayerId.Local, "RES-101", 10);
+            _bagEvents.Clear();
+            _storageEvents.Clear();
+
+            _requests.Send(new TransferItemRequest
+            {
+                Direction = TransferDirection.BagToStorage,
+                ItemId = "RES-101",
+                Amount = 4
+            });
+
+            Assert.That(_service.LocalBag.GetCount("RES-101"), Is.EqualTo(6));
+            Assert.That(_service.Storage.GetCount("RES-101"), Is.EqualTo(4));
+            Assert.That(_bagEvents, Has.Count.EqualTo(1));
+            Assert.That(_bagEvents[0].Delta, Is.EqualTo(-4));
+            Assert.That(_storageEvents, Has.Count.EqualTo(1));
+            Assert.That(_storageEvents[0].Delta, Is.EqualTo(4));
+
+            _requests.Send(new TransferItemRequest
+            {
+                Direction = TransferDirection.StorageToBag,
+                ItemId = "RES-101",
+                Amount = 2
+            });
+
+            Assert.That(_service.LocalBag.GetCount("RES-101"), Is.EqualTo(8));
+            Assert.That(_service.Storage.GetCount("RES-101"), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void TransferRequest_StorageToBagWhenBagFull_LeavesStorageUntouched()
+        {
+            _service.TryAddToBag(PlayerId.Local, "RES-103", 40); // 80/80 full
+            _service.TryAddToStorage("RES-101", 5);
+            _bagEvents.Clear();
+            _storageEvents.Clear();
+            LogAssert.Expect(LogType.Warning, new Regex("bag cannot fit"));
+
+            _requests.Send(new TransferItemRequest
+            {
+                Direction = TransferDirection.StorageToBag,
+                ItemId = "RES-101",
+                Amount = 1
+            });
+
+            Assert.That(_service.Storage.GetCount("RES-101"), Is.EqualTo(5));
+            Assert.That(_service.LocalBag.GetCount("RES-101"), Is.EqualTo(0));
+            Assert.That(_bagEvents, Is.Empty);
+            Assert.That(_storageEvents, Is.Empty);
+        }
+
+        [Test]
+        public void BagsAreIsolatedPerPlayerWhileStorageIsShared()
+        {
+            var player2 = new PlayerId(2);
+
+            _service.TryAddToBag(PlayerId.Local, "RES-101", 3);
+            _service.TryAddToBag(player2, "RES-103", 4);
+            _requests.Deliver(player2, new TransferItemRequest
+            {
+                Direction = TransferDirection.BagToStorage,
+                ItemId = "RES-103",
+                Amount = 2
+            });
+
+            Assert.That(_service.TryGetBag(player2, out var bag2), Is.True);
+            Assert.That(_service.LocalBag.GetCount("RES-101"), Is.EqualTo(3));
+            Assert.That(_service.LocalBag.GetCount("RES-103"), Is.EqualTo(0));
+            Assert.That(bag2.GetCount("RES-103"), Is.EqualTo(2));
+            Assert.That(_service.Storage.GetCount("RES-103"), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ApplySyncedBag_PublishesItemDeltas_AndRestoreBagPublishesZeroDelta()
+        {
+            var client = new PlayerId(7);
+            _service.RestoreBag(client, new[] { new ItemStack("RES-101", 3) }, 80, 3);
+
+            Assert.That(_bagEvents, Has.Count.EqualTo(1));
+            Assert.That(_bagEvents[0].Player, Is.EqualTo(client));
+            Assert.That(_bagEvents[0].Delta, Is.EqualTo(0));
+
+            _bagEvents.Clear();
+            _service.ApplySyncedBag(client, new[]
+            {
+                new ItemStack("RES-101", 5),
+                new ItemStack("RES-103", 1)
+            }, 80, 7);
+
+            Assert.That(_bagEvents, Has.Count.EqualTo(2));
+            Assert.That(_bagEvents[0].ItemId, Is.EqualTo("RES-101"));
+            Assert.That(_bagEvents[0].Delta, Is.EqualTo(2));
+            Assert.That(_bagEvents[0].NewAmount, Is.EqualTo(5));
+            Assert.That(_bagEvents[1].ItemId, Is.EqualTo("RES-103"));
+            Assert.That(_bagEvents[1].Delta, Is.EqualTo(1));
+            Assert.That(_bagEvents[1].NewAmount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void SaveAndReopenWorld_RestoresStorageAndCapacityAndResetsBagsEmpty()
+        {
+            _worlds.TryCreate("Ember", 1, out _);
+            _service.SetBagCapacity(100);
+            _service.TryAddToStorage("RES-101", 12);
+            _service.TryAddToStorage("RES-103", 4);
+            _service.TryAddToBag(PlayerId.Local, "RES-101", 5);
+            _worlds.SaveCurrent();
+            _service.Dispose();
+
+            var save = new SaveService(_store);
+            var worlds = new WorldLibrary(_store, save, () => _session);
+            _service = new InventoryService(_requests, () => _session, save, _volumes, 80, 0);
+            worlds.TryOpen("Ember", out _);
+
+            Assert.That(_service.Storage.GetCount("RES-101"), Is.EqualTo(12));
+            Assert.That(_service.Storage.GetCount("RES-103"), Is.EqualTo(4));
+            Assert.That(_service.Storage.UsedVolume, Is.EqualTo(20));
+            Assert.That(_service.BagCapacity, Is.EqualTo(100));
+            Assert.That(_service.LocalBag.Capacity, Is.EqualTo(100));
+            Assert.That(_service.LocalBag.Items, Is.Empty);
+            Assert.That(_service.LocalBag.UsedVolume, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void DevCheatAddItem_OnHost_AddsItemToSenderBag()
+        {
+            EventBus<DevCheatEvent>.Publish(new DevCheatEvent(PlayerId.Local, new DevCheatRequest
+            {
+                Cheat = DevCheat.AddItem,
+                ItemId = "CON-101",
+                Amount = 2
+            }));
+
+            Assert.That(_service.LocalBag.GetCount("CON-101"), Is.EqualTo(2));
+            Assert.That(_service.LocalBag.UsedVolume, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void InventoryModule_InstallAndUninstall_RegistersAllSharedContracts()
+        {
+            _service.Dispose();
+            _service = null;
+
+            Services.Register<IRequestChannel>(_requests);
+            Services.Register<INetSession>(_session);
+            Services.Register(_save);
+
+            var module = new InventoryModule();
+            LogAssert.Expect(LogType.Warning, new Regex("no InventoryConfig assigned"));
+            module.Install();
+
+            Assert.That(Services.TryGet<IInventory>(out var inv), Is.True);
+            Assert.That(Services.TryGet<IInventoryAuthority>(out var auth), Is.True);
+            Assert.That(Services.TryGet<ISyncedInventory>(out var synced), Is.True);
+            Assert.That(inv, Is.SameAs(auth));
+            Assert.That(inv, Is.SameAs(synced));
+
+            module.Uninstall();
+
+            Assert.That(Services.TryGet<IInventory>(out _), Is.False);
+            Assert.That(Services.TryGet<IInventoryAuthority>(out _), Is.False);
+            Assert.That(Services.TryGet<ISyncedInventory>(out _), Is.False);
+        }
+
+        [Test]
+        public void SessionSwitch_FromHostToClientWithSamePlayerId_ClearsOldStateAndLocalBagIsNullUntilSynced()
+        {
+            _service.SetBagCapacity(100);
+            _service.TryAddToBag(PlayerId.Local, "RES-101", 5);
+            _service.TryAddToStorage("RES-103", 3);
+
+            var clientSession = new TestSession { IsHost = false, LocalPlayer = PlayerId.Local };
+            clientSession.SetPlayers(PlayerId.Local);
+            _session = clientSession;
+
+            Assert.That(_service.LocalBag, Is.Null);
+            Assert.That(_service.TryGetBag(PlayerId.Local, out _), Is.False);
+            Assert.That(_service.Storage.Items, Is.Empty);
+            Assert.That(_service.Storage.UsedVolume, Is.EqualTo(0));
+            Assert.That(_service.BagCapacity, Is.EqualTo(80));
+        }
+
+        [Test]
+        public void PlayerJoinedAndLeft_OnHost_TracksBagsAndIncludesJoinedPlayerInCapacityUpgrade()
+        {
+            var player2 = new PlayerId(2);
+            Assert.That(_service.TryGetBag(player2, out _), Is.False);
+
+            _session.RaisePlayerJoined(player2);
+
+            Assert.That(_service.TryGetBag(player2, out var bag2), Is.True);
+            Assert.That(bag2.Capacity, Is.EqualTo(80));
+
+            _bagEvents.Clear();
+            Assert.That(_service.SetBagCapacity(126), Is.True);
+
+            Assert.That(bag2.Capacity, Is.EqualTo(126));
+            Assert.That(_bagEvents.Exists(e => e.Player == player2 && e.Delta == 0), Is.True);
+
+            _session.RaisePlayerLeft(player2);
+
+            Assert.That(_service.TryGetBag(player2, out _), Is.False);
+        }
+
+        [Test]
+        public void WorldOpened_PrunesStalePlayersNotInCurrentSession()
+        {
+            var stalePlayer = new PlayerId(99);
+            _service.TryAddToBag(stalePlayer, "RES-101", 2);
+            Assert.That(_service.TryGetBag(stalePlayer, out _), Is.True);
+
+            _worlds.TryCreate("FreshWorld", 1, out _);
+
+            Assert.That(_service.TryGetBag(stalePlayer, out _), Is.False);
+            Assert.That(_service.LocalBag, Is.Not.Null);
+            Assert.That(_service.LocalBag.Items, Is.Empty);
+        }
+
+        [Test]
+        public void ApplySyncedBagAndRestoreBag_UpdateBagCapacityOnClient()
+        {
+            var clientSession = new TestSession { IsHost = false, LocalPlayer = new PlayerId(3) };
+            clientSession.SetPlayers(new PlayerId(3));
+            _session = clientSession;
+
+            _service.RestoreBag(clientSession.LocalPlayer, new[] { new ItemStack("RES-101", 1) }, 100, 1);
+            Assert.That(_service.BagCapacity, Is.EqualTo(100));
+            Assert.That(_service.LocalBag.Capacity, Is.EqualTo(100));
+
+            _service.ApplySyncedBag(clientSession.LocalPlayer, new[] { new ItemStack("RES-101", 2) }, 126, 2);
+            Assert.That(_service.BagCapacity, Is.EqualTo(126));
+            Assert.That(_service.LocalBag.Capacity, Is.EqualTo(126));
+        }
+    }
+}
