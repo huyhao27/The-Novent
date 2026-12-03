@@ -337,6 +337,28 @@ namespace Novent.Tests.Gameplay.Inventory
         }
 
         [Test]
+        public void OpenWorld_WhenSavedStorageHasAnOldItemId_PreservesSavedStacks()
+        {
+            Assert.That(_worlds.TryCreate("Legacy", 1, out _), Is.True);
+            _save.Set(InventorySaveData.Key, new InventorySaveData
+            {
+                storageItems = new List<SavedItemStack>
+                {
+                    new() { itemId = "RES-999", amount = 2 },
+                    new() { itemId = "RES-103", amount = 3 }
+                }
+            });
+            _save.Save();
+            _service.TryAddToStorage("RES-101", 1);
+
+            Assert.That(_worlds.TryOpen("Legacy", out _), Is.True);
+            Assert.That(_service.Storage.GetCount("RES-999"), Is.EqualTo(2));
+            Assert.That(_service.Storage.GetCount("RES-103"), Is.EqualTo(3));
+            Assert.That(_service.Storage.GetCount("RES-101"), Is.Zero);
+            Assert.That(_service.Storage.UsedVolume, Is.EqualTo(6));
+        }
+
+        [Test]
         public void DevCheatAddItem_OnHost_AddsItemToSenderBag()
         {
             EventBus<DevCheatEvent>.Publish(new DevCheatEvent(PlayerId.Local, new DevCheatRequest
@@ -488,6 +510,53 @@ namespace Novent.Tests.Gameplay.Inventory
 
             Assert.That(_service.LocalBag.UsedVolume, Is.EqualTo(80));
             Assert.That(_service.TryAddToBag(PlayerId.Local, "RES-101", 1), Is.False);
+        }
+
+        [TestCase(0, "RES-101", 1)]
+        [TestCase(-1, "RES-101", 1)]
+        [TestCase(80, "RES-103", 41)]
+        [TestCase(126, "CLU-101", 1)]
+        [TestCase(126, "RES-999", 1)]
+        public void BagSnapshots_WhenRejected_KeepExistingBagAndSkipNewPlayer(
+            int capacity, string itemId, int amount)
+        {
+            _service.RestoreBag(PlayerId.Local, new[] { new ItemStack("RES-101", 3) }, 100, 3);
+            _bagEvents.Clear();
+            var changes = 0;
+            _service.LocalBag.Changed += () => changes++;
+            var otherPlayer = new PlayerId(9);
+            var snapshot = new[] { new ItemStack(itemId, amount) };
+
+            _service.ApplySyncedBag(PlayerId.Local, snapshot, capacity, 0);
+            _service.ApplySyncedBag(otherPlayer, snapshot, capacity, 0);
+            _service.RestoreBag(PlayerId.Local, snapshot, capacity, 0);
+            _service.RestoreBag(otherPlayer, snapshot, capacity, 0);
+
+            Assert.That(_service.BagCapacity, Is.EqualTo(100));
+            Assert.That(_service.LocalBag.Capacity, Is.EqualTo(100));
+            Assert.That(_service.LocalBag.UsedVolume, Is.EqualTo(3));
+            Assert.That(_service.LocalBag.GetCount("RES-101"), Is.EqualTo(3));
+            Assert.That(_service.TryGetBag(otherPlayer, out _), Is.False);
+            Assert.That(changes, Is.Zero);
+            Assert.That(_bagEvents, Is.Empty);
+        }
+
+        [Test]
+        public void StorageSnapshots_WhenRejected_KeepContentsAndDoNotNotify()
+        {
+            _service.TryAddToStorage("RES-101", 3);
+            _storageEvents.Clear();
+            var changes = 0;
+            _service.Storage.Changed += () => changes++;
+            var snapshot = new[] { new ItemStack("RES-999", 1) };
+
+            _service.ApplySyncedStorage(snapshot, 0, 0);
+            _service.RestoreStorage(snapshot, 0, 0);
+
+            Assert.That(_service.Storage.GetCount("RES-101"), Is.EqualTo(3));
+            Assert.That(_service.Storage.GetCount("RES-999"), Is.Zero);
+            Assert.That(_storageEvents, Is.Empty);
+            Assert.That(changes, Is.Zero);
         }
 
         [Test]

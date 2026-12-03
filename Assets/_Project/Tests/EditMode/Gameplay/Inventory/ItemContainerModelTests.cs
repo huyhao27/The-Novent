@@ -170,6 +170,58 @@ namespace Novent.Tests.Gameplay.Inventory
             Assert.That(bag.GetCount("RES-103"), Is.EqualTo(1));
         }
 
+        [Test]
+        public void ReplaceSnapshot_StacksExceedCapacity_LeavesBagUntouched()
+        {
+            var bag = new ItemContainerModel(_volumes, 100);
+            bag.TryAdd("RES-101", 3, out _);
+            var changes = 0;
+            bag.Changed += () => changes++;
+
+            var applied = bag.ReplaceSnapshot(new[]
+            {
+                new ItemStack("RES-103", 20),
+                new ItemStack("RES-103", 21)
+            }, 80);
+
+            Assert.That(applied, Is.False);
+            Assert.That(bag.Capacity, Is.EqualTo(100));
+            Assert.That(bag.UsedVolume, Is.EqualTo(3));
+            Assert.That(bag.GetCount("RES-101"), Is.EqualTo(3));
+            Assert.That(bag.GetCount("RES-103"), Is.Zero);
+            Assert.That(changes, Is.Zero);
+        }
+
+        [TestCase("CLU-101", false)]
+        [TestCase("RES-999", false)]
+        [TestCase("RES-999", true)]
+        public void ReplaceSnapshot_InvalidCatalogEntry_LeavesContainerUntouched(string itemId, bool isStorage)
+        {
+            var capacity = isStorage ? 0 : 80;
+            var container = new ItemContainerModel(_volumes, capacity, allowZeroVolume: isStorage);
+            container.TryAdd("RES-101", 3, out _);
+
+            Assert.That(container.ReplaceSnapshot(new[] { new ItemStack(itemId, 1) }, capacity), Is.False);
+            Assert.That(container.GetCount("RES-101"), Is.EqualTo(3));
+            Assert.That(container.GetCount(itemId), Is.Zero);
+            Assert.That(container.UsedVolume, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void ReplaceSnapshot_StorageWithUnlimitedCapacity_AcceptsKnownItemsWithZeroVolume()
+        {
+            var storage = new ItemContainerModel(_volumes, 40, allowZeroVolume: true);
+
+            Assert.That(storage.ReplaceSnapshot(new[]
+            {
+                new ItemStack("CLU-101", 1),
+                new ItemStack("RES-103", 41)
+            }, 0), Is.True);
+            Assert.That(storage.Capacity, Is.Zero);
+            Assert.That(storage.UsedVolume, Is.EqualTo(82));
+            Assert.That(storage.GetCount("CLU-101"), Is.EqualTo(1));
+        }
+
         private sealed class MutableVolumeProvider : IItemVolumeProvider
         {
             public int Volume { get; set; } = 2;

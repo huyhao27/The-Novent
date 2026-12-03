@@ -8,6 +8,8 @@ namespace Novent.Gameplay.Shared.Inventory
     /// storage state here. Gameplay code reads IInventory instead.
     /// Used volume is derived from the stacks and the item catalog. The usedVolume parameter is
     /// retained for compatibility.
+    /// Invalid snapshots leave the current state unchanged. Bags require a positive capacity.
+    /// Storage supports capacity zero for unlimited volume.
     /// </summary>
     public interface ISyncedInventory : IInventory
     {

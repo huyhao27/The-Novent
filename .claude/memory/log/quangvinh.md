@@ -1,3 +1,8 @@
+## 2026-12-03 — Sửa ba nhận xét về snapshot inventory
+- **Đã làm** — Snapshot vượt sức chứa, túi có capacity không dương hoặc stack sai catalog đều bị từ chối trước khi đổi trạng thái. Luồng mở world vẫn đọc dữ liệu kho cũ.
+- **Verify** — Unity 6000.3.15f1 qua UnityMCP, Console 0 lỗi và EditMode 278/278, gồm kiểm tra khôi phục kho có ID cũ.
+- **Tiếp theo** — Khi nối Net adapter, xử lý item kho cũ không còn trong catalog trước khi gửi snapshot và kiểm tra hai người chơi cùng người vào muộn.
+
 ## 2026-12-03 — Review inventory 1A-15 đến 1A-17
 - **Đã làm** — Host khóa chuyển túi ↔ kho khi chuyến đang diễn ra. Snapshot tự tính Khối. Sync lặp không phát sự kiện và khi peer rời có thông báo để làm mới túi.
 - **Verify** — Unity 6000.3.15f1 qua UnityMCP, Console 0 lỗi và EditMode 266/266. Chưa kiểm tra đồng bộ host/client vì inventory chưa có Net adapter.
