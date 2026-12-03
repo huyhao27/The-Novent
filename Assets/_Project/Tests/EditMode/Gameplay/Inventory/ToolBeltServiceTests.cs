@@ -262,6 +262,23 @@ namespace Novent.Tests.Gameplay.Inventory
         }
 
         [Test]
+        public void ApplySyncedBelt_IdenticalStateDoesNotNotifyListeners()
+        {
+            var slots = new[] { "TOL-101", "TOL-102", string.Empty };
+            _service.RestoreBelt(PlayerId.Local, slots, 1);
+            _beltEvents.Clear();
+            _activeEvents.Clear();
+            var changes = 0;
+            _service.LocalBelt.Changed += () => changes++;
+
+            _service.ApplySyncedBelt(PlayerId.Local, slots, 1);
+
+            Assert.That(_beltEvents, Is.Empty);
+            Assert.That(_activeEvents, Is.Empty);
+            Assert.That(changes, Is.Zero);
+        }
+
+        [Test]
         public void SaveAndReload_PersistsToolBeltSlotCountAndHandlesMissingKey()
         {
             _worlds.TryCreate("Ember", 1, out _);

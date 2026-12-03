@@ -248,7 +248,7 @@ namespace Novent.Gameplay.Inventory
             var previousToolId = hadBelt ? existing.ActiveToolId : string.Empty;
 
             var belt = GetOrCreateBelt(player);
-            belt.ReplaceSnapshot(slots, activeSlotIndex);
+            belt.ReplaceSnapshot(slots, activeSlotIndex, notifyUnchanged: true);
             EventBus<ToolBeltChangedEvent>.Publish(new ToolBeltChangedEvent(player, belt.SlotCount));
             EventBus<ActiveToolSlotChangedEvent>.Publish(new ActiveToolSlotChangedEvent(
                 player,

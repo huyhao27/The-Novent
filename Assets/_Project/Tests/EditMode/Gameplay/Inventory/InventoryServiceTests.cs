@@ -7,6 +7,7 @@ using Novent.Core.Requests;
 using Novent.Core.Save;
 using Novent.Core.Session;
 using Novent.Gameplay.Inventory;
+using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.DevTools;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Inventory;
@@ -19,6 +20,15 @@ namespace Novent.Tests.Gameplay.Inventory
 {
     public class InventoryServiceTests
     {
+        private sealed class TestDayCycle : IDayCycle
+        {
+            public int Day => 1;
+            public DayPhase Phase => DayPhase.Preparation;
+            public int TripsTaken => 0;
+            public bool IsTripActive { get; set; }
+            public bool CanStartTrip => !IsTripActive;
+        }
+
         private sealed class TestSession : INetSession
         {
             private readonly List<PlayerId> _players = new() { PlayerId.Local };
@@ -207,6 +217,53 @@ namespace Novent.Tests.Gameplay.Inventory
             Assert.That(_storageEvents, Is.Empty);
         }
 
+        [TestCase(TransferDirection.BagToStorage, 2, 4)]
+        [TestCase(TransferDirection.StorageToBag, 4, 2)]
+        public void TransferRequest_DuringTripIsRejectedAndWorksAfterReturn(
+            TransferDirection direction, int expectedBag, int expectedStorage)
+        {
+            _service.Dispose();
+            _service = null;
+            Services.Register<IRequestChannel>(_requests);
+            Services.Register<INetSession>(_session);
+            Services.Register(_save);
+            var day = new TestDayCycle { IsTripActive = true };
+            Services.Register<IDayCycle>(day);
+            var module = new InventoryModule();
+            LogAssert.Expect(LogType.Warning, new Regex("no InventoryConfig assigned"));
+            module.Install();
+            try
+            {
+                var player = new PlayerId(2);
+                _session.RaisePlayerJoined(player);
+                var inventory = Services.Get<IInventoryAuthority>();
+                Assert.That(inventory.TryAddToBag(player, "RES-101", 3), Is.True);
+                Assert.That(inventory.TryAddToStorage("RES-101", 3), Is.True);
+                Assert.That(inventory.TryGetBag(player, out var bag), Is.True);
+                _bagEvents.Clear();
+                _storageEvents.Clear();
+                var request = new TransferItemRequest { Direction = direction, ItemId = "RES-101", Amount = 1 };
+
+                LogAssert.Expect(LogType.Warning, new Regex("during an active trip"));
+                _requests.Deliver(player, request);
+
+                Assert.That(bag.GetCount("RES-101"), Is.EqualTo(3));
+                Assert.That(inventory.Storage.GetCount("RES-101"), Is.EqualTo(3));
+                Assert.That(_bagEvents, Is.Empty);
+                Assert.That(_storageEvents, Is.Empty);
+
+                day.IsTripActive = false;
+                _requests.Deliver(player, request);
+
+                Assert.That(bag.GetCount("RES-101"), Is.EqualTo(expectedBag));
+                Assert.That(inventory.Storage.GetCount("RES-101"), Is.EqualTo(expectedStorage));
+            }
+            finally
+            {
+                module.Uninstall();
+            }
+        }
+
         [Test]
         public void BagsAreIsolatedPerPlayerWhileStorageIsShared()
         {
@@ -277,6 +334,28 @@ namespace Novent.Tests.Gameplay.Inventory
             Assert.That(_service.LocalBag.Capacity, Is.EqualTo(100));
             Assert.That(_service.LocalBag.Items, Is.Empty);
             Assert.That(_service.LocalBag.UsedVolume, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void OpenWorld_WhenSavedStorageHasAnOldItemId_PreservesSavedStacks()
+        {
+            Assert.That(_worlds.TryCreate("Legacy", 1, out _), Is.True);
+            _save.Set(InventorySaveData.Key, new InventorySaveData
+            {
+                storageItems = new List<SavedItemStack>
+                {
+                    new() { itemId = "RES-999", amount = 2 },
+                    new() { itemId = "RES-103", amount = 3 }
+                }
+            });
+            _save.Save();
+            _service.TryAddToStorage("RES-101", 1);
+
+            Assert.That(_worlds.TryOpen("Legacy", out _), Is.True);
+            Assert.That(_service.Storage.GetCount("RES-999"), Is.EqualTo(2));
+            Assert.That(_service.Storage.GetCount("RES-103"), Is.EqualTo(3));
+            Assert.That(_service.Storage.GetCount("RES-101"), Is.Zero);
+            Assert.That(_service.Storage.UsedVolume, Is.EqualTo(6));
         }
 
         [Test]
@@ -391,7 +470,97 @@ namespace Novent.Tests.Gameplay.Inventory
         }
 
         [Test]
-        public void PlayerLeft_OnClient_RemovesSyncedPeerBag()
+        public void ApplySyncedInventory_IdenticalStateDoesNotNotifyButCapacityChangeDoes()
+        {
+            var stacks = new[] { new ItemStack("RES-103", 2) };
+            _service.RestoreBag(PlayerId.Local, stacks, 80, 4);
+            _service.RestoreStorage(stacks, 80, 4);
+            _bagEvents.Clear();
+            _storageEvents.Clear();
+            var bagChanges = 0;
+            var storageChanges = 0;
+            _service.LocalBag.Changed += () => bagChanges++;
+            _service.Storage.Changed += () => storageChanges++;
+
+            _service.ApplySyncedBag(PlayerId.Local, stacks, 80, 0);
+            _service.ApplySyncedStorage(stacks, 80, int.MaxValue);
+
+            Assert.That(_bagEvents, Is.Empty);
+            Assert.That(_storageEvents, Is.Empty);
+            Assert.That(bagChanges, Is.Zero);
+            Assert.That(storageChanges, Is.Zero);
+            Assert.That(_service.LocalBag.UsedVolume, Is.EqualTo(4));
+            Assert.That(_service.Storage.UsedVolume, Is.EqualTo(4));
+
+            _service.ApplySyncedBag(PlayerId.Local, stacks, 100, 4);
+            _service.ApplySyncedStorage(stacks, 100, 4);
+
+            Assert.That(_bagEvents, Has.Count.EqualTo(1));
+            Assert.That(_bagEvents[0].Delta, Is.Zero);
+            Assert.That(_storageEvents, Has.Count.EqualTo(1));
+            Assert.That(_storageEvents[0].Delta, Is.Zero);
+            Assert.That(bagChanges, Is.EqualTo(1));
+            Assert.That(storageChanges, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void RestoreBag_UsesStackVolumeWhenSnapshotUnderreportsUsage()
+        {
+            _service.RestoreBag(PlayerId.Local, new[] { new ItemStack("RES-103", 40) }, 80, 0);
+
+            Assert.That(_service.LocalBag.UsedVolume, Is.EqualTo(80));
+            Assert.That(_service.TryAddToBag(PlayerId.Local, "RES-101", 1), Is.False);
+        }
+
+        [TestCase(0, "RES-101", 1)]
+        [TestCase(-1, "RES-101", 1)]
+        [TestCase(80, "RES-103", 41)]
+        [TestCase(126, "CLU-101", 1)]
+        [TestCase(126, "RES-999", 1)]
+        public void BagSnapshots_WhenRejected_KeepExistingBagAndSkipNewPlayer(
+            int capacity, string itemId, int amount)
+        {
+            _service.RestoreBag(PlayerId.Local, new[] { new ItemStack("RES-101", 3) }, 100, 3);
+            _bagEvents.Clear();
+            var changes = 0;
+            _service.LocalBag.Changed += () => changes++;
+            var otherPlayer = new PlayerId(9);
+            var snapshot = new[] { new ItemStack(itemId, amount) };
+
+            _service.ApplySyncedBag(PlayerId.Local, snapshot, capacity, 0);
+            _service.ApplySyncedBag(otherPlayer, snapshot, capacity, 0);
+            _service.RestoreBag(PlayerId.Local, snapshot, capacity, 0);
+            _service.RestoreBag(otherPlayer, snapshot, capacity, 0);
+
+            Assert.That(_service.BagCapacity, Is.EqualTo(100));
+            Assert.That(_service.LocalBag.Capacity, Is.EqualTo(100));
+            Assert.That(_service.LocalBag.UsedVolume, Is.EqualTo(3));
+            Assert.That(_service.LocalBag.GetCount("RES-101"), Is.EqualTo(3));
+            Assert.That(_service.TryGetBag(otherPlayer, out _), Is.False);
+            Assert.That(changes, Is.Zero);
+            Assert.That(_bagEvents, Is.Empty);
+        }
+
+        [Test]
+        public void StorageSnapshots_WhenRejected_KeepContentsAndDoNotNotify()
+        {
+            _service.TryAddToStorage("RES-101", 3);
+            _storageEvents.Clear();
+            var changes = 0;
+            _service.Storage.Changed += () => changes++;
+            var snapshot = new[] { new ItemStack("RES-999", 1) };
+
+            _service.ApplySyncedStorage(snapshot, 0, 0);
+            _service.RestoreStorage(snapshot, 0, 0);
+
+            Assert.That(_service.Storage.GetCount("RES-101"), Is.EqualTo(3));
+            Assert.That(_service.Storage.GetCount("RES-999"), Is.Zero);
+            Assert.That(_storageEvents, Is.Empty);
+            Assert.That(changes, Is.Zero);
+        }
+
+        [Test]
+        public void PlayerLeft_OnClient_RemovesSyncedPeerBagAndNotifiesListeners()
         {
             var peer = new PlayerId(5);
             var clientSession = new TestSession { IsHost = false, LocalPlayer = new PlayerId(3) };
@@ -400,10 +569,14 @@ namespace Novent.Tests.Gameplay.Inventory
 
             _service.RestoreBag(peer, new[] { new ItemStack("RES-101", 1) }, 80, 1);
             Assert.That(_service.TryGetBag(peer, out _), Is.True);
+            _bagEvents.Clear();
 
             clientSession.RaisePlayerLeft(peer);
 
             Assert.That(_service.TryGetBag(peer, out _), Is.False);
+            Assert.That(_bagEvents, Has.Count.EqualTo(1));
+            Assert.That(_bagEvents[0].Player, Is.EqualTo(peer));
+            Assert.That(_bagEvents[0].Delta, Is.Zero);
         }
     }
 }

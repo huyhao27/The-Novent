@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Novent.Gameplay.Shared.Inventory;
 
 namespace Novent.Gameplay.Inventory
@@ -109,7 +110,7 @@ namespace Novent.Gameplay.Inventory
                 _items[index] = new ItemStack(itemId, newAmount);
             }
 
-            UsedVolume = ComputeVolume();
+            UsedVolume = ComputeVolume(_items);
             Changed?.Invoke();
             return true;
         }
@@ -127,12 +128,41 @@ namespace Novent.Gameplay.Inventory
             return true;
         }
 
-        /// <summary>Replaces all stacks and metadata from a host snapshot or saved state.</summary>
-        public void ReplaceSnapshot(IReadOnlyList<ItemStack> items, int capacity, int usedVolume)
+        /// <summary>Replaces stacks from a valid snapshot. Returns true only if state changed.</summary>
+        public bool ReplaceSnapshot(IReadOnlyList<ItemStack> items, int capacity, bool notifyUnchanged = false)
         {
-            _items.Clear();
-            _indexById.Clear();
+            if (!TryReplaceSnapshot(items, capacity, out var changed))
+            {
+                return false;
+            }
+            if (changed || notifyUnchanged)
+            {
+                NotifyChanged();
+            }
+            return changed;
+        }
 
+        internal void RestoreSavedContents(IReadOnlyList<ItemStack> items, int capacity)
+        {
+            // A local save may predate the current catalog or storage capacity.
+            TryReplaceSnapshot(items, capacity, out _, validateContents: false);
+            NotifyChanged();
+        }
+
+        internal void NotifyChanged()
+        {
+            Changed?.Invoke();
+        }
+
+        internal bool TryReplaceSnapshot(IReadOnlyList<ItemStack> items, int capacity, out bool changed,
+            bool validateContents = true)
+        {
+            changed = false;
+            var nextCapacity = Math.Max(0, capacity);
+            var maxVolume = nextCapacity > 0 ? nextCapacity : int.MaxValue;
+            long volume = 0;
+            var nextItems = new List<ItemStack>(items?.Count ?? 0);
+            var nextIndices = new Dictionary<string, int>(StringComparer.Ordinal);
             if (items != null)
             {
                 for (var i = 0; i < items.Count; i++)
@@ -140,25 +170,65 @@ namespace Novent.Gameplay.Inventory
                     var stack = items[i];
                     if (string.IsNullOrWhiteSpace(stack.ItemId) || stack.Amount <= 0)
                     {
+                        if (validateContents)
+                        {
+                            return false;
+                        }
                         continue;
                     }
-                    if (_indexById.TryGetValue(stack.ItemId, out var existingIndex))
+                    if (validateContents)
                     {
-                        var merged = (long)_items[existingIndex].Amount + stack.Amount;
-                        var clamped = merged > int.MaxValue ? int.MaxValue : (int)merged;
-                        _items[existingIndex] = new ItemStack(stack.ItemId, clamped);
+                        if (!TryGetItemVolume(stack.ItemId, out var unitVolume))
+                        {
+                            return false;
+                        }
+                        volume += (long)unitVolume * stack.Amount;
+                        if (volume > maxVolume)
+                        {
+                            return false;
+                        }
+                    }
+                    if (nextIndices.TryGetValue(stack.ItemId, out var existingIndex))
+                    {
+                        var merged = (long)nextItems[existingIndex].Amount + stack.Amount;
+                        if (validateContents && merged > int.MaxValue)
+                        {
+                            return false;
+                        }
+                        nextItems[existingIndex] = new ItemStack(stack.ItemId, (int)Math.Min(merged, int.MaxValue));
                     }
                     else
                     {
-                        _indexById[stack.ItemId] = _items.Count;
-                        _items.Add(new ItemStack(stack.ItemId, stack.Amount));
+                        nextIndices[stack.ItemId] = nextItems.Count;
+                        nextItems.Add(stack);
                     }
                 }
             }
 
-            Capacity = capacity < 0 ? 0 : capacity;
-            UsedVolume = usedVolume < 0 ? 0 : usedVolume;
-            Changed?.Invoke();
+            var nextVolume = validateContents ? (int)volume : ComputeVolume(nextItems);
+            if (Capacity == nextCapacity && UsedVolume == nextVolume && _items.SequenceEqual(nextItems))
+            {
+                return true;
+            }
+
+            _items.Clear();
+            _items.AddRange(nextItems);
+            _indexById.Clear();
+            foreach (var pair in nextIndices)
+            {
+                _indexById.Add(pair.Key, pair.Value);
+            }
+            Capacity = nextCapacity;
+            UsedVolume = nextVolume;
+            changed = true;
+            return true;
+        }
+
+        private bool TryGetItemVolume(string itemId, out int volume)
+        {
+            // Zero-volume items such as clues are reserved for storage (Docs/data-schema.md).
+            return _volumes.TryGetVolume(itemId, out volume)
+                && (volume > 0 || (_allowZeroVolume && volume == 0));
         }
 
         private bool TryValidateAdd(
@@ -176,12 +246,7 @@ namespace Novent.Gameplay.Inventory
             {
                 return false;
             }
-            if (!_volumes.TryGetVolume(itemId, out var unitVolume) || unitVolume < 0)
-            {
-                return false;
-            }
-            // GDD data-schema.md: volume == 0 marks non-bag items (clues, crates, core parts).
-            if (!_allowZeroVolume && unitVolume == 0)
+            if (!TryGetItemVolume(itemId, out var unitVolume))
             {
                 return false;
             }
@@ -228,17 +293,22 @@ namespace Novent.Gameplay.Inventory
             }
         }
 
-        private int ComputeVolume()
+        private int ComputeVolume(IReadOnlyList<ItemStack> items)
         {
             long total = 0;
-            for (var i = 0; i < _items.Count; i++)
+            for (var i = 0; i < items.Count; i++)
             {
-                if (_volumes.TryGetVolume(_items[i].ItemId, out var unitVolume) && unitVolume > 0)
+                var stack = items[i];
+                if (_volumes.TryGetVolume(stack.ItemId, out var unitVolume) && unitVolume > 0)
                 {
-                    total += (long)unitVolume * _items[i].Amount;
+                    total += (long)unitVolume * stack.Amount;
+                    if (total >= int.MaxValue)
+                    {
+                        return int.MaxValue;
+                    }
                 }
             }
-            return total > int.MaxValue ? int.MaxValue : (int)total;
+            return (int)total;
         }
     }
 }
