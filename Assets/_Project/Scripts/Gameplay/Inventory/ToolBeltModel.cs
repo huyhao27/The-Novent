@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Novent.Gameplay.Shared.Inventory;
 
 namespace Novent.Gameplay.Inventory
@@ -211,12 +212,12 @@ namespace Novent.Gameplay.Inventory
         }
 
         /// <summary>Replaces all slots and active index from a host snapshot or saved state.</summary>
-        public void ReplaceSnapshot(IReadOnlyList<string> slots, int activeSlotIndex)
+        public void ReplaceSnapshot(IReadOnlyList<string> slots, int activeSlotIndex, bool notifyUnchanged = false)
         {
-            _slots.Clear();
+            var nextSlots = new List<string>(Math.Max(1, slots?.Count ?? 0));
             if (slots == null || slots.Count == 0)
             {
-                _slots.Add(string.Empty);
+                nextSlots.Add(string.Empty);
             }
             else
             {
@@ -226,28 +227,28 @@ namespace Novent.Gameplay.Inventory
                     var toolId = slots[i];
                     if (string.IsNullOrWhiteSpace(toolId) || !seen.Add(toolId))
                     {
-                        _slots.Add(string.Empty);
+                        nextSlots.Add(string.Empty);
                     }
                     else
                     {
-                        _slots.Add(toolId);
+                        nextSlots.Add(toolId);
                     }
                 }
             }
 
-            if (activeSlotIndex < 0)
+            var nextIndex = Math.Clamp(activeSlotIndex, 0, nextSlots.Count - 1);
+            if (ActiveSlotIndex == nextIndex && _slots.SequenceEqual(nextSlots))
             {
-                ActiveSlotIndex = 0;
-            }
-            else if (activeSlotIndex >= _slots.Count)
-            {
-                ActiveSlotIndex = _slots.Count - 1;
-            }
-            else
-            {
-                ActiveSlotIndex = activeSlotIndex;
+                if (notifyUnchanged)
+                {
+                    Changed?.Invoke();
+                }
+                return;
             }
 
+            _slots.Clear();
+            _slots.AddRange(nextSlots);
+            ActiveSlotIndex = nextIndex;
             Changed?.Invoke();
         }
     }

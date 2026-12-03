@@ -25,6 +25,7 @@ namespace Novent.Gameplay.Inventory
         private readonly IRequestChannel _requests;
         private readonly SaveService _save;
         private readonly IItemVolumeProvider _volumes;
+        private readonly Func<bool> _canTransferWithStorage;
         private readonly int _defaultBagCapacity;
         private readonly int _storageCapacity;
         private readonly ItemContainerModel _storage;
@@ -38,7 +39,8 @@ namespace Novent.Gameplay.Inventory
             SaveService save,
             IItemVolumeProvider volumes,
             int defaultBagCapacity = DefaultBagCapacity,
-            int storageCapacity = 0)
+            int storageCapacity = 0,
+            Func<bool> canTransferWithStorage = null)
         {
             _requests = requests ?? throw new ArgumentNullException(nameof(requests));
             if (session == null)
@@ -47,6 +49,7 @@ namespace Novent.Gameplay.Inventory
             }
             _save = save ?? throw new ArgumentNullException(nameof(save));
             _volumes = volumes ?? throw new ArgumentNullException(nameof(volumes));
+            _canTransferWithStorage = canTransferWithStorage;
             _defaultBagCapacity = defaultBagCapacity > 0 ? defaultBagCapacity : DefaultBagCapacity;
             _bagCapacity = _defaultBagCapacity;
             _storageCapacity = storageCapacity < 0 ? 0 : storageCapacity;
@@ -55,7 +58,7 @@ namespace Novent.Gameplay.Inventory
                 session,
                 HandleSessionReset,
                 player => GetOrCreateBag(player),
-                player => _bags.Remove(player));
+                HandlePlayerLeft);
 
             SyncSession();
 
@@ -196,14 +199,18 @@ namespace Novent.Gameplay.Inventory
         public void ApplySyncedBag(PlayerId player, IReadOnlyList<ItemStack> items, int capacity, int usedVolume)
         {
             SyncSession();
+            var previousCapacity = _bagCapacity;
             if (capacity > 0)
             {
                 _bagCapacity = capacity;
             }
-            var bag = GetOrCreateBag(player);
+            var hadBag = _bags.TryGetValue(player, out var bag);
+            bag ??= GetOrCreateBag(player);
             var previous = CaptureCounts(bag);
-            bag.ReplaceSnapshot(items, capacity, usedVolume);
-            PublishBagDiff(player, previous, bag);
+            if (bag.ReplaceSnapshot(items, capacity) || !hadBag || _bagCapacity != previousCapacity)
+            {
+                PublishBagDiff(player, previous, bag);
+            }
         }
 
         public void RestoreBag(PlayerId player, IReadOnlyList<ItemStack> items, int capacity, int usedVolume)
@@ -214,7 +221,7 @@ namespace Novent.Gameplay.Inventory
                 _bagCapacity = capacity;
             }
             var bag = GetOrCreateBag(player);
-            bag.ReplaceSnapshot(items, capacity, usedVolume);
+            bag.ReplaceSnapshot(items, capacity, notifyUnchanged: true);
             EventBus<BagChangedEvent>.Publish(new BagChangedEvent(player, string.Empty, 0, 0));
         }
 
@@ -222,14 +229,16 @@ namespace Novent.Gameplay.Inventory
         {
             SyncSession();
             var previous = CaptureCounts(_storage);
-            _storage.ReplaceSnapshot(items, capacity, usedVolume);
-            PublishStorageDiff(previous, _storage);
+            if (_storage.ReplaceSnapshot(items, capacity))
+            {
+                PublishStorageDiff(previous, _storage);
+            }
         }
 
         public void RestoreStorage(IReadOnlyList<ItemStack> items, int capacity, int usedVolume)
         {
             SyncSession();
-            _storage.ReplaceSnapshot(items, capacity, usedVolume);
+            _storage.ReplaceSnapshot(items, capacity, notifyUnchanged: true);
             EventBus<StorageChangedEvent>.Publish(new StorageChangedEvent(string.Empty, 0, 0));
         }
 
@@ -251,7 +260,16 @@ namespace Novent.Gameplay.Inventory
         {
             _bags.Clear();
             _bagCapacity = _defaultBagCapacity;
-            _storage.ReplaceSnapshot(Array.Empty<ItemStack>(), _storageCapacity, 0);
+            _storage.ReplaceSnapshot(Array.Empty<ItemStack>(), _storageCapacity, notifyUnchanged: true);
+        }
+
+        private void HandlePlayerLeft(PlayerId player)
+        {
+            // Bags are session-scoped until reconnect and pinned-item recovery (GDD II.8.4) are wired.
+            if (_bags.Remove(player))
+            {
+                EventBus<BagChangedEvent>.Publish(new BagChangedEvent(player, string.Empty, 0, 0));
+            }
         }
 
         private void HandleTransferRequest(PlayerId sender, TransferItemRequest request)
@@ -259,6 +277,11 @@ namespace Novent.Gameplay.Inventory
             var session = SyncSession();
             if (session == null || !session.IsHost)
             {
+                return;
+            }
+            if (_canTransferWithStorage != null && !_canTransferWithStorage())
+            {
+                Debug.LogWarning($"Inventory: rejected transfer from {sender} during an active trip.");
                 return;
             }
             if (string.IsNullOrWhiteSpace(request.ItemId) || request.Amount <= 0)
@@ -330,7 +353,6 @@ namespace Novent.Gameplay.Inventory
             _bagCapacity = hasSaved && saved.bagCapacity > 0 ? saved.bagCapacity : _defaultBagCapacity;
 
             var stacks = new List<ItemStack>();
-            long storageVolume = 0;
             if (hasSaved && saved.storageItems != null)
             {
                 for (var i = 0; i < saved.storageItems.Count; i++)
@@ -341,15 +363,10 @@ namespace Novent.Gameplay.Inventory
                         continue;
                     }
                     stacks.Add(new ItemStack(entry.itemId, entry.amount));
-                    if (_volumes.TryGetVolume(entry.itemId, out var unitVolume) && unitVolume > 0)
-                    {
-                        storageVolume += (long)unitVolume * entry.amount;
-                    }
                 }
             }
 
-            var clampedVolume = storageVolume > int.MaxValue ? int.MaxValue : (int)storageVolume;
-            RestoreStorage(stacks, _storageCapacity, clampedVolume);
+            RestoreStorage(stacks, _storageCapacity, usedVolume: 0);
 
             // GDD: opening or reloading a world resumes at the station save point with empty bags
             // for only the players currently in the session.

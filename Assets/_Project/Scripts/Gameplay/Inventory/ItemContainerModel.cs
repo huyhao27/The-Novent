@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Novent.Gameplay.Shared.Inventory;
 
 namespace Novent.Gameplay.Inventory
@@ -109,7 +110,7 @@ namespace Novent.Gameplay.Inventory
                 _items[index] = new ItemStack(itemId, newAmount);
             }
 
-            UsedVolume = ComputeVolume();
+            UsedVolume = ComputeVolume(_items);
             Changed?.Invoke();
             return true;
         }
@@ -127,12 +128,11 @@ namespace Novent.Gameplay.Inventory
             return true;
         }
 
-        /// <summary>Replaces all stacks and metadata from a host snapshot or saved state.</summary>
-        public void ReplaceSnapshot(IReadOnlyList<ItemStack> items, int capacity, int usedVolume)
+        /// <summary>Rebuilds stacks and volume from a host snapshot or saved state. Returns true on change.</summary>
+        public bool ReplaceSnapshot(IReadOnlyList<ItemStack> items, int capacity, bool notifyUnchanged = false)
         {
-            _items.Clear();
-            _indexById.Clear();
-
+            var nextItems = new List<ItemStack>(items?.Count ?? 0);
+            var nextIndices = new Dictionary<string, int>(StringComparer.Ordinal);
             if (items != null)
             {
                 for (var i = 0; i < items.Count; i++)
@@ -142,23 +142,42 @@ namespace Novent.Gameplay.Inventory
                     {
                         continue;
                     }
-                    if (_indexById.TryGetValue(stack.ItemId, out var existingIndex))
+                    if (nextIndices.TryGetValue(stack.ItemId, out var existingIndex))
                     {
-                        var merged = (long)_items[existingIndex].Amount + stack.Amount;
+                        var merged = (long)nextItems[existingIndex].Amount + stack.Amount;
                         var clamped = merged > int.MaxValue ? int.MaxValue : (int)merged;
-                        _items[existingIndex] = new ItemStack(stack.ItemId, clamped);
+                        nextItems[existingIndex] = new ItemStack(stack.ItemId, clamped);
                     }
                     else
                     {
-                        _indexById[stack.ItemId] = _items.Count;
-                        _items.Add(new ItemStack(stack.ItemId, stack.Amount));
+                        nextIndices[stack.ItemId] = nextItems.Count;
+                        nextItems.Add(stack);
                     }
                 }
             }
 
-            Capacity = capacity < 0 ? 0 : capacity;
-            UsedVolume = usedVolume < 0 ? 0 : usedVolume;
+            var nextCapacity = Math.Max(0, capacity);
+            var nextVolume = ComputeVolume(nextItems);
+            if (Capacity == nextCapacity && UsedVolume == nextVolume && _items.SequenceEqual(nextItems))
+            {
+                if (notifyUnchanged)
+                {
+                    Changed?.Invoke();
+                }
+                return false;
+            }
+
+            _items.Clear();
+            _items.AddRange(nextItems);
+            _indexById.Clear();
+            foreach (var pair in nextIndices)
+            {
+                _indexById.Add(pair.Key, pair.Value);
+            }
+            Capacity = nextCapacity;
+            UsedVolume = nextVolume;
             Changed?.Invoke();
+            return true;
         }
 
         private bool TryValidateAdd(
@@ -228,17 +247,22 @@ namespace Novent.Gameplay.Inventory
             }
         }
 
-        private int ComputeVolume()
+        private int ComputeVolume(IReadOnlyList<ItemStack> items)
         {
             long total = 0;
-            for (var i = 0; i < _items.Count; i++)
+            for (var i = 0; i < items.Count; i++)
             {
-                if (_volumes.TryGetVolume(_items[i].ItemId, out var unitVolume) && unitVolume > 0)
+                var stack = items[i];
+                if (_volumes.TryGetVolume(stack.ItemId, out var unitVolume) && unitVolume > 0)
                 {
-                    total += (long)unitVolume * _items[i].Amount;
+                    total += (long)unitVolume * stack.Amount;
+                    if (total >= int.MaxValue)
+                    {
+                        return int.MaxValue;
+                    }
                 }
             }
-            return total > int.MaxValue ? int.MaxValue : (int)total;
+            return (int)total;
         }
     }
 }

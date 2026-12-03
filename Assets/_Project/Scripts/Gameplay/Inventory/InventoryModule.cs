@@ -57,6 +57,7 @@ namespace Novent.Gameplay.Inventory
             var requests = Services.Get<IRequestChannel>();
             Func<INetSession> sessionProvider = () => Services.Get<INetSession>();
             var save = Services.Get<SaveService>();
+            bool CanAccessStationInventory() => !Services.TryGet<IDayCycle>(out var day) || !day.IsTripActive;
 
             _service = new InventoryService(
                 requests,
@@ -64,7 +65,8 @@ namespace Novent.Gameplay.Inventory
                 save,
                 volumes,
                 defaultBagCapacity,
-                storageCapacity);
+                storageCapacity,
+                CanAccessStationInventory);
 
             _toolBelt = new ToolBeltService(
                 requests,
@@ -72,7 +74,7 @@ namespace Novent.Gameplay.Inventory
                 save,
                 toolCatalog,
                 defaultToolBeltSlots,
-                () => !Services.TryGet<IDayCycle>(out var day) || !day.IsTripActive);
+                CanAccessStationInventory);
 
             Services.Register<IInventory>(_service);
             Services.Register<IInventoryAuthority>(_service);

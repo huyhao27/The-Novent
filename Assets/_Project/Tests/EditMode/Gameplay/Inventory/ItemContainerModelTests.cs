@@ -161,7 +161,7 @@ namespace Novent.Tests.Gameplay.Inventory
                 new ItemStack("RES-101", 2),
                 new ItemStack("RES-101", 3),
                 new ItemStack("RES-103", 1)
-            }, 100, 7);
+            }, 100);
 
             Assert.That(changed, Is.EqualTo(1));
             Assert.That(bag.Capacity, Is.EqualTo(100));
