@@ -22,7 +22,8 @@ The `SessionStart` hook injected the memory INDEX and your last session log. Fro
 3. Design rules: the GDD in `Docs/` — main tabs (v0.5). `v0.1 …` tabs are an abandoned concept;
    never take numbers from them. Every system section in the `.docx` ends with "Two-player Co-op
    and Acceptance Criteria" and "Edge Cases" — read those before coding that system.
-4. Say back in 2–3 sentences what you understood. If memory contradicts the code, the code wins —
+4. Say what you understood, so a wrong reading surfaces before any edit. If memory contradicts
+   the code, the code wins —
    fix the memory line (the `novent-memory` skill).
 
 ## 2. What already exists — reuse before writing
