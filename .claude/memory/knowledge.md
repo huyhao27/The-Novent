@@ -26,11 +26,18 @@ Thông tin riêng từng máy (đường dẫn Unity, tool cài riêng) không g
 - Bản sao của bộ này nằm ở `huyhao27/AI-Agent-Memory-Promax` nhánh `game/the-novent` (đồng bộ bằng `tools/sync-game.ps1`); **nguồn chính là repo game**.
 
 ## Kiến trúc code (2026-11-25) — Phạm vi: cả team
-- **Luật**: Module + asmdef: `Novent.Core` ← `Novent.Gameplay` ← `Novent.UI` / `Novent.Net`; `Novent.Boot` (composition root)
-  tham chiếu tất cả. Service tạo duy nhất ở `GameBootstrap` (`RuntimeInitializeOnLoadMethod BeforeSceneLoad`), lấy qua `Services.Get<T>()`.
+- ~~**Luật** (2026-11-25): Module + asmdef: `Novent.Core` ← `Novent.Gameplay` ← `Novent.UI` / `Novent.Net`; `Novent.Boot`
+  (composition root) tham chiếu tất cả. Service tạo duy nhất ở `GameBootstrap`.~~
+- **Luật** (2026-12-01, phản ánh code đã có trên `dev`): mỗi feature một asmdef `Novent.Gameplay.<Feature>`, chỉ tham chiếu
+  `Novent.Core` + `Novent.Gameplay.Shared`, không tham chiếu feature khác; hợp đồng (interface, request, event) đặt ở
+  `Gameplay/Shared/`. `GameBootstrap` (`BeforeSceneLoad`) chỉ đăng ký service Core; feature tự đăng ký qua `IGameModule` +
+  `ModuleCatalog`; lấy qua `Services.Get<T>()`. Đổi state chung qua `IRequestChannel`.
   Chi tiết: `.claude/rules/architecture.md`, skill `novent-architecture`.
+- **Vì sao đổi** (2026-12-01): compiler chặn feature phụ thuộc nhau, rút một hệ thống = bỏ tick trong catalog
+  (`plans/mvp-kickoff.md` §2.2).
 - **Đã có** (`Assets/_Project/Scripts/`): `Services`, `EventBus<T>`, `PoolService`, `SaveService` (JSON, có `version`), `SeededRandom`,
-  `INetSession`/`OfflineSession`/`PlayerId`, `Panel`/`PanelService`/`PanelRegistry`/`UIRoot`. 38 EditMode test pass (2026-11-26),
+  `INetSession`/`OfflineSession`/`PlayerId`, `Panel`/`PanelService`/`PanelRegistry`/`UIRoot`, `IRequestChannel`,
+  `IGameModule`/`ModuleCatalog`, `ISessionLauncher`, `SceneLoader`, `LocalSaves`, hợp đồng `Gameplay/Shared/`. 38 EditMode test pass (2026-11-26),
   sau khi sửa theo review: pool tái nhập/despawn hai lần, Load file save hỏng không ghi đè, UIRoot `DefaultExecutionOrder(-100)`.
 - **Bẫy**: MonoBehaviour dùng trong test phải ở `Tests/Support` (`Novent.Tests.Support`, mọi platform) — đặt trong assembly
   EditMode (chỉ Editor) thì `AddComponent` báo "is an editor script" và test chết vì NullReference. Gặp 2026-11-26.

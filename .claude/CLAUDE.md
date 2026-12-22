@@ -13,7 +13,7 @@ Trả lời bằng tiếng Việt. Code, tên file, comment trong code: tiếng 
 
 ## Stack
 Unity **6000.3.15f1** · URP 17.3 · Input System only · Force Text · Test Framework 1.6 · project ở gốc repo.
-Netcode: _chưa chốt_ (xem `knowledge.md`). MCP for Unity (`UnityMCP`, HTTP `127.0.0.1:8080/mcp`) — mở Editor
+Netcode: NGO 2.x listen-host (xem `knowledge.md`). MCP for Unity (`UnityMCP`, HTTP `127.0.0.1:8080/mcp`) — mở Editor
 xong phải bấm Start Server trong `Window > MCP for Unity`.
 
 ## Code ở đâu
@@ -21,7 +21,7 @@ xong phải bấm Start Server trong `Window > MCP for Unity`.
 |---|---|---|
 | `Assets/_Project/Scripts/<Module>/` | Code game, namespace `Novent.<Module>`, 1 asmdef/module | Tự do — theo `.claude/rules/architecture.md` |
 | `Assets/_Project/Tests/` | EditMode/PlayMode tests | Logic mới trong Core/Gameplay có test |
-| `Assets/_Project/{Scenes,Prefabs,Data}/` | Scene, prefab, ScriptableObject | Sửa qua Unity/MCP, không sửa YAML |
+| `Assets/_Project/{Scenes,Prefabs,Configs}/` | Scene, prefab, ScriptableObject | Sửa qua Unity/MCP, không sửa YAML |
 | `Assets/NoventAssets/` | Submodule art/sound | Không đặt code; asset mới commit ở repo asset rồi bump |
 | `Packages/`, `Assets/Plugins/`, pack Asset Store | Bên thứ ba | Không sửa — bọc/copy sang `_Project` |
 | `ProjectSettings/`, `Packages/manifest.json` | Cấu hình cả team | Chỉ khi được yêu cầu, nói rõ đổi gì |
