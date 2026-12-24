@@ -15,6 +15,7 @@ namespace Novent.Gameplay.Shared.Map
 
         public string Id { get; }
 
+        /// <summary>Name in the map content; null when it has none. Player text is under the key "map.zone.&lt;id&gt;".</summary>
         public string Name { get; }
 
         public IReadOnlyList<Vector2> Outline { get; }

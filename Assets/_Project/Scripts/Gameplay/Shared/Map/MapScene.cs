@@ -11,6 +11,7 @@ namespace Novent.Gameplay.Shared.Map
 
         public IMapGeometry Geometry { get; set; }
 
+        /// <summary>Where the crew appears on entering now: the airlock at first, Cinder's entrance after leaving Cinder.</summary>
         public Vector2 Spawn { get; set; }
 
         public float SpawnFacingDegrees { get; set; }
@@ -21,6 +22,10 @@ namespace Novent.Gameplay.Shared.Map
         /// <summary>Shape of the playable area for the map screen; empty = Geometry.Bounds.</summary>
         public IReadOnlyList<Vector2> Outline { get; set; } = Array.Empty<Vector2>();
 
+        /// <summary>Solid masses inside the outline (wreck banks), for the map screen. Their rims are in Geometry.</summary>
+        public IReadOnlyList<IReadOnlyList<Vector2>> Holes { get; set; } = Array.Empty<IReadOnlyList<Vector2>>();
+
+        /// <summary>A depth made of several separate areas has one zone per area, with the same id.</summary>
         public IReadOnlyList<MapZone> Zones { get; set; } = Array.Empty<MapZone>();
 
         public IReadOnlyList<MapNode> Nodes { get; set; } = Array.Empty<MapNode>();

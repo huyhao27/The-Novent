@@ -1,0 +1,437 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+using Novent.Core.Events;
+using Novent.Core.Requests;
+using Novent.Core.Session;
+using Novent.Gameplay.Map;
+using Novent.Gameplay.Map.Scenes;
+using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.DayCycle;
+using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Expedition;
+using Novent.Gameplay.Shared.Interaction;
+using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Story;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Novent.Tests.Gameplay.Map
+{
+    public sealed class TripMapTests
+    {
+        private const float Step = 0.02f;
+        private static readonly PlayerId s_stranger = new(99);
+
+        private FakeProgress _progress;
+        private FakeCrew _crew;
+        private StillFlyer _flyer;
+        private RequestChannel _requests;
+        private TripMap _map;
+        private MapRequests _handlers;
+        private MapInteractions _interactions;
+        private List<string> _events;
+
+        [SetUp]
+        public void SetUp()
+        {
+            EventBusRegistry.ClearAll();
+            _events = new List<string>();
+            EventBus<NodeTakenEvent>.Subscribe(e => _events.Add($"taken {e.Node.Id} by {e.Player.Value}"));
+            EventBus<CacheUsedEvent>.Subscribe(e => _events.Add($"cache {e.CacheId} {e.Amount}"));
+            EventBus<DoorOpenedEvent>.Subscribe(e => _events.Add($"door {e.DoorId}"));
+            EventBus<BeaconFoundEvent>.Subscribe(e => _events.Add($"beacon {e.BeaconId}"));
+            EventBus<TripSceneChangedEvent>.Subscribe(e => _events.Add($"scene {e.FromSceneId}>{e.ToSceneId}"));
+
+            _progress = new FakeProgress();
+            _crew = new FakeCrew();
+            _flyer = new StillFlyer(PlayerId.Local);
+            _crew.Add(_flyer);
+            _requests = new RequestChannel(() => PlayerId.Local);
+            _map = new TripMap(
+                MapTestContent.Builder, _progress, _progress, _progress, _progress, () => _crew, Step);
+            _handlers = new MapRequests(_map, _requests, () => _crew);
+            _interactions = new MapInteractions(_map, _requests);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _handlers.Dispose();
+            _map.Dispose();
+            EventBusRegistry.ClearAll();
+        }
+
+        [Test]
+        public void BeginTrip_NewTrip_StartsInBeltWithBothSpacesReady()
+        {
+            Begin();
+
+            Assert.That(_map.Current.Id, Is.EqualTo(SceneIds.Belt));
+            Assert.That(_map.Current.Spawn, Is.EqualTo(new Vector2(0f, 36f)));
+            Assert.That(_map.Current.ReturnArea.Value.Contains(new Vector2(-3f, 36f)), Is.True);
+            Assert.That(_map.TryGetScene(SceneIds.Cinder, out MapScene cinder), Is.True);
+            Assert.That(cinder.ReturnArea, Is.Null);
+            Assert.That(_map.TryFindNode("BOX-C3", out _), Is.True);
+            Assert.That(_events, Is.Empty);
+        }
+
+        [Test]
+        public void EndTrip_RunningTrip_ForgetsEverything()
+        {
+            Begin();
+            _map.EndTrip();
+
+            Assert.That(_map.Current, Is.Null);
+            Assert.That(_map.IsRunning, Is.False);
+            Assert.That(_map.TryFindNode("BOX-C3", out _), Is.False);
+            Assert.That(_map.RimPush(new Vector2(-40f, 36f)), Is.EqualTo(Vector2.zero));
+            _requests.Send(new OpenDoorRequest { DoorId = "D1" });
+            Assert.That(_events, Is.Empty);
+        }
+
+        [Test]
+        public void DamageNode_UntilBroken_PublishesOnceAtZero()
+        {
+            Begin();
+            MapNode node = _map.Current.Nodes.First(candidate => candidate.Durability > 0f);
+            float half = node.Durability / 2f;
+
+            _requests.Send(new DamageNodeRequest { NodeId = node.Id, Amount = float.NaN });
+            _requests.Send(new DamageNodeRequest { NodeId = node.Id, Amount = -5f });
+            _requests.Send(new DamageNodeRequest { NodeId = node.Id, Amount = half });
+            Assert.That(node.Durability, Is.EqualTo(half));
+            Assert.That(_events, Is.Empty);
+
+            _requests.Send(new DamageNodeRequest { NodeId = node.Id, Amount = half + 1f });
+            _requests.Send(new DamageNodeRequest { NodeId = node.Id, Amount = half });
+
+            Assert.That(node.IsDone, Is.True);
+            Assert.That(_events, Is.EqualTo(new[] { $"taken {node.Id} by 0" }));
+        }
+
+        [Test]
+        public void TakeNode_FarBrokenOnlyOrOtherSpace_IsRefused()
+        {
+            Begin();
+            MapNode loose = Loose();
+            MapNode rock = _map.Current.Nodes.First(candidate => candidate.Durability > 0f);
+            _map.TryFindNode("BOX-C2", out MapNode boxInCinder);
+
+            _flyer.Position = loose.Position + new Vector2(5f, 0f);
+            _requests.Send(new TakeNodeRequest { NodeId = loose.Id });
+            _flyer.Position = rock.Position;
+            _requests.Send(new TakeNodeRequest { NodeId = rock.Id });
+            _flyer.Position = boxInCinder.Position;
+            _requests.Send(new TakeNodeRequest { NodeId = boxInCinder.Id });
+            _requests.Send(new TakeNodeRequest { NodeId = null });
+
+            Assert.That(_events, Is.Empty);
+        }
+
+        [Test]
+        public void TakeNode_TwoPlayersAtOnce_OnlyFirstGetsIt()
+        {
+            Begin();
+            MapNode loose = Loose();
+            _flyer.Position = loose.Position;
+
+            _requests.Send(new TakeNodeRequest { NodeId = loose.Id });
+            _requests.Send(new TakeNodeRequest { NodeId = loose.Id });
+
+            Assert.That(_events, Is.EqualTo(new[] { $"taken {loose.Id} by 0" }));
+        }
+
+        [Test]
+        public void UseCache_NearUnusedCache_RestoresOnceEach()
+        {
+            Begin();
+            OxygenCachePoint cache = _map.Current.Caches[0];
+            _flyer.Position = cache.Position + new Vector2(20f, 0f);
+            _requests.Send(new UseCacheRequest { CacheId = cache.Id });
+            Assert.That(cache.IsUsed, Is.False);
+
+            _flyer.Position = cache.Position;
+            _requests.Send(new UseCacheRequest { CacheId = cache.Id });
+            _requests.Send(new UseCacheRequest { CacheId = cache.Id });
+
+            Assert.That(_events, Is.EqualTo(new[] { $"cache {cache.Id} 60" }));
+        }
+
+        [Test]
+        public void Collect_AtCache_OffersHoldUntilUsed()
+        {
+            Begin();
+            OxygenCachePoint cache = _map.Current.Caches[0];
+            _flyer.Position = cache.Position + new Vector2(1.4f, 0f);
+
+            InteractionOption option = Offered(InteractionKinds.Cache).Single();
+            Assert.That(option.HoldSeconds, Is.EqualTo(2f));
+            Assert.That(option.Interrupts, Is.EqualTo(InteractionInterrupts.AnyHit));
+            Assert.That(_interactions.CanContinue(_flyer, option), Is.True);
+            _interactions.Complete(_flyer, option);
+
+            Assert.That(cache.IsUsed, Is.True);
+            Assert.That(_interactions.CanContinue(_flyer, option), Is.False);
+            Assert.That(Offered(InteractionKinds.Cache), Is.Empty);
+        }
+
+        [Test]
+        public void EnterPortal_WithoutMooring_ShowsReasonAndStaysClosed()
+        {
+            Begin();
+            _flyer.Position = _map.Current.Portals[0].Area.center;
+
+            InteractionOption option = Offered(InteractionKinds.Portal).Single();
+            Assert.That(option.Availability.IsOk, Is.False);
+            Assert.That(option.Availability.Reason.Key, Is.EqualTo("map.portal.need-mooring"));
+            _interactions.Complete(_flyer, option);
+
+            Assert.That(_map.Current.Id, Is.EqualTo(SceneIds.Belt));
+        }
+
+        [Test]
+        public void EnterPortal_FarAway_IsRefused()
+        {
+            Begin();
+            _progress.Rooms.Add(GameIds.RoomMooring);
+            _flyer.Position = _map.Current.Spawn;
+
+            _requests.Send(new EnterPortalRequest { PortalId = MapBuilder.EnterPortalId });
+            _crew = new FakeCrew();
+            _requests.Send(new EnterPortalRequest { PortalId = MapBuilder.EnterPortalId });
+
+            Assert.That(_map.Current.Id, Is.EqualTo(SceneIds.Belt));
+        }
+
+        [Test]
+        public void EnterPortal_ThereAndBack_SwitchesSpaceAndSpawn()
+        {
+            Begin();
+            EnterCinder();
+            Assert.That(_map.Current.Id, Is.EqualTo(SceneIds.Cinder));
+            Assert.That(_map.Current.Spawn, Is.EqualTo(new Vector2(1.5f, 6f)));
+
+            _flyer.Position = _map.Current.Portals[0].Area.center;
+            _interactions.Complete(_flyer, Offered(InteractionKinds.Portal).Single());
+
+            Assert.That(_map.Current.Id, Is.EqualTo(SceneIds.Belt));
+            Assert.That(_map.Current.Spawn, Is.EqualTo(new Vector2(100f, 52.9f)));
+            Assert.That(_map.Current.SpawnFacingDegrees, Is.EqualTo(270f));
+            Assert.That(_events, Is.EqualTo(new[] { "scene belt>cinder", "scene cinder>belt" }));
+        }
+
+        [Test]
+        public void EnterCinder_WithKeyAndFirstOrder_OpensThoseDoorsOnce()
+        {
+            _progress.Tools.Add(GameIds.PowerKey);
+            _progress.Milestones.Add(GameIds.MilestoneFirstOrder);
+            Begin();
+            EnterCinder();
+            _requests.Send(new OpenDoorRequest { DoorId = "D1" });
+            _requests.Send(new OpenDoorRequest { DoorId = "D3" });
+
+            Assert.That(_events, Is.EqualTo(new[] { "door D1", "door D2", "scene belt>cinder" }));
+            Assert.That(_map.Current.Doors.Where(door => door.IsBlocking).Select(door => door.Id), Is.EqualTo(new[] { "D3" }));
+            Assert.That(ActiveBeacons(), Is.EqualTo(new[] { "B1", "B3" }));
+        }
+
+        [Test]
+        public void OpenDoor_ConditionMetInside_Opens()
+        {
+            Begin();
+            EnterCinder();
+            _requests.Send(new OpenDoorRequest { DoorId = "D1" });
+            Assert.That(_events, Has.No.Member("door D1"));
+
+            _progress.Tools.Add(GameIds.PowerKey);
+            _requests.Send(new OpenDoorRequest { DoorId = "D1" });
+
+            Assert.That(_events, Has.Member("door D1"));
+            Assert.That(_map.Current.Geometry.HasLineOfSight(new Vector2(30f, 9f), new Vector2(30f, 15f)), Is.True);
+        }
+
+        [Test]
+        public void BossDefeated_FirstTime_OpensWayAndLeavesLootWithCore()
+        {
+            Begin();
+            EnterCinder();
+            _events.Clear();
+            EventBus<BossDefeatedEvent>.Publish(new BossDefeatedEvent(GameIds.Boss, new Vector2(50f, 5f)));
+            EventBus<BossDefeatedEvent>.Publish(new BossDefeatedEvent(GameIds.Boss, new Vector2(50f, 5f)));
+
+            Assert.That(_events, Is.EqualTo(new[] { "door D3" }));
+            Assert.That(ActiveBeacons(), Has.Member("B2"));
+            MapNode remains = _map.Current.Nodes.Single(node => node.Id == MapBuilder.BossLootNodeId);
+            Assert.That(remains.Loot.Single(item => item.ItemId == GameIds.BossCore).Quantity, Is.EqualTo(1));
+            Assert.That(_map.Current.Nodes.Count(node => node.Id == "BOX-C6"), Is.EqualTo(1));
+
+            _flyer.Position = remains.Position;
+            _requests.Send(new TakeNodeRequest { NodeId = remains.Id });
+            Assert.That(remains.IsDone, Is.True);
+        }
+
+        [Test]
+        public void BeginTrip_BossDownCoreNotHome_LeavesOnlyCore()
+        {
+            _progress.Flags.Add(StoryFlags.BossDefeated);
+            Begin();
+
+            Assert.That(_map.TryFindNode(MapBuilder.BossLootNodeId, out MapNode remains), Is.True);
+            Assert.That(remains.Loot.Select(item => item.ItemId), Is.EqualTo(new[] { GameIds.BossCore }));
+            Assert.That(remains.Position, Is.EqualTo(new Vector2(45.5f, 6f)));
+            EnterCinder();
+            Assert.That(_events, Has.Member("door D3"));
+        }
+
+        [TestCase("storage")]
+        [TestCase("flag")]
+        [TestCase("engine")]
+        public void BeginTrip_BossDownCoreHome_LeavesNoRemains(string where)
+        {
+            _progress.Flags.Add(StoryFlags.BossDefeated);
+            switch (where)
+            {
+                case "storage":
+                    _progress.Stored[GameIds.BossCore] = 1;
+                    break;
+                case "flag":
+                    _progress.Flags.Add(StoryFlags.BossLootHome);
+                    break;
+                default:
+                    _progress.Rooms.Add(GameIds.RoomEngine);
+                    break;
+            }
+
+            Begin();
+
+            Assert.That(_map.TryFindNode(MapBuilder.BossLootNodeId, out _), Is.False);
+            Assert.That(_map.TryFindNode("BOX-C6", out _), Is.True);
+        }
+
+        [Test]
+        public void BeginTrip_BlueprintHome_BoxNoLongerHoldsIt()
+        {
+            Begin();
+            Assert.That(ItemsIn("BOX-C3"), Has.Member("BPR-111"));
+            Assert.That(ItemsIn("BOX-C5"), Has.Member("BPR-112"));
+
+            _map.EndTrip();
+            _progress.Stored["BPR-111"] = 1;
+            Begin();
+
+            Assert.That(ItemsIn("BOX-C3"), Has.No.Member("BPR-111"));
+            Assert.That(ItemsIn("BOX-C5"), Has.Member("BPR-112"));
+        }
+
+        [Test]
+        public void Step_AnyFlyerNearBeacon_FindsItOnce()
+        {
+            Begin();
+            BeaconPoint beacon = _map.Current.Beacons[1];
+            _flyer.Position = beacon.Position + new Vector2(30.5f, 0f);
+            _map.Step(Step);
+            Assert.That(beacon.IsKnown, Is.False);
+
+            _crew.Add(new StillFlyer(s_stranger) { Position = beacon.Position + new Vector2(29.5f, 0f) });
+            _map.Step(Step);
+            _map.Step(Step);
+
+            Assert.That(beacon.IsKnown, Is.True);
+            Assert.That(_events, Is.EqualTo(new[] { $"beacon {beacon.Id}" }));
+        }
+
+        [Test]
+        public void Step_BeaconBehindClosedDoor_StaysUnknownUntilItLights()
+        {
+            Begin();
+            EnterCinder();
+            BeaconPoint beacon = _map.Current.Beacons.Single(candidate => candidate.RequiredDoorId == "D2");
+            _flyer.Position = beacon.Position;
+            _map.Step(Step);
+            Assert.That(beacon.IsKnown, Is.False);
+
+            _progress.Milestones.Add(GameIds.MilestoneFirstOrder);
+            _requests.Send(new OpenDoorRequest { DoorId = "D2" });
+            _map.Step(Step);
+
+            Assert.That(beacon.IsKnown, Is.True);
+        }
+
+        [Test]
+        public void RimPush_RecordedFlights_FollowsThem()
+        {
+            Begin();
+            JObject golden = GoldenFiles.Read("rim.json");
+            int every = (int)golden["sampleEvery"];
+            foreach (JToken flight in golden["cases"])
+            {
+                _map.EnterScene(_map.Current);
+                var position = new Vector2((float)flight["start"][0], (float)flight["start"][1]);
+                var wish = new Vector2((float)flight["wish"][0], (float)flight["wish"][1]);
+                var track = (JArray)flight["track"];
+                for (int i = 0; i < track.Count * every; i++)
+                {
+                    Vector2 push = _map.RimPush(position);
+                    position += (wish * _map.RimInputFactor + push) * Step;
+                    if (i % every == every - 1)
+                    {
+                        JToken expected = track[i / every];
+                        string context = $"start {flight["start"]} step {i}";
+                        Assert.That(position.x, Is.EqualTo((float)expected[0]).Within(0.02f), context);
+                        Assert.That(position.y, Is.EqualTo((float)expected[1]).Within(0.02f), context);
+                        Assert.That(_map.RimInputFactor < 1f, Is.EqualTo((int)expected[2] == 1), context);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void RimPush_AfterTeleportOrInCinder_IsZero()
+        {
+            Begin();
+            var outside = new Vector2(-20f, 36f);
+            Assert.That(_map.RimPush(outside).magnitude, Is.GreaterThan(0f));
+            Assert.That(_map.RimPush(new Vector2(20f, 36f)), Is.EqualTo(Vector2.zero));
+
+            EnterCinder();
+            Assert.That(_map.RimPush(outside), Is.EqualTo(Vector2.zero));
+            Assert.That(_map.RimInputFactor, Is.EqualTo(1f));
+        }
+
+        private void Begin()
+        {
+            _map.BeginTrip(new TripContext(1, 267, DayPhase.Morning));
+        }
+
+        private void EnterCinder()
+        {
+            _progress.Rooms.Add(GameIds.RoomMooring);
+            _flyer.Position = _map.Current.Portals[0].Area.center;
+            _requests.Send(new EnterPortalRequest { PortalId = MapBuilder.EnterPortalId });
+        }
+
+        private MapNode Loose()
+        {
+            return _map.Current.Nodes.First(node => node.Definition.Kind == "Loose");
+        }
+
+        private IEnumerable<string> ItemsIn(string nodeId)
+        {
+            return _map.TryFindNode(nodeId, out MapNode node) ? node.Loot.Select(item => item.ItemId) : Array.Empty<string>();
+        }
+
+        private IEnumerable<string> ActiveBeacons()
+        {
+            return _map.Current.Beacons.Where(beacon => beacon.IsActive).Select(beacon => beacon.Id).OrderBy(id => id);
+        }
+
+        private List<InteractionOption> Offered(string kind)
+        {
+            var options = new List<InteractionOption>();
+            _interactions.Collect(_flyer, options);
+            return options.FindAll(option => option.Kind == kind);
+        }
+    }
+}

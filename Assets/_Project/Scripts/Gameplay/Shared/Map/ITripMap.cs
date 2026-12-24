@@ -12,6 +12,12 @@ namespace Novent.Gameplay.Shared.Map
         /// <summary>Null between trips.</summary>
         MapScene Current { get; }
 
+        /// <summary>
+        /// Below 1 while the rim current carries the local flyer: scale its own thrust (not a dash) by it.
+        /// Valid after RimPush of the same step; 1 anywhere else.
+        /// </summary>
+        float RimInputFactor => 1f;
+
         bool TryGetScene(string sceneId, out MapScene scene);
 
         bool TryFindNode(string nodeId, out MapNode node);
@@ -19,7 +25,12 @@ namespace Novent.Gameplay.Shared.Map
         /// <summary>Reason shown when a portal cannot be used now.</summary>
         Verdict CheckPortal(string portalId);
 
-        /// <summary>Extra velocity the open rim pushes a body back with; zero inside the map.</summary>
+        /// <summary>
+        /// Extra velocity (u/s) of the open rim's current on the local flyer. It ramps up past the shore, carries the
+        /// flyer back to where they left and fades out inside, so it remembers earlier calls: call it exactly once per
+        /// simulation step, with the position before moving, and only for the local flyer. Zero inside the map.
+        /// Teleports and scene changes need nothing: a jump larger than a step's flight resets it.
+        /// </summary>
         Vector2 RimPush(Vector2 position);
     }
 }
