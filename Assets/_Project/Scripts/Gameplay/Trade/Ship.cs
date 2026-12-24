@@ -1,0 +1,34 @@
+using Novent.Gameplay.Shared.Trade;
+
+namespace Novent.Gameplay.Trade
+{
+    public sealed class Ship : ITradeShip
+    {
+        public Ship(int id, string typeId)
+        {
+            Id = id;
+            TypeId = typeId;
+        }
+
+        public int Id { get; }
+
+        public string TypeId { get; }
+
+        public ShipState State { get; set; }
+
+        public double Timer { get; set; }
+
+        /// <summary>Seconds spent queued outside.</summary>
+        public double Waited { get; set; }
+
+        public Order Order { get; set; }
+
+        public ShipService Service { get; set; }
+
+        public float TimeLeft => (float)System.Math.Max(0d, Timer);
+
+        ITradeOrder ITradeShip.Order => Order;
+
+        ITradeService ITradeShip.Service => Service;
+    }
+}

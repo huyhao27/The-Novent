@@ -1,0 +1,337 @@
+using System.Linq;
+using NUnit.Framework;
+using Novent.Core.Events;
+using Novent.Core.Session;
+using Novent.Gameplay.Gear.Tools;
+using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Creatures;
+using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Player;
+using UnityEngine;
+
+namespace Novent.Tests.Gameplay.Gear
+{
+    public class PlasmaTetherTests
+    {
+        private const string Moth = "DL-G01";
+        private const string Ray = "DL-G02";
+        private const string Krill = "DL-G04";
+        private const string Eel = "DL-G05";
+
+        private GearRig _rig;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _rig = new GearRig();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _rig.Dispose();
+        }
+
+        // Step counts taken from the playable demo, the pressing step included.
+        [TestCase(Moth, 10f, 1, 1f, 60)]
+        [TestCase(Moth, 10f, 1, 0.35f, 60)]
+        [TestCase(Moth, 10f, 2, 1f, 57)]
+        [TestCase(Ray, 20f, 1, 0.9f, 125)]
+        [TestCase(Ray, 20f, 1, 0.35f, 125)]
+        [TestCase(Ray, 20f, 2, 0.6f, 119)]
+        [TestCase(Krill, 10f, 1, 0.75f, 80)]
+        [TestCase(Krill, 10f, 2, 1f, 76)]
+        [TestCase(Eel, 80f, 2, 0.75f, 190)]
+        public void Hold_ReadyCreature_CapturedAfterDemoSteps(string species, float maxHp, int level, float ratio, int steps)
+        {
+            _rig.Dispose();
+            _rig = new GearRig(equipment => equipment.Levels[GameIds.PlasmaTether] = level);
+            _rig.AddCreature(species, maxHp * ratio, maxHp);
+
+            _rig.Press();
+            _rig.Hold(steps - 2);
+            Assert.That(_rig.Creatures.Captured, Is.Empty);
+            Assert.That(_rig.Gear.Belt.CaptureProgress, Is.GreaterThan(0.95f));
+
+            _rig.Hold();
+            Assert.That(_rig.Creatures.Captured, Is.EqualTo(new[] { "c" }));
+            Assert.That(_rig.Gear.Cargo.Specimens, Has.Count.EqualTo(1));
+            Assert.That(_rig.Gear.Cargo.UsedGrams, Is.EqualTo(1250));
+            Assert.That(_rig.Gear.Belt.IsBeamActive, Is.False);
+        }
+
+        [TestCase(Ray, 20f, 1, 1f, "gear.not-weak")]
+        [TestCase(Eel, 80f, 1, 0.5f, "gear.tether-level(2)")]
+        [TestCase(Eel, 80f, 2, 0.9f, "gear.not-weak")]
+        public void Fire_CreatureNotReady_DamagesAndSaysWhy(string species, float maxHp, int level, float ratio, string reason)
+        {
+            _rig.Dispose();
+            _rig = new GearRig(equipment => equipment.Levels[GameIds.PlasmaTether] = level);
+            var creature = _rig.AddCreature(species, maxHp * ratio, maxHp);
+
+            _rig.Press();
+
+            Assert.That(creature.Hp, Is.EqualTo(maxHp * ratio - 3f).Within(1e-4f));
+            Assert.That(_rig.Notices, Is.EqualTo(new[] { reason }));
+            Assert.That(_rig.Gear.Belt.IsBeamActive, Is.False);
+            Assert.That(_rig.Resisted, Has.Count.EqualTo(reason == "gear.not-weak" ? 0 : 1));
+        }
+
+        [Test]
+        public void Fire_PressedEveryStep_PulsesEveryFortySteps()
+        {
+            _rig.AddCreature(Eel, 80f, 80f);
+
+            _rig.Press(161);
+
+            Assert.That(_rig.Creatures.Hits, Has.Count.EqualTo(5));
+        }
+
+        [Test]
+        public void Hold_WithoutPress_DoesNotFire()
+        {
+            _rig.AddCreature(Moth, 10f, 10f);
+
+            _rig.Hold(100);
+
+            Assert.That(_rig.Shots, Is.Empty);
+            Assert.That(_rig.Creatures.Hits, Is.Empty);
+        }
+
+        [Test]
+        public void Fire_KillingPulse_LeavesDeadSpecimenAndNoBeam()
+        {
+            _rig.AddCreature(Moth, 3f, 10f);
+
+            _rig.Press();
+
+            Assert.That(_rig.Gear.Belt.IsBeamActive, Is.False);
+            Assert.That(_rig.Creatures.Holds, Is.Empty);
+            Assert.That(_rig.Gear.Drops, Has.Count.EqualTo(1));
+            Assert.That(_rig.Gear.Drops[0].Specimen.Value.IsLive, Is.False);
+        }
+
+        [Test]
+        public void Fire_AgainOnHeldCreature_DamagesKeepsProgressWithoutShotEvent()
+        {
+            var ray = _rig.AddCreature(Ray, 14f, 20f);
+            _rig.Press();
+            _rig.Hold(39);
+            var progress = _rig.Gear.Belt.CaptureProgress;
+
+            _rig.Press();
+
+            Assert.That(ray.Hp, Is.EqualTo(8f).Within(1e-4f));
+            Assert.That(_rig.Gear.Belt.CaptureProgress, Is.GreaterThan(progress));
+            Assert.That(_rig.Shots, Has.Count.EqualTo(1));
+            Assert.That(_rig.Creatures.Holds, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void Hold_LookingAwayAndBack_PausesProgressAndRefillsGraceAfterSteadyTime()
+        {
+            // 0.6 s of grace, 0.8 s steady to refill it, 2.5 s to capture.
+            _rig.AddCreature(Ray, 14f, 20f);
+            _rig.Press();
+            _rig.Hold(24);
+            Assert.That(_rig.Gear.Belt.CaptureProgress, Is.EqualTo(0.2f).Within(1e-4f));
+
+            _rig.HoldAt(new Vector2(5f, 5f), 10);
+            Assert.That(_rig.Gear.Belt.IsBeamSlipping, Is.True);
+            Assert.That(_rig.Gear.Belt.CaptureProgress, Is.EqualTo(0.2f).Within(1e-4f));
+            Assert.That(_rig.Gear.Belt.BeamGrace, Is.EqualTo(0.4f / 0.6f).Within(1e-3f));
+
+            _rig.Hold(30);
+            Assert.That(_rig.Gear.Belt.CaptureProgress, Is.EqualTo(0.44f).Within(1e-4f));
+            Assert.That(_rig.Gear.Belt.BeamGrace, Is.EqualTo(0.4f / 0.6f).Within(1e-3f));
+
+            _rig.Hold(10);
+            Assert.That(_rig.Gear.Belt.BeamGrace, Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void Hold_TriggerReleasedForWholeGrace_CreatureEscapesOnce()
+        {
+            var ray = _rig.AddCreature(Ray, 14f, 20f);
+            _rig.Press();
+
+            _rig.Idle(29);
+            Assert.That(_rig.Gear.Belt.IsBeamActive, Is.True);
+            _rig.Idle();
+
+            Assert.That(_rig.Gear.Belt.IsBeamActive, Is.False);
+            Assert.That(_rig.Escapes.Single().CreatureId, Is.EqualTo("c"));
+            Assert.That(_rig.Creatures.Holds.Select(hold => hold.IsHeld), Is.EqualTo(new[] { true, false }));
+            Assert.That(ray.Hp, Is.EqualTo(11f).Within(1e-4f));
+        }
+
+        [Test]
+        public void Hold_CreatureOutOfRangeOrBehindWall_Slips()
+        {
+            var moth = _rig.AddCreature(Moth, 10f, 10f);
+            _rig.Press();
+
+            moth.Position = new Vector2(8.1f, 0f);
+            _rig.Hold();
+            Assert.That(_rig.Gear.Belt.IsBeamSlipping, Is.True);
+
+            moth.Position = new Vector2(7.9f, 0f);
+            _rig.Hold();
+            Assert.That(_rig.Gear.Belt.IsBeamSlipping, Is.False);
+
+            _rig.Geometry.WallX = 3f;
+            _rig.Hold();
+            Assert.That(_rig.Gear.Belt.IsBeamSlipping, Is.True);
+        }
+
+        [Test]
+        public void Hold_CloseCreature_BodyWiderThanToleranceStillCounts()
+        {
+            var moth = _rig.AddCreature(Moth, 10f, 10f, 1f);
+            moth.HitRadius = 0.5f;
+            _rig.Press();
+
+            // 28 degrees off: past the 20 allowed, inside the 30 the body covers.
+            _rig.HoldAt(new Vector2(Mathf.Cos(28f * Mathf.Deg2Rad), Mathf.Sin(28f * Mathf.Deg2Rad)) * 10f);
+            Assert.That(_rig.Gear.Belt.IsBeamSlipping, Is.False);
+
+            _rig.HoldAt(new Vector2(Mathf.Cos(32f * Mathf.Deg2Rad), Mathf.Sin(32f * Mathf.Deg2Rad)) * 10f);
+            Assert.That(_rig.Gear.Belt.IsBeamSlipping, Is.True);
+        }
+
+        [Test]
+        public void Hold_OtherSlotSelected_SlipsButStaysVisible()
+        {
+            _rig.Dispose();
+            _rig = new GearRig(equipment => equipment.Loadout[1] = GameIds.MiningDrill);
+            _rig.AddCreature(Moth, 10f, 10f);
+            _rig.Press();
+
+            _rig.SelectSlot(2);
+
+            Assert.That(_rig.Gear.Belt.ActiveToolId, Is.EqualTo(GameIds.MiningDrill));
+            Assert.That(_rig.Gear.Belt.BeamTargetId, Is.EqualTo("c"));
+            Assert.That(_rig.Gear.Belt.IsBeamSlipping, Is.True);
+        }
+
+        [TestCase(true, 1)]
+        [TestCase(false, 0)]
+        public void HitLanded_InterruptFlagDecidesEscape(bool interruptsCapture, int escapes)
+        {
+            _rig.AddCreature(Moth, 10f, 10f);
+            _rig.Press();
+
+            EventBus<PlayerHitEvent>.Publish(
+                new PlayerHitEvent(PlayerId.Local, new FlyerHit { InterruptsCapture = interruptsCapture }));
+
+            Assert.That(_rig.Escapes, Has.Count.EqualTo(escapes));
+            Assert.That(_rig.Gear.Belt.IsBeamActive, Is.EqualTo(!interruptsCapture));
+        }
+
+        [Test]
+        public void Step_Reeling_NoNewShotButBeamHolds()
+        {
+            _rig.AddCreature(Moth, 10f, 10f);
+            _rig.Press();
+            _rig.Flyer.State = FlyerState.Stunned;
+            _rig.Press(45);
+
+            Assert.That(_rig.Creatures.Hits, Has.Count.EqualTo(1));
+            Assert.That(_rig.Gear.Belt.IsBeamSlipping, Is.False);
+
+            _rig.Flyer.CanInteract = false;
+            _rig.Press();
+            Assert.That(_rig.Gear.Belt.IsBeamSlipping, Is.True);
+        }
+
+        [Test]
+        public void Hold_NeverTouchesFlyerSpeed()
+        {
+            _rig.AddCreature(Moth, 10f, 10f);
+
+            _rig.Press();
+            _rig.Hold(70);
+
+            Assert.That(_rig.Flyer.SpeedChanges, Is.Zero);
+        }
+
+        [Test]
+        public void Capture_CargoTooFull_SpecimenDropsWhereItWas()
+        {
+            _rig.Dispose();
+            _rig = new GearRig(equipment => equipment.CargoGrams = 1249);
+            _rig.AddCreature(Moth, 10f, 10f);
+
+            _rig.Press();
+            _rig.Hold(59);
+
+            Assert.That(_rig.Gear.Cargo.Specimens, Is.Empty);
+            Assert.That(_rig.Gear.Drops.Single().Specimen.Value.IsLive, Is.True);
+            Assert.That(_rig.Notices, Is.EqualTo(new[] { "gear.cargo-full" }));
+        }
+
+        [Test]
+        public void Fire_CreatureHeldByTeammate_OnlyDamages()
+        {
+            var moth = _rig.AddCreature(Moth, 10f, 10f);
+            moth.Mood = CreatureMood.Struggling;
+
+            _rig.Press();
+
+            Assert.That(moth.Hp, Is.EqualTo(7f).Within(1e-4f));
+            Assert.That(_rig.Notices, Is.EqualTo(new[] { "gear.held-by-other" }));
+            Assert.That(_rig.Creatures.Holds, Is.Empty);
+        }
+
+        [Test]
+        public void CheckTether_CrewResistanceScale_CanMakeTetherTooWeak()
+        {
+            var capture = GearRig.Content.Creatures.Get(Ray).Capture;
+            var tether = GearRig.Content.Weapon(GameIds.PlasmaTether, 1);
+
+            Assert.That(CaptureRules.CheckTether(capture, tether, 0.7f, 1f).IsOk, Is.True);
+            Assert.That(CaptureRules.CheckTether(capture, tether, 0.7f, 1.5f).IsOk, Is.False);
+        }
+
+        [Test]
+        public void Fire_ShieldedBossCore_NoDamageRequestAndReason()
+        {
+            var core = _rig.AddCreature(GameIds.Boss, 75f, 75f);
+            core.IsTargetable = false;
+
+            _rig.Press();
+            Assert.That(_rig.Creatures.Hits, Is.Empty);
+            Assert.That(_rig.Notices, Is.EqualTo(new[] { "gear.shielded" }));
+
+            core.IsTargetable = true;
+            _rig.Press(40);
+            Assert.That(core.Hp, Is.EqualTo(72f).Within(1e-4f));
+            Assert.That(_rig.Creatures.Holds, Is.Empty);
+        }
+
+        [Test]
+        public void Fire_WallInFront_Misses()
+        {
+            _rig.AddCreature(Moth, 10f, 10f);
+            _rig.Geometry.WallX = 3f;
+
+            _rig.Press();
+
+            Assert.That(_rig.Creatures.Hits, Is.Empty);
+            Assert.That(_rig.Shots.Single().HitId, Is.Null);
+        }
+
+        [Test]
+        public void EnterScene_WhileHolding_LetsGo()
+        {
+            _rig.AddCreature(Moth, 10f, 10f);
+            _rig.Press();
+
+            _rig.Gear.EnterScene(_rig.Scene);
+
+            Assert.That(_rig.Gear.Belt.IsBeamActive, Is.False);
+            Assert.That(_rig.Creatures.Holds.Last().IsHeld, Is.False);
+            Assert.That(_rig.Escapes, Is.Empty);
+        }
+    }
+}

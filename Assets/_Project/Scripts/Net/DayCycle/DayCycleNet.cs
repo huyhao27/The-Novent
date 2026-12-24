@@ -32,8 +32,8 @@ namespace Novent.Net.DayCycle
             }
             _state.OnValueChanged += HandleStateChanged;
             var snapshot = _state.Value;
-            Debug.Log($"[Net] Day snapshot from host: day {snapshot.Day}, {(DayPhase)snapshot.Phase}, trips {snapshot.TripsTaken}");
-            _day.Restore(snapshot.Day, (DayPhase)snapshot.Phase, snapshot.TripsTaken, snapshot.IsTripActive);
+            Debug.Log($"[Net] Day snapshot from host: day {snapshot.Day}, {(DayPhase)snapshot.Phase}");
+            _day.Restore(snapshot.Day, (DayPhase)snapshot.Phase);
         }
 
         public override void OnNetworkDespawn()
@@ -52,9 +52,7 @@ namespace Novent.Net.DayCycle
             _state.Value = new DayStateData
             {
                 Day = _day.Day,
-                Phase = (int)_day.Phase,
-                TripsTaken = _day.TripsTaken,
-                IsTripActive = _day.IsTripActive
+                Phase = (int)_day.Phase
             };
         }
 
@@ -65,8 +63,8 @@ namespace Novent.Net.DayCycle
 
         private void Push(DayStateData state)
         {
-            Debug.Log($"[Net] Day synced from host: day {state.Day}, {(DayPhase)state.Phase}, trips {state.TripsTaken}, out {state.IsTripActive}");
-            _day.ApplySynced(state.Day, (DayPhase)state.Phase, state.TripsTaken, state.IsTripActive);
+            Debug.Log($"[Net] Day synced from host: day {state.Day}, {(DayPhase)state.Phase}");
+            _day.ApplySynced(state.Day, (DayPhase)state.Phase);
         }
     }
 }

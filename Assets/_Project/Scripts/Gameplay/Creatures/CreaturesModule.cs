@@ -1,0 +1,71 @@
+using System;
+using System.Collections.Generic;
+using Novent.Core;
+using Novent.Core.Modules;
+using Novent.Core.Requests;
+using Novent.Core.Session;
+using Novent.Gameplay.Shared.Content;
+using Novent.Gameplay.Shared.Creatures;
+using Novent.Gameplay.Shared.Expedition;
+using Novent.Gameplay.Shared.Player;
+using Novent.Gameplay.Shared.Simulation;
+using Novent.Gameplay.Shared.Story;
+using UnityEngine;
+
+namespace Novent.Gameplay.Creatures
+{
+    /// <summary>Registers ICreatures: Driftlife and the boss of a trip.</summary>
+    [Serializable]
+    public sealed class CreaturesModule : IGameModule
+    {
+        private static readonly Type[] s_required =
+        {
+            typeof(IContentDatabase), typeof(IFlyers), typeof(IStory), typeof(INetSession),
+            typeof(IRequestChannel), typeof(ISimulation), typeof(IExpedition)
+        };
+
+        [Tooltip("Empty = default settings.")]
+        [SerializeField] private CreaturesConfig _config;
+
+        [NonSerialized] private CreatureSystem _system;
+        [NonSerialized] private CreatureRequests _requests;
+
+        public IReadOnlyList<Type> RequiredServices => s_required;
+
+        public void Install()
+        {
+            var settings = _config ? _config.Settings : new CreaturesSettings();
+            _system = new CreatureSystem(
+                Services.Get<IContentDatabase>(),
+                Services.Get<IFlyers>(),
+                Services.Get<IStory>(),
+                () => Services.Get<INetSession>(),
+                settings,
+                BehaviorRegistry.CreateDefault());
+            _requests = new CreatureRequests(Services.Get<IRequestChannel>(), _system);
+            Services.Get<ISimulation>().Add(_system);
+            Services.Get<IExpedition>().AddParticipant(_system);
+            Services.Register<ICreatures>(_system);
+        }
+
+        public void Uninstall()
+        {
+            Services.Unregister<ICreatures>();
+            _requests?.Dispose();
+            _requests = null;
+            if (_system == null)
+            {
+                return;
+            }
+            if (Services.TryGet<IExpedition>(out var expedition))
+            {
+                expedition.RemoveParticipant(_system);
+            }
+            if (Services.TryGet<ISimulation>(out var simulation))
+            {
+                simulation.Remove(_system);
+            }
+            _system = null;
+        }
+    }
+}

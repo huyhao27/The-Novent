@@ -1,0 +1,419 @@
+using System;
+using System.Collections.Generic;
+using Novent.Core.Events;
+using Novent.Core.Requests;
+using Novent.Core.Save;
+using Novent.Core.Session;
+using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Content;
+using Novent.Gameplay.Shared.DayCycle;
+using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Simulation;
+using Novent.Gameplay.Shared.Station;
+using Novent.Gameplay.Shared.Storage;
+using Novent.Gameplay.Shared.Story;
+using Novent.Gameplay.Shared.Trade;
+
+namespace Novent.Gameplay.Trade
+{
+    /// <summary>Opens and settles trading hours, steps the open one and handles the Trade requests.</summary>
+    public sealed class TradeService : ITrade, ISimulationSystem, IDisposable
+    {
+        private readonly IRequestChannel _requests;
+        private readonly IStorageAuthority _storage;
+        private readonly IStoryAuthority _story;
+        private readonly IDayCycleAuthority _day;
+        private readonly IStation _station;
+        private readonly SaveService _save;
+        private readonly Func<INetSession> _net;
+        private readonly Func<int, ITradeRandom> _random;
+        private readonly TradeSettings _settings;
+        private readonly TradeBalance _balance;
+        private readonly ProductCatalog _catalog;
+        private readonly MenuPlanner _planner;
+        private readonly PortLayout _layout;
+        private readonly List<PlayerId> _carriers = new();
+
+        private TradeSaveData _data = new();
+        private TradeSession _session;
+        private bool _isAbandonPending;
+
+        /// <param name="random">The random stream of a given day's session.</param>
+        public TradeService(IRequestChannel requests, IContentDatabase content, IStorageAuthority storage,
+            IStoryAuthority story, IDayCycleAuthority day, IStation station, SaveService save,
+            Func<INetSession> net, Func<int, ITradeRandom> random, TradeSettings settings)
+        {
+            _requests = requests;
+            _storage = storage;
+            _story = story;
+            _day = day;
+            _station = station;
+            _save = save;
+            _net = net;
+            _random = random;
+            _settings = settings ?? new TradeSettings();
+            _balance = new TradeBalance(content);
+            _catalog = new ProductCatalog(content, _balance.WastePerProduct);
+            _planner = new MenuPlanner(_catalog, _balance, storage);
+            _layout = new PortLayout(_settings, _balance.InteractRange);
+
+            _requests.Register<OpenTradeRequest>(HandleOpen);
+            _requests.Register<TakeProductRequest>(HandleTake);
+            _requests.Register<PutProductRequest>(HandlePut);
+            _requests.Register<StashProductRequest>(HandleStash);
+            _requests.Register<DeliverProductRequest>(HandleDeliver);
+            _requests.Register<AcceptServiceRequest>(HandleAccept);
+            _requests.Register<DeclineServiceRequest>(HandleDecline);
+            _requests.Register<DisposeWasteRequest>(HandleDispose);
+            _requests.Register<ResetDockRequest>(HandleReset);
+            _requests.Register<SetTradeWorkRequest>(HandleWork);
+            EventBus<WorldSavingEvent>.Subscribe(HandleWorldSaving);
+            EventBus<WorldOpenedEvent>.Subscribe(HandleWorldOpened);
+        }
+
+        /// <summary>This machine's walker and prompts; null without one (tests, dedicated rules).</summary>
+        public ITradePresence Presence { get; set; }
+
+        /// <summary>Saves the world once materials are committed, so quitting cannot undo it.</summary>
+        public Action SaveWorld { get; set; }
+
+        /// <summary>True when the crew is out or back in the menu; a session cannot go on then.</summary>
+        public Func<bool> IsAway { get; set; }
+
+        /// <summary>The station's own rule for acting at all, such as a failed trip still waiting for a choice.</summary>
+        public Func<Verdict> CheckInside { get; set; }
+
+        public int Order => SimulationOrder.Trade;
+
+        public bool IsRunning => _session != null || _isAbandonPending;
+
+        public ITradeSession Session => _session;
+
+        public PortLayout Port => _layout;
+
+        public IPortLayout Layout => _layout;
+
+        public TradeReport LastReport { get; private set; }
+
+        public TextRef Notice { get; private set; }
+
+        public int Reputation => _data.reputation;
+
+        public int Rank => _balance.RankFor(_data.reputation);
+
+        public int HighestRank => _data.highestRank;
+
+        public int SessionsPlayed => _data.sessionsPlayed;
+
+        public TradeStage NextStage
+        {
+            get
+            {
+                if (!_story.HasReached(GameIds.MilestoneFirstOrder))
+                {
+                    return TradeStage.Tutorial;
+                }
+                return _story.HasFlag(StoryFlags.WasteDisposed) && _story.HasFlag(StoryFlags.FabricatorCooled)
+                    ? TradeStage.Stage2
+                    : TradeStage.Stage1;
+            }
+        }
+
+        public TradeBalance Balance => _balance;
+
+        public TextRef ProductName(string productKey)
+        {
+            return _catalog.Get(productKey).Name;
+        }
+
+        public Verdict CheckOpen()
+        {
+            if (_session != null)
+            {
+                return Verdict.No("trade.open.running");
+            }
+            if (IsAway != null && IsAway())
+            {
+                return Verdict.No("trade.open.away");
+            }
+            Verdict inside = CheckInside?.Invoke() ?? Verdict.Ok;
+            if (!inside.IsOk)
+            {
+                return inside;
+            }
+            if (!_station.IsWorking(GameIds.RoomComms) || !_station.IsWorking(GameIds.RoomPort))
+            {
+                return Verdict.No("trade.open.rooms");
+            }
+            if (_isAbandonPending || _day.Phase == DayPhase.Sleep)
+            {
+                return Verdict.No("trade.open.sleep");
+            }
+            return _day.Phase == DayPhase.Evening ? Verdict.Ok : Verdict.No("trade.open.notEvening");
+        }
+
+        public IReadOnlyList<ProductOffer> Offers()
+        {
+            return _planner.Offers();
+        }
+
+        public MenuPlan PlanMenu(IReadOnlyList<MenuLine> lines)
+        {
+            return _planner.Plan(lines, NextStage);
+        }
+
+        public void Step(float deltaTime)
+        {
+            if (_isAbandonPending)
+            {
+                Abandon();
+                return;
+            }
+            if (_session == null)
+            {
+                return;
+            }
+            // Leaving mid-session is settled when the world is opened again, from the saved flag.
+            if (IsAway != null && IsAway())
+            {
+                Discard();
+                return;
+            }
+            ReleaseGonePlayers();
+            Presence?.Step();
+            _session.Step(deltaTime);
+            if (_session.IsOver)
+            {
+                Settle();
+            }
+        }
+
+        public void Dispose()
+        {
+            _requests.Unregister<OpenTradeRequest>(HandleOpen);
+            _requests.Unregister<TakeProductRequest>(HandleTake);
+            _requests.Unregister<PutProductRequest>(HandlePut);
+            _requests.Unregister<StashProductRequest>(HandleStash);
+            _requests.Unregister<DeliverProductRequest>(HandleDeliver);
+            _requests.Unregister<AcceptServiceRequest>(HandleAccept);
+            _requests.Unregister<DeclineServiceRequest>(HandleDecline);
+            _requests.Unregister<DisposeWasteRequest>(HandleDispose);
+            _requests.Unregister<ResetDockRequest>(HandleReset);
+            _requests.Unregister<SetTradeWorkRequest>(HandleWork);
+            EventBus<WorldSavingEvent>.Unsubscribe(HandleWorldSaving);
+            EventBus<WorldOpenedEvent>.Unsubscribe(HandleWorldOpened);
+            if (_session != null)
+            {
+                Presence?.Leave();
+                _session = null;
+            }
+        }
+
+        private void HandleOpen(PlayerId sender, OpenTradeRequest request)
+        {
+            var stage = NextStage;
+            var menu = MenuPlanner.Normalize(request.Menu);
+            var plan = _planner.Plan(menu, stage);
+            if (!CheckOpen().IsOk || !plan.Verdict.IsOk || !TryCommit(plan))
+            {
+                return;
+            }
+            var state = new SessionState(_balance, _settings, _catalog, _random(_day.Day), stage);
+            _session = new TradeSession(state, menu, plan.FromStock, _net().Players.Count);
+            _data.isSessionOpen = true;
+            LastReport = null;
+            Notice = default;
+            SaveWorld?.Invoke();
+            // Published before the walker enters, so whoever reacts by leaving the station goes first.
+            EventBus<TradeStartedEvent>.Publish(new TradeStartedEvent());
+            Presence?.Enter();
+        }
+
+        private bool TryCommit(MenuPlan plan)
+        {
+            var items = new List<ItemAmount>(plan.FromStock);
+            items.AddRange(plan.Materials);
+            if (items.Count > 0 && !_storage.TryTake(items))
+            {
+                return false;
+            }
+            foreach (var id in plan.SpecimenIds)
+            {
+                _storage.TryTakeSpecimen(id, out _);
+            }
+            return true;
+        }
+
+        private void Settle()
+        {
+            var report = _session.Close();
+            _session = null;
+
+            _storage.AddTally(report.Tally);
+            foreach (var item in report.Leftover)
+            {
+                _storage.Add(item.ItemId, item.Quantity);
+            }
+            report.Day = _day.Day;
+            report.ReputationBefore = _data.reputation;
+            _data.reputation = Math.Max(_balance.MinRp, _data.reputation + report.ReputationChange);
+            _data.highestRank = Math.Max(_data.highestRank, Rank);
+            _data.sessionsPlayed++;
+            _data.isSessionOpen = false;
+            report.ReputationAfter = _data.reputation;
+            report.Rank = Rank;
+            report.HighestRank = _data.highestRank;
+            if (report.HasDisposedWaste)
+            {
+                _story.SetFlag(StoryFlags.WasteDisposed);
+            }
+            if (report.HasCooled)
+            {
+                _story.SetFlag(StoryFlags.FabricatorCooled);
+            }
+            LastReport = report;
+
+            Presence?.Leave();
+            // Before the phase ends: the autosave that follows it must hold the settled numbers.
+            _day.CompletePhase();
+            EventBus<TradeEndedEvent>.Publish(
+                new TradeEndedEvent(report.Tally, report.ReputationChange, report.OrdersDelivered > 0));
+        }
+
+        private void Discard()
+        {
+            _session = null;
+            Presence?.Leave();
+            EventBus<TradeEndedEvent>.Publish(new TradeEndedEvent(0, 0, false));
+        }
+
+        // The evening is spent and the material stays lost (P-GDM-14).
+        private void Abandon()
+        {
+            _isAbandonPending = false;
+            _data.isSessionOpen = false;
+            if (_day.Phase == DayPhase.Evening)
+            {
+                _day.CompletePhase();
+            }
+            Notice = new TextRef("trade.abandoned");
+            EventBus<NoticePostedEvent>.Publish(new NoticePostedEvent(Notice, NoticeKind.Warning));
+        }
+
+        private void ReleaseGonePlayers()
+        {
+            _session.Carriers(_carriers);
+            var players = _net().Players;
+            foreach (var carrier in _carriers)
+            {
+                var isHere = false;
+                for (var i = 0; i < players.Count; i++)
+                {
+                    isHere |= players[i] == carrier;
+                }
+                if (!isHere)
+                {
+                    _session.Release(carrier);
+                }
+            }
+        }
+
+        // Only this machine's walker position is known to the rules; remote range needs synced walkers.
+        private bool IsInReach(PlayerId sender, PortSpotKind kind, int index)
+        {
+            return _session != null && (Presence == null || Presence.IsInReach(sender, kind, index));
+        }
+
+        private void HandleTake(PlayerId sender, TakeProductRequest request)
+        {
+            if (IsInReach(sender, PortSpotKind.Counter, request.CounterSlot))
+            {
+                _session.Take(sender, request.CounterSlot);
+            }
+        }
+
+        private void HandlePut(PlayerId sender, PutProductRequest request)
+        {
+            if (IsInReach(sender, PortSpotKind.Counter, request.CounterSlot))
+            {
+                _session.Put(sender, request.CounterSlot);
+            }
+        }
+
+        private void HandleStash(PlayerId sender, StashProductRequest request)
+        {
+            if (IsInReach(sender, PortSpotKind.Stash, 0))
+            {
+                _session.Stow(sender);
+            }
+        }
+
+        private void HandleDeliver(PlayerId sender, DeliverProductRequest request)
+        {
+            if (IsInReach(sender, PortSpotKind.Dock, request.Dock))
+            {
+                _session.Deliver(sender, request.Dock);
+            }
+        }
+
+        private void HandleAccept(PlayerId sender, AcceptServiceRequest request)
+        {
+            if (IsInReach(sender, PortSpotKind.Dock, request.Dock))
+            {
+                _session.Accept(request.Dock);
+            }
+        }
+
+        private void HandleDecline(PlayerId sender, DeclineServiceRequest request)
+        {
+            if (IsInReach(sender, PortSpotKind.Dock, request.Dock))
+            {
+                _session.Decline(request.Dock);
+            }
+        }
+
+        private void HandleDispose(PlayerId sender, DisposeWasteRequest request)
+        {
+            if (IsInReach(sender, PortSpotKind.Waste, 0))
+            {
+                _session.DisposeWaste();
+            }
+        }
+
+        private void HandleReset(PlayerId sender, ResetDockRequest request)
+        {
+            if (IsInReach(sender, PortSpotKind.Dock, request.Dock))
+            {
+                _session.ResetDock(request.Dock);
+            }
+        }
+
+        private void HandleWork(PlayerId sender, SetTradeWorkRequest request)
+        {
+            var kind = request.Work == TradeWork.Cooling ? PortSpotKind.Cooling : PortSpotKind.Dock;
+            var index = request.Work == TradeWork.Cooling ? 0 : request.Dock;
+            if (_session != null && (!request.IsActive || IsInReach(sender, kind, index)))
+            {
+                _session.SetWork(sender, request.Work, request.Dock, request.IsActive);
+            }
+        }
+
+        private void HandleWorldSaving(WorldSavingEvent e)
+        {
+            _save.Set(TradeSaveData.Key, _data);
+        }
+
+        private void HandleWorldOpened(WorldOpenedEvent e)
+        {
+            if (_session != null)
+            {
+                Discard();
+            }
+            _data = _save.TryGet(TradeSaveData.Key, out TradeSaveData saved) ? saved : new TradeSaveData();
+            LastReport = null;
+            Notice = default;
+            // Settled on the next step, after every module has restored its own section.
+            _isAbandonPending = _data.isSessionOpen;
+        }
+    }
+}

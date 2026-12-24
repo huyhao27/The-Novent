@@ -1,0 +1,231 @@
+using Novent.Core.Events;
+using Novent.Core.Session;
+using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.DayCycle;
+using Novent.Gameplay.Shared.DevTools;
+using Novent.Gameplay.Shared.Equipment;
+using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Expedition;
+using Novent.Gameplay.Shared.Storage;
+using Novent.Tests.Gameplay.Chapter;
+using NUnit.Framework;
+
+namespace Novent.Tests.Gameplay.Expedition
+{
+    public class ExpeditionServiceTests
+    {
+        private ChapterRig _rig;
+
+        [SetUp]
+        public void SetUp() => _rig = new ChapterRig();
+
+        [TearDown]
+        public void TearDown() => _rig.Dispose();
+
+        private void Carry(string itemId, int quantity) => _rig.Cargo.ItemList.Add(new ItemAmount(itemId, quantity));
+
+        private void End(TripOutcome outcome) => _rig.Requests.Send(new EndTripRequest { Outcome = outcome });
+
+        [Test]
+        public void Start_CallsParticipantsOnceAndReportsTheScene()
+        {
+            var arrivals = 0;
+            EventBus<TripSceneChangedEvent>.Subscribe(e => arrivals += e.FromSceneId == null ? 1 : 0);
+            _rig.Depart();
+            Assert.That(arrivals, Is.EqualTo(1));
+            _rig.EnterCinder();
+            _rig.FlyHomeFromBelt();
+
+            Assert.That(
+                _rig.TripModules.Log, Is.EqualTo(new[] { "begin", "enter belt", "enter cinder", "enter belt", "end" }));
+            Assert.That(_rig.TripModules.Trip.TripIndex, Is.EqualTo(1));
+            Assert.That(_rig.TripModules.Trip.Seed, Is.EqualTo(267u));
+        }
+
+        [Test]
+        public void Start_Twice_IsRefused()
+        {
+            _rig.Depart();
+            _rig.Requests.Send(new StartTripRequest());
+
+            Assert.That(_rig.Expedition.Current.TripIndex, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Start_EveningAfterFirstOrder_IsANightTrip()
+        {
+            _rig.Day.Set(1, DayPhase.Evening);
+            _rig.Requests.Send(new StartTripRequest());
+            Assert.That(_rig.Expedition.Current, Is.Null);
+
+            _rig.Cheat(DevCheat.ReachMilestone, GameIds.MilestoneFirstOrder);
+            _rig.Trip();
+
+            Assert.That(_rig.TripModules.Trip.IsNight, Is.True);
+            Assert.That(_rig.Day.Phase, Is.EqualTo(DayPhase.Sleep));
+        }
+
+        [Test]
+        public void Returned_EverythingGoesToStorage()
+        {
+            TripResult reported = null;
+            EventBus<TripEndedEvent>.Subscribe(e => reported = e.Result);
+            _rig.Depart();
+            Carry("RES-101", 3);
+            Carry("BPR-111", 1);
+            _rig.Cargo.SpecimenList.Add(new Specimen { Id = "x", SpeciesId = "DL-G01", IsLive = true, Stars = 1 });
+            _rig.FlyHome();
+
+            Assert.That(reported.Outcome, Is.EqualTo(TripOutcome.Returned));
+            Assert.That(_rig.Storage.Count("RES-101"), Is.EqualTo(3));
+            Assert.That(_rig.Storage.Count("BPR-111"), Is.EqualTo(1));
+            Assert.That(_rig.Storage.Specimens[0].Id, Is.EqualTo("1-x"));
+            Assert.That(_rig.Day.Phase, Is.EqualTo(DayPhase.Afternoon));
+            Assert.That(_rig.Expedition.Current, Is.Null);
+        }
+
+        [Test]
+        public void Bottles_LeftOver_ComeBackOnlyFromAGoodTrip()
+        {
+            _rig.Give(new ItemAmount(GameIds.OxygenBottle, 4));
+            _rig.Requests.Send(new SetBottlesRequest { Count = 2 });
+
+            _rig.Depart();
+            Assert.That(_rig.Storage.Count(GameIds.OxygenBottle), Is.EqualTo(2));
+            _rig.Cargo.Bottles = 1;
+            _rig.FlyHome();
+            Assert.That(_rig.Storage.Count(GameIds.OxygenBottle), Is.EqualTo(3));
+
+            _rig.Depart();
+            _rig.RunOutOfOxygen();
+            Assert.That(_rig.Storage.Count(GameIds.OxygenBottle), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void OutOfOxygen_SeveralThings_KeepsOneChosenUnitEvenAfterQuitting()
+        {
+            _rig.Depart();
+            Carry("RES-101", 9);
+            Carry(GameIds.BossCore, 1);
+            _rig.Cargo.SpecimenList.Add(new Specimen { Id = "x", SpeciesId = "DL-G01", IsLive = true, Stars = 3 });
+            _rig.RunOutOfOxygen();
+            Assert.That(_rig.Storage.Items, Is.Empty);
+
+            _rig = _rig.Reload();
+            Assert.That(_rig.Expedition.LastResult.IsAwaitingChoice, Is.True);
+            Assert.That(_rig.Expedition.CheckDepart().Reason.Key, Is.EqualTo("station.choose-first"));
+
+            _rig.Requests.Send(new KeepItemRequest { ItemId = GameIds.BossCore });
+            _rig.Requests.Send(new KeepItemRequest { ItemId = "RES-102" });
+            _rig.Requests.Send(new KeepItemRequest());
+            Assert.That(_rig.Expedition.LastResult.IsAwaitingChoice, Is.True, "none of these can be kept");
+
+            _rig.Requests.Send(new KeepItemRequest { ItemId = "RES-101" });
+            _rig.Requests.Send(new KeepItemRequest { SpecimenId = "1-x" });
+
+            Assert.That(_rig.Storage.Count("RES-101"), Is.EqualTo(1));
+            Assert.That(_rig.Storage.Specimens, Is.Empty);
+            Assert.That(_rig.Expedition.CheckDepart().IsOk, Is.True);
+        }
+
+        [Test]
+        public void OutOfOxygen_OneThing_IsKeptWithoutAsking()
+        {
+            _rig.Depart();
+            Carry("RES-101", 9);
+            _rig.RunOutOfOxygen();
+
+            Assert.That(_rig.Expedition.LastResult.IsAwaitingChoice, Is.False);
+            Assert.That(_rig.Expedition.LastResult.KeptItemId, Is.EqualTo("RES-101"));
+            Assert.That(_rig.Storage.Count("RES-101"), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Abandon_FromThePauseMenu_LosesEverythingAndThePhase()
+        {
+            _rig.Depart();
+            Carry("RES-101", 9);
+            End(TripOutcome.Abandoned);
+
+            Assert.That(_rig.Expedition.LastResult.Outcome, Is.EqualTo(TripOutcome.Abandoned));
+            Assert.That(_rig.Storage.Items, Is.Empty);
+            Assert.That(_rig.Day.Phase, Is.EqualTo(DayPhase.Afternoon));
+        }
+
+        [Test]
+        public void Reload_WhileOut_CountsAsAbandonedOnce()
+        {
+            _rig.Depart();
+            Carry("RES-101", 9);
+
+            _rig = _rig.Reload();
+            Assert.That(_rig.Expedition.LastResult.Outcome, Is.EqualTo(TripOutcome.Abandoned));
+            Assert.That(_rig.Day.Phase, Is.EqualTo(DayPhase.Afternoon));
+            Assert.That(
+                _rig.Texts.Get(_rig.Notices[0]), Is.EqualTo("Chuyến dở đã tính là thất bại. Giờ là pha Chiều"));
+
+            _rig = _rig.Reload();
+            Assert.That(_rig.Day.Phase, Is.EqualTo(DayPhase.Afternoon));
+
+            _rig.Depart();
+            Assert.That(_rig.Expedition.Current.TripIndex, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ReturnAndOutOfOxygen_InTheSameStep_GetsHome()
+        {
+            _rig.Depart();
+            Carry("RES-101", 9);
+            EventBus<OxygenDepletedEvent>.Publish(new OxygenDepletedEvent(PlayerId.Local));
+            _rig.FlyHome();
+
+            Assert.That(_rig.Expedition.LastResult.Outcome, Is.EqualTo(TripOutcome.Returned));
+        }
+
+        [Test]
+        public void ReturnRequest_FarFromAnyExit_IsRefused()
+        {
+            _rig.Depart();
+            End(TripOutcome.Returned);
+            _rig.Step();
+
+            Assert.That(_rig.Expedition.Current, Is.Not.Null);
+        }
+
+        [Test]
+        public void Crew_OneOutOfOxygen_TripGoesOnUntilAllAre()
+        {
+            var guest = _rig.Session.Join(7);
+            _rig.Depart();
+            _rig.RunOutOfOxygen();
+            Assert.That(_rig.Expedition.Current, Is.Not.Null);
+
+            _rig.Requests.Deliver(guest, new EndTripRequest { Outcome = TripOutcome.OutOfOxygen });
+            _rig.Step();
+            Assert.That(_rig.Expedition.LastResult.Outcome, Is.EqualTo(TripOutcome.OutOfOxygen));
+        }
+
+        [Test]
+        public void Crew_Returned_BringsEveryonesCargo()
+        {
+            var guest = _rig.Session.Join(7);
+            _rig.Depart();
+            Carry("RES-101", 2);
+            ((FakeCargo)_rig.Gear.CargoOf(guest)).ItemList.Add(new ItemAmount("RES-101", 3));
+            _rig.FlyHome();
+
+            Assert.That(_rig.Storage.Count("RES-101"), Is.EqualTo(5));
+        }
+
+        [Test]
+        public void Crew_GuestAbandons_TripGoesOn()
+        {
+            var guest = _rig.Session.Join(7);
+            _rig.Depart();
+
+            _rig.Requests.Deliver(guest, new EndTripRequest { Outcome = TripOutcome.Abandoned });
+
+            Assert.That(_rig.Expedition.Current, Is.Not.Null);
+        }
+    }
+}

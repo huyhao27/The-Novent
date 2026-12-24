@@ -126,6 +126,22 @@ namespace Novent.Tests.Gameplay.Input
         }
 
         [Test]
+        public void Actions_EveryGameplayCommand_BoundInTheFlightMap()
+        {
+            var flight = _actions.FindActionMap("Flight");
+            foreach (InputCommand command in Enum.GetValues(typeof(InputCommand)))
+            {
+                if (command is InputCommand.Submit or InputCommand.Cancel)
+                {
+                    continue;
+                }
+                var action = flight.FindAction(command.ToString());
+                Assert.That(action, Is.Not.Null, command.ToString());
+                Assert.That(action.bindings.Count, Is.GreaterThan(0), command.ToString());
+            }
+        }
+
+        [Test]
         public void Actions_EveryContextAndCommand_ExistInTheGameAsset()
         {
             foreach (InputContext context in Enum.GetValues(typeof(InputContext)))

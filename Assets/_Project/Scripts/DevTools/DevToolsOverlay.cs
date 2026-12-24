@@ -1,6 +1,7 @@
 using Novent.Core;
 using Novent.Core.Requests;
 using Novent.Core.Session;
+using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.DevTools;
 using UnityEngine;
@@ -15,14 +16,27 @@ namespace Novent.DevTools
     /// </summary>
     public sealed class DevToolsOverlay : MonoBehaviour
     {
+        private static readonly string[] s_milestones =
+        {
+            GameIds.MilestoneMoored, GameIds.MilestoneCinder, GameIds.MilestoneIngrid, GameIds.MilestoneWorkshop,
+            GameIds.MilestoneLinh, GameIds.MilestoneFirstCall, GameIds.MilestoneFirstOrder, GameIds.MilestoneChapterEnd
+        };
+
+        private static readonly string[] s_rooms =
+        {
+            GameIds.RoomMooring, GameIds.RoomWorkshop, GameIds.RoomComms, GameIds.RoomPort, GameIds.RoomEngine
+        };
+
         private InputAction _toggleMenu;
         private DevCheatHandler _handler;
         private ISessionLauncher _launcher;
         private IRequestChannel _requests;
         private bool _isMenuOpen;
-        // Item ids come from the item data; type one from Docs/data-schema.md.
-        private string _itemId = "";
+        // Ids are the ones in Assets/_Project/Content/Tables (RES-101, TOL-602, BPR-111...).
+        private string _itemId = "RES-101";
         private string _amount = "10";
+        private int _milestone;
+        private int _room;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Create()
@@ -39,7 +53,7 @@ namespace Novent.DevTools
             _toggleMenu = new InputAction("DevMenu", InputActionType.Button, "<Keyboard>/f1");
             _launcher = Services.Get<ISessionLauncher>();
             _requests = Services.Get<IRequestChannel>();
-            _handler = new DevCheatHandler(_requests, () => Services.TryGet<ISyncedDayCycle>(out var day) ? day : null);
+            _handler = new DevCheatHandler(_requests, () => Services.TryGet<IDayCycleAuthority>(out var day) ? day : null);
         }
 
         private void OnEnable()
@@ -88,7 +102,7 @@ namespace Novent.DevTools
 
         private void DrawMenu()
         {
-            GUILayout.BeginArea(new Rect(Screen.width - 260, 40, 250, 300), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(Screen.width - 260, 40, 250, 360), GUI.skin.box);
             GUILayout.Label("Dev cheats (sent to the host)");
             if (GUILayout.Button("Next phase"))
             {
@@ -110,6 +124,8 @@ namespace Novent.DevTools
             {
                 Send(DevCheat.AddTally);
             }
+            DrawPicker("Reach", DevCheat.ReachMilestone, s_milestones, ref _milestone);
+            DrawPicker("Repair", DevCheat.RepairRoom, s_rooms, ref _room);
             if (GUILayout.Button("Teleport to origin"))
             {
                 Send(DevCheat.Teleport);
@@ -121,12 +137,35 @@ namespace Novent.DevTools
             GUILayout.EndArea();
         }
 
+        private void DrawPicker(string verb, DevCheat cheat, string[] ids, ref int index)
+        {
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("<", GUILayout.Width(28)))
+            {
+                index = (index + ids.Length - 1) % ids.Length;
+            }
+            if (GUILayout.Button($"{verb} {ids[index]}"))
+            {
+                Send(cheat, ids[index]);
+            }
+            if (GUILayout.Button(">", GUILayout.Width(28)))
+            {
+                index = (index + 1) % ids.Length;
+            }
+            GUILayout.EndHorizontal();
+        }
+
         private void Send(DevCheat cheat)
+        {
+            Send(cheat, _itemId);
+        }
+
+        private void Send(DevCheat cheat, string id)
         {
             _requests.Send(new DevCheatRequest
             {
                 Cheat = cheat,
-                ItemId = _itemId,
+                ItemId = id,
                 Amount = int.TryParse(_amount, out var amount) ? amount : 1,
                 Position = Vector3.zero
             });

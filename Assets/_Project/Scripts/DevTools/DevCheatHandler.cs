@@ -10,16 +10,16 @@ using UnityEngine;
 namespace Novent.DevTools
 {
     /// <summary>
-    /// Host side of the cheat menu. Day cheats are applied here through the day cycle's sync entry
-    /// (so clients get them like any day change); cheats on systems owned by other modules are
+    /// Host side of the cheat menu. Day cheats are applied here through the day cycle's host
+    /// entry (so clients get them like any day change); cheats on systems owned by other modules are
     /// handed to them as DevCheatEvent.
     /// </summary>
     public sealed class DevCheatHandler : IDisposable
     {
         private readonly IRequestChannel _requests;
-        private readonly Func<ISyncedDayCycle> _day;
+        private readonly Func<IDayCycleAuthority> _day;
 
-        public DevCheatHandler(IRequestChannel requests, Func<ISyncedDayCycle> day)
+        public DevCheatHandler(IRequestChannel requests, Func<IDayCycleAuthority> day)
         {
             _requests = requests ?? throw new ArgumentNullException(nameof(requests));
             _day = day ?? throw new ArgumentNullException(nameof(day));
@@ -40,7 +40,7 @@ namespace Novent.DevTools
                     AdvancePhase();
                     break;
                 case DevCheat.NextDay:
-                    WithDay(day => day.ApplySynced(day.Day + 1, DayPhase.Preparation, 0, false));
+                    WithDay(day => day.Set(day.Day + 1, DayPhase.Morning));
                     break;
                 default:
                     if (EventBus<DevCheatEvent>.SubscriberCount == 0)
@@ -52,25 +52,20 @@ namespace Novent.DevTools
             }
         }
 
-        // Walks the day forward one phase, ending a trip that is out; End of Day wraps to a new day.
-        // Jumping to a trip phase counts that trip as taken, so after "next phase" into Trip 2 the
-        // airlock stays shut — expected for a cheat, not a bug.
         private void AdvancePhase()
         {
             WithDay(day =>
             {
-                if (day.Phase == DayPhase.EndOfDay)
+                if (day.Phase == DayPhase.Sleep)
                 {
-                    day.ApplySynced(day.Day + 1, DayPhase.Preparation, 0, false);
+                    day.Set(day.Day + 1, DayPhase.Morning);
                     return;
                 }
-                var next = (DayPhase)((int)day.Phase + 1);
-                var trips = next is DayPhase.Trip1 or DayPhase.Trip2 ? (int)next : day.TripsTaken;
-                day.ApplySynced(day.Day, next, trips, false);
+                day.Set(day.Day, day.Phase + 1);
             });
         }
 
-        private void WithDay(Action<ISyncedDayCycle> change)
+        private void WithDay(Action<IDayCycleAuthority> change)
         {
             var day = _day();
             if (day == null)

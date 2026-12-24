@@ -1,0 +1,308 @@
+using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.DayCycle;
+using Novent.Gameplay.Shared.Story;
+using Novent.Gameplay.Shared.Trade;
+using NUnit.Framework;
+
+namespace Novent.Tests.Gameplay.Trade
+{
+    public sealed class TradeSessionTests
+    {
+        private TradeRig _rig;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _rig = new TradeRig();
+            _rig.Stock("RES-101", 200);
+            _rig.Stock("RES-103", 100);
+        }
+
+        [TearDown]
+        public void TearDown() => _rig.Dispose();
+
+        private bool HasOrder => _rig.Session.Orders.Count > 0;
+
+        private bool IsFirstOrderReady
+        {
+            get
+            {
+                if (!HasOrder)
+                {
+                    return false;
+                }
+                foreach (var key in _rig.Session.Counter)
+                {
+                    if (key == _rig.Session.Orders[0].ProductKey)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
+
+        [Test]
+        public void Open_WhenRoomsAreBrokenOrNotEvening_IsRefused()
+        {
+            _rig.Crew.ArePortRoomsWorking = false;
+            Assert.AreEqual("trade.open.rooms", _rig.Trade.CheckOpen().Reason.Key);
+            _rig.Crew.ArePortRoomsWorking = true;
+            _rig.Crew.Set(1, DayPhase.Morning);
+            Assert.AreEqual("trade.open.notEvening", _rig.Trade.CheckOpen().Reason.Key);
+
+            _rig.OpenTutorial();
+
+            Assert.IsNull(_rig.Trade.Session);
+        }
+
+        [Test]
+        public void Open_WhenStationActionsAreBlocked_IsRefusedWithTheirReason()
+        {
+            _rig.Trade.CheckInside = () => Verdict.No("station.choose-first");
+            Assert.AreEqual("station.choose-first", _rig.Trade.CheckOpen().Reason.Key);
+
+            _rig.OpenTutorial();
+
+            Assert.IsNull(_rig.Trade.Session);
+        }
+
+        [Test]
+        public void Deliver_FreshOrder_PaysPriceTipAndFastReputation()
+        {
+            _rig.OpenNormal(TradeRig.Line("CGO-101", 20));
+            Assert.IsTrue(_rig.RunUntil(() => IsFirstOrderReady));
+
+            _rig.DeliverFirst();
+
+            var stats = _rig.Session.Stats;
+            Assert.AreEqual(35, stats.Goods);
+            Assert.That(stats.Tips, Is.InRange(6, 9));
+            Assert.AreEqual(3, stats.ReputationChange);
+            Assert.AreEqual(1, _rig.Session.Menu[0].Sold);
+        }
+
+        [Test]
+        public void Deliver_WrongProduct_KeepsItInHandWithoutPenalty()
+        {
+            _rig.OpenNormal(TradeRig.Line("CGO-101", 20), TradeRig.Line("CGO-103", 1));
+            _rig.Random.Next = 0d;
+            Assert.IsTrue(_rig.RunUntil(() => IsFirstOrderReady));
+            var order = _rig.Session.Orders[0];
+            var player = _rig.Walker.Owner;
+            _rig.StandAt(_rig.Trade.Layout.Counter(0));
+            _rig.Requests.Send(new TakeProductRequest { CounterSlot = 0 });
+            var held = _rig.Session.Hand(player);
+
+            var other = (order.Dock + 1) % 3;
+            _rig.StandAt(_rig.Trade.Layout.Dock(other));
+            _rig.RunUntil(() => _rig.Session.Docks[other].Ship?.Order != null);
+            var wanted = _rig.Session.Docks[other].Ship.Order.ProductKey;
+            _rig.Requests.Send(new DeliverProductRequest { Dock = other });
+
+            Assert.AreEqual(wanted == held ? null : held, _rig.Session.Hand(player));
+            Assert.That(_rig.Session.Stats.ReputationChange, Is.GreaterThanOrEqualTo(0));
+        }
+
+        [Test]
+        public void Request_FromOutOfReach_IsIgnored()
+        {
+            _rig.OpenNormal(TradeRig.Line("CGO-101", 20));
+            Assert.IsTrue(_rig.RunUntil(() => IsFirstOrderReady));
+            _rig.StandAt(_rig.Trade.Layout.Dock(1));
+
+            _rig.Requests.Send(new TakeProductRequest { CounterSlot = 0 });
+
+            Assert.IsNull(_rig.Session.Hand(_rig.Walker.Owner));
+        }
+
+        [Test]
+        public void Patience_RunningOut_FailsTheOrderAndFreesTheSlot()
+        {
+            _rig.OpenNormal(TradeRig.Line("CGO-101", 20));
+            _rig.RunUntil(() => HasOrder);
+            var first = _rig.Session.Orders[0];
+            Assert.AreEqual(45f, first.PatienceMax, 1e-3f);
+
+            _rig.RunUntil(() => _rig.Session.Stats.ReputationChange < 0, 50f);
+
+            Assert.AreEqual(-4, _rig.Session.Stats.ReputationChange);
+            CollectionAssert.DoesNotContain(_rig.Session.Orders, first);
+            Assert.AreEqual(_rig.Session.Orders.Count, _rig.Session.Menu[0].Reserved);
+        }
+
+        [Test]
+        public void Patience_InTutorial_StartsOverUntilTheTimeRunsOut()
+        {
+            _rig.OpenTutorial();
+            _rig.RunUntil(() => HasOrder);
+            var first = _rig.Session.Orders[0];
+
+            _rig.Run(100f);
+
+            Assert.AreSame(first, _rig.Session.Orders[0]);
+            Assert.AreEqual(0, _rig.Session.Stats.ReputationChange);
+            Assert.AreEqual("TA01", _rig.Session.Docks[first.Dock].Ship.TypeId);
+            _rig.Run(201f);
+            Assert.IsNull(_rig.Trade.Session);
+            Assert.AreEqual(0, _rig.Trade.LastReport.ReputationChange);
+            Assert.IsFalse(_rig.Ended[0].IsOrderDelivered);
+            Assert.AreEqual(TradeStage.Tutorial, _rig.Trade.NextStage);
+        }
+
+        [Test]
+        public void Tutorial_Delivered_ClosesEarlyAndPaysNoTip()
+        {
+            _rig.OpenTutorial();
+            Assert.IsTrue(_rig.RunUntil(() => IsFirstOrderReady));
+
+            _rig.DeliverFirst();
+            _rig.RunUntil(() => _rig.Trade.Session == null, 10f);
+
+            Assert.IsNull(_rig.Trade.Session);
+            Assert.AreEqual(35, _rig.Storage.Tally);
+            Assert.IsTrue(_rig.Ended[0].IsOrderDelivered);
+            Assert.AreEqual(DayPhase.Sleep, _rig.Crew.Phase);
+            Assert.AreEqual(3, _rig.Trade.Reputation);
+            Assert.IsEmpty(_rig.Crew.Milestones);
+            Assert.AreEqual(196, _rig.Storage.Count("RES-101"));
+        }
+
+        [Test]
+        public void LateCutoff_ShipDockingAfterIt_LeavesWithoutOrdering()
+        {
+            _rig.OpenNormal(TradeRig.Line("CGO-101", 40));
+            _rig.Run(272f);
+            var taken = _rig.Session.Stats.OrdersTaken;
+
+            _rig.RunUntil(() => _rig.Trade.Session == null);
+
+            Assert.AreEqual(taken, _rig.Trade.LastReport.OrdersTaken);
+        }
+
+        [Test]
+        public void Settlement_UnattendedSession_LosesMaterialKeepsProductsAndClampsReputation()
+        {
+            _rig.Stock("CGO-103", 2);
+            _rig.OpenNormal(TradeRig.Line("CGO-101", 10), TradeRig.Line("CGO-103", 2));
+
+            _rig.RunUntil(() => _rig.Trade.Session == null);
+
+            var report = _rig.Trade.LastReport;
+            var made = _rig.Storage.Count("CGO-101");
+            var lost = 0;
+            foreach (var item in report.Lost)
+            {
+                lost += item.Quantity;
+            }
+            Assert.AreEqual(10, made + lost);
+            Assert.AreEqual(2, _rig.Storage.Count("CGO-103"));
+            Assert.AreEqual(0, _rig.Storage.Tally);
+            Assert.AreEqual(0, _rig.Trade.Reputation);
+            Assert.Less(report.ReputationChange, 0);
+        }
+
+        [Test]
+        public void Waste_WhenTrayIsFull_StopsTheFabricatorUntilDisposed()
+        {
+            _rig.OpenNormal(TradeRig.Line("CGO-101", 30));
+            for (var i = 0; i < 10; i++)
+            {
+                Assert.IsTrue(_rig.RunUntil(() => IsFirstOrderReady), "product " + i);
+                _rig.DeliverFirst();
+            }
+            Assert.AreEqual(100f, _rig.Session.Waste);
+            Assert.IsTrue(_rig.RunUntil(() => (_rig.Session.Block & TradeBlock.WasteFull) != 0, 30f));
+            _rig.Run(2f);
+
+            _rig.StandAt(_rig.Trade.Layout.Waste);
+            _rig.Requests.Send(new DisposeWasteRequest());
+            _rig.Run(0.02f);
+
+            Assert.AreEqual(0f, _rig.Session.Waste);
+            Assert.IsNotNull(_rig.Session.JobProductKey);
+            _rig.RunUntil(() => _rig.Trade.Session == null);
+            Assert.IsFalse(_rig.Trade.LastReport.Cause.IsEmpty);
+            Assert.IsTrue(_rig.Crew.Flags.Contains(StoryFlags.WasteDisposed));
+        }
+
+        [Test]
+        public void Heat_RunningWithoutCooling_OverheatsThenResumesAndCoolingSetsTheFlag()
+        {
+            _rig.OpenNormal(TradeRig.Line("CGO-101", 40));
+            Assert.IsTrue(_rig.RunUntil(() =>
+            {
+                if (IsFirstOrderReady)
+                {
+                    _rig.DeliverFirst();
+                }
+                if (_rig.Session.Waste >= 80f)
+                {
+                    _rig.Session.DisposeWaste();
+                }
+                return _rig.Session.IsOverheated;
+            }));
+            _rig.Run(5f);
+            Assert.AreNotEqual(0, (int)(_rig.Session.Block & TradeBlock.Overheated) + (_rig.Session.JobProductKey == null ? 1 : 0));
+
+            _rig.StandAt(_rig.Trade.Layout.Cooling);
+            var before = _rig.Session.Heat;
+            _rig.Requests.Send(new SetTradeWorkRequest { Work = TradeWork.Cooling, IsActive = true });
+            _rig.Run(1f);
+            _rig.Requests.Send(new SetTradeWorkRequest { Work = TradeWork.Cooling, IsActive = false });
+
+            Assert.Less(_rig.Session.Heat, before - 13f);
+            _rig.RunUntil(() => _rig.Trade.Session == null);
+            Assert.IsTrue(_rig.Crew.Flags.Contains(StoryFlags.FabricatorCooled));
+        }
+
+        [Test]
+        public void Stage_AfterDisposingAndCooling_IsTwo()
+        {
+            _rig.Crew.Milestones.Add(GameIds.MilestoneFirstOrder);
+            Assert.AreEqual(TradeStage.Stage1, _rig.Trade.NextStage);
+            _rig.Crew.Flags.Add(StoryFlags.WasteDisposed);
+            _rig.Crew.Flags.Add(StoryFlags.FabricatorCooled);
+
+            Assert.AreEqual(TradeStage.Stage2, _rig.Trade.NextStage);
+        }
+
+        [Test]
+        public void Service_AcceptedAndLeftAlone_CostsReputationOnceAfterDelivery()
+        {
+            _rig.Crew.Flags.Add(StoryFlags.WasteDisposed);
+            _rig.Crew.Flags.Add(StoryFlags.FabricatorCooled);
+            _rig.OpenNormal(TradeRig.Line("CGO-101", 20));
+            _rig.Random.Next = 0d;
+            _rig.RunUntil(() => HasOrder);
+            var dock = _rig.Session.Orders[0].Dock;
+            _rig.StandAt(_rig.Trade.Layout.Dock(dock));
+            _rig.Requests.Send(new AcceptServiceRequest { Dock = dock });
+            _rig.RunUntil(() => IsFirstOrderReady);
+            _rig.DeliverFirst();
+            var earned = _rig.Session.Stats.ReputationChange;
+            var service = _rig.Session.Docks[dock].Ship.Service;
+            Assert.AreEqual(ServiceTiming.AfterDelivery, service.Timing);
+
+            _rig.Run(25.1f);
+
+            Assert.AreEqual(ShipState.Undocking, _rig.Session.Docks[dock].Ship?.State ?? ShipState.Undocking);
+            Assert.AreEqual(0, _rig.Session.Stats.ServicesDone);
+            Assert.That(_rig.Session.Stats.ReputationChange, Is.LessThanOrEqualTo(earned - 2));
+        }
+
+        [Test]
+        public void Release_CarrierGone_PutsTheProductBackOnTheCounter()
+        {
+            _rig.OpenNormal(TradeRig.Line("CGO-101", 20));
+            _rig.RunUntil(() => IsFirstOrderReady);
+            var guest = new Novent.Core.Session.PlayerId(9);
+            Assert.IsTrue(_rig.Session.Take(guest, 0));
+
+            _rig.Run(0.02f);
+
+            Assert.IsNull(_rig.Session.Hand(guest));
+            Assert.AreEqual("CGO-101", _rig.Session.Counter[0]);
+        }
+    }
+}

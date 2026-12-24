@@ -15,6 +15,11 @@ namespace Novent.Gameplay.Input
     public sealed class GameInput : IGameInput, IDisposable
     {
         private const string MoveAction = "Move";
+        private const string PointAction = "Point";
+        private const string ScrollAction = "ScrollWheel";
+
+        // Enum.ToString allocates, and commands are read every frame.
+        private static readonly string[] s_commandNames = Enum.GetNames(typeof(InputCommand));
 
         private readonly InputActionAsset _actions;
         private InputContext _baseContext;
@@ -35,14 +40,11 @@ namespace Novent.Gameplay.Input
 
         public InputContext Context => _uiDepth > 0 ? InputContext.UI : _baseContext;
 
-        public Vector2 Move
-        {
-            get
-            {
-                var move = _liveMap?.FindAction(MoveAction);
-                return move != null ? move.ReadValue<Vector2>() : Vector2.zero;
-            }
-        }
+        public Vector2 Move => ReadVector(MoveAction);
+
+        public Vector2 PointerPosition => ReadVector(PointAction);
+
+        public float Scroll => ReadVector(ScrollAction).y;
 
         public void SetBaseContext(InputContext context)
         {
@@ -103,7 +105,13 @@ namespace Novent.Gameplay.Input
 
         private InputAction FindLive(InputCommand command)
         {
-            return _liveMap?.FindAction(command.ToString());
+            return _liveMap?.FindAction(s_commandNames[(int)command]);
+        }
+
+        private Vector2 ReadVector(string name)
+        {
+            var action = _liveMap?.FindAction(name);
+            return action != null ? action.ReadValue<Vector2>() : Vector2.zero;
         }
     }
 }

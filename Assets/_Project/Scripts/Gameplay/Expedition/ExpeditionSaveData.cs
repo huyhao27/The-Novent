@@ -1,0 +1,19 @@
+using System;
+using Novent.Gameplay.Shared.Expedition;
+
+namespace Novent.Gameplay.Expedition
+{
+    [Serializable]
+    public sealed class ExpeditionSaveData
+    {
+        public const string Key = "expedition";
+
+        public int TripIndex;
+
+        /// <summary>Saved while the crew was out. Loading such a world counts the trip as lost.</summary>
+        public bool IsTripRunning;
+
+        /// <summary>Outcome None = no report.</summary>
+        public TripResult LastResult = new();
+    }
+}

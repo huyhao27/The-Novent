@@ -7,7 +7,5 @@ namespace Novent.Net.DayCycle
     {
         public int Day;
         public int Phase;
-        public int TripsTaken;
-        public bool IsTripActive;
     }
 }

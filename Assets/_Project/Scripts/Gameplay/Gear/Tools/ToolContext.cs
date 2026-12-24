@@ -1,0 +1,178 @@
+using System;
+using Novent.Core.Events;
+using Novent.Core.Requests;
+using Novent.Core.Session;
+using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Content;
+using Novent.Gameplay.Shared.Creatures;
+using Novent.Gameplay.Shared.Equipment;
+using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Input;
+using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Player;
+using UnityEngine;
+
+namespace Novent.Gameplay.Gear.Tools
+{
+    /// <summary>What every tool of one belt shares: who holds it, where it points and what is out there.</summary>
+    public sealed class ToolContext
+    {
+        // A ray that ends on the surface of a solid may stop a hair short of the target behind it.
+        private const float RayTolerance = 1e-4f;
+        private const float MinAimDistance = 1e-3f;
+
+        private readonly IEquipment _equipment;
+        private int _noticeSteps;
+        private float _deltaTime;
+
+        public ToolContext(
+            PlayerId owner,
+            IContentDatabase content,
+            IRequestChannel requests,
+            ICreatures creatures,
+            IEquipment equipment,
+            GearSettings settings,
+            float resistanceScale)
+        {
+            Owner = owner;
+            Content = content ?? throw new ArgumentNullException(nameof(content));
+            Requests = requests ?? throw new ArgumentNullException(nameof(requests));
+            Creatures = creatures ?? throw new ArgumentNullException(nameof(creatures));
+            _equipment = equipment ?? throw new ArgumentNullException(nameof(equipment));
+            Settings = settings ?? throw new ArgumentNullException(nameof(settings));
+            ResistanceScale = resistanceScale;
+        }
+
+        public PlayerId Owner { get; }
+        public IContentDatabase Content { get; }
+        public IRequestChannel Requests { get; }
+        public ICreatures Creatures { get; }
+        public GearSettings Settings { get; }
+
+        /// <summary>Capture resistance factor for the size of the crew that left the station.</summary>
+        public float ResistanceScale { get; }
+
+        public MapScene Scene { get; set; }
+        public Vector2 Origin { get; private set; }
+
+        /// <summary>Unit direction; zero until the first step.</summary>
+        public Vector2 Aim { get; private set; }
+
+        /// <summary>A tool found on the way has no level yet and works as level 1.</summary>
+        public int LevelOf(string toolId)
+        {
+            return Math.Max(1, _equipment.LevelOf(toolId));
+        }
+
+        public void BeginStep(IFlyer flyer, in PlayerCommand command, float deltaTime)
+        {
+            _deltaTime = deltaTime;
+            _noticeSteps = Math.Max(0, _noticeSteps - 1);
+            Origin = flyer.Position;
+            if (Aim == Vector2.zero)
+            {
+                Aim = flyer.Facing;
+            }
+            if (!command.IsAiming)
+            {
+                return;
+            }
+            var toPointer = command.AimPoint - Origin;
+            var distance = toPointer.magnitude;
+            if (distance > MinAimDistance)
+            {
+                Aim = toPointer / distance;
+            }
+        }
+
+        /// <summary>First living creature on the aim line within range, unless a solid is in between.</summary>
+        public ICreature FindCreature(float range)
+        {
+            ICreature best = null;
+            var bestDistance = range;
+            var creatures = Creatures.Active;
+            for (var i = 0; i < creatures.Count; i++)
+            {
+                var creature = creatures[i];
+                if (creature.Hp > 0f
+                    && RayMath.TryHitCircle(Origin, Aim, creature.Position, creature.HitRadius, out var distance)
+                    && distance <= bestDistance)
+                {
+                    best = creature;
+                    bestDistance = distance;
+                }
+            }
+            return best != null && IsClear(Aim, bestDistance) ? best : null;
+        }
+
+        /// <summary>First unbroken node on the aim line within range.</summary>
+        public MapNode FindNode(float range)
+        {
+            MapNode best = null;
+            var bestDistance = range;
+            var nodes = Scene.Nodes;
+            for (var i = 0; i < nodes.Count; i++)
+            {
+                var node = nodes[i];
+                if (!node.IsDone
+                    && node.Definition.Kind == NodeKinds.Node
+                    && RayMath.TryHitCircle(Origin, Aim, node.Position, Settings.NodeRadius, out var distance)
+                    && distance <= bestDistance)
+                {
+                    best = node;
+                    bestDistance = distance;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>Nothing solid from the owner to that distance along a unit direction.</summary>
+        public bool IsClear(Vector2 direction, float distance)
+        {
+            return distance <= 0f
+                || Scene.Geometry.RayDistance(Origin, direction, distance) >= distance - RayTolerance;
+        }
+
+        /// <summary>
+        /// Asks the host to take HP and returns what the creature has left. Clients see the real HP later,
+        /// so the answer counts this shot in either way.
+        /// </summary>
+        public float Damage(ICreature creature, float amount, string toolId)
+        {
+            if (!creature.IsTargetable)
+            {
+                PostNotice(GearText.Shielded.Reason);
+                return creature.Hp;
+            }
+            var expected = creature.Hp - amount;
+            Requests.Send(new DamageCreatureRequest { CreatureId = creature.Id, ToolId = toolId, Amount = amount });
+            return Mathf.Min(expected, creature.Hp);
+        }
+
+        public void PublishShot(string toolId, ICreature hit)
+        {
+            EventBus<ToolFiredEvent>.Publish(new ToolFiredEvent(Owner, toolId, Origin, Aim, hit?.Id));
+        }
+
+        public void PublishResisted(string toolId, ICreature creature)
+        {
+            EventBus<CreatureResistedEvent>.Publish(
+                new CreatureResistedEvent(Owner, creature.Id, creature.SpeciesId, toolId, creature.Position));
+        }
+
+        public void PostNotice(TextRef reason)
+        {
+            _noticeSteps = SimulationSteps.From(Settings.NoticeSeconds, _deltaTime);
+            EventBus<NoticePostedEvent>.Publish(new NoticePostedEvent(reason, NoticeKind.Warning));
+        }
+
+        /// <summary>For a reason that holds while the trigger is held: shown again only when the last notice is gone.</summary>
+        public void KeepNotice(TextRef reason)
+        {
+            if (_noticeSteps == 0)
+            {
+                PostNotice(reason);
+            }
+        }
+    }
+}

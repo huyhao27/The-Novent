@@ -1,0 +1,262 @@
+using System;
+using System.Collections.Generic;
+using Novent.Core.Events;
+using Novent.Core.Requests;
+using Novent.Core.Session;
+using Novent.Gameplay.Gear.Tools;
+using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Content;
+using Novent.Gameplay.Shared.Equipment;
+using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Gear;
+using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Player;
+using Novent.Gameplay.Shared.Storage;
+using UnityEngine;
+
+namespace Novent.Gameplay.Gear.Cargo
+{
+    /// <summary>
+    /// Host side of loot: every player's Cargo and the drops on the map. The only place that changes
+    /// either, so one item never ends up in two hands. On a client nothing here runs; its Cargo and
+    /// drops come from synced state.
+    /// </summary>
+    public sealed class LootDesk : IDisposable
+    {
+        private readonly IContentDatabase _content;
+        private readonly IRequestChannel _requests;
+        private readonly IEquipment _equipment;
+        private readonly Func<INetSession> _session;
+        private readonly GearSettings _settings;
+        private readonly Dictionary<PlayerId, CargoHold> _holds = new();
+        private IFlyers _flyers;
+        private MapScene _scene;
+        private GroundDrops _drops;
+
+        public LootDesk(
+            IContentDatabase content,
+            IRequestChannel requests,
+            IEquipment equipment,
+            Func<INetSession> session,
+            GearSettings settings)
+        {
+            _content = content ?? throw new ArgumentNullException(nameof(content));
+            _requests = requests ?? throw new ArgumentNullException(nameof(requests));
+            _equipment = equipment ?? throw new ArgumentNullException(nameof(equipment));
+            _session = session ?? throw new ArgumentNullException(nameof(session));
+            _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+
+            _requests.Register<DropCargoRequest>(HandleDropCargo);
+            _requests.Register<PickDropRequest>(HandlePickDrop);
+            _requests.Register<UseBottleRequest>(HandleUseBottle);
+            EventBus<NodeTakenEvent>.Subscribe(HandleNodeTaken);
+            EventBus<CreatureCapturedEvent>.Subscribe(HandleCreatureCaptured);
+            EventBus<CreatureDiedEvent>.Subscribe(HandleCreatureDied);
+        }
+
+        public IReadOnlyList<GroundDrop> Drops => _drops != null ? _drops.All : Array.Empty<GroundDrop>();
+
+        private bool IsSettling => _scene != null && _session().IsHost;
+
+        public void Dispose()
+        {
+            _requests.Unregister<DropCargoRequest>(HandleDropCargo);
+            _requests.Unregister<PickDropRequest>(HandlePickDrop);
+            _requests.Unregister<UseBottleRequest>(HandleUseBottle);
+            EventBus<NodeTakenEvent>.Unsubscribe(HandleNodeTaken);
+            EventBus<CreatureCapturedEvent>.Unsubscribe(HandleCreatureCaptured);
+            EventBus<CreatureDiedEvent>.Unsubscribe(HandleCreatureDied);
+        }
+
+        public CargoHold HoldOf(PlayerId player)
+        {
+            return _holds.TryGetValue(player, out var hold) ? hold : null;
+        }
+
+        public void BeginTrip(IFlyers flyers)
+        {
+            _flyers = flyers;
+            _drops = new GroundDrops(_content, _settings);
+            _holds.Clear();
+            var players = _session().Players;
+            for (var i = 0; i < players.Count; i++)
+            {
+                _holds[players[i]] = new CargoHold(
+                    _content, _equipment.StatsOf(players[i]).CargoGrams, _equipment.BottlesOf(players[i]));
+            }
+        }
+
+        public void EnterScene(MapScene scene)
+        {
+            _scene = scene;
+        }
+
+        public void EndTrip()
+        {
+            _holds.Clear();
+            _drops = null;
+            _scene = null;
+            _flyers = null;
+        }
+
+        public void Step(float deltaTime)
+        {
+            _drops.Step(_scene, deltaTime);
+        }
+
+        private void HandleNodeTaken(NodeTakenEvent e)
+        {
+            if (!IsSettling)
+            {
+                return;
+            }
+            var isLoose = e.Node.Definition.Kind == NodeKinds.Loose;
+            var hold = isLoose ? HoldOf(e.Player) : null;
+            for (var i = 0; i < e.Node.Loot.Count; i++)
+            {
+                var item = e.Node.Loot[i];
+                var left = item.Quantity - (hold != null ? Collect(e.Player, hold, item) : 0);
+                if (left <= 0)
+                {
+                    continue;
+                }
+                _drops.Add(_scene.Id, e.Node.Position, new ItemAmount(item.ItemId, left));
+                if (isLoose)
+                {
+                    NoteCargoFull(e.Player);
+                }
+            }
+        }
+
+        private void HandleCreatureCaptured(CreatureCapturedEvent e)
+        {
+            if (!IsSettling)
+            {
+                return;
+            }
+            var hold = HoldOf(e.Player);
+            if (hold != null && Collect(e.Player, hold, e.Specimen))
+            {
+                return;
+            }
+            _drops.Add(_scene.Id, e.Position, e.Specimen);
+            NoteCargoFull(e.Player);
+        }
+
+        private void HandleCreatureDied(CreatureDiedEvent e)
+        {
+            // The boss leaves its loot on the map, not a carcass.
+            if (IsSettling && !string.IsNullOrEmpty(e.Remains.SpeciesId))
+            {
+                _drops.Add(_scene.Id, e.Position, e.Remains);
+            }
+        }
+
+        private void HandleDropCargo(PlayerId sender, DropCargoRequest request)
+        {
+            var hold = HoldOf(sender);
+            if (!IsSettling || hold == null || !_flyers.TryGet(sender, out var flyer))
+            {
+                return;
+            }
+            if (!string.IsNullOrEmpty(request.SpecimenId))
+            {
+                if (hold.TryTake(request.SpecimenId, out var specimen))
+                {
+                    _drops.Add(_scene.Id, flyer.Position, specimen);
+                }
+                return;
+            }
+            var taken = hold.Take(request.ItemId, request.Quantity);
+            if (taken > 0)
+            {
+                _drops.Add(_scene.Id, flyer.Position, new ItemAmount(request.ItemId, taken));
+            }
+        }
+
+        private void HandlePickDrop(PlayerId sender, PickDropRequest request)
+        {
+            var hold = HoldOf(sender);
+            if (!IsSettling || hold == null
+                || !_drops.TryGet(request.DropId, out var drop)
+                || drop.SceneId != _scene.Id
+                || !_flyers.TryGet(sender, out var flyer)
+                || Vector2.Distance(flyer.Position, drop.Position) > _settings.PickRange + _settings.HostReachLeeway)
+            {
+                return;
+            }
+
+            if (drop.Specimen.HasValue)
+            {
+                if (Collect(sender, hold, drop.Specimen.Value))
+                {
+                    _drops.Remove(drop);
+                }
+                else
+                {
+                    NoteCargoFull(sender);
+                }
+                return;
+            }
+
+            var added = Collect(sender, hold, drop.Item);
+            if (added == drop.Item.Quantity)
+            {
+                _drops.Remove(drop);
+                return;
+            }
+            // Takes what fits; the rest stays where it is.
+            drop.Item = new ItemAmount(drop.Item.ItemId, drop.Item.Quantity - added);
+            if (added == 0)
+            {
+                NoteCargoFull(sender);
+            }
+        }
+
+        private void HandleUseBottle(PlayerId sender, UseBottleRequest request)
+        {
+            if (IsSettling)
+            {
+                HoldOf(sender)?.TryUseBottle();
+            }
+        }
+
+        private int Collect(PlayerId player, CargoHold hold, in ItemAmount item)
+        {
+            var added = hold.Add(item.ItemId, item.Quantity);
+            if (added > 0)
+            {
+                PublishCollected(player, item.ItemId, added, false);
+            }
+            return added;
+        }
+
+        private bool Collect(PlayerId player, CargoHold hold, in Specimen specimen)
+        {
+            if (!hold.TryAdd(specimen))
+            {
+                return false;
+            }
+            PublishCollected(player, specimen.SpeciesId, 1, true);
+            return true;
+        }
+
+        // Both messages belong on the player's own machine, and the event bus does not cross the network.
+        private void PublishCollected(PlayerId player, string id, int quantity, bool isSpecimen)
+        {
+            if (player == _session().LocalPlayer)
+            {
+                EventBus<LootCollectedEvent>.Publish(new LootCollectedEvent(player, id, quantity, isSpecimen));
+            }
+        }
+
+        private void NoteCargoFull(PlayerId player)
+        {
+            if (player == _session().LocalPlayer)
+            {
+                EventBus<NoticePostedEvent>.Publish(
+                    new NoticePostedEvent(GearText.CargoFull.Reason, NoticeKind.Warning));
+            }
+        }
+    }
+}

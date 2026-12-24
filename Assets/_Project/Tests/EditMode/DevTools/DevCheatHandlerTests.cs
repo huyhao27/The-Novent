@@ -5,6 +5,7 @@ using Novent.Core.Events;
 using Novent.Core.Requests;
 using Novent.Core.Session;
 using Novent.DevTools;
+using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.DevTools;
 using Novent.Gameplay.Shared.Events;
@@ -16,25 +17,21 @@ namespace Novent.Tests.DevTools
 {
     public class DevCheatHandlerTests
     {
-        private sealed class FakeDay : ISyncedDayCycle
+        private sealed class FakeDay : IDayCycleAuthority
         {
             public int Day { get; private set; } = 1;
             public DayPhase Phase { get; private set; }
-            public int TripsTaken { get; private set; }
-            public bool IsTripActive { get; private set; }
-            public bool CanStartTrip => false;
 
-            public void ApplySynced(int day, DayPhase phase, int tripsTaken, bool isTripActive)
+            public Verdict CheckSkip() => Verdict.Ok;
+
+            public Verdict CheckSleep() => Verdict.Ok;
+
+            public void CompletePhase() => throw new NotSupportedException();
+
+            public void Set(int day, DayPhase phase)
             {
                 Day = day;
                 Phase = phase;
-                TripsTaken = tripsTaken;
-                IsTripActive = isTripActive;
-            }
-
-            public void Restore(int day, DayPhase phase, int tripsTaken, bool isTripActive)
-            {
-                ApplySynced(day, phase, tripsTaken, isTripActive);
             }
         }
 
@@ -61,7 +58,7 @@ namespace Novent.Tests.DevTools
         public void NextPhase_WalksThroughTheDayAndWrapsToNextDay()
         {
             var phases = new List<DayPhase>();
-            for (var i = 0; i < 5; i++)
+            for (var i = 0; i < 4; i++)
             {
                 _requests.Send(new DevCheatRequest { Cheat = DevCheat.NextPhase });
                 phases.Add(_day.Phase);
@@ -69,21 +66,20 @@ namespace Novent.Tests.DevTools
 
             Assert.That(phases, Is.EqualTo(new[]
             {
-                DayPhase.Trip1, DayPhase.Trip2, DayPhase.Trade, DayPhase.EndOfDay, DayPhase.Preparation
+                DayPhase.Afternoon, DayPhase.Evening, DayPhase.Sleep, DayPhase.Morning
             }));
             Assert.That(_day.Day, Is.EqualTo(2));
         }
 
         [Test]
-        public void NextDay_StartsNextDayAtPreparation()
+        public void NextDay_StartsNextMorning()
         {
-            _day.ApplySynced(3, DayPhase.Trade, 2, false);
+            _day.Set(3, DayPhase.Evening);
 
             _requests.Send(new DevCheatRequest { Cheat = DevCheat.NextDay });
 
             Assert.That(_day.Day, Is.EqualTo(4));
-            Assert.That(_day.Phase, Is.EqualTo(DayPhase.Preparation));
-            Assert.That(_day.TripsTaken, Is.Zero);
+            Assert.That(_day.Phase, Is.EqualTo(DayPhase.Morning));
         }
 
         [Test]

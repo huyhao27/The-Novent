@@ -1,0 +1,242 @@
+using System;
+using System.Collections.Generic;
+using Novent.Core.Events;
+using Novent.Core.Requests;
+using Novent.Core.Session;
+using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Content;
+using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Story;
+
+namespace Novent.Gameplay.Story
+{
+    /// <summary>
+    /// Milestones, one-time flags and the queue of dialogue scenes, plus the advice lines derived from
+    /// them. What makes the story move is in StoryTriggers.
+    /// </summary>
+    public sealed class StoryService : IStoryAuthority, IStationGuide, IDisposable
+    {
+        private readonly IContentDatabase _content;
+        private readonly IRequestChannel _requests;
+        private readonly StoryFacts _facts;
+        private readonly ObjectiveWriter _objectiveWriter;
+        private readonly StationHintWriter _hintWriter;
+        private readonly HashSet<string> _reached = new();
+        private readonly HashSet<string> _flags = new();
+        private readonly List<string> _scenes = new();
+
+        private TextRef _objective;
+        private StationHint _hint;
+        private bool _isAdviceStale = true;
+        private int _adviceGrams;
+
+        public StoryService(IContentDatabase content, IRequestChannel requests, StoryFacts facts)
+        {
+            _content = content ?? throw new ArgumentNullException(nameof(content));
+            _requests = requests ?? throw new ArgumentNullException(nameof(requests));
+            _facts = facts ?? throw new ArgumentNullException(nameof(facts));
+            _objectiveWriter = new ObjectiveWriter(facts);
+            _hintWriter = new StationHintWriter(facts);
+            Restore(null);
+
+            _requests.Register<FinishSceneRequest>(HandleFinishScene);
+            _requests.Register<FinishChapterRequest>(HandleFinishChapter);
+            EventBus<StorageChangedEvent>.Subscribe(HandleStorageChanged);
+            EventBus<EquipmentChangedEvent>.Subscribe(HandleEquipmentChanged);
+            EventBus<RoomRepairedEvent>.Subscribe(HandleRoomRepaired);
+            EventBus<DayPhaseChangedEvent>.Subscribe(HandlePhaseChanged);
+            EventBus<LootCollectedEvent>.Subscribe(HandleLootCollected);
+        }
+
+        public string CurrentMilestoneId { get; private set; }
+
+        public string PendingSceneId => _scenes.Count > 0 ? _scenes[0] : null;
+
+        public TextRef Objective
+        {
+            get
+            {
+                RefreshAdvice();
+                return _objective;
+            }
+        }
+
+        public StationHint Hint
+        {
+            get
+            {
+                RefreshAdvice();
+                return _hint;
+            }
+        }
+
+        public bool HasReached(string milestoneId)
+        {
+            return milestoneId != null && _reached.Contains(milestoneId);
+        }
+
+        public bool HasFlag(string flag)
+        {
+            return flag != null && _flags.Contains(flag);
+        }
+
+        public void Reach(string milestoneId)
+        {
+            var milestone = _content.Milestones.Get(milestoneId);
+            if (!_reached.Add(milestoneId))
+            {
+                return;
+            }
+            FindCurrentMilestone();
+            Enqueue(milestone.SceneId);
+            Announce();
+            EventBus<MilestoneReachedEvent>.Publish(new MilestoneReachedEvent(milestoneId));
+        }
+
+        public void SetFlag(string flag)
+        {
+            if (string.IsNullOrEmpty(flag))
+            {
+                throw new ArgumentException("A flag name is needed.", nameof(flag));
+            }
+            if (_flags.Add(flag))
+            {
+                Announce();
+            }
+        }
+
+        public void QueueScene(string sceneId)
+        {
+            if (Enqueue(sceneId))
+            {
+                Announce();
+            }
+        }
+
+        public StorySaveData Capture()
+        {
+            return new StorySaveData
+            {
+                Milestones = new List<string>(_reached),
+                Flags = new List<string>(_flags),
+                Scenes = new List<string>(_scenes)
+            };
+        }
+
+        /// <param name="data">Null for a new world: just awake, with the wake-up scene waiting.</param>
+        public void Restore(StorySaveData data)
+        {
+            _reached.Clear();
+            _flags.Clear();
+            _scenes.Clear();
+            if (data == null)
+            {
+                _reached.Add(GameIds.MilestoneAwake);
+                Enqueue(_content.Milestones.Get(GameIds.MilestoneAwake).SceneId);
+            }
+            else
+            {
+                _reached.UnionWith(data.Milestones);
+                _flags.UnionWith(data.Flags);
+                foreach (var sceneId in data.Scenes)
+                {
+                    Enqueue(sceneId);
+                }
+            }
+            FindCurrentMilestone();
+            Announce();
+        }
+
+        public void Dispose()
+        {
+            _requests.Unregister<FinishSceneRequest>(HandleFinishScene);
+            _requests.Unregister<FinishChapterRequest>(HandleFinishChapter);
+            EventBus<StorageChangedEvent>.Unsubscribe(HandleStorageChanged);
+            EventBus<EquipmentChangedEvent>.Unsubscribe(HandleEquipmentChanged);
+            EventBus<RoomRepairedEvent>.Unsubscribe(HandleRoomRepaired);
+            EventBus<DayPhaseChangedEvent>.Unsubscribe(HandlePhaseChanged);
+            EventBus<LootCollectedEvent>.Unsubscribe(HandleLootCollected);
+        }
+
+        // A scene without lines would block the queue behind an empty dialogue box.
+        private bool Enqueue(string sceneId)
+        {
+            if (sceneId == null || _scenes.Contains(sceneId))
+            {
+                return false;
+            }
+            foreach (var line in _content.Dialogue)
+            {
+                if (line.SceneId == sceneId)
+                {
+                    _scenes.Add(sceneId);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void FindCurrentMilestone()
+        {
+            CurrentMilestoneId = null;
+            foreach (var milestone in _content.Milestones.All)
+            {
+                if (_reached.Contains(milestone.Id))
+                {
+                    CurrentMilestoneId = milestone.Id;
+                }
+            }
+        }
+
+        // Written on demand: the HUD reads the line every frame, the facts behind it change rarely.
+        private void RefreshAdvice()
+        {
+            var grams = _facts.CarriedGrams;
+            if (!_isAdviceStale && grams == _adviceGrams)
+            {
+                return;
+            }
+            _isAdviceStale = false;
+            _adviceGrams = grams;
+            _objective = _objectiveWriter.Write(this);
+            _hint = _hintWriter.Write(this);
+        }
+
+        private void Announce()
+        {
+            _isAdviceStale = true;
+            EventBus<StoryChangedEvent>.Publish(new StoryChangedEvent());
+        }
+
+        private void HandleStorageChanged(StorageChangedEvent e) => Announce();
+
+        private void HandleEquipmentChanged(EquipmentChangedEvent e) => Announce();
+
+        private void HandleRoomRepaired(RoomRepairedEvent e) => Announce();
+
+        private void HandlePhaseChanged(DayPhaseChangedEvent e) => Announce();
+
+        private void HandleLootCollected(LootCollectedEvent e) => Announce();
+
+        private void HandleFinishScene(PlayerId sender, FinishSceneRequest request)
+        {
+            // Only the scene on top: two players closing the same dialogue must not skip the next one.
+            if (PendingSceneId == null || request.SceneId != PendingSceneId)
+            {
+                return;
+            }
+            _scenes.RemoveAt(0);
+            Announce();
+            EventBus<CheckpointReachedEvent>.Publish(new CheckpointReachedEvent());
+        }
+
+        private void HandleFinishChapter(PlayerId sender, FinishChapterRequest request)
+        {
+            if (HasReached(GameIds.MilestoneChapterEnd) && !HasFlag(StoryFlags.ChapterEndSeen))
+            {
+                SetFlag(StoryFlags.ChapterEndSeen);
+                EventBus<CheckpointReachedEvent>.Publish(new CheckpointReachedEvent());
+            }
+        }
+    }
+}

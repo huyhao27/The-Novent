@@ -1,0 +1,89 @@
+using System.Collections.Generic;
+using Novent.Core.Session;
+using Novent.Gameplay.Shared.Trade;
+
+namespace Novent.Gameplay.Trade
+{
+    /// <summary>The data of one session, worked on by the parts of TradeSession.</summary>
+    public sealed class SessionState
+    {
+        public SessionState(TradeBalance balance, TradeSettings settings, ProductCatalog catalog,
+            ITradeRandom random, TradeStage stage)
+        {
+            Balance = balance;
+            Settings = settings;
+            Catalog = catalog;
+            Random = random;
+            Stage = stage;
+            Docks = new Dock[balance.DockCount];
+            for (var i = 0; i < Docks.Length; i++)
+            {
+                Docks[i] = new Dock(i);
+            }
+            Counter = new string[balance.CounterCapacity];
+        }
+
+        public TradeBalance Balance { get; }
+
+        public TradeSettings Settings { get; }
+
+        public ProductCatalog Catalog { get; }
+
+        public ITradeRandom Random { get; }
+
+        public TradeStage Stage { get; }
+
+        public bool IsTutorial => Stage == TradeStage.Tutorial;
+
+        public bool HasMaintenance => Stage != TradeStage.Tutorial;
+
+        public bool HasServices => Stage == TradeStage.Stage2;
+
+        public double Time { get; set; }
+
+        public List<MenuItem> Menu { get; } = new();
+
+        public Dock[] Docks { get; }
+
+        public List<Ship> Queue { get; } = new();
+
+        public List<Order> Orders { get; } = new();
+
+        public string[] Counter { get; }
+
+        public Dictionary<string, int> Stash { get; } = new();
+
+        public Dictionary<string, int> Loaded { get; } = new();
+
+        public Dictionary<PlayerId, string> Hands { get; } = new();
+
+        public double Waste { get; set; }
+
+        public SessionStats Stats { get; } = new();
+
+        public static void Change(Dictionary<string, int> bag, string key, int delta)
+        {
+            bag.TryGetValue(key, out var count);
+            count += delta;
+            if (count == 0)
+            {
+                bag.Remove(key);
+            }
+            else
+            {
+                bag[key] = count;
+            }
+        }
+
+        public string Hand(PlayerId player)
+        {
+            return Hands.TryGetValue(player, out var key) ? key : null;
+        }
+
+        /// <summary>A uniform factor in 1 ± ratio.</summary>
+        public double Spread(double ratio)
+        {
+            return 1d + (Random.Value() * 2d - 1d) * ratio;
+        }
+    }
+}

@@ -1,0 +1,21 @@
+using System.Collections.Generic;
+using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Story;
+
+namespace Novent.Tests.Gameplay.Creatures
+{
+    internal sealed class FakeStory : IStory
+    {
+        public HashSet<string> Flags { get; } = new();
+
+        public string CurrentMilestoneId => null;
+
+        public TextRef Objective => default;
+
+        public string PendingSceneId => null;
+
+        public bool HasReached(string milestoneId) => false;
+
+        public bool HasFlag(string flag) => Flags.Contains(flag);
+    }
+}
