@@ -1,0 +1,44 @@
+using System.Collections.Generic;
+using Novent.Gameplay.Shared.Common;
+
+namespace Novent.Gameplay.Shared.Trade
+{
+    /// <summary>
+    /// The trading hour at the port. Open one by sending OpenTradeRequest; TradeStartedEvent and
+    /// TradeEndedEvent mark its start and end. Get it with Services.Get&lt;ITrade&gt;().
+    /// </summary>
+    public interface ITrade
+    {
+        /// <summary>Whether a session can be opened now, menu aside.</summary>
+        Verdict CheckOpen();
+
+        /// <summary>Stage the next session will have.</summary>
+        TradeStage NextStage { get; }
+
+        /// <summary>Products storage can fill at least one portion of.</summary>
+        IReadOnlyList<ProductOffer> Offers();
+
+        /// <summary>What opening with this menu takes from storage, or why it cannot.</summary>
+        MenuPlan PlanMenu(IReadOnlyList<MenuLine> lines);
+
+        int Reputation { get; }
+
+        /// <summary>1–5 from current reputation.</summary>
+        int Rank { get; }
+
+        int HighestRank { get; }
+
+        int SessionsPlayed { get; }
+
+        /// <summary>Why the last session ended without a report (quit mid-session); empty otherwise.</summary>
+        TextRef Notice { get; }
+
+        IPortLayout Layout { get; }
+
+        /// <summary>Null when the port is closed.</summary>
+        ITradeSession Session { get; }
+
+        /// <summary>The last closed session, null before the first.</summary>
+        TradeReport LastReport { get; }
+    }
+}

@@ -9,6 +9,7 @@ namespace Novent.Gameplay.Shared.Interaction
         public const string AttachPod = "attach-pod";
         public const string Recall = "recall";
         public const string Bottle = "bottle";
+        public const string ShareOxygen = "share";
         public const string HandCapture = "hand-capture";
         public const string Cache = "cache";
         public const string Container = "container";

@@ -27,7 +27,7 @@ namespace Novent.Tests.Gameplay.Map
         {
             foreach (JToken map in s_golden["maps"])
             {
-                yield return new TestCaseData(map).SetArgDisplayNames($"{map["seed"]}", $"{map["phase"]}");
+                yield return new TestCaseData(map).SetName($"{{m}}({map["seed"]}, {map["phase"]})");
             }
         }
 

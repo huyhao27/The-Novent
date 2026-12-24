@@ -11,6 +11,7 @@ namespace Novent.Gameplay.Shared.Gear
         /// <summary>Null between trips.</summary>
         IToolbelt Belt { get; }
 
+        /// <summary>Drops of every space of the trip; draw only those of the current one.</summary>
         IReadOnlyList<GroundDrop> Drops { get; }
     }
 }

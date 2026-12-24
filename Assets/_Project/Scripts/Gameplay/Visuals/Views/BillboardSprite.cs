@@ -4,7 +4,7 @@ namespace Novent.Gameplay.Visuals
 {
     /// <summary>
     /// Draws a sprite for the fixed camera (see BillboardMeshMath). The mesh is already turned to the
-    /// camera, so the object itself stays unrotated, also under a turning parent.
+    /// camera, so the object only ever turns by its tilt, also under a turning parent.
     /// </summary>
     public sealed class BillboardSprite : MonoBehaviour
     {
@@ -13,6 +13,7 @@ namespace Novent.Gameplay.Visuals
         private MeshRenderer _renderer;
         private MeshFilter _filter;
         private MaterialPropertyBlock _block;
+        private Quaternion _rotation = Quaternion.identity;
 
         public void Show(VisualAssets assets, Sprite sprite, bool isFlat, bool isFlipped)
         {
@@ -44,11 +45,25 @@ namespace Novent.Gameplay.Visuals
             _renderer.SetPropertyBlock(_block);
         }
 
+        public void SetTilt(float degrees)
+        {
+            _rotation = TiltRotation(degrees);
+            transform.rotation = _rotation;
+        }
+
+        /// <summary>Turning around the view axis keeps every point at its depth, so the sorting stays right.</summary>
+        public static Quaternion TiltRotation(float degrees)
+        {
+            return degrees == 0f
+                ? Quaternion.identity
+                : Quaternion.AngleAxis(degrees, Quaternion.Euler(IsoProjection.PitchDegrees, IsoProjection.YawDegrees, 0f) * Vector3.forward);
+        }
+
         private void LateUpdate()
         {
-            if (transform.rotation != Quaternion.identity)
+            if (transform.rotation != _rotation)
             {
-                transform.rotation = Quaternion.identity;
+                transform.rotation = _rotation;
             }
         }
 

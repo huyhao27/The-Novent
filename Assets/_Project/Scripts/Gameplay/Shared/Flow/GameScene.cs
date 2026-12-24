@@ -5,6 +5,7 @@ namespace Novent.Gameplay.Shared.Flow
     {
         MainMenu = 0,
         Station = 1,
-        Expedition = 2
+        Expedition = 2,
+        Port = 3
     }
 }

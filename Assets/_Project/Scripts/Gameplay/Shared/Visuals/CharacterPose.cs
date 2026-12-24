@@ -1,0 +1,13 @@
+namespace Novent.Gameplay.Shared.Visuals
+{
+    /// <summary>What a player character is doing, for its animation. Append only.</summary>
+    public enum CharacterPose
+    {
+        Idle = 0,
+        Fly = 1,
+        Dash = 2,
+        Stunned = 3,
+        Walk = 4,
+        Aim = 5
+    }
+}

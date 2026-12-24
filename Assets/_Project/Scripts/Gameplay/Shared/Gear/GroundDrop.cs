@@ -12,6 +12,7 @@ namespace Novent.Gameplay.Shared.Gear
             Id = id;
             SceneId = sceneId;
             Position = position;
+            PreviousPosition = position;
         }
 
         public string Id { get; }
@@ -19,6 +20,9 @@ namespace Novent.Gameplay.Shared.Gear
         public string SceneId { get; }
 
         public Vector2 Position { get; set; }
+
+        /// <summary>Position one step ago, for smooth drawing while it drifts.</summary>
+        public Vector2 PreviousPosition { get; set; }
 
         /// <summary>Empty ItemId when this is a specimen.</summary>
         public ItemAmount Item { get; set; }

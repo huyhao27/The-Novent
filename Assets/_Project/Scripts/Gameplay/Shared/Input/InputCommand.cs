@@ -13,5 +13,17 @@ namespace Novent.Gameplay.Shared.Input
         Pause,
         Submit,
         Cancel,
+        Dash,
+        Slot1,
+        Slot2,
+        Slot3,
+        Slot4,
+        ShareOxygen,
+        Bottle,
+        Cargo,
+        Map,
+        Ping,
+        Notebook,
+        Decline,
     }
 }

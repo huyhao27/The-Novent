@@ -5,6 +5,7 @@ namespace Novent.Gameplay.Shared.Interaction
     {
         Interact = 0,
         Recall = 1,
-        Bottle = 2
+        Bottle = 2,
+        Share = 3
     }
 }

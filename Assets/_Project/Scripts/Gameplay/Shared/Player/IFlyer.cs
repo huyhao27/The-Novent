@@ -11,11 +11,15 @@ namespace Novent.Gameplay.Shared.Player
 
         Vector2 Velocity { get; }
 
+        /// <summary>Collision radius, u.</summary>
+        float Radius { get; }
+
         /// <summary>Unit direction the body faces.</summary>
         Vector2 Facing { get; }
 
         FlyerState State { get; }
 
+        /// <summary>True when a hit reported now would be ignored (start of a dash).</summary>
         bool IsInvulnerable { get; }
 
         float Oxygen { get; }
@@ -32,16 +36,24 @@ namespace Novent.Gameplay.Shared.Player
         /// <summary>Id of the pod on the rope, or null.</summary>
         string TowedPodId { get; }
 
-        /// <summary>Applies a hit unless invulnerable. Returns whether it landed.</summary>
+        /// <summary>
+        /// Queues a hit for the flyer's next step (same simulation step when called before
+        /// SimulationOrder.Player). False when it is ignored: invulnerable, or out of Oxy. Pass raw
+        /// numbers: the suit and the short protection after a creature hit are applied here.
+        /// </summary>
         bool TakeHit(in FlyerHit hit);
 
-        /// <summary>Returns the Oxy actually added.</summary>
+        /// <summary>
+        /// Adds Oxy from a carried bottle and returns what was actually added: capped by the tank and
+        /// by BottleRestoreLeft, which it uses up. The caller spends the bottle. Caches do not come
+        /// through here: the flyer listens to CacheUsedEvent, and they have no cap per trip.
+        /// </summary>
         float RestoreOxygen(float amount);
+
+        /// <summary>Oxy that bottles may still give this trip (25 % of MaxOxygen in total); 0 = a bottle is useless.</summary>
+        float BottleRestoreLeft { get; }
 
         /// <summary>Moves instantly, dropping velocity, rope and holds.</summary>
         void Teleport(Vector2 position);
-
-        /// <summary>Scales move speed while the source needs it (capture beam); 1 removes it.</summary>
-        void SetSpeedMultiplier(object source, float multiplier);
     }
 }

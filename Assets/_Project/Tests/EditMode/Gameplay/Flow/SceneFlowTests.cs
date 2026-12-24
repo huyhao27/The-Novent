@@ -55,6 +55,9 @@ namespace Novent.Tests.Gameplay.Flow
         [TestCase(GameScene.MainMenu, GameScene.Station, true)]
         [TestCase(GameScene.Station, GameScene.Expedition, true)]
         [TestCase(GameScene.Expedition, GameScene.Station, true)]
+        [TestCase(GameScene.Station, GameScene.Port, true)]
+        [TestCase(GameScene.Port, GameScene.Station, true)]
+        [TestCase(GameScene.Port, GameScene.Expedition, false)]
         [TestCase(GameScene.MainMenu, GameScene.Expedition, false)]
         [TestCase(GameScene.Station, GameScene.MainMenu, false)]
         public void IsAllowed_FollowsMenuStationExpeditionLoop(GameScene from, GameScene to, bool expected)

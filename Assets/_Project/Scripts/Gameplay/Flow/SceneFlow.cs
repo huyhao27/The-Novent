@@ -49,13 +49,14 @@ namespace Novent.Gameplay.Flow
             _requests.Send(new ChangeSceneRequest { Scene = scene });
         }
 
-        /// <summary>MainMenu → Station (after starting a session), Station ↔ Expedition.</summary>
+        /// <summary>MainMenu → Station (after starting a session), Station ↔ Expedition, Station ↔ Port.</summary>
         public static bool IsAllowed(GameScene? from, GameScene to)
         {
             return to switch
             {
-                GameScene.Station => from is GameScene.MainMenu or GameScene.Expedition or null,
+                GameScene.Station => from is GameScene.MainMenu or GameScene.Expedition or GameScene.Port or null,
                 GameScene.Expedition => from is GameScene.Station or null,
+                GameScene.Port => from is GameScene.Station or null,
                 _ => false
             };
         }
@@ -91,7 +92,7 @@ namespace Novent.Gameplay.Flow
         private void HandleSessionStatus(SessionStatus status)
         {
             // A dropped session (host quit, network lost) must not leave the player in a dead world.
-            if (status.State == SessionState.Failed && Current is GameScene.Station or GameScene.Expedition)
+            if (status.State == SessionState.Failed && Current is GameScene.Station or GameScene.Expedition or GameScene.Port)
             {
                 Debug.Log($"Session ended ({status.Error}); back to {GameScene.MainMenu}.");
                 _loader.LoadLocal(GameScene.MainMenu.ToString());

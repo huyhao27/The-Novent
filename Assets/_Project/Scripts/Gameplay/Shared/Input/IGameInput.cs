@@ -23,6 +23,12 @@ namespace Novent.Gameplay.Shared.Input
         /// <summary>Move of the live context; zero in UI.</summary>
         Vector2 Move { get; }
 
+        /// <summary>Pointer position in screen pixels; zero in a context without a pointer.</summary>
+        Vector2 PointerPosition { get; }
+
+        /// <summary>Mouse wheel this frame, positive = wheel up.</summary>
+        float Scroll { get; }
+
         bool IsHeld(InputCommand command);
 
         /// <summary>True only in the frame the button went down.</summary>

@@ -22,6 +22,11 @@ namespace Novent.Gameplay.Shared.Input
         public bool RecallHeld;
         public bool BottleHeld;
         public bool DeclinePressed;
+
+        /// <summary>Holding this shares Oxy with a teammate.</summary>
+        public bool ShareHeld;
+
+        public bool PingPressed;
         public bool FirePressed;
         public bool FireHeld;
 

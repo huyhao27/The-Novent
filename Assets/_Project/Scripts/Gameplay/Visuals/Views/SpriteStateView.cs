@@ -26,6 +26,7 @@ namespace Novent.Gameplay.Visuals
         private float _fallbackHeight;
         private bool _isFlipped;
         private Color _tint = Color.white;
+        private float _tilt;
 
         public Transform Root => transform;
 
@@ -83,6 +84,19 @@ namespace Novent.Gameplay.Visuals
             transform.localScale = new Vector3(scale, scale, scale);
         }
 
+        public void SetTilt(float degrees)
+        {
+            _tilt = degrees;
+            if (_billboard != null)
+            {
+                _billboard.SetTilt(degrees);
+            }
+            if (_instance != null)
+            {
+                _instance.transform.rotation = BillboardSprite.TiltRotation(degrees);
+            }
+        }
+
         public void SetTint(Color tint)
         {
             if (_tint == tint)
@@ -126,6 +140,7 @@ namespace Novent.Gameplay.Visuals
         {
             SetTint(Color.white);
             SetScale(1f);
+            SetTilt(0f);
             _isFlipped = false;
             _entry = null;
             _id = null;
@@ -169,6 +184,7 @@ namespace Novent.Gameplay.Visuals
             }
             _billboard.Show(_assets, entry.Sprite, entry.IsFlat, _isFlipped);
             _billboard.SetTint(_tint);
+            _billboard.SetTilt(_tilt);
         }
 
         private void ShowFallback(VisualEntry entry)

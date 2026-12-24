@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Novent.Gameplay.Shared.Creatures
 {
-    /// <summary>Scrapmaw's state for its view and HUD. Its anchors and core are ICreature targets.</summary>
+    /// <summary>Scrapmaw's state for its view and HUD. Its body and anchors are ICreature targets.</summary>
     public interface IBoss
     {
         string Id { get; }
@@ -21,5 +21,19 @@ namespace Novent.Gameplay.Shared.Creatures
         bool IsCoreOpen { get; }
 
         float CoreOpenRemaining { get; }
+
+        /// <summary>Knocked out by the room core's blast.</summary>
+        bool IsStunned { get; }
+
+        /// <summary>The energy core of the room, which the boss can be lured to.</summary>
+        Vector2 RoomCorePosition { get; }
+
+        float RoomCoreRange { get; }
+
+        /// <summary>Charged: it blasts as soon as the boss comes close.</summary>
+        bool IsRoomCoreReady { get; }
+
+        /// <summary>The blast being wound up or going off, for its warning shape; null = none.</summary>
+        AttackView? RoomCoreAttack { get; }
     }
 }

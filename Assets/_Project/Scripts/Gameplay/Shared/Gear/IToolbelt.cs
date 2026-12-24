@@ -35,6 +35,12 @@ namespace Novent.Gameplay.Shared.Gear
         /// <summary>0–1 capture progress on the beam target.</summary>
         float CaptureProgress { get; }
 
+        /// <summary>0–1 of the grace period left; below 1 the beam is or was slipping, 0 = the creature escapes.</summary>
+        float BeamGrace { get; }
+
+        /// <summary>The aim is off the held creature right now, so grace runs and progress waits.</summary>
+        bool IsBeamSlipping { get; }
+
         /// <summary>What the pointer is over, for the target ring and its reason text; null = nothing.</summary>
         string HoverTargetId { get; }
 
