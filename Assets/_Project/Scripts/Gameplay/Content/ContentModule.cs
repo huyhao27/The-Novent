@@ -18,14 +18,18 @@ namespace Novent.Gameplay.Content
 
         public void Install()
         {
-            var library = _library != null ? _library : Resources.Load<ContentLibrary>(ContentLibrary.ResourcesPath);
+            var library = _library;
+#if !UNITY_EDITOR
+            library = library != null ? library : Resources.Load<ContentLibrary>(ContentLibrary.ResourcesPath);
+#endif
             if (library != null)
             {
                 Register(library.Tables(), library.Maps(), library.Texts());
                 return;
             }
 #if UNITY_EDITOR
-            // Lets the game be played before anyone has made the library asset.
+            // Straight from the folder, so an edited or new table counts on the next Play; the library
+            // asset is only refilled for builds.
             Register(ReadFolder("Tables", "*.csv"), ReadFolder("Maps", "*.json"), ReadFolder("Text", "*.csv"));
 #else
             throw new InvalidOperationException(

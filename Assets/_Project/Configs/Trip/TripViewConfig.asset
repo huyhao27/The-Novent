@@ -1,0 +1,536 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8497e064ff0f03647a20659829e57ba8, type: 3}
+  m_Name: TripViewConfig
+  m_EditorClassIdentifier: Novent.Gameplay.TripViews::Novent.Gameplay.TripViews.TripViewConfig
+  _settings:
+    Colors:
+      Danger: {r: 1, g: 0.54901963, b: 0.15686275, a: 1}
+      Pickup: {r: 0.9411765, g: 0.8235294, b: 0.23529412, a: 1}
+      Oxygen: {r: 0.3529412, g: 0.9019608, b: 0.54901963, a: 1}
+      Beacon: {r: 0.3137255, g: 0.8627451, b: 1, a: 1}
+      Portal: {r: 0.7058824, g: 0.47058824, b: 1, a: 1}
+      Locked: {r: 0.47058824, g: 0.47058824, b: 0.50980395, a: 1}
+      Quest: {r: 0.9490196, g: 0.60784316, b: 0.8156863, a: 1}
+      Corridor: {r: 0.6666667, g: 0.8392157, b: 1, a: 1}
+      Buoy: {r: 1, g: 0.8509804, b: 0.627451, a: 1}
+      Cable: {r: 1, g: 0.9019608, b: 0.3529412, a: 1}
+      Gas: {r: 0.8039216, g: 0.92156863, b: 1, a: 1}
+      Thruster: {r: 0.68235296, g: 0.7137255, b: 0.8627451, a: 1}
+      Dust: {r: 0.68235296, g: 0.7137255, b: 0.8627451, a: 1}
+      Rope: {r: 1, g: 0.8235294, b: 0.49803922, a: 1}
+      Ink: {r: 0.09411765, g: 0.09411765, b: 0.10980392, a: 1}
+      Shard: {r: 0.7882353, g: 0.7607843, b: 0.8627451, a: 1}
+      Lamp: {r: 0.8509804, g: 0.5411765, b: 0.16862746, a: 1}
+      Valid: {r: 1, g: 1, b: 1, a: 1}
+      Slipping: {r: 1, g: 0.62352943, b: 0.2627451, a: 1}
+      Spent: {r: 0.55, g: 0.55, b: 0.62, a: 1}
+      Players:
+      - {r: 0.3137255, g: 0.8627451, b: 1, a: 1}
+      - {r: 1, g: 0.62352943, b: 0.2627451, a: 1}
+      - {r: 0.3529412, g: 0.9019608, b: 0.54901963, a: 1}
+      - {r: 0.9490196, g: 0.60784316, b: 0.8156863, a: 1}
+    Night:
+      Color: {r: 0, g: 0.07058824, b: 0.16470589, a: 1}
+      Darkness: 0.55
+      LightRadius: 2.5
+      LightReach: 7
+      BackdropKeep: 0.65
+      CreatureGlow: 2.4
+      CreatureGlowColor: {r: 0.47058824, g: 0.74509805, b: 1, a: 0.27450982}
+    Backdrop:
+      SkyId: ENV-01
+      SkyPushBack: 90
+      LayerPushBack: 30
+      SkySize: {x: 14.7, y: 9.11}
+      SkyParallax: 0.05
+      SkyTravel: 480
+      Layers:
+      - ArtId: L2/Near
+        Variants: 5
+        CellSize: 9
+        NearDensity: 0.3
+        FarDensity: 0.55
+        Parallax: 0.85
+        MinHeight: -2.5
+        MaxHeight: -1.5
+        MinScale: 0.6
+        MaxScale: 1.3
+        Tint: {r: 1, g: 1, b: 1, a: 1}
+        Drift: 0.15
+      - ArtId: L2/Mid
+        Variants: 5
+        CellSize: 13
+        NearDensity: 0.35
+        FarDensity: 0.6
+        Parallax: 0.65
+        MinHeight: -5
+        MaxHeight: -4
+        MinScale: 0.6
+        MaxScale: 1.2
+        Tint: {r: 0.78, g: 0.8, b: 0.9, a: 1}
+        Drift: 0.6
+      - ArtId: L2/Far
+        Variants: 6
+        CellSize: 12
+        NearDensity: 0.35
+        FarDensity: 0.55
+        Parallax: 0.4
+        MinHeight: -12
+        MaxHeight: -8
+        MinScale: 0.7
+        MaxScale: 1.4
+        Tint: {r: 0.6, g: 0.62, b: 0.75, a: 1}
+        Drift: 1
+      DustCell: 7
+      DustMinSize: 0.022
+      DustMaxSize: 0.044
+      DustAlpha: 0.28
+      DustDrift: 1.5
+      SightParallax: 0.85
+      WreckArtId: L2/Near
+      WreckArtVariants: 5
+      WreckArtWidth: 3.3
+      SilhouetteId: DL-G02
+      SilhouetteTint: {r: 0.16, g: 0.19, b: 0.36, a: 1}
+      SilhouetteArtWidth: 1.4
+      SilhouetteHideRange: 7
+    Combat:
+      WarningWidth: 0.06
+      ActiveWidth: 0.12
+      WarningAlpha: 0.55
+      BlinkShare: 0.25
+      BlinkRate: 12
+      AimAlpha: 0.35
+      AimWidth: 0.03
+      BeamWidth: 0.07
+      TracerSeconds: 0.12
+      TracerWidth: 0.06
+      TracerLength: 3.2
+      HandHeight: 0.74
+      ToolLength: 0.36
+      TargetRingPadding: 0.2
+      TargetRingWidth: 0.05
+      CaptureRingWidth: 0.12
+      LongRange: 10
+      MaxLookAhead: 2
+      PixelsPerUnit: 108
+      HitShake: 0.05
+      HitShakeSeconds: 0.2
+      BossPhaseShake: 0.083
+      BossPhaseShakeSeconds: 0.5
+    Motion:
+      CreatureHeight: 0.25
+      CreatureSizeSpread: 0.12
+      FlipDeadZone: 0.25
+      CreatureArtFacesLeft: 1
+      MaxHeadingTilt: 40
+      HitFlashSeconds: 0.15
+      HitFlash: {r: 2, g: 2, b: 2, a: 1}
+      PlumeSpeed: 6
+      PlumeLength: 0.65
+      DashPlumeScale: 2
+      PlumeWidth: 0.22
+      IdleSpeed: 0.6
+      BuoySpacing: 6
+      BuoyGap: 4
+      BuoyInset: 0.4
+    Effects:
+      Muzzle: {fileID: 0}
+      Hit: {fileID: 0}
+      NodeBroken: {fileID: 0}
+      CreatureDied: {fileID: 0}
+      CreatureCaptured: {fileID: 0}
+      Dash: {fileID: 0}
+      Seconds: 2
+    Scenery:
+    - SceneId: belt
+      ArtId: ENV-12
+      State: A
+      Position: {x: -23, y: 30.5}
+      Height: 0
+      PushBack: 14
+      SolidId: 
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-15
+      State: A
+      Position: {x: 11, y: 41.5}
+      Height: 0
+      PushBack: 0
+      SolidId: EMBER-001
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-15
+      State: B
+      Position: {x: 11, y: 30.5}
+      Height: 0
+      PushBack: 0
+      SolidId: EMBER-002
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-13
+      State: WallN
+      Position: {x: 0.4, y: 38.35}
+      Height: 0
+      PushBack: 0
+      SolidId: EMBER-005
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-13
+      State: WallS
+      Position: {x: 0.4, y: 33.65}
+      Height: 0
+      PushBack: 0
+      SolidId: EMBER-006
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-18
+      State: V1
+      Position: {x: 82, y: 70.5}
+      Height: 0
+      PushBack: 14
+      SolidId: CINDER-001
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-18
+      State: V2
+      Position: {x: 100, y: 68.75}
+      Height: 0
+      PushBack: 14
+      SolidId: CINDER-002
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-18
+      State: V3
+      Position: {x: 118, y: 71}
+      Height: 0
+      PushBack: 14
+      SolidId: CINDER-003
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-18
+      State: V4
+      Position: {x: 100, y: 60.5}
+      Height: 0
+      PushBack: 13.5
+      SolidId: CINDER-004
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-18
+      State: V5
+      Position: {x: 91.5, y: 64.2}
+      Height: 0
+      PushBack: 13
+      SolidId: CINDER-005
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-18
+      State: V6
+      Position: {x: 108.5, y: 64.2}
+      Height: 0
+      PushBack: 13
+      SolidId: CINDER-006
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-19
+      State: A
+      Position: {x: 100, y: 56}
+      Height: 0
+      PushBack: 0
+      SolidId: 
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-20/Beacon
+      State: on
+      Position: {x: 100, y: 68}
+      Height: 2.5
+      PushBack: 12
+      SolidId: 
+      IsLamp: 1
+    - SceneId: belt
+      ArtId: ENV-20/Wall
+      State: on
+      Position: {x: 87.6, y: 66.2}
+      Height: 2.4
+      PushBack: 12
+      SolidId: 
+      IsLamp: 1
+    - SceneId: belt
+      ArtId: ENV-20/Wall
+      State: on
+      Position: {x: 113.4, y: 70.4}
+      Height: 2.4
+      PushBack: 12
+      SolidId: 
+      IsLamp: 1
+    - SceneId: belt
+      ArtId: ENV-20/Wall
+      State: on
+      Position: {x: 95, y: 58.6}
+      Height: 1.6
+      PushBack: 12
+      SolidId: 
+      IsLamp: 1
+    - SceneId: belt
+      ArtId: ENV-33
+      State: A
+      Position: {x: 484, y: -42}
+      Height: 0
+      PushBack: 14
+      SolidId: 
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-33
+      State: B
+      Position: {x: 484, y: -30}
+      Height: 0
+      PushBack: 14
+      SolidId: 
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-33
+      State: A
+      Position: {x: 484, y: -18}
+      Height: 0
+      PushBack: 14
+      SolidId: 
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-33
+      State: B
+      Position: {x: 484, y: -6}
+      Height: 0
+      PushBack: 14
+      SolidId: 
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-33
+      State: A
+      Position: {x: 484, y: 6}
+      Height: 0
+      PushBack: 14
+      SolidId: 
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-33
+      State: B
+      Position: {x: 484, y: 18}
+      Height: 0
+      PushBack: 14
+      SolidId: 
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-33
+      State: A
+      Position: {x: 484, y: 30}
+      Height: 0
+      PushBack: 14
+      SolidId: 
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-33
+      State: B
+      Position: {x: 484, y: 42}
+      Height: 0
+      PushBack: 14
+      SolidId: 
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-33
+      State: A
+      Position: {x: 484, y: 54}
+      Height: 0
+      PushBack: 14
+      SolidId: 
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-33
+      State: B
+      Position: {x: 484, y: 66}
+      Height: 0
+      PushBack: 14
+      SolidId: 
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-33
+      State: A
+      Position: {x: 484, y: 78}
+      Height: 0
+      PushBack: 14
+      SolidId: 
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-33
+      State: B
+      Position: {x: 484, y: 90}
+      Height: 0
+      PushBack: 14
+      SolidId: 
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-33
+      State: A
+      Position: {x: 484, y: 102}
+      Height: 0
+      PushBack: 14
+      SolidId: 
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-33
+      State: B
+      Position: {x: 484, y: 114}
+      Height: 0
+      PushBack: 14
+      SolidId: 
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-33
+      State: A
+      Position: {x: 484, y: 126}
+      Height: 0
+      PushBack: 14
+      SolidId: 
+      IsLamp: 0
+    - SceneId: belt
+      ArtId: ENV-33
+      State: B
+      Position: {x: 484, y: 138}
+      Height: 0
+      PushBack: 14
+      SolidId: 
+      IsLamp: 0
+    - SceneId: cinder
+      ArtId: C3_Floor
+      State: 
+      Position: {x: 0, y: 0}
+      Height: 0
+      PushBack: 0
+      SolidId: 
+      IsLamp: 0
+    - SceneId: cinder
+      ArtId: C3_LogStand
+      State: 
+      Position: {x: 0, y: 0}
+      Height: 0
+      PushBack: 0
+      SolidId: 
+      IsLamp: 0
+    - SceneId: cinder
+      ArtId: C5_Floor
+      State: 
+      Position: {x: 0, y: 0}
+      Height: 0
+      PushBack: 0
+      SolidId: 
+      IsLamp: 0
+    - SceneId: cinder
+      ArtId: C5_Rock_1
+      State: 
+      Position: {x: 0, y: 0}
+      Height: 0
+      PushBack: 0
+      SolidId: 
+      IsLamp: 0
+    - SceneId: cinder
+      ArtId: C5_Rock_2
+      State: 
+      Position: {x: 0, y: 0}
+      Height: 0
+      PushBack: 0
+      SolidId: 
+      IsLamp: 0
+    - SceneId: cinder
+      ArtId: C5_Rock_3
+      State: 
+      Position: {x: 0, y: 0}
+      Height: 0
+      PushBack: 0
+      SolidId: 
+      IsLamp: 0
+    - SceneId: cinder
+      ArtId: C5_PowerPost
+      State: 
+      Position: {x: 0, y: 0}
+      Height: 0
+      PushBack: 0
+      SolidId: 
+      IsLamp: 0
+    - SceneId: cinder
+      ArtId: C6_Floor
+      State: 
+      Position: {x: 0, y: 0}
+      Height: 0
+      PushBack: 0
+      SolidId: 
+      IsLamp: 0
+    - SceneId: cinder
+      ArtId: C6_MachineDesk
+      State: 
+      Position: {x: 0, y: 0}
+      Height: 0
+      PushBack: 0
+      SolidId: 
+      IsLamp: 0
+    - SceneId: cinder
+      ArtId: C7_Floor
+      State: 
+      Position: {x: 0, y: 0}
+      Height: 0
+      PushBack: 0
+      SolidId: 
+      IsLamp: 0
+    - SceneId: cinder
+      ArtId: C7_HelmDesk
+      State: 
+      Position: {x: 0, y: 0}
+      Height: 0
+      PushBack: 0
+      SolidId: 
+      IsLamp: 0
+    - SceneId: cinder
+      ArtId: C7_Stand_M3
+      State: 
+      Position: {x: 0, y: 0}
+      Height: 0
+      PushBack: 0
+      SolidId: 
+      IsLamp: 0
+    - SceneId: cinder
+      ArtId: C7_Chair_1
+      State: 
+      Position: {x: 0, y: 0}
+      Height: 0
+      PushBack: 0
+      SolidId: 
+      IsLamp: 0
+    - SceneId: cinder
+      ArtId: C7_Chair_2
+      State: 
+      Position: {x: 0, y: 0}
+      Height: 0
+      PushBack: 0
+      SolidId: 
+      IsLamp: 0
+    - SceneId: cinder
+      ArtId: C7_Slot_V1
+      State: 
+      Position: {x: 0, y: 0}
+      Height: 0
+      PushBack: 0
+      SolidId: 
+      IsLamp: 0
+    Marks:
+    - Kind: DeadPod
+      ArtId: POD
+      BoxSize: {x: 1.4, y: 0.55, z: 0.7}
+    WindowMargin: 3

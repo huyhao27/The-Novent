@@ -2,6 +2,7 @@ using Novent.Core;
 using Novent.Gameplay.Shared.Input;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Novent.Net.Dev
 {
@@ -27,6 +28,13 @@ namespace Novent.Net.Dev
                 _body.material.color = Color.HSVToRGB((OwnerClientId * 0.27f) % 1f, 0.7f, 0.9f);
             }
             name = $"Avatar {OwnerClientId}";
+            SceneManager.activeSceneChanged += HandleSceneChanged;
+            ShowOnlyIn(SceneManager.GetActiveScene());
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            SceneManager.activeSceneChanged -= HandleSceneChanged;
         }
 
         private void Update()
@@ -37,6 +45,17 @@ namespace Novent.Net.Dev
             }
             var move = _input.Move;
             transform.position += new Vector3(move.x, 0f, move.y) * (_speed * Time.deltaTime);
+        }
+
+        private void HandleSceneChanged(Scene previous, Scene current) => ShowOnlyIn(current);
+
+        // Every session spawns one, but the real scenes draw their own characters.
+        private void ShowOnlyIn(Scene scene)
+        {
+            if (_body != null)
+            {
+                _body.enabled = scene.path.Contains("/Scenes/Dev/");
+            }
         }
     }
 }

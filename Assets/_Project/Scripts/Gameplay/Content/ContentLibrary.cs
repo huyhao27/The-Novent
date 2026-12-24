@@ -57,6 +57,22 @@ namespace Novent.Gameplay.Content
                 target.Add(UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>(path.Replace('\\', '/')));
             }
         }
+
+        // A build must never ship with yesterday's tables because nobody opened the context menu.
+        private sealed class BuildFill : UnityEditor.Build.IPreprocessBuildWithReport
+        {
+            public int callbackOrder => 0;
+
+            public void OnPreprocessBuild(UnityEditor.Build.Reporting.BuildReport report)
+            {
+                var library = Resources.Load<ContentLibrary>(ResourcesPath);
+                if (library != null)
+                {
+                    library.FillFromContentFolder();
+                    UnityEditor.AssetDatabase.SaveAssetIfDirty(library);
+                }
+            }
+        }
 #endif
     }
 }

@@ -1,0 +1,174 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dfd08ac6ad9edd542adab6f3b25c9c0f, type: 3}
+  m_Name: StationViewsConfig
+  m_EditorClassIdentifier: Novent.Gameplay.StationViews::Novent.Gameplay.StationViews.StationViewsConfig
+  _settings:
+    Styles:
+    - Kind: Station/Floor
+      Color:
+        serializedVersion: 2
+        rgba: 4294967295
+      ArtId: PortFloor
+    - Kind: Station/Corridor
+      Color:
+        serializedVersion: 2
+        rgba: 4292988385
+      ArtId: PortFloor
+    - Kind: Station/Wall
+      Color:
+        serializedVersion: 2
+        rgba: 4294966015
+      ArtId: PortWall
+    - Kind: Station/CryoPod
+      Color:
+        serializedVersion: 2
+        rgba: 4289894038
+      ArtId: 
+    - Kind: Station/CryoPodOpen
+      Color:
+        serializedVersion: 2
+        rgba: 4290696936
+      ArtId: 
+    - Kind: Station/Locker
+      Color:
+        serializedVersion: 2
+        rgba: 4289896104
+      ArtId: 
+    - Kind: Station/Bench
+      Color:
+        serializedVersion: 2
+        rgba: 4288446606
+      ArtId: 
+    - Kind: Station/Workbench
+      Color:
+        serializedVersion: 2
+        rgba: 4288585912
+      ArtId: 
+    - Kind: Station/Toolbox
+      Color:
+        serializedVersion: 2
+        rgba: 4282023136
+      ArtId: 
+    - Kind: Station/GasBottle
+      Color:
+        serializedVersion: 2
+        rgba: 4290421918
+      ArtId: 
+    - Kind: Station/AirlockGate
+      Color:
+        serializedVersion: 2
+        rgba: 4283735766
+      ArtId: 
+    - Kind: Station/Shelf
+      Color:
+        serializedVersion: 2
+        rgba: 4287920256
+      ArtId: 
+    - Kind: Station/Crate
+      Color:
+        serializedVersion: 2
+        rgba: 4285574358
+      ArtId: 
+    - Kind: Station/Console
+      Color:
+        serializedVersion: 2
+        rgba: 4289376348
+      ArtId: 
+    - Kind: Station/ShopCounter
+      Color:
+        serializedVersion: 2
+        rgba: 4288189098
+      ArtId: 
+    - Kind: Station/AnchorReel
+      Color:
+        serializedVersion: 2
+        rgba: 4282940126
+      ArtId: 
+    - Kind: Station/Bollard
+      Color:
+        serializedVersion: 2
+        rgba: 4291739848
+      ArtId: 
+    - Kind: Station/Engine
+      Color:
+        serializedVersion: 2
+        rgba: 4290159792
+      ArtId: 
+    - Kind: Station/FuelCell
+      Color:
+        serializedVersion: 2
+        rgba: 4287517770
+      ArtId: 
+    - Kind: Station/Fabricator
+      Color:
+        serializedVersion: 2
+        rgba: 4289767612
+      ArtId: 
+    - Kind: Station/CoolingUnit
+      Color:
+        serializedVersion: 2
+        rgba: 4291079266
+      ArtId: 
+    - Kind: Station/DockGate
+      Color:
+        serializedVersion: 2
+        rgba: 4287130228
+      ArtId: 
+    - Kind: Station/Lamp
+      Color:
+        serializedVersion: 2
+        rgba: 4286107391
+      ArtId: 
+    - Kind: Station/Debris
+      Color:
+        serializedVersion: 2
+        rgba: 4286342768
+      ArtId: 
+    BrokenLight: {r: 0.5, g: 0.5, b: 0.68, a: 1}
+    LampGlow: {r: 1, g: 0.74, b: 0.4, a: 0.16}
+    LampGlowShare: 0.4
+    Tape: {r: 0.96, g: 0.56, b: 0.2, a: 0.9}
+    TapeWidth: 0.16
+    Spark: {r: 1, g: 0.92, b: 0.6, a: 0.95}
+    SparkRadius: 0.22
+    SparkRate: 1.6
+    SparkShare: 0.22
+    SignHeight: 3.1
+    SignSize: 0.42
+    NoteSize: 0.3
+    NoteGap: 0.5
+    SignColor: {r: 0.93, g: 0.9, b: 1, a: 1}
+    FarSignColor: {r: 0.72, g: 0.68, b: 0.84, a: 0.8}
+    HintColor: {r: 1, g: 0.72, b: 0.3, a: 1}
+    StateColors:
+    - {r: 0.62, g: 0.9, b: 0.72, a: 1}
+    - {r: 1, g: 0.56, b: 0.46, a: 1}
+    - {r: 0.6, g: 0.95, b: 0.66, a: 1}
+    - {r: 0.76, g: 0.72, b: 0.86, a: 1}
+    SpotColor: {r: 1, g: 0.72, b: 0.3, a: 0.9}
+    SpotRadius: 0.45
+    SpotRingWidth: 0.06
+    SpotPulse: {x: 0.05, y: 8}
+    HintBob: {x: 0.12, y: 4}
+    CharacterId: Character/Viet
+    CharacterAccent: {r: 1, g: 0.6, b: 0.24, a: 1}
+    CameraSize: 6.5
+    PhaseTints:
+    - Phase: 0
+      Tint: {r: 1, g: 0.95, b: 0.85, a: 0}
+    - Phase: 1
+      Tint: {r: 1, g: 0.7, b: 0.35, a: 0.06}
+    - Phase: 2
+      Tint: {r: 0.16, g: 0.12, b: 0.42, a: 0.18}
+    - Phase: 3
+      Tint: {r: 0.06, g: 0.05, b: 0.25, a: 0.34}
