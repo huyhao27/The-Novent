@@ -17,6 +17,9 @@ namespace Novent.Gameplay.Shared.Expedition
         public List<ItemAmount> Items = new();
         public List<Specimen> Specimens = new();
 
+        /// <summary>Someone was towed to the dock; that stays done even when the trip fails.</summary>
+        public bool HasRescued;
+
         /// <summary>After running out of Oxy: true until the player picked the one unit to keep.</summary>
         public bool IsAwaitingChoice;
 

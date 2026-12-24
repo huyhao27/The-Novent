@@ -136,7 +136,7 @@ namespace Novent.Editor.UI
             kit.Paint(root, frame, ColorRole.Background);
             var bar = UiNodes.Fill(root, "Fill", 8f, 8f, 8f, 8f);
             var image = kit.PaintFill(bar, fill, ColorRole.Text, Image.FillMethod.Horizontal);
-            var value = kit.Write(UiNodes.At(root, "Value", UiNodes.Right, -72f, 0f, 64f, 30f), TextStyle.Small, ColorRole.Text, TextAnchor.MiddleLeft, false);
+            var value = kit.Write(UiNodes.At(root, "Value", UiNodes.Right, -92f, 0f, 84f, 30f), TextStyle.Small, ColorRole.Text, TextAnchor.MiddleLeft, false);
             UiFields.Set(root.gameObject.AddComponent<UiGauge>(), "_fill", image, "_fillSkin", bar.GetComponent<ThemedImage>(), "_value", value);
             return root;
         }

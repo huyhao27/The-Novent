@@ -63,6 +63,23 @@ namespace Novent.Tests.UI
             Assert.That(_parent.transform.childCount, Is.EqualTo(1));
         }
 
+        [TestCase(true, 0f)]
+        [TestCase(false, 1f)]
+        public void Open_OverAnotherPanel_HidesItOnlyWhenFullScreen(bool isFullScreen, float alphaBelow)
+        {
+            var serialized = new SerializedObject(_otherPanelPrefab.GetComponent<OtherTestPanel>());
+            serialized.FindProperty("_isFullScreen").boolValue = isFullScreen;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            var below = _panels.Open<TestPanel>();
+
+            _panels.Open<OtherTestPanel>();
+            var alphaWhileUnder = below.GetComponent<CanvasGroup>().alpha;
+            _panels.Close<OtherTestPanel>();
+
+            Assert.That(alphaWhileUnder, Is.EqualTo(alphaBelow));
+            Assert.That(below.GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
+        }
+
         [Test]
         public void Open_ScreenOverHud_HidesTheHudUntilItCloses()
         {

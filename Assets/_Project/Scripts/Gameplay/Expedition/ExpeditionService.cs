@@ -38,6 +38,7 @@ namespace Novent.Gameplay.Expedition
         private readonly HashSet<PlayerId> _outOfOxygen = new();
         private int _tripIndex;
         private bool _isReturning;
+        private bool _hasRescued;
 
         public ExpeditionService(
             IContentDatabase content,
@@ -66,6 +67,7 @@ namespace Novent.Gameplay.Expedition
             EventBus<TripSceneChangedEvent>.Subscribe(HandleSceneChanged);
             EventBus<OxygenDepletedEvent>.Subscribe(HandleOxygenDepleted);
             EventBus<DayStartedEvent>.Subscribe(HandleDayStarted);
+            EventBus<PodDeliveredEvent>.Subscribe(HandlePodDelivered);
         }
 
         public TripContext Current { get; private set; }
@@ -178,6 +180,7 @@ namespace Novent.Gameplay.Expedition
             EventBus<TripSceneChangedEvent>.Unsubscribe(HandleSceneChanged);
             EventBus<OxygenDepletedEvent>.Unsubscribe(HandleOxygenDepleted);
             EventBus<DayStartedEvent>.Unsubscribe(HandleDayStarted);
+            EventBus<PodDeliveredEvent>.Unsubscribe(HandlePodDelivered);
         }
 
         private static string NullIfEmpty(string text)
@@ -280,6 +283,11 @@ namespace Novent.Gameplay.Expedition
             LastResult = null;
         }
 
+        private void HandlePodDelivered(PodDeliveredEvent e)
+        {
+            _hasRescued = Current != null;
+        }
+
         private void EnterScene()
         {
             var scene = _crew.Scene;
@@ -304,7 +312,7 @@ namespace Novent.Gameplay.Expedition
 
         private void End(TripOutcome outcome)
         {
-            var result = new TripResult { Outcome = outcome, TripIndex = _tripIndex, Seconds = Elapsed };
+            var result = new TripResult { Outcome = outcome, TripIndex = _tripIndex, Seconds = Elapsed, HasRescued = _hasRescued };
             var players = _crew.Players;
             var bottlesLeft = new int[players.Count];
             for (var i = 0; i < players.Count; i++)
@@ -339,6 +347,7 @@ namespace Novent.Gameplay.Expedition
         private void Clear()
         {
             Current = null;
+            _hasRescued = false;
             _isReturning = false;
             _outOfOxygen.Clear();
             for (var i = 0; i < _participants.Count; i++)

@@ -60,6 +60,7 @@ namespace Novent.UI.Flow
             _queue = new StationQueue(_inbox, _expedition, _trade, _story);
             _door = new RoomDoor(Services.Get<IStation>(), _trade);
             _panels.Open<HintPanel>();
+            _inbox.RepeatOpeningNotices();
         }
 
         private void OnEnable()

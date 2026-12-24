@@ -50,6 +50,11 @@ namespace Novent.UI.Trips
                 DetailBody = Text.Get(isLost ? "ui.trip.lost-weight" : "ui.trip.home-weight", Text.Weight(TotalGrams(result))),
                 EmptyText = Text.Get(isLost ? "ui.trip.nothing-lost" : "ui.trip.empty")
             };
+            if (result.HasRescued)
+            {
+                model.EmptyText = Text.Get("ui.trip.rescued");
+                model.Subtitle = model.EmptyText;
+            }
             AddItems(model.Items, result);
             if (result.IsAwaitingChoice && model.Items.Count > 0)
             {

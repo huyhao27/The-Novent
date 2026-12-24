@@ -19,6 +19,9 @@ namespace Novent.UI.Hints
         [Tooltip("Blinks per second.")]
         [SerializeField] private float _blinkRate = 1.5f;
 
+        [Tooltip("Height of the line above the lower edge while a screen is open; it would lie on the screen's content otherwise.")]
+        [SerializeField] private float _heightUnderScreen = 12f;
+
         private readonly HintFacts _facts = new();
         private HintDirector _director;
         private HintReader _reader;
@@ -26,11 +29,13 @@ namespace Novent.UI.Hints
         private UiSettings _settings;
         private Shown<string> _shownText;
         private Shown<bool> _isUrgent;
+        private float _height;
 
         protected override void OnBegin()
         {
             _panels = Services.Get<PanelService>();
             _settings = Services.Get<UiSettings>();
+            _height = _card.anchoredPosition.y;
             _director ??= new HintDirector(Services.Get<HintMemory>(), HintSteps.All);
             _reader = new HintReader(_facts);
             _reader.TripStarted += _director.StartTrip;
@@ -55,6 +60,7 @@ namespace Novent.UI.Hints
                 SetActive(_ring, false);
                 return;
             }
+            _card.anchoredPosition = new Vector2(0f, _panels.Top != null && _panels.Top.TakesInput ? _heightUnderScreen : _height);
             if (_isUrgent.Changes(step.IsUrgent))
             {
                 _text.SetColor(step.IsUrgent ? ColorRole.Warning : ColorRole.Text);

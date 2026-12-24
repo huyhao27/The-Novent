@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using Novent.Core.Events;
 using Novent.Gameplay.Shared.Events;
+using UnityEngine;
 
 namespace Novent.UI.Flow
 {
@@ -10,8 +12,13 @@ namespace Novent.UI.Flow
     /// </summary>
     public sealed class UiInbox : IDisposable
     {
+        private readonly List<NoticePostedEvent> _notices = new();
+        private int _noticeFrame = -1;
+        private int _openedFrame = -1;
+
         public UiInbox()
         {
+            EventBus<NoticePostedEvent>.Subscribe(HandleNotice);
             EventBus<TripStartedEvent>.Subscribe(HandleTripStarted);
             EventBus<TripEndedEvent>.Subscribe(HandleTripEnded);
             EventBus<TradeEndedEvent>.Subscribe(HandleTradeEnded);
@@ -41,8 +48,25 @@ namespace Novent.UI.Flow
             NewDay = 0;
         }
 
+        /// <summary>Shows what a world had to say while it was opening, when the menu could not show it any more.</summary>
+        public void RepeatOpeningNotices()
+        {
+            var isFromOpening = _openedFrame >= 0 && _openedFrame == _noticeFrame;
+            var notices = _notices.ToArray();
+            _openedFrame = -1;
+            if (!isFromOpening)
+            {
+                return;
+            }
+            foreach (var notice in notices)
+            {
+                EventBus<NoticePostedEvent>.Publish(notice);
+            }
+        }
+
         public void Dispose()
         {
+            EventBus<NoticePostedEvent>.Unsubscribe(HandleNotice);
             EventBus<TripStartedEvent>.Unsubscribe(HandleTripStarted);
             EventBus<TripEndedEvent>.Unsubscribe(HandleTripEnded);
             EventBus<TradeEndedEvent>.Unsubscribe(HandleTradeEnded);
@@ -75,6 +99,22 @@ namespace Novent.UI.Flow
             HasTripReport = false;
             HasTradeReport = false;
             NewDay = 0;
+            // Notices of this frame, before or after this call, belong to the world: its scene is not there yet.
+            _openedFrame = Time.frameCount;
+        }
+
+        private void HandleNotice(NoticePostedEvent e)
+        {
+            if (_noticeFrame != Time.frameCount)
+            {
+                if (_openedFrame >= 0 && _noticeFrame == _openedFrame)
+                {
+                    return;
+                }
+                _notices.Clear();
+                _noticeFrame = Time.frameCount;
+            }
+            _notices.Add(e);
         }
     }
 }

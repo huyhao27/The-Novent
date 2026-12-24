@@ -70,6 +70,7 @@ namespace Novent.Editor.UI
 
         public void Header(bool hasTally = false, string closeKey = "ui.back")
         {
+            UiFields.Set(Root.GetComponent<Panel>(), "_isFullScreen", true);
             var left = UiNodes.At(Frame, "Header", UiNodes.TopLeft, Margin, 26f, 1100f, 60f);
             UiNodes.Row(left, 28f);
             Show("_title", _kit.Write(UiNodes.Item(left, "Title"), TextStyle.Title, ColorRole.Text, TextAnchor.MiddleLeft, false));

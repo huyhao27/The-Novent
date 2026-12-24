@@ -12,7 +12,9 @@ namespace Novent.Gameplay.TradeViews
         [Tooltip("Replaces the floor and walls. Its pivot goes to the middle of the floor; walking still follows the port layout.")]
         public GameObject RoomPrefab;
         [Tooltip("Half of the view height in u; the whole room stays in view.")]
-        public float CameraSize = 7f;
+        public float CameraSize = 7.6f;
+        [Tooltip("Where the camera looks, from the middle of the floor, u. Lifts the machines above the cards at the bottom left.")]
+        public Vector2 CameraShift = new(-0.85f, -0.85f);
         [Tooltip("Height in u of the walls behind the room.")]
         public float FarWallHeight = 1.4f;
         [Tooltip("Height in u of the walls between the camera and the room.")]

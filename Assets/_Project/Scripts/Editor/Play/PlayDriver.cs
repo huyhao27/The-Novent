@@ -297,7 +297,8 @@ namespace Novent.Editor.Play
 
         private static IEnumerable<Button> Buttons()
         {
-            return UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.InstanceID).Where(b => b.isActiveAndEnabled);
+            return UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.InstanceID)
+                .Where(b => b.isActiveAndEnabled && b.GetComponentsInParent<CanvasGroup>().All(g => g.interactable));
         }
 
         private static string Caption(Button button)

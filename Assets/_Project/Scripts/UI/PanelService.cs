@@ -128,16 +128,24 @@ namespace Novent.UI
         private void ApplyStack()
         {
             _gate.Apply(_stack);
+            var takesInput = false;
             var isCovered = false;
-            foreach (var panel in _stack)
+            for (var i = _stack.Count - 1; i >= 0; i--)
             {
-                isCovered |= panel != null && panel.TakesInput;
+                var panel = _stack[i];
+                if (panel == null)
+                {
+                    continue;
+                }
+                panel.SetCovered(isCovered);
+                isCovered |= panel.IsFullScreen;
+                takesInput |= panel.TakesInput;
             }
             foreach (var panel in _instances.Values)
             {
                 if (panel != null && panel.Layer == PanelLayer.Hud)
                 {
-                    panel.SetCovered(isCovered);
+                    panel.SetCovered(takesInput);
                 }
             }
         }

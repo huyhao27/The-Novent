@@ -102,6 +102,29 @@ namespace Novent.Tests.Gameplay.Expedition
         }
 
         [Test]
+        public void Returned_AfterAPodWasTowed_IsMarkedOnThatTripOnly()
+        {
+            TripResult result = null;
+            void Remember(TripEndedEvent e) => result = e.Result;
+            EventBus<TripEndedEvent>.Subscribe(Remember);
+            try
+            {
+                _rig.Depart();
+                EventBus<PodDeliveredEvent>.Publish(new PodDeliveredEvent("pod"));
+                _rig.FlyHome();
+                Assert.That(result.HasRescued, Is.True);
+
+                _rig.Depart();
+                _rig.FlyHome();
+                Assert.That(result.HasRescued, Is.False);
+            }
+            finally
+            {
+                EventBus<TripEndedEvent>.Unsubscribe(Remember);
+            }
+        }
+
+        [Test]
         public void OutOfOxygen_SeveralThings_KeepsOneChosenUnitEvenAfterQuitting()
         {
             _rig.Depart();

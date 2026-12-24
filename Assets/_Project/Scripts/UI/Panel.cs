@@ -22,6 +22,9 @@ namespace Novent.UI
         [Tooltip("While open, the game stands still when playing alone. Never pauses a co-op session.")]
         [SerializeField] private bool _pausesGame = true;
 
+        [Tooltip("Fills the screen, so panels below it go out of sight. Off for boxes that float over another panel.")]
+        [SerializeField] private bool _isFullScreen;
+
         [Tooltip("Control that gets keyboard and gamepad focus when the panel opens.")]
         [SerializeField] private Selectable _firstSelected;
 
@@ -33,6 +36,8 @@ namespace Novent.UI
         public bool CloseOnBack => _closeOnBack;
 
         public PanelLayer Layer => _layer;
+
+        public bool IsFullScreen => _isFullScreen;
 
         public bool TakesInput => _takesInput && _layer == PanelLayer.Screen;
 
@@ -76,7 +81,7 @@ namespace Novent.UI
             OnClosed();
         }
 
-        /// <summary>A HUD goes out of sight, but stays open, while a screen takes the controls.</summary>
+        /// <summary>Out of sight but still open: a HUD under a screen, a panel under a full screen one.</summary>
         internal void SetCovered(bool isCovered)
         {
             if (IsOpen)

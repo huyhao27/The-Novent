@@ -443,7 +443,7 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 6304307985832679223}
-  - {fileID: 527877660608631639}
+  - {fileID: 146689408873842964}
   m_Father: {fileID: 1311263778816452959}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0}
@@ -1684,11 +1684,12 @@ MonoBehaviour:
   _layer: 0
   _takesInput: 1
   _pausesGame: 1
-  _firstSelected: {fileID: 7251227255677615329}
+  _isFullScreen: 0
+  _firstSelected: {fileID: 7060456842899924642}
   _name: {fileID: 1877241099533770608}
   _modes: {fileID: 5780870203024324115}
   _error: {fileID: 2011563644968880252}
-  _create: {fileID: 7251227255677615329}
+  _create: {fileID: 7060456842899924642}
   _back: {fileID: 1625244257851898097}
 --- !u!1001 &8702915544990630579
 PrefabInstance:
@@ -1943,32 +1944,32 @@ PrefabInstance:
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 9132699763538009766, guid: 29cc3d457fd99c247ae2f4870de91bae, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 8652252529707586875}
+      addedObject: {fileID: 8185201245906699793}
   m_SourcePrefab: {fileID: 100100000, guid: 29cc3d457fd99c247ae2f4870de91bae, type: 3}
---- !u!1 &467012720191757333 stripped
+--- !u!224 &146689408873842964 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 9193415273407140324, guid: 29cc3d457fd99c247ae2f4870de91bae, type: 3}
+  m_PrefabInstance: {fileID: 9051310862386174192}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &225577223931004502 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 9132699763538009766, guid: 29cc3d457fd99c247ae2f4870de91bae, type: 3}
   m_PrefabInstance: {fileID: 9051310862386174192}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &8652252529707586875
+--- !u!114 &8185201245906699793
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 467012720191757333}
+  m_GameObject: {fileID: 225577223931004502}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e53a27e9f62bf0f45b57ae765c462be4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Novent.UI::Novent.UI.Widgets.LocalizedText
   _key: ui.create.create
---- !u!224 &527877660608631639 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 9193415273407140324, guid: 29cc3d457fd99c247ae2f4870de91bae, type: 3}
-  m_PrefabInstance: {fileID: 9051310862386174192}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &7251227255677615329 stripped
+--- !u!114 &7060456842899924642 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 2046744542491655762, guid: 29cc3d457fd99c247ae2f4870de91bae, type: 3}
   m_PrefabInstance: {fileID: 9051310862386174192}

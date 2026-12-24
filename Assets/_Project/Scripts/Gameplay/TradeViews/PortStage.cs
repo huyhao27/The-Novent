@@ -49,7 +49,7 @@ namespace Novent.Gameplay.TradeViews
 
             var camera = Services.Get<ICameraRig>();
             camera.SetSize(_settings.CameraSize);
-            camera.Follow(new FixedTarget(_trade.Layout.Floor.center));
+            camera.Follow(new FixedTarget(_trade.Layout.Floor.center + _settings.CameraShift));
             camera.Snap();
         }
 
