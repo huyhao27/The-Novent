@@ -35,3 +35,13 @@ EditMode tests xanh; bot đi từ C1.1 tới C1.9; Play Mode từ MainMenu khôn
 
 ## Risks
 Đụng code đồng đội (Player/Inventory/Cameras/World): xóa trên nhánh này, báo trong PR. Lùi: revert nhánh.
+
+## Tiến độ (cập nhật sau mỗi mốc; session mới đọc mục này trước)
+Luật chạy: usage phiên 5 giờ đạt 90 % thì agent ghi tiến độ rồi dừng, đợi reset, tự làm tiếp. Không dừng chờ user cho tới khi xong P5.
+- [x] Contract Shared, bảng dữ liệu, 11 module luật chơi, art tạm, map (commit tới `61f6491`). Test ngoài Unity đạt.
+- [ ] UI (`Scripts/UI`, `Scripts/Editor/UI`, `ui.csv`): đang làm.
+- [ ] Cảnh chuyến bay (`Gameplay/Cameras`, `Gameplay/TripViews`, `Scripts/Editor/Scenes/Trip*`): đang làm.
+- [ ] Trạm + cảng (`Gameplay/StationViews`, `Gameplay/TradeViews`, `Scripts/Editor/Scenes/{Station,Port}*`): đang làm.
+- [ ] Ghép trong Unity: compile sạch → `Novent/Art/Reimport Placeholder Art` → `Novent/Art/Rebuild Visual Catalog` → tạo asset `ContentLibrary` → `Novent/UI/Rebuild Prefabs` → `Novent/Scenes/Rebuild *` → kiểm `ModuleCatalog` → EditMode test.
+- [ ] Chơi thử P1 → P5 trong Play Mode, sửa lỗi; review bằng `novent-reviewer`; cập nhật memory + session log.
+Đã chốt: map coi khe < 1e-6 u là chạm nhau (lệch nhẹ so với demo, đổi lấy map giống nhau trên mọi máy).
