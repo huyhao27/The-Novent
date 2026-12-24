@@ -17,6 +17,7 @@ namespace Novent.UI.Menu
         private readonly IWorldLibrary _worlds;
         private readonly WorldStarter _starter;
         private readonly Action _quit;
+        private bool _hasFailed;
 
         public MainMenuPresenter(UiText text, IScreenHost host, IWorldLibrary worlds, WorldStarter starter, Action quit)
             : base(text, host)
@@ -24,6 +25,11 @@ namespace Novent.UI.Menu
             _worlds = worlds;
             _starter = starter;
             _quit = quit;
+        }
+
+        public override void Reset()
+        {
+            _hasFailed = false;
         }
 
         public override ScreenModel Build()
@@ -34,7 +40,7 @@ namespace Novent.UI.Menu
                 PictureId = "ILL_TitleScreen",
                 Subtitle = Text.Get("ui.menu.intro"),
                 LinesTitle = Text.Get("ui.menu.controls"),
-                Note = Text.Get("ui.menu.needs-keyboard")
+                Note = Text.Get(_hasFailed ? "ui.worlds.unreadable" : "ui.menu.needs-keyboard")
             };
             if (worlds.Count > 0)
             {
@@ -69,6 +75,10 @@ namespace Novent.UI.Menu
                     if (_starter.TryContinue(_worlds.List()[0].Name, PlayMode.Alone))
                     {
                         Host.Open(ScreenId.Loading);
+                    }
+                    else
+                    {
+                        _hasFailed = true;
                     }
                     break;
                 case New:

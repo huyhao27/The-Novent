@@ -27,6 +27,8 @@ namespace Novent.UI.Widgets
 
         public event Action Unfocused;
 
+        public event Action<UiItem, bool> Hovered;
+
         /// <summary>Null when no item is selected, or the selected one cannot take focus.</summary>
         public GameObject SelectedItem
         {
@@ -67,6 +69,7 @@ namespace Novent.UI.Widgets
             item.Clicked += clicked => Clicked?.Invoke(clicked);
             item.Focused += HandleFocused;
             item.Unfocused += () => Unfocused?.Invoke();
+            item.Hovered += (hovered, isOver) => Hovered?.Invoke(hovered, isOver);
             return item;
         }
 

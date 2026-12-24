@@ -33,6 +33,11 @@ namespace Novent.UI.Trips
             }
             foreach (var item in result.Items)
             {
+                // Quest items are never lost, so the game refuses them as the choice.
+                if (_content.Items.TryGet(item.ItemId, out var definition) && definition.IsQuestItem)
+                {
+                    continue;
+                }
                 Offer(ItemIds.OfItem(item.ItemId), PriceOf(item.ItemId), ref best, ref bestValue);
             }
             return best;
@@ -53,7 +58,7 @@ namespace Novent.UI.Trips
             {
                 if (entry.ItemId == itemId)
                 {
-                    return entry.Price / Math.Max(1, entry.Quantity);
+                    return Math.Max(DeadSpecimen, entry.Price / Math.Max(1, entry.Quantity));
                 }
             }
             return UnknownItem;

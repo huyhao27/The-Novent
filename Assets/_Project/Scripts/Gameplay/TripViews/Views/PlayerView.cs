@@ -1,3 +1,4 @@
+using Novent.Core;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Player;
@@ -98,7 +99,9 @@ namespace Novent.Gameplay.TripViews
             {
                 seat++;
             }
-            var characterId = seat % 2 == 0 ? VisualIds.CharacterViet : VisualIds.CharacterNiamh;
+            var characterId = Services.TryGet<ICharacterChoice>(out var choice)
+                ? player == Kit.Game.Flyers.Local?.Owner ? choice.LocalCharacterId : choice.OtherCharacterId
+                : seat % 2 == 0 ? VisualIds.CharacterViet : VisualIds.CharacterNiamh;
             return Kit.Game.Factory.CreateCharacter(Kit.Root, characterId, AccentOf(seat));
         }
 

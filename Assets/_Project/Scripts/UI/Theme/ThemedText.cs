@@ -66,15 +66,6 @@ namespace Novent.UI.Theme
             }
         }
 
-        public void SetStyle(TextStyle style)
-        {
-            if (_style != style)
-            {
-                _style = style;
-                Apply();
-            }
-        }
-
         public void Apply()
         {
             if (_theme == null)

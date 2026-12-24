@@ -82,6 +82,22 @@ namespace Novent.Tests.UI
         }
 
         [Test]
+        public void Report_QuestItemAmongTheLost_IsNeverTheChoice()
+        {
+            _world.LastResult = new TripResult { Outcome = TripOutcome.OutOfOxygen, IsAwaitingChoice = true };
+            _world.LastResult.Items.Add(new ItemAmount(GameIds.BossCore, 1));
+            _world.LastResult.Specimens.Add(new Specimen { Id = "s1", SpeciesId = "DL-G01", Stars = 1, WeightGrams = 900 });
+            _world.LastResult.Specimens.Add(new Specimen { Id = "s2", SpeciesId = "DL-G01", Stars = 1, WeightGrams = 900 });
+            var report = Report();
+            report.Build();
+
+            report.Select(ItemIds.OfItem(GameIds.BossCore));
+            report.Build().Primary.Pressed();
+
+            Assert.That(((KeepItemRequest)_requests.Sent[0]).SpecimenId, Is.EqualTo("s1"));
+        }
+
+        [Test]
         public void Report_Returned_CanSimplyBeClosed()
         {
             _world.LastResult = new TripResult { Outcome = TripOutcome.Returned };

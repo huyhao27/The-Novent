@@ -36,6 +36,7 @@ namespace Novent.UI.Hints
         private const float AttackRadius = 7f;
         private const float BeaconRadius = 7f;
         private const float NookRadius = 13f;
+        private const float RepairCheckSeconds = 0.5f;
 
         private readonly HintFacts _facts;
         private readonly PlayerId _localPlayer;
@@ -50,6 +51,8 @@ namespace Novent.UI.Hints
         private MapScene _ringScene;
         private bool _wasBeamActive;
         private bool _wasSlipping;
+        private bool _canFixMooring;
+        private float _nextRepairCheck;
 
         public HintReader(HintFacts facts)
         {
@@ -93,7 +96,7 @@ namespace Novent.UI.Hints
             _facts.Place = PlaceOf(top, isFlying);
             _facts.TripIndex = trip?.TripIndex ?? _expedition.LastResult?.TripIndex ?? 0;
             _facts.IsMooringFixed = _station.IsWorking(GameIds.RoomMooring);
-            _facts.CanFixMooring = !_facts.IsMooringFixed && CanFixMooring(trip != null);
+            _facts.CanFixMooring = !_facts.IsMooringFixed && CanFixMooringNow(trip != null);
             _facts.IsShipWaiting = IsShipWaiting();
             _facts.IsInBelt = isFlying && scene.Id == SceneIds.Belt;
             if (isFlying)
@@ -227,6 +230,17 @@ namespace Novent.UI.Hints
                 }
             }
             return false;
+        }
+
+        // Planning a repair builds lists; a hint may come half a second late.
+        private bool CanFixMooringNow(bool isOut)
+        {
+            if (Time.unscaledTime >= _nextRepairCheck)
+            {
+                _nextRepairCheck = Time.unscaledTime + RepairCheckSeconds;
+                _canFixMooring = CanFixMooring(isOut);
+            }
+            return _canFixMooring;
         }
 
         private bool CanFixMooring(bool isOut)

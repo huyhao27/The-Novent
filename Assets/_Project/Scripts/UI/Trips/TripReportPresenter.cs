@@ -33,7 +33,10 @@ namespace Novent.UI.Trips
 
         public override void Select(string id)
         {
-            _picker.Select(id);
+            if (!IsQuestItem(id))
+            {
+                _picker.Select(id);
+            }
         }
 
         public override ScreenModel Build()
@@ -80,8 +83,9 @@ namespace Novent.UI.Trips
             var selected = _picker.Mark(model.Items);
             foreach (var item in model.Items)
             {
-                item.IsDimmed = item != selected;
-                item.Mark = item == selected ? ItemMark.Enough : ItemMark.Missing;
+                var isKept = item == selected || IsQuestItem(item.Id);
+                item.IsDimmed = !isKept;
+                item.Mark = isKept ? ItemMark.Enough : ItemMark.Missing;
             }
             model.Subtitle = Text.Get("ui.trip.keep-title");
             model.CanClose = false;

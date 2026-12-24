@@ -28,6 +28,7 @@ namespace Novent.Gameplay.TradeViews
 
         private PortViewsSettings _settings;
         private ITrade _trade;
+        private INetSession _net;
         private IWalker _body;
         private IInteractions _interactions;
         private WalkerView _walker;
@@ -43,6 +44,7 @@ namespace Novent.Gameplay.TradeViews
         {
             _settings = _config != null ? _config.Settings : new PortViewsSettings();
             _trade = Services.Get<ITrade>();
+            _net = Services.Get<INetSession>();
             _body = Services.Get<IWalker>();
             _interactions = Services.Get<IInteractions>();
             BuildViews();
@@ -94,9 +96,14 @@ namespace Novent.Gameplay.TradeViews
                 _docks[i] = new DockView(kit, layout, i, goodbye);
             }
             _walker = new WalkerView(_body, Services.Get<ISimulation>(),
-                factory.CreateCharacter(transform, _settings.CharacterId, _settings.CharacterAccent));
+                factory.CreateCharacter(transform, CharacterId(), _settings.CharacterAccent));
             _hand = new GoodsView(kit);
             _ring = factory.CreateDecal(transform);
+        }
+
+        private string CharacterId()
+        {
+            return Services.TryGet<ICharacterChoice>(out var choice) ? choice.LocalCharacterId : _settings.CharacterId;
         }
 
         private static string Goodbye(IReadOnlyList<DialogueLineDef> lines, IGameText texts)
@@ -113,7 +120,7 @@ namespace Novent.Gameplay.TradeViews
 
         private void ShowHand(ITradeSession session)
         {
-            _hand.Show(_body.IsActive ? session.Hand(Services.Get<INetSession>().LocalPlayer) : null);
+            _hand.Show(_body.IsActive ? session.Hand(_net.LocalPlayer) : null);
             _hand.Sprite.SetPosition(_walker.Position + _walker.Facing * _settings.HandOffset.x, _settings.HandOffset.y);
         }
 

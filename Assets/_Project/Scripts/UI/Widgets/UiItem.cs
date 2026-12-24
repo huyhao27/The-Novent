@@ -36,6 +36,9 @@ namespace Novent.UI.Widgets
         [SerializeField] private ThemedText _title;
         [SerializeField] private ThemedText _subtitle;
         [SerializeField] private ThemedText _value;
+
+        [Tooltip("Backing drawn behind the value; goes away with it.")]
+        [SerializeField] private GameObject _valueFrame;
         [SerializeField] private ThemedImage _mark;
         [SerializeField] private GameObject _starRow;
         [SerializeField] private ThemedImage[] _stars = Array.Empty<ThemedImage>();
@@ -58,6 +61,9 @@ namespace Novent.UI.Widgets
         public event Action<UiItem> Focused;
 
         public event Action Unfocused;
+
+        /// <summary>The pointer came over it or left it.</summary>
+        public event Action<UiItem, bool> Hovered;
 
         public ItemModel Model { get; private set; }
 
@@ -95,6 +101,10 @@ namespace Novent.UI.Widgets
             Set(_title, model.Title);
             Set(_subtitle, model.Subtitle);
             Set(_value, model.Value);
+            if (_valueFrame != null)
+            {
+                _valueFrame.SetActive(!string.IsNullOrEmpty(model.Value));
+            }
             if (!_keepsTextColors)
             {
                 SetColor(_title, _isCream ? ColorRole.Ink : model.IsLocked ? ColorRole.Locked : ColorRole.Text);
@@ -131,12 +141,14 @@ namespace Novent.UI.Widgets
         {
             _isHovered = true;
             ShowFocus();
+            Hovered?.Invoke(this, true);
         }
 
         public void OnPointerExit(PointerEventData eventData)
         {
             _isHovered = false;
             ShowFocus();
+            Hovered?.Invoke(this, false);
         }
 
         private void ShowFocus()

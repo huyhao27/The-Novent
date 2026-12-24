@@ -112,6 +112,17 @@ namespace Novent.UI
             }
         }
 
+        /// <summary>Keyboard and gamepad are stuck once the control they stood on is gone.</summary>
+        protected void KeepFocus()
+        {
+            var events = EventSystem.current;
+            if (IsOpen && events != null && Panels.Top == this
+                && events.currentSelectedGameObject != null && !events.currentSelectedGameObject.activeInHierarchy)
+            {
+                TakeFocus();
+            }
+        }
+
         internal void TakeFocus()
         {
             var events = EventSystem.current;

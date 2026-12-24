@@ -11,9 +11,6 @@ namespace Novent.UI.Widgets
         [SerializeField] private ThemedImage _fillSkin;
         [SerializeField] private ThemedText _value;
 
-        [Tooltip("Optional mark, placed along the bar at the threshold.")]
-        [SerializeField] private RectTransform _threshold;
-
         [Tooltip("Steps the fill snaps to; 0 = smooth.")]
         [SerializeField, Min(0)] private int _steps;
 
@@ -54,17 +51,6 @@ namespace Novent.UI.Widgets
             {
                 _value.SetColor(color);
             }
-        }
-
-        public void SetThreshold(float ratio)
-        {
-            if (_threshold == null)
-            {
-                return;
-            }
-            var isVertical = _fill.fillMethod == Image.FillMethod.Vertical;
-            _threshold.anchorMin = isVertical ? new Vector2(0f, ratio) : new Vector2(ratio, 0f);
-            _threshold.anchorMax = isVertical ? new Vector2(1f, ratio) : new Vector2(ratio, 1f);
         }
     }
 }

@@ -263,9 +263,9 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 8178725693616507935}
+  - {fileID: 7967923840964567813}
   - {fileID: 3210602027975278067}
-  - {fileID: 1198602013649971444}
+  - {fileID: 1130721289690728430}
   m_Father: {fileID: 8742548172778007779}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -484,7 +484,7 @@ MonoBehaviour:
   _title: {fileID: 9157074139835870141}
   _subtitle: {fileID: 0}
   _tally: {fileID: 0}
-  _close: {fileID: 107849770728211282}
+  _close: {fileID: 2192201749854202952}
   _tabs: {fileID: 0}
   _items: {fileID: 0}
   _emptyText: {fileID: 0}
@@ -1642,7 +1642,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9e6502296b40dc44ead3f59c5d334b89, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Novent.UI::Novent.UI.Widgets.UiTooltip
---- !u!1001 &6397470685581614346
+--- !u!1001 &6497463470418080953
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -1758,10 +1758,26 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 8996975133123229486}
   m_SourcePrefab: {fileID: 100100000, guid: 29cc3d457fd99c247ae2f4870de91bae, type: 3}
---- !u!114 &332801795254183320 stripped
+--- !u!224 &1130721289690728430 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 9193415273407140324, guid: 29cc3d457fd99c247ae2f4870de91bae, type: 3}
+  m_PrefabInstance: {fileID: 6497463470418080953}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1552119960244907452 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7326951559136902070, guid: 29cc3d457fd99c247ae2f4870de91bae, type: 3}
+  m_PrefabInstance: {fileID: 6497463470418080953}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7394322928743719100}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbd33f2ab8f62e34993f88e66464f47d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Novent.UI::Novent.UI.Theme.ThemedButton
+--- !u!114 &1985298346225207938 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 7757873863865998472, guid: 29cc3d457fd99c247ae2f4870de91bae, type: 3}
-  m_PrefabInstance: {fileID: 6397470685581614346}
+  m_PrefabInstance: {fileID: 6497463470418080953}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
   m_Enabled: 1
@@ -1769,26 +1785,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d2eaa2ae611a8c844a076b3efa103b80, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Novent.UI::Novent.UI.Theme.ThemedText
---- !u!114 &763738139702362790 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 7326951559136902070, guid: 29cc3d457fd99c247ae2f4870de91bae, type: 3}
-  m_PrefabInstance: {fileID: 6397470685581614346}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8759082005277953958}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fbd33f2ab8f62e34993f88e66464f47d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Novent.UI::Novent.UI.Theme.ThemedButton
---- !u!224 &1198602013649971444 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 9193415273407140324, guid: 29cc3d457fd99c247ae2f4870de91bae, type: 3}
-  m_PrefabInstance: {fileID: 6397470685581614346}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &8759082005277953958 stripped
+--- !u!1 &7394322928743719100 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 1637439961624098486, guid: 29cc3d457fd99c247ae2f4870de91bae, type: 3}
-  m_PrefabInstance: {fileID: 6397470685581614346}
+  m_PrefabInstance: {fileID: 6497463470418080953}
   m_PrefabAsset: {fileID: 0}
 --- !u!114 &8996975133123229486
 MonoBehaviour:
@@ -1796,18 +1796,18 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8759082005277953958}
+  m_GameObject: {fileID: 7394322928743719100}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ddbe7816d17f6ec47ba2393ab2cb6fb0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Novent.UI::Novent.UI.Widgets.UiActionButton
-  _label: {fileID: 332801795254183320}
+  _label: {fileID: 1985298346225207938}
   _reason: {fileID: 1185494758042505387}
-  _skin: {fileID: 763738139702362790}
+  _skin: {fileID: 1552119960244907452}
   _family: ButtonPrimary
   _color: 12
---- !u!1001 &8014111922296846608
+--- !u!1001 &8080780988779173386
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -1908,23 +1908,12 @@ PrefabInstance:
       addedObject: {fileID: 2333550039366913409}
     - targetCorrespondingSourceObject: {fileID: 3380341297197396116, guid: 3e7bb889441907a49868b7ace2d1356a, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 2434241846271570132}
+      addedObject: {fileID: 2183381797262651997}
   m_SourcePrefab: {fileID: 100100000, guid: 3e7bb889441907a49868b7ace2d1356a, type: 3}
---- !u!114 &107849770728211282 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 7946866106707556930, guid: 3e7bb889441907a49868b7ace2d1356a, type: 3}
-  m_PrefabInstance: {fileID: 8014111922296846608}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
---- !u!1 &1144040298195736605 stripped
+--- !u!1 &1221348223619184391 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 6978233905619509517, guid: 3e7bb889441907a49868b7ace2d1356a, type: 3}
-  m_PrefabInstance: {fileID: 8014111922296846608}
+  m_PrefabInstance: {fileID: 8080780988779173386}
   m_PrefabAsset: {fileID: 0}
 --- !u!114 &2333550039366913409
 MonoBehaviour:
@@ -1932,33 +1921,44 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1144040298195736605}
+  m_GameObject: {fileID: 1221348223619184391}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e53a27e9f62bf0f45b57ae765c462be4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Novent.UI::Novent.UI.Widgets.LocalizedText
   _key: ui.key.Cancel
---- !u!1 &4746435750364531076 stripped
+--- !u!114 &2192201749854202952 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7946866106707556930, guid: 3e7bb889441907a49868b7ace2d1356a, type: 3}
+  m_PrefabInstance: {fileID: 8080780988779173386}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+--- !u!1 &6831346012701927070 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 3380341297197396116, guid: 3e7bb889441907a49868b7ace2d1356a, type: 3}
-  m_PrefabInstance: {fileID: 8014111922296846608}
+  m_PrefabInstance: {fileID: 8080780988779173386}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &2434241846271570132
+--- !u!114 &2183381797262651997
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4746435750364531076}
+  m_GameObject: {fileID: 6831346012701927070}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e53a27e9f62bf0f45b57ae765c462be4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Novent.UI::Novent.UI.Widgets.LocalizedText
   _key: ui.back
---- !u!224 &8178725693616507935 stripped
+--- !u!224 &7967923840964567813 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 2213365262372484367, guid: 3e7bb889441907a49868b7ace2d1356a, type: 3}
-  m_PrefabInstance: {fileID: 8014111922296846608}
+  m_PrefabInstance: {fileID: 8080780988779173386}
   m_PrefabAsset: {fileID: 0}

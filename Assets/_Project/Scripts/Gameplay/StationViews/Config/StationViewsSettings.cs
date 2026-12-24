@@ -102,6 +102,7 @@ namespace Novent.Gameplay.StationViews
         [Tooltip("Bob of the arrow over the room to go to: height in u, radians per second.")]
         public Vector2 HintBob = new(0.12f, 4f);
 
+        [Tooltip("Used when the player has not chosen one, as in a scene started on its own.")]
         public string CharacterId = VisualIds.CharacterViet;
 
         public Color CharacterAccent = new(1f, 0.6f, 0.24f);

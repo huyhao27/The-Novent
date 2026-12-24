@@ -147,6 +147,7 @@ namespace Novent.Editor.UI
             Add(fields, "_title", title);
             Add(fields, "_subtitle", subtitle);
             Add(fields, "_value", value);
+            Add(fields, "_valueFrame", number.gameObject);
             Add(fields, "_keepsTextColors", true);
             var button = root.gameObject.AddComponent<Button>();
             button.transition = Selectable.Transition.None;

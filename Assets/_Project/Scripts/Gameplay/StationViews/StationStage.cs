@@ -138,9 +138,14 @@ namespace Novent.Gameplay.StationViews
                 _residents.Add(new ResidentView(resident, _plan, factory, markers, text, _settings, transform));
             }
             _walker = new WalkerView(walker, Services.Get<ISimulation>(),
-                factory.CreateCharacter(transform, _settings.CharacterId, _settings.CharacterAccent));
+                factory.CreateCharacter(transform, CharacterId(), _settings.CharacterAccent));
             _ring = factory.CreateDecal(transform);
             _tint = new ScreenTint(transform);
+        }
+
+        private string CharacterId()
+        {
+            return Services.TryGet<ICharacterChoice>(out var choice) ? choice.LocalCharacterId : _settings.CharacterId;
         }
 
         private StationSpot? SpotOf(string spaceId)

@@ -112,6 +112,7 @@ namespace Novent.UI.Screens
             var model = _presenter.Build();
             _canClose = model.CanClose;
             View.Bind(model);
+            KeepFocus();
         }
 
         // Any of these can change a list, a reason or a button; menus are open rarely and briefly, so

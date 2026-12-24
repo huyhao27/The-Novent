@@ -45,7 +45,7 @@ namespace Novent.Gameplay.TradeViews
         public float OrderNameHeight = 3.1f;
         public Vector2 PatienceBarAt = new(1.95f, 0f);
         public Vector2 PatienceBarSize = new(1.3f, 0.13f);
-        public Vector2 PatienceTextAt = new(1.95f, 1.25f);
+        public Vector2 PatienceTextAt = new(1.95f, 1.9f);
         public float ServiceNameHeight = 3.95f;
         public float ServiceBarHeight = 3.55f;
         public float SpeechHeight = 2.6f;
@@ -94,6 +94,7 @@ namespace Novent.Gameplay.TradeViews
         public float CalmShare = 0.5f;
         public float WorriedShare = 0.25f;
 
+        [Tooltip("Used when the player has not chosen one, as in a scene started on its own.")]
         public string CharacterId = VisualIds.CharacterViet;
         public Color CharacterAccent = new(1f, 0.6f, 0.24f);
 

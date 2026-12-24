@@ -82,15 +82,6 @@ namespace Novent.UI
             }
         }
 
-        /// <summary>Closes every screen, the newest first. HUD and overlays stay.</summary>
-        public void CloseScreens()
-        {
-            for (var top = Top; top != null; top = Top)
-            {
-                Close(top);
-            }
-        }
-
         /// <summary>Closes the top panel if it allows it. Returns true when Back was consumed by the UI.</summary>
         public bool Back()
         {

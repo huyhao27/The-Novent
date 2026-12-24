@@ -55,6 +55,25 @@ namespace Novent.UI.Port
             }
             ShowOrder(dock.Ship?.Order, text);
             ShowService(dock.Ship?.Service, text, servicePay);
+            ShowPatience(dock.Ship, text);
+        }
+
+        // Before the delivery a service shares the order's clock; only afterwards it has its own.
+        private void ShowPatience(ITradeShip ship, UiText text)
+        {
+            var order = ship?.Order;
+            var service = ship?.Service;
+            var isServiceWaiting = order == null && service is { Timing: ServiceTiming.AfterDelivery, PatienceMax: > 0f, Patience: > 0f }
+                && service.State is ServiceState.Offered or ServiceState.Accepted;
+            _patience.SetVisible(order != null || isServiceWaiting);
+            if (order != null)
+            {
+                ShowClock(_patience, order.Patience, order.PatienceMax, text);
+            }
+            else if (isServiceWaiting)
+            {
+                ShowClock(_patience, service.Patience, service.PatienceMax, text);
+            }
         }
 
         private void ShowOrder(ITradeOrder order, UiText text)
@@ -67,14 +86,8 @@ namespace Novent.UI.Port
                 _product.SetOrHide(order == null ? null : text.Name(order.ProductKey));
                 _seconds.Forget();
             }
-            _patience.SetVisible(order != null);
-            if (order != null)
-            {
-                ShowClock(_patience, order.Patience, order.PatienceMax, text);
-            }
         }
 
-        // Before the delivery a service shares the order's clock; only afterwards it has its own.
         private void ShowService(ITradeService service, UiText text, int pay)
         {
             var isShown = service != null && service.State is ServiceState.Offered or ServiceState.Accepted;
@@ -96,11 +109,6 @@ namespace Novent.UI.Port
             if (isAccepted)
             {
                 _serviceProgress.SetRatio(service.Progress);
-            }
-            if (service.Timing == ServiceTiming.AfterDelivery && service.PatienceMax > 0f && service.Patience > 0f && !_patience.gameObject.activeSelf)
-            {
-                _patience.SetVisible(true);
-                ShowClock(_patience, service.Patience, service.PatienceMax, text);
             }
         }
 

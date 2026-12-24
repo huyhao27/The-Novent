@@ -1,4 +1,3 @@
-using System;
 using Novent.Core;
 using Novent.Core.Requests;
 using Novent.Gameplay.Shared.Common;
@@ -31,9 +30,6 @@ namespace Novent.UI.Story
 
         private UiText _text;
         private DialogueScript _script;
-
-        /// <summary>The scene was read or skipped to the end.</summary>
-        public event Action<string> Finished;
 
         private void Awake()
         {
@@ -102,7 +98,6 @@ namespace Novent.UI.Story
             _script = null;
             Panels.Close(this);
             Services.Get<IRequestChannel>().Send(new FinishSceneRequest { SceneId = sceneId });
-            Finished?.Invoke(sceneId);
         }
 
         private void Set(Image image, string id)

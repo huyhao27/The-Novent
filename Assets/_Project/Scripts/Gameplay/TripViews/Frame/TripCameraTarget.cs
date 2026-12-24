@@ -11,6 +11,9 @@ namespace Novent.Gameplay.TripViews
         private readonly TripContracts _game;
         private readonly CombatViewSettings _settings;
 
+        // Looked up on first use: the camera rig may register them after this is made.
+        private IGameInput _input;
+        private IAimProjector _projector;
         private Vector2 _last;
 
         public TripCameraTarget(TripContracts game, CombatViewSettings settings)
@@ -39,9 +42,9 @@ namespace Novent.Gameplay.TripViews
             {
                 var belt = _game.Gear.Belt;
                 if (belt == null || belt.Range <= _settings.LongRange ||
-                    !Services.TryGet<IGameInput>(out var input) || input.Context != InputContext.Flight ||
-                    !Services.TryGet<IAimProjector>(out var projector) ||
-                    !projector.TryGetPointerOnPlane(input.PointerPosition, out var pointer))
+                    (_input == null && !Services.TryGet(out _input)) || _input.Context != InputContext.Flight ||
+                    (_projector == null && !Services.TryGet(out _projector)) ||
+                    !_projector.TryGetPointerOnPlane(_input.PointerPosition, out var pointer))
                 {
                     return Vector2.zero;
                 }

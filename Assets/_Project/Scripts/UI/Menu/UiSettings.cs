@@ -1,10 +1,11 @@
 using System;
 using Novent.Core.Save;
+using Novent.Gameplay.Shared.Visuals;
 
 namespace Novent.UI.Menu
 {
     /// <summary>This machine's preferences. Kept apart from the world save.</summary>
-    public sealed class UiSettings
+    public sealed class UiSettings : ICharacterChoice
     {
         public const string SectionKey = "ui";
 
@@ -36,6 +37,10 @@ namespace Novent.UI.Menu
 
         /// <summary>Look only; both characters play the same.</summary>
         public bool IsNiamh => _data.isNiamh;
+
+        public string LocalCharacterId => IsNiamh ? VisualIds.CharacterNiamh : VisualIds.CharacterViet;
+
+        public string OtherCharacterId => IsNiamh ? VisualIds.CharacterViet : VisualIds.CharacterNiamh;
 
         /// <summary>0–10.</summary>
         public int Volume => _data.volume;

@@ -47,6 +47,7 @@ namespace Novent.UI.Screens
         [SerializeField] private UiTooltip _tooltip;
 
         private IScreenHost _host;
+        private UiItem _explained;
         private ScreenPresenter _presenter;
 
         /// <summary>The selected list item, else the main button, else the way out.</summary>
@@ -119,10 +120,8 @@ namespace Novent.UI.Screens
             Set(_secondary, model.Secondary);
             Set(_extra, model.Extra);
             Set(_note, model.Note);
-            if (_tooltip != null)
-            {
-                _tooltip.Hide();
-            }
+            // A focused item asks for a refresh itself, so its tooltip has to outlive that refresh.
+            ShowTooltip(_explained != null && _explained.gameObject.activeInHierarchy ? _explained : null);
         }
 
         private void Connect(UiItemList list, System.Action<string> clicked, System.Action<string> focused)
@@ -144,7 +143,8 @@ namespace Novent.UI.Screens
                 ShowTooltip(item);
                 focused?.Invoke(item.Model.Id);
             };
-            list.Unfocused += HideTooltip;
+            list.Unfocused += () => ShowTooltip(null);
+            list.Hovered += (item, isOver) => ShowTooltip(isOver ? item : null);
         }
 
         private void HandleItemClicked(string id)
@@ -167,15 +167,16 @@ namespace Novent.UI.Screens
 
         private void ShowTooltip(UiItem item)
         {
-            if (_tooltip != null)
+            _explained = item;
+            if (_tooltip == null)
+            {
+                return;
+            }
+            if (item != null)
             {
                 _tooltip.Show(item.Model.Tooltip, (RectTransform)item.transform);
             }
-        }
-
-        private void HideTooltip()
-        {
-            if (_tooltip != null)
+            else
             {
                 _tooltip.Hide();
             }

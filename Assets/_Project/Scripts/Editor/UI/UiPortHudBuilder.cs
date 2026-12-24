@@ -104,22 +104,31 @@ namespace Novent.Editor.UI
 
         private static void Fabricator(UiKit kit, RectTransform part)
         {
-            var box = UiNodes.At(part, "Box", UiNodes.BottomLeft, LeftColumn + 396f, EdgeOffset, 440f, 300f);
+            var box = UiNodes.At(part, "Box", UiNodes.BottomLeft, LeftColumn + 396f, EdgeOffset, 580f, 220f);
             kit.Paint(box, "PanelSub_Small", ColorRole.HudBack);
-            UiNodes.Row(box, 18f, 20, TextAnchor.UpperLeft);
+            UiNodes.Row(box, 44f, 20, TextAnchor.UpperLeft);
             UiNodes.Hug(box, false, true);
             var left = UiNodes.Item(box, "Work", grows: true);
             UiNodes.Column(left, 8f);
             kit.WriteKey(UiNodes.Item(left, "Title"), "ui.port.fabricator", TextStyle.Strong, ColorRole.Text);
             var state = kit.Write(UiNodes.Item(left, "State"), TextStyle.Body, ColorRole.Text);
             var job = UiHudBuilder.SlimBar(kit, UiNodes.Item(left, "Job", height: 14f), ColorRole.Accent);
-            kit.WriteKey(UiNodes.Item(left, "QueueTitle"), "ui.port.queue", TextStyle.Small, ColorRole.TextSecondary);
-            var queue = Icons(kit, left, "Queue");
-            kit.WriteKey(UiNodes.Item(left, "CounterTitle"), "ui.port.counter", TextStyle.Small, ColorRole.TextSecondary);
-            var counter = Icons(kit, left, "Counter");
+            // Side by side: a taller card would cover the machines at the bottom of the room.
+            var lists = UiNodes.Item(left, "Lists");
+            UiNodes.Row(lists, 12f, 0, TextAnchor.UpperLeft);
+            var queue = IconColumn(kit, lists, "Queue", "ui.port.queue");
+            var counter = IconColumn(kit, lists, "Counter", "ui.port.counter");
             var stash = kit.Write(UiNodes.Item(left, "Stash"), TextStyle.Small, ColorRole.TextSecondary);
             UiHudBuilder.Fill(part, "_state", state, "_job", job, "_queue", queue, "_counter", counter, "_stash", stash,
                 "_heat", Gauge(kit, box, "Heat", "Icon_Heat"), "_waste", Gauge(kit, box, "Waste", "Icon_Waste"));
+        }
+
+        private static UiItemList IconColumn(UiKit kit, Transform parent, string name, string titleKey)
+        {
+            var column = UiNodes.Item(parent, name, grows: true);
+            UiNodes.Column(column, 4f);
+            kit.WriteKey(UiNodes.Item(column, "Title"), titleKey, TextStyle.Small, ColorRole.TextSecondary);
+            return Icons(kit, column, "Icons");
         }
 
         private static UiItemList Icons(UiKit kit, Transform parent, string name)

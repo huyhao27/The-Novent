@@ -5,6 +5,7 @@ using Novent.Core.Modules;
 using Novent.Core.Save;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Flow;
+using Novent.Gameplay.Shared.Visuals;
 using Novent.Gameplay.Shared.Worlds;
 using Novent.UI.Hints;
 using Novent.UI.Map;
@@ -32,6 +33,7 @@ namespace Novent.UI.Flow
             _settings.Changed += ApplyVolume;
             ApplyVolume();
             Services.Register(_settings);
+            Services.Register<ICharacterChoice>(_settings);
             Services.Register(new UiInbox());
             Services.Register(new MapMemory());
             Services.Register(new HintMemory(Services.Get<LocalSaves>().Settings));
@@ -58,6 +60,7 @@ namespace Novent.UI.Flow
             {
                 starter.Dispose();
             }
+            Services.Unregister<ICharacterChoice>();
             Services.Unregister<UiSettings>();
             Services.Unregister<UiInbox>();
             Services.Unregister<MapMemory>();
