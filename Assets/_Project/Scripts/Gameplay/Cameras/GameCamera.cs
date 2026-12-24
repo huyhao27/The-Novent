@@ -122,6 +122,15 @@ namespace Novent.Gameplay.Cameras
         {
             var tremble = _shake.ScreenOffset;
             var look = (_follow.Focus + _shake.PlaneOffset).ToWorld() + IsoView.Right * tremble.x + IsoView.Up * tremble.y;
+            if (!float.IsFinite(look.x + look.y + look.z))
+            {
+                // Seen once and not traced: say which part broke, and go on from the last good picture.
+                Debug.LogError($"Camera has no valid place: focus {_follow.Focus}, target {_target?.Position}, " +
+                    $"look ahead {_target?.LookAhead}, tremble {tremble}, push {_shake.PlaneOffset}, step {Time.deltaTime}.", this);
+                CameraFraming.TryHitPlane(transform.position, IsoView.Forward, out var last);
+                _follow.Snap(last);
+                return;
+            }
             transform.position = IsoView.PushBack(look, -_settings.Distance);
         }
 
