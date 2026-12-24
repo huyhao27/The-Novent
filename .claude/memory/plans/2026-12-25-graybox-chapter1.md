@@ -1,0 +1,37 @@
+# Gray-box chương 1 (P1 → P5)
+
+## Goal
+Chơi trọn chương 1 (một người, sẵn hợp đồng co-op) trong Unity bằng gray-box đúng tỉ lệ: menu → trạm → chuyến bay →
+sửa trạm → Cinder → Cảng → Scrapmaw → động cơ. Số liệu từ GDD v0.6 + bộ CSV `chuong-1` của demo HTML.
+
+## Milestone
+Vòng chơi MVP. Cảm giác chơi và visual: nhóm feedback sau; plan này chỉ chốt logic, cấu trúc và chỗ thay art.
+
+## Reuse check
+Dùng lại: Core (Services, EventBus, SaveService, RequestChannel, ModuleCatalog, PoolService), Flow, Worlds, UI/Panel*, Net launcher.
+Viết lại (dựa GDD v0.5, sai hệ đơn vị): Inventory (Khối → kg), DayCycle (5 pha cũ → Sáng/Chiều/Tối/Ngủ), Player, Cameras, World (chunk prefab → map ghép từ dữ liệu).
+
+## Kiến trúc
+- **Mô phỏng tách hình**: luật chơi là C# thuần, chạy bước cố định 50 Hz qua `ISimulation`; MonoBehaviour chỉ vẽ lại trạng thái.
+- **Module độc lập**: mỗi `Gameplay/<Feature>` chỉ biết `Gameplay/Shared`. Tắt module trong `ModuleCatalog` thì phần còn lại vẫn chạy.
+- **Dữ liệu**: `Assets/_Project/Content/Tables/*.csv` là nguồn duy nhất cho số cân bằng, đọc thành định nghĩa có kiểu qua `IContentDatabase`;
+  chữ hiển thị ở `Content/Text/*.csv` theo khóa; số cảm giác tay ở ScriptableObject `Configs/<Feature>`.
+- **Thay art**: mọi thứ nhìn thấy lấy từ `VisualCatalog` (id → prefab). Thay sprite 2D bằng model 3D là đổi prefab, không đụng code.
+- **Tương tác chung**: phím E/F/G ở trạm, chuyến bay và cảng đi qua một `IInteractionProvider`; thêm vật tương tác = thêm provider.
+
+## Co-op
+Chung, host giữ: ngày/pha, kho, Tally, khoang, mốc, thiết bị, map, node, sinh vật, hazard, phiên bán. Riêng từng người: vị trí, Oxy, Cargo, ô trang bị.
+Mọi thay đổi trạng thái chung đi qua `IRequestChannel`. Adapter Net cho hệ mới chưa làm ở plan này (chỉ giữ DayCycleNet).
+
+## Steps
+1. Hợp đồng `Gameplay/Shared`, bảng dữ liệu, harness biên dịch ngoài Unity. → compile sạch.
+2. Module logic: Content, Simulation, Input, Interaction, Map, Player, Gear, Creatures, Hazards, Storage, Equipment, Station, Workshop, Story, Shop, DayCycle, Expedition, Trade. → test từng module.
+3. Visual: ảnh demo → PNG, catalog, view từng module, camera (45,45).
+4. Scene MainMenu, Station (đi bộ), Expedition, Port + panel UI.
+5. Bot chơi hết chương ở EditMode; chơi thật từng phase trong Editor; review.
+
+## Verification
+EditMode tests xanh; bot đi từ C1.1 tới C1.9; Play Mode từ MainMenu không có error Console; save → thoát → tiếp tục đúng ngày/pha.
+
+## Risks
+Đụng code đồng đội (Player/Inventory/Cameras/World): xóa trên nhánh này, báo trong PR. Lùi: revert nhánh.

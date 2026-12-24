@@ -1,0 +1,106 @@
+Table,RowID,Field,Value,Status,Note
+OxygenProfile,oxy_lv0,OxygenCapacity,330,REFERENCE,
+OxygenProfile,oxy_lv1,OxygenCapacity,450,REFERENCE,
+OxygenProfile,oxy_lv0,BaseConsumption,1,REFERENCE,
+CargoStats,cargo_lv0,CapacityKg,30,PROTOTYPE,
+CargoStats,cargo_lv1,CapacityKg,40,PROTOTYPE,
+PlayerMovement,thruster_lv0,MaxMoveSpeed,6,REFERENCE,
+PlayerMovement,thruster_lv1,MaxMoveSpeed,6.5,REFERENCE,
+SuitStats,suit_lv1,CombatOxyDamageMultiplier,0.9,PROPOSED,
+OxygenConsumable,CON-101,RestoreAmount,40,REFERENCE,
+OxygenConsumable,CON-101,MaxCarryPerTrip,2,REFERENCE,
+OxygenCache,cache_c1,RestoreAmount,60,PROTOTYPE,
+OxygenCache,cache_c1,UseDuration,2,PROPOSED,
+OxygenCache,cache_c1,UseLimitPerTrip,4,PROPOSED,Tổng số điểm mỗi chuyến: hai ở khu Giữa và hai ở khu Xa. Mỗi điểm chỉ dùng một lần
+SpawnProfile,c1_day,ResourceMarkerFillRatio,0.25,PROPOSED,Bản cũ 0.4. Giảm để túi không đầy trước khi Oxy có nghĩa
+SpawnProfile,c1_day,CreatureMarkerFillRatio,0.44,PROPOSED,Bản cũ 0.4
+SpawnProfile,c1_day,DensityMultiplierNear,0.8,PROPOSED,Nhân cả hai tỷ lệ trên cho chunk động ở khu Gần. Không nhân chunk neo như Ember Mooring
+SpawnProfile,c1_day,DensityMultiplierMid,0.8,PROPOSED,Như trên. Khu Giữa
+SpawnProfile,c1_day,DensityMultiplierFar,1.05,PROPOSED,Như trên. Khu Xa
+SpawnProfile,c1_day,HazardChunkRatio,0.3,REFERENCE,Mức chung cho dải chưa chia khu. Vành đai ngoài dùng ba dòng theo khu dưới đây
+SpawnProfile,c1_day,HazardChunkRatioNear,0.1,PROPOSED,Phần chunk động có hazard ở khu Gần. Không tính hazard của cụm mốc
+SpawnProfile,c1_day,HazardChunkRatioMid,0.3,PROPOSED,Phần chunk động có hazard ở khu Giữa. Không tính hazard của cụm mốc
+SpawnProfile,c1_day,HazardChunkRatioFar,0.4,PROPOSED,Phần chunk động có hazard ở khu Xa. Không tính hazard của cụm mốc
+ChunkTypeWeight,Near,OpenArea,60,PROPOSED,Trọng số chunk Mở ở khu Gần. Tổng mỗi khu là 100
+ChunkTypeWeight,Near,Corridor,15,PROPOSED,Trọng số chunk Hành lang ở khu Gần. Tổng mỗi khu là 100
+ChunkTypeWeight,Near,CreatureNest,15,PROPOSED,Trọng số chunk Ổ ở khu Gần. Tổng mỗi khu là 100
+ChunkTypeWeight,Near,LargeWreck,10,PROPOSED,Trọng số chunk Xác lớn ở khu Gần. Tổng mỗi khu là 100
+ChunkTypeWeight,Near,RewardArea,0,PROPOSED,Trọng số chunk Thưởng ở khu Gần. Tổng mỗi khu là 100
+ChunkTypeWeight,Mid,OpenArea,20,PROPOSED,Trọng số chunk Mở ở khu Giữa. Tổng mỗi khu là 100
+ChunkTypeWeight,Mid,Corridor,30,PROPOSED,Trọng số chunk Hành lang ở khu Giữa. Tổng mỗi khu là 100
+ChunkTypeWeight,Mid,CreatureNest,15,PROPOSED,Trọng số chunk Ổ ở khu Giữa. Tổng mỗi khu là 100
+ChunkTypeWeight,Mid,LargeWreck,30,PROPOSED,Trọng số chunk Xác lớn ở khu Giữa. Tổng mỗi khu là 100
+ChunkTypeWeight,Mid,RewardArea,5,PROPOSED,Trọng số chunk Thưởng ở khu Giữa. Tổng mỗi khu là 100
+ChunkTypeWeight,Far,OpenArea,30,PROPOSED,Trọng số chunk Mở ở khu Xa. Tổng mỗi khu là 100
+ChunkTypeWeight,Far,Corridor,15,PROPOSED,Trọng số chunk Hành lang ở khu Xa. Tổng mỗi khu là 100
+ChunkTypeWeight,Far,CreatureNest,18,PROPOSED,Trọng số chunk Ổ ở khu Xa. Tổng mỗi khu là 100
+ChunkTypeWeight,Far,LargeWreck,25,PROPOSED,Trọng số chunk Xác lớn ở khu Xa. Tổng mỗi khu là 100
+ChunkTypeWeight,Far,RewardArea,12,PROPOSED,Trọng số chunk Thưởng ở khu Xa. Tổng mỗi khu là 100
+SpawnScalingProfile,c1_2p,ResourceMultiplier,1.3,REFERENCE,
+SpawnScalingProfile,c1_2p,CreatureMultiplier,1.3,REFERENCE,
+CombatScalingProfile,regular_2p,CaptureResistanceScale,1.15,PROTOTYPE,
+CombatScalingProfile,boss_2p,BossHPScale,1.6,PROTOTYPE,Áp cho cả neo và lõi
+BossDefinition,BS-1,MaxHP,75,PROPOSED,Độ bền lõi. Không hiện thanh
+BossDefinition,BS-1,ResetDelay,10,REFERENCE,
+BossPart,BS-1-NEO,PartHP,24,PROPOSED,Mỗi neo. Có 3 neo
+BossPart,BS-1-NEO,PartCount,3,LOCKED,Số neo. LOCKED D-C1-09. Vị trí ở greybox-map.json: NEO-N NEO-S NEO-E của khoang C6
+BossPart,BS-1-NEO,HitboxRadius,0.6,PROPOSED,Bán kính trúng đạn. Lấy số tạm của bản web
+BossPart,BS-1-LOI,VulnerableDurationA,2.5,PROPOSED,Sau mỗi cú lao trượt
+BossPart,BS-1-LOI,VulnerableDurationB,6,PROPOSED,Khi dụ vào vùng phóng điện
+BossPart,BS-1-LOI,HitboxRadius,1.0,PROPOSED,Bán kính trúng đạn khi lõi lộ. Tâm trùng tâm thân. Bằng nửa bề rộng đường lao
+BossPhase,BS-1-P1,AttackInterval,4,PROPOSED,Pha neo. Quét 8 Oxy
+BossPhase,BS-1-P1,OxyDamage,8,REFERENCE,
+BossPhase,BS-1-P2,AttackInterval,6,PROPOSED,Pha lõi. Lao 10 Oxy
+BossPhase,BS-1-P2,OxyDamage,10,REFERENCE,
+BossPhase,BS-1-P2,BaitInterval,18,PROPOSED,Lõi năng lượng phòng sẵn sàng phóng lại
+BossPhase,BS-1-P1,AvailableAttackSetID,scrapmaw_p1,REFERENCE,Bộ đòn pha neo. combat-driftlife.md 2.12 và TBD-15
+BossPhase,BS-1-P1,SummonCreatureID,DL-G04,REFERENCE,Gọi Sting Krill. combat-driftlife.md 2.12. Có thể bỏ
+BossPhase,BS-1-P1,SummonCount,2,REFERENCE,
+BossPhase,BS-1-P1,SummonInterval,20,REFERENCE,
+BossPhase,BS-1-P1,SummonCap,3,REFERENCE,Số con sống tối đa
+BossPhase,BS-1-P2,TransitionDuration,2,REFERENCE,Chuyển sang pha lõi. Không ra đòn
+BossPhase,BS-1-P2,TransitionInvulnerability,2,REFERENCE,Giây miễn sát thương
+BossPhase,BS-1-P2,AvailableAttackSetID,scrapmaw_p2,REFERENCE,Bộ đòn pha lõi. combat-driftlife.md 2.12 và TBD-15
+BossPhase,BS-1-P2,MovementProfileID,BS-1-P2,PROPOSED,Di chuyển giữa hai cú lao
+TradeSession,c1,SessionDuration,300,REFERENCE,
+TradeSession,c1,ArrivalWindowEnd,225,REFERENCE,
+TradeSession,c1,LateOrderAcceptanceCutoff,270,PROPOSED,
+DemandProfile,c1_rank1,BasePotentialCustomers,25,REFERENCE,
+DemandProfile,c1_rank1,DemandVariation,0.15,REFERENCE,
+DemandProfile,c1_rank1,DemandMinimum,18,PROPOSED,
+DemandProfile,c1_rank1,OuterQueueCapacity,3,PROPOSED,
+DemandProfile,c1_rank1,OutsideQueueTimeout,30,PROPOSED,Tàu bỏ đi không trừ RP
+TradeCoopProfile,2p,CustomerDemandMultiplier,1.36,REFERENCE,
+Ship,c1,DockingDuration,3,PROPOSED,
+Ship,c1,UndockingDuration,2,PROPOSED,
+PatienceProfile,c1,BaseOrderPatience,45,PROPOSED,Mốc cũ 60 45 30
+PatienceProfile,c1,OrderPatienceVariation,0.15,PROPOSED,
+PatienceProfile,c1,PostServicePatience,25,PROPOSED,
+Menu,c1,MaxProductTypes,4,REFERENCE,Đếm theo họ
+Menu,c1,UnusedMaterialLossRatio,1,LOCKED,
+Fabricator,c1,OutputCapacity,3,REFERENCE,
+PortLayout,c1,DockCount,3,LOCKED,
+StationMovement,c1,MoveSpeed,5.5,REFERENCE,
+RewardProfile,c1,MaxTipRatio,0.25,PROPOSED,Trần tip theo giá hàng. Nhân phần kiên nhẫn còn lại
+RewardProfile,c1,ServiceBaseReward,20,PROPOSED,
+ServiceProfile,c1,PreDeliveryRequestChance,0.15,PROPOSED,
+ServiceProfile,c1,PostDeliveryRequestChance,0.25,PROPOSED,
+ServiceProfile,c1,ServiceDuration,6,PROPOSED,Trung bình ba loại. Chỉ dùng cho sim
+DockReset,c1,DefaultResetChance,0.25,PROTOTYPE,
+DockReset,c1,ResetInteractionDuration,1.5,PROTOTYPE,
+Waste,c1,WasteCapacity,100,PROTOTYPE,
+Waste,c1,DisposalDuration,2.5,PROTOTYPE,
+Cooling,c1,MaxHeat,100,PROTOTYPE,
+Cooling,c1,DefaultHeatGainPerActiveSecond,3,PROTOTYPE,
+Cooling,c1,PassiveCoolingRate,1,PROTOTYPE,
+Cooling,c1,ManualCoolingRate,15,PROTOTYPE,
+Cooling,c1,HeatWarningThreshold,60,PROTOTYPE,
+Cooling,c1,OverheatThreshold,100,PROTOTYPE,
+Cooling,c1,ResumeHeatThreshold,70,PROTOTYPE,
+Reputation,c1,OrderSuccessRP,2,REFERENCE,
+Reputation,c1,FastDeliveryBonusRP,1,REFERENCE,
+Reputation,c1,ServiceSuccessRP,1,REFERENCE,
+Reputation,c1,OrderFailureRP,-4,REFERENCE,
+Reputation,c1,ServiceFailureRP,-2,PROPOSED,
+Reputation,c1,MinRP,0,PROTOTYPE,
+Waste,c1,WarningThreshold,0.7,PROPOSED,Gần đầy của khay chất thải

@@ -1,7 +1,15 @@
+using Novent.Gameplay.Shared.Expedition;
+
 namespace Novent.Gameplay.Shared.Events
 {
-    /// <summary>A trip left through the airlock. Published on the host by the module that owns the airlock.</summary>
+    /// <summary>Every participant is ready. Published on every machine.</summary>
     public readonly struct TripStartedEvent
     {
+        public TripStartedEvent(TripContext trip)
+        {
+            Trip = trip;
+        }
+
+        public TripContext Trip { get; }
     }
 }
