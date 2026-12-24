@@ -45,6 +45,15 @@ Luật chạy: usage phiên 5 giờ đạt 90 % thì agent ghi tiến độ rồ
 - [x] Bot tự chơi hết chương 1 trên 6 seed: 4–5 ngày, 8–9 chuyến, không lỗi luật chặn đường. Ở assembly riêng `Novent.Tests.Autoplay` vì chạy cả chương làm Editor treo nhiều phút.
 - [x] `Novent/Scenes/Rebuild All` dựng cả 4 scene, gồm MainMenu.
 - [x] `Novent.Editor.Play.PlayDriver` (Editor): tự đi, bay, đào, bấm nút trong Play Mode để kiểm thử.
-- [ ] Hình cần sửa: cây cầu ống ở mép sàn trạm trong Expedition bị cắt ngang.
-- [ ] Chơi thử P1 → P5 trong Play Mode, sửa lỗi; review bằng `novent-reviewer`; cập nhật memory + session log.
+- [x] Cây cầu ống ở mép sàn trạm: không còn thấy bị cắt trong các ảnh chụp 25/12.
+- [x] Chơi thử P1 → P5 trong Play Mode (có dùng cheat vật liệu/mốc để đi nhanh): menu, tạo/chơi tiếp thế giới, bay, đào, bắt Driftlife, Cinder, kéo Ingrid, Xưởng, Shop, Cảng (đơn hướng dẫn), Scrapmaw, chuyến đêm, động cơ, hết chương.
+- [x] `novent-reviewer` đọc Core + Gameplay và UI + view; lỗi chơi đơn đã sửa. EditMode 895/895 (25/12 03:32). Bản build Windows dựng được, mở lên không có exception (chưa chơi trong bản build).
+
+### Còn lại (không chặn chơi đơn)
+- **Co-op chưa xong**: mạng mới đồng bộ ngày/pha. Trước khi chơi 2 người phải sửa: `EquipmentService` chỉ lưu đồ của host; `TripMap` CacheUsedEvent chỉ ở host;
+  `BottleInteraction` hồi Oxy trước khi host nhận; `CreatureSystem` host tin số client gửi; `ExpeditionService` không xoá chuyến khi rời phiên; `TripLoot` một lựa chọn giữ món cho cả nhóm.
+- Chưa làm: 3 minigame bảo trì, mảnh vỡ H01 không làm đau Driftlife, nói chuyện với Ingrid/Linh, nút UI chưa nhận E/Space, "Giảm chuyển động" chưa nối hết.
+- Camera từng nhận vị trí NaN một lần khi chạy tốc độ 12x, không tái hiện được; `GameCamera.Place` giờ ghi rõ giá trị hỏng.
+- **GD xem cân bằng** (số do bot đo, chưa đổi): chuyến ~2,3 phút (mục tiêu 4–6); túi đầy trước khi thiếu Oxy nên không cần Oxygen Cache; Scrapmaw chết sau 32–36 giây với súng (mục tiêu 1–2 phút);
+  một phiên cảng kiếm ~950–1835 Tally; buồng ngủ đông phải nằm trong 3 u quanh B1 mới tính là kéo về, gọi về sớm là mất công kéo.
 Đã chốt: map coi khe < 1e-6 u là chạm nhau (lệch nhẹ so với demo, đổi lấy map giống nhau trên mọi máy).

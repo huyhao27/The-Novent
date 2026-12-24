@@ -1,6 +1,6 @@
 # The Novent — tổng quan project
 
-> Nguồn: `Docs/Game Design Document - The Novent.xlsx` (tab chính = **v0.5.0, 20/11/2026**),
+> Nguồn: `Docs/Game Design Document - The Novent.xlsx` (tab chính = **v0.5.0, 20/11/2026**; chương 1 đã theo v0.6, xem `plans/2026-12-25-graybox-chapter1.md`),
 > `Docs/The Novent Design Document.docx` (bản tiếng Anh: Controls + Game Elements), teardown Dave the Diver.
 > Bản GDD đủ (khung game, 10 GDD hệ thống, sim, validator) ở repo **`huycv18/DATN-SP27`**, thư mục
 > `projects/game-moi/gdd` (nhánh `claude-cty`, `claude-g15`). **Chưa đọc**, nhất là `gdd/he-thong/ky-thuat.md`

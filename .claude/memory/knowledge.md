@@ -13,7 +13,7 @@ Thông tin riêng từng máy (đường dẫn Unity, tool cài riêng) không g
 - **Vì sao**: User yêu cầu 2026-11-23. `.claude/settings.json` đặt `attribution.commit/pr = ""` để Claude Code tự tắt.
 
 ## Tài liệu thiết kế
-- **Luật**: Tab chính của GDD là v0.5 (game 2.5D co-op, Driftlife, giờ giao thương). Các tab `v0.1 …` là concept cũ đã bỏ, không dùng.
+- **Luật**: Chương 1 theo GDD v0.6 (số liệu đã chép vào `Assets/_Project/Content`); phần khác, tab chính của GDD là v0.5 (game 2.5D co-op, Driftlife, giờ giao thương). Các tab `v0.1 …` là concept cũ đã bỏ, không dùng.
 - **Vì sao**: Hai concept có tên và số liệu khác hẳn nhau (jetpack/₵/quán ăn so với Oxy/Tally/cảng). Dùng nhầm là code sai từ gốc.
 - **Nguồn**: GDD tab OVERVIEW § Tracking GDD (v0.3.0 "bỏ concept Space Salvage").
 - Bản GDD đủ + `ky-thuat.md` nằm ở repo `huycv18/DATN-SP27`, `projects/game-moi/gdd` — chưa đọc.

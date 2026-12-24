@@ -1,5 +1,12 @@
 # Session log — huyhao27 (mới nhất trên cùng, giữ ≤ 15 mục)
 
+## 2026-12-25 — gray-box trọn chương 1 (nhánh `feat/graybox-chapter1`, chưa push)
+- **Đã làm**: chơi đơn được từ menu tới hết chương 1 theo GDD v0.6; bot tự chơi (`Tests/Autoplay`) và `PlayDriver` để kiểm trong Play Mode;
+  sửa lỗi chơi thử + review (kẹt màn giữ món khi hết Oxy, mất thông báo bỏ dở chuyến, HUD/bản đồ/Cảng che nhau).
+- **Verify**: EditMode 895/895; bot 6 seed đạt (trước các sửa UI cuối); chơi tay P1→P5 có dùng cheat; chưa thử 2 người.
+- **Tiếp theo**: PR vào `dev`; nối mạng cho phần còn lại; GD duyệt cân bằng. Danh sách ở `plans/2026-12-25-graybox-chapter1.md` § Còn lại.
+- **Vướng**: nhánh thay các module Inventory/Player/DayCycle cũ, teammate đang sửa chúng cần báo trước.
+
 ## 2026-11-29 — bảng task v6: bỏ tech/pattern không bắt buộc
 - **Đã làm**: viết lại prompt mọi task code trên Sheet List Tasks — chỉ hành vi cần có + luật bắt buộc (module riêng, event qua Shared, host-authority,
   scene Dev + EditMode); bỏ tên class, Cinemachine/billboard, NetworkVariable, GameCI, AudioMixer, "4 hướng"; số hướng sprite để 1A-14 chốt.

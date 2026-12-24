@@ -9,7 +9,7 @@ Trả lời bằng tiếng Việt. Code, tên file, comment trong code: tiếng 
 ## Bắt đầu session
 - Hook `SessionStart` đã chèn INDEX memory + session cuối của bạn. Mở file memory chỉ khi task khớp dòng của nó.
 - Quyết định chung của team: `.claude/memory/knowledge.md` (🔴). Game/scope/mốc: `project-overview.md` (🔴).
-- GDD ở `Docs/`: dùng tab v0.5; tab `v0.1 …` là concept đã bỏ, không lấy số liệu.
+- GDD ở `Docs/`: dùng tab v0.5, riêng chương 1 theo GDD v0.6 (xem `plans/2026-12-25-graybox-chapter1.md`); tab `v0.1 …` là concept đã bỏ, không lấy số liệu.
 
 ## Stack
 Unity **6000.3.15f1** · URP 17.3 · Input System only · Force Text · Test Framework 1.6 · project ở gốc repo.
