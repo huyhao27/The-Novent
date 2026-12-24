@@ -1,0 +1,248 @@
+using Novent.UI.Menu;
+using Novent.UI.Screens;
+using Novent.UI.Story;
+using Novent.UI.Theme;
+using TMPro;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Novent.Editor.UI
+{
+    /// <summary>The main menu and its sub-screens, settings, confirmation and dialogue.</summary>
+    internal static class UiMenuBuilder
+    {
+        private const float MenuWidth = 440f;
+        private const string LogoPath = UiAssets.BrandingFolder + "/Logo_TheNovent.png";
+
+        public static void Build(UiKit kit)
+        {
+            MainMenu(kit);
+            Worlds(kit);
+            Settings(kit);
+            CreateWorld(kit);
+            JoinWorld(kit);
+            Loading(kit);
+            Confirm(kit);
+            Dialogue(kit);
+        }
+
+        private static void MainMenu(UiKit kit)
+        {
+            var draft = UiPanelDraft.Start<MainMenuPanel>(kit, ColorRole.Background, closesOnBack: false);
+            draft.Show("_picture", UiScreenBuilder.FullPicture(kit, draft));
+            Logo(kit, draft.Frame);
+            draft.Show("_subtitle", kit.Write(
+                UiNodes.At(draft.Frame, "Intro", UiNodes.TopLeft, 96f, 176f, 900f, 40f), TextStyle.Strong, ColorRole.Text));
+            var items = UiNodes.At(draft.Frame, "Items", UiNodes.TopLeft, 96f, 236f, MenuWidth, 510f);
+            UiNodes.Column(items, 12f);
+            draft.Show("_items", kit.List(items, UiItemBuilder.MenuButton));
+
+            var keys = draft.Box("Controls", 0f, 0f, 920f, 260f, false);
+            UiNodes.Place(keys, UiNodes.BottomLeft, 96f, 32f);
+            var column = UiNodes.Fill(keys, "Content", 28f, 16f, 28f, 14f);
+            UiNodes.Column(column, 4f);
+            draft.Show("_linesTitle", kit.Write(UiNodes.Item(column, "Title"), TextStyle.Strong, ColorRole.Text));
+            var lines = UiNodes.Item(column, "Lines");
+            var grid = UiNodes.Grid(lines, new Vector2(424f, 42f), new Vector2(12f, 0f));
+            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            grid.constraintCount = 2;
+            draft.Show("_lines", kit.List(lines, UiItemBuilder.KeyLine));
+            draft.Show("_note", kit.Write(UiNodes.Item(column, "Note"), TextStyle.Small, ColorRole.TextSecondary));
+            draft.Save();
+        }
+
+        private static void Logo(UiKit kit, Transform frame)
+        {
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(LogoPath);
+            if (sprite == null)
+            {
+                kit.WriteKey(UiNodes.At(frame, "Logo", UiNodes.TopLeft, 96f, 80f, 900f, 80f), "ui.menu.title", TextStyle.Number, ColorRole.Accent);
+                return;
+            }
+            var logo = UiNodes.At(frame, "Logo", UiNodes.TopLeft, 96f, 80f, 700f, 78f);
+            var image = logo.gameObject.AddComponent<Image>();
+            image.sprite = sprite;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+        }
+
+        private static void Worlds(UiKit kit)
+        {
+            const float width = 1100f;
+            const float left = (UiPanelDraft.FrameWidth - width) * 0.5f;
+            var draft = UiPanelDraft.Start<WorldsPanel>(kit, ColorRole.Background);
+            draft.Header();
+            var tabs = UiNodes.At(draft.Frame, "Tabs", UiNodes.TopLeft, left, UiPanelDraft.Top, width, 62f);
+            UiNodes.Row(tabs, 4f);
+            draft.Show("_tabs", kit.List(tabs, UiItemBuilder.Tab));
+            var list = draft.Box("Items", left, UiPanelDraft.Top + 58f, width, 740f, false);
+            draft.Show("_items", draft.ScrollList(list, UiItemBuilder.PlainRow));
+            draft.Show("_emptyText", draft.EmptyText(list));
+            draft.Show("_note", kit.Write(
+                UiNodes.At(draft.Frame, "Note", UiNodes.BottomLeft, UiPanelDraft.Margin, 60f, 700f, 40f), TextStyle.Body, ColorRole.Warning));
+            draft.Footer(hasExtra: true);
+            draft.Save();
+        }
+
+        private static void Settings(UiKit kit)
+        {
+            var draft = UiPanelDraft.Start<SettingsPanel>(kit, ColorRole.Scrim);
+            var box = draft.Box("Box", 0f, 0f, 820f, 600f, false);
+            UiNodes.Place(box, UiNodes.Center, 0f, 0f);
+            UiNodes.Column(box, 14f, 40);
+            UiNodes.Hug(box, false, true);
+            draft.Show("_title", kit.Write(UiNodes.Item(box, "Title"), TextStyle.Heading, ColorRole.Text));
+            draft.Show("_items", draft.FlowList(box, "Items", UiItemBuilder.PlainRow, 8f));
+            var foot = UiNodes.Item(box, "Buttons", height: 64f);
+            UiNodes.Row(foot, 16f, 0, TextAnchor.MiddleRight);
+            draft.Show("_stepper", kit.Add<Novent.UI.Widgets.UiStepper>(foot, UiWidgetBuilder.Stepper, "Stepper"));
+            UiNodes.Item(foot, "Space", grows: true);
+            UiPanelDraft.Compact(draft.Actions(foot, ColorRole.TextSecondary, false, false));
+            draft.Save();
+        }
+
+        private static void CreateWorld(UiKit kit)
+        {
+            var draft = UiPanelDraft.Start<CreateWorldPanel>(kit, ColorRole.Background);
+            var box = Form(kit, draft, "ui.create.title", 420f);
+            kit.WriteKey(UiNodes.Item(box, "NameLabel"), "ui.create.name", TextStyle.Strong, ColorRole.Text);
+            var input = Input(kit, box, "Name", null, 24);
+            kit.WriteKey(UiNodes.Item(box, "ModeLabel"), "ui.create.mode", TextStyle.Strong, ColorRole.Text);
+            var modes = UiNodes.Item(box, "Modes", height: 62f);
+            UiNodes.Row(modes, 4f);
+            var list = kit.List(modes, UiItemBuilder.Tab);
+            var error = FormFooter(kit, draft, "ui.create.create", out var create, out var back);
+            UiFields.Set(draft.Root.GetComponent<CreateWorldPanel>(),
+                "_name", input, "_modes", list, "_error", error, "_create", create, "_back", back, "_firstSelected", create);
+            draft.Save();
+        }
+
+        private static void JoinWorld(UiKit kit)
+        {
+            var draft = UiPanelDraft.Start<JoinWorldPanel>(kit, ColorRole.Background);
+            var box = Form(kit, draft, "ui.join.title", 260f);
+            kit.WriteKey(UiNodes.Item(box, "TargetLabel"), "ui.join.target", TextStyle.Strong, ColorRole.Text);
+            var input = Input(kit, box, "Target", "ui.join.placeholder", 64);
+            var error = FormFooter(kit, draft, "ui.join.join", out var join, out var back);
+            UiFields.Set(draft.Root.GetComponent<JoinWorldPanel>(),
+                "_target", input, "_error", error, "_join", join, "_back", back, "_firstSelected", input);
+            draft.Save();
+        }
+
+        private static void Loading(UiKit kit)
+        {
+            var draft = UiPanelDraft.Start<LoadingPanel>(kit, ColorRole.Background);
+            var box = UiNodes.At(draft.Frame, "Box", UiNodes.Center, 0f, 0f, 900f, 320f);
+            UiNodes.Column(box, 32f, 0, TextAnchor.MiddleCenter, false);
+            var spinner = UiNodes.Item(box, "Spinner", 96f, 96f);
+            // Three quarters of a ring, so that turning shows.
+            kit.PaintFill(spinner, UiTheme.RingSprite, ColorRole.Accent, Image.FillMethod.Radial360, true).fillAmount = 0.75f;
+            var message = kit.Write(UiNodes.Item(box, "Message", 900f), TextStyle.Heading, ColorRole.Text, TextAnchor.MiddleCenter);
+            var cancel = draft.CloseButton(box);
+            UiFields.Set(draft.Root.GetComponent<LoadingPanel>(),
+                "_message", message, "_spinner", spinner, "_cancel", cancel, "_firstSelected", cancel);
+            draft.Save();
+        }
+
+        private static void Confirm(UiKit kit)
+        {
+            var draft = UiPanelDraft.Start<ConfirmPanel>(kit, ColorRole.Scrim);
+            var box = draft.Dialog(760f);
+            var title = kit.Write(UiNodes.Item(box, "Title"), TextStyle.Heading, ColorRole.Ink);
+            var body = kit.Write(UiNodes.Item(box, "Body"), TextStyle.Body, ColorRole.Ink);
+            var row = UiNodes.Item(box, "Buttons");
+            UiNodes.Row(row, 16f, 0, TextAnchor.MiddleRight);
+            var cancel = draft.CloseButton(row);
+            var accept = kit.Add<ThemedButton>(row, UiWidgetBuilder.Primary, "Accept");
+            UiPanelDraft.Compact((RectTransform)accept.transform);
+            UiFields.Set(draft.Root.GetComponent<ConfirmPanel>(),
+                "_title", title, "_body", body, "_accept", accept.GetComponent<Button>(), "_acceptSkin", accept,
+                "_acceptText", accept.transform.Find(UiWidgetBuilder.Label).GetComponent<ThemedText>(),
+                "_cancel", cancel, "_firstSelected", cancel);
+            draft.Save();
+        }
+
+        private static void Dialogue(UiKit kit)
+        {
+            var draft = UiPanelDraft.Start<DialoguePanel>(kit, ColorRole.Clear);
+            var backdrop = draft.Root.Find("Backdrop");
+            var anywhere = backdrop.gameObject.AddComponent<Button>();
+            anywhere.transition = Selectable.Transition.None;
+            anywhere.navigation = new Navigation { mode = Navigation.Mode.None };
+            var picture = kit.Picture(UiNodes.At(draft.Frame, "Picture", UiNodes.Top, 0f, 120f, 900f, 600f));
+            var portrait = kit.Picture(UiNodes.At(draft.Frame, "Portrait", UiNodes.BottomLeft, 40f, 0f, 460f, 520f));
+            var box = draft.Box("Box", 0f, 0f, 1380f, 250f, true);
+            UiNodes.Place(box, UiNodes.BottomLeft, 440f, 48f);
+            // Clicks on the box go on as well, so it must not swallow them.
+            box.GetComponent<Image>().raycastTarget = false;
+            var tag = UiNodes.At(box, "Speaker", UiNodes.TopLeft, 100f, -30f, 200f, 56f);
+            kit.Paint(tag, "NameTag", ColorRole.Panel);
+            UiNodes.Row(tag, 0f, 0, TextAnchor.MiddleCenter).padding = new RectOffset(44, 44, 8, 8);
+            UiNodes.Hug(tag, true, false);
+            var speaker = kit.Write(UiNodes.Item(tag, "Name"), TextStyle.Strong, ColorRole.Text, TextAnchor.MiddleCenter, false);
+            var line = kit.Write(UiNodes.Fill(box, "Line", 100f, 44f, 60f, 90f), TextStyle.Dialogue, ColorRole.Ink);
+            var row = UiNodes.At(box, "Buttons", UiNodes.BottomRight, 40f, 22f, 700f, 60f);
+            UiNodes.Row(row, 16f, 0, TextAnchor.MiddleRight);
+            var skip = kit.AddButton(row, UiWidgetBuilder.KeyButton, "Skip", "ui.dialogue.skip");
+            UiFields.Set(skip.transform.Find(UiWidgetBuilder.KeyText).gameObject.AddComponent<Novent.UI.Widgets.LocalizedText>(), "_key", "ui.key.Cancel");
+            var next = kit.Add<Button>(row, UiWidgetBuilder.Primary, "Next");
+            UiPanelDraft.Compact((RectTransform)next.transform);
+            UiFields.Set(draft.Root.GetComponent<DialoguePanel>(),
+                "_theme", kit.Theme, "_picture", picture, "_portrait", portrait, "_speaker", speaker, "_line", line,
+                "_next", next, "_nextText", next.transform.Find(UiWidgetBuilder.Label).GetComponent<ThemedText>(),
+                "_skip", skip, "_anywhere", anywhere, "_firstSelected", next);
+            draft.Save();
+        }
+
+        private static RectTransform Form(UiKit kit, UiPanelDraft draft, string titleKey, float height)
+        {
+            const float width = 880f;
+            kit.WriteKey(UiNodes.At(draft.Frame, "Title", UiNodes.TopLeft, UiPanelDraft.Margin, 26f, 1100f, 60f), titleKey, TextStyle.Title, ColorRole.Text, TextAnchor.MiddleLeft, false);
+            var box = draft.Box("Box", (UiPanelDraft.FrameWidth - width) * 0.5f, 270f, width, height, false);
+            UiNodes.Column(box, 16f, 36);
+            return box;
+        }
+
+        private static ThemedText FormFooter(UiKit kit, UiPanelDraft draft, string acceptKey, out Button accept, out Button back)
+        {
+            var left = UiNodes.At(draft.Frame, "FooterLeft", UiNodes.BottomLeft, UiPanelDraft.Margin, 44f, 400f, 56f);
+            UiNodes.Row(left, 0f);
+            back = draft.CloseButton(left);
+            var row = UiNodes.At(draft.Frame, "Footer", UiNodes.BottomRight, UiPanelDraft.Margin, 44f, 1200f, 72f);
+            UiNodes.Row(row, 20f, 0, TextAnchor.MiddleRight);
+            var error = kit.Write(UiNodes.Item(row, "Error"), TextStyle.Body, ColorRole.Warning, TextAnchor.MiddleRight, false);
+            accept = kit.AddButton(row, UiWidgetBuilder.Primary, "Accept", acceptKey);
+            return error;
+        }
+
+        private static TMP_InputField Input(UiKit kit, Transform parent, string name, string placeholderKey, int maxLength)
+        {
+            var root = UiNodes.Item(parent, name, height: 64f);
+            var frame = kit.Paint(root, null, ColorRole.Background, takesClicks: true);
+            var area = UiNodes.Fill(root, "Area", 18f, 8f, 18f, 8f);
+            area.gameObject.AddComponent<RectMask2D>();
+            var text = kit.Write(UiNodes.Fill(area, "Text"), TextStyle.Strong, ColorRole.Text, TextAnchor.MiddleLeft, false);
+            var label = text.GetComponent<TextMeshProUGUI>();
+            label.overflowMode = TextOverflowModes.Overflow;
+            var input = root.gameObject.AddComponent<TMP_InputField>();
+            input.textViewport = area;
+            input.textComponent = label;
+            input.targetGraphic = frame.GetComponent<Image>();
+            input.transition = Selectable.Transition.None;
+            input.characterLimit = maxLength;
+            input.lineType = TMP_InputField.LineType.SingleLine;
+            input.customCaretColor = true;
+            input.caretColor = kit.Theme.Color(ColorRole.Accent);
+            input.selectionColor = kit.Theme.Color(ColorRole.Border);
+            input.fontAsset = label.font;
+            input.pointSize = label.fontSize;
+            if (placeholderKey != null)
+            {
+                var hint = kit.WriteKey(UiNodes.Fill(area, "Placeholder"), placeholderKey, TextStyle.Body, ColorRole.Locked, TextAnchor.MiddleLeft, false);
+                input.placeholder = hint.GetComponent<TextMeshProUGUI>();
+            }
+            return input;
+        }
+    }
+}

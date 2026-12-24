@@ -1,0 +1,149 @@
+using System.Collections.Generic;
+using Novent.Core;
+using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Player;
+using Novent.UI.Menu;
+using Novent.UI.Screens;
+using Novent.UI.Theme;
+using UnityEngine;
+
+namespace Novent.UI.Map
+{
+    /// <summary>
+    /// Draws a map scene into a content rect: the whole of it, or a window that follows the player.
+    /// The ground is meshed once; following only moves the content.
+    /// </summary>
+    public sealed class MapView : MonoBehaviour
+    {
+        // The arrow art points up; angles count from the right.
+        private const float ArrowOffset = -90f;
+
+        [SerializeField] private UiTheme _theme;
+
+        [Tooltip("The window; clips the content.")]
+        [SerializeField] private RectTransform _window;
+        [SerializeField] private RectTransform _content;
+        [SerializeField] private MapGraphic _ground;
+        [SerializeField] private RectTransform _markerParent;
+        [SerializeField] private MapMarker _markerPrefab;
+        [SerializeField] private MapMarker _playerPrefab;
+
+        [Tooltip("u from side to side of the window. 0 = the whole map.")]
+        [SerializeField, Min(0f)] private float _span;
+
+        private readonly MapShapes _shapes = new();
+        private readonly List<MapSignModel> _signs = new();
+        private readonly List<MapMarker> _markers = new();
+        private readonly List<MapMarker> _players = new();
+        private MapScene _scene;
+        private MapProjection _projection;
+        private MapMemory _memory;
+        private UiText _text;
+        private UiSettings _settings;
+        private int _openDoors;
+
+        /// <summary>Marks on the map now, for a legend.</summary>
+        public IReadOnlyList<MapSignModel> Signs => _signs;
+
+        public void Begin()
+        {
+            _scene = null;
+            _text ??= new UiText(Services.Get<IGameText>());
+            _memory ??= Services.Get<MapMemory>();
+            Services.TryGet(out _settings);
+        }
+
+        /// <summary>Cheap: marks and players. Rebuilds the ground when the scene or a door changed.</summary>
+        public void Refresh(MapScene scene, IFlyers flyers)
+        {
+            var openDoors = CountOpen(scene.Doors);
+            if (scene != _scene || openDoors != _openDoors)
+            {
+                _scene = scene;
+                _openDoors = openDoors;
+                Rebuild();
+            }
+            MapSigns.Collect(scene, _memory, _text, _signs);
+            for (var i = 0; i < _signs.Count; i++)
+            {
+                At(_markers, i, _markerPrefab).Show(_signs[i], _projection.ToMap(_signs[i].Position));
+            }
+            HideFrom(_markers, _signs.Count);
+            FollowPlayers(flyers);
+        }
+
+        /// <summary>Every frame: arrows, and the window over the local player.</summary>
+        public void FollowPlayers(IFlyers flyers)
+        {
+            if (_scene == null)
+            {
+                return;
+            }
+            var local = flyers.Local;
+            for (var i = 0; i < flyers.All.Count; i++)
+            {
+                var flyer = flyers.All[i];
+                var isNiamh = flyer == local ? _settings != null && _settings.IsNiamh : _settings == null || !_settings.IsNiamh;
+                At(_players, i, _playerPrefab).ShowPlayer(
+                    isNiamh ? "Map_Self_Niamh" : "Map_Self_Viet",
+                    isNiamh ? ColorRole.PlayerNiamh : ColorRole.PlayerViet,
+                    _projection.ToMap(flyer.Position),
+                    _projection.AngleOf(flyer.Facing) + ArrowOffset);
+            }
+            HideFrom(_players, flyers.All.Count);
+            if (_span > 0f && local != null)
+            {
+                _content.localPosition = -_projection.ToMap(local.Position);
+            }
+        }
+
+        private void Rebuild()
+        {
+            var size = _window.rect.size;
+            if (_span > 0f)
+            {
+                _projection = new MapProjection(size.x / _span);
+            }
+            else
+            {
+                _projection = MapProjection.Fit(_scene, size, out var center);
+                _content.localPosition = -center;
+            }
+            _shapes.Build(_scene, _projection, _theme);
+            _ground.Show(_shapes);
+        }
+
+        private MapMarker At(List<MapMarker> pool, int index, MapMarker prefab)
+        {
+            if (index == pool.Count)
+            {
+                pool.Add(Instantiate(prefab, _markerParent));
+            }
+            var marker = pool[index];
+            if (!marker.gameObject.activeSelf)
+            {
+                marker.gameObject.SetActive(true);
+            }
+            return marker;
+        }
+
+        private static void HideFrom(List<MapMarker> pool, int count)
+        {
+            for (var i = count; i < pool.Count; i++)
+            {
+                pool[i].gameObject.SetActive(false);
+            }
+        }
+
+        private static int CountOpen(IReadOnlyList<MapSolid> doors)
+        {
+            var count = 0;
+            for (var i = 0; i < doors.Count; i++)
+            {
+                count += doors[i].IsBlocking ? 0 : 1;
+            }
+            return count;
+        }
+    }
+}

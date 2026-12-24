@@ -1,0 +1,104 @@
+using System;
+using Novent.Core.Session;
+using Novent.Gameplay.Shared.Flow;
+using Novent.Gameplay.Shared.Worlds;
+
+namespace Novent.UI.Menu
+{
+    /// <summary>
+    /// From "this world" to standing in the station: open the world, start its session, change scene
+    /// once the session runs. Guests only join; the host's scene change brings them along.
+    /// </summary>
+    public sealed class WorldStarter : IDisposable
+    {
+        private readonly IWorldLibrary _worlds;
+        private readonly ISessionLauncher _launcher;
+        private readonly ISceneFlow _flow;
+        private bool _isStarting;
+
+        public WorldStarter(IWorldLibrary worlds, ISessionLauncher launcher, ISceneFlow flow)
+        {
+            _worlds = worlds ?? throw new ArgumentNullException(nameof(worlds));
+            _launcher = launcher ?? throw new ArgumentNullException(nameof(launcher));
+            _flow = flow ?? throw new ArgumentNullException(nameof(flow));
+            _launcher.StatusChanged += HandleStatus;
+        }
+
+        /// <summary>The session could not start; the error is in ISessionLauncher.Status.</summary>
+        public event Action<SessionError> Failed;
+
+        public bool TryCreate(string name, PlayMode mode)
+        {
+            return _worlds.TryCreate(name?.Trim(), null, out var world) && Start(world, mode);
+        }
+
+        public bool TryContinue(string name, PlayMode mode)
+        {
+            return _worlds.TryOpen(name, out var world) && Start(world, mode);
+        }
+
+        public void JoinCode(string code)
+        {
+            _isStarting = true;
+            _launcher.JoinRelay(code?.Trim());
+        }
+
+        public void JoinAddress(string address, ushort port)
+        {
+            _isStarting = true;
+            _launcher.JoinDirect(address?.Trim(), port);
+        }
+
+        public void Cancel()
+        {
+            _isStarting = false;
+            _launcher.Leave();
+        }
+
+        public void Dispose()
+        {
+            _launcher.StatusChanged -= HandleStatus;
+        }
+
+        private bool Start(WorldInfo world, PlayMode mode)
+        {
+            _isStarting = true;
+            switch (mode)
+            {
+                case PlayMode.HostOnline:
+                    _launcher.HostRelay(new HostOptions(world.Seed));
+                    break;
+                case PlayMode.HostLan:
+                    _launcher.HostDirect(new HostOptions(world.Seed));
+                    break;
+                default:
+                    _launcher.StartOffline(new HostOptions(world.Seed, 1));
+                    break;
+            }
+            // Offline starts at once and may have reported it before this returns.
+            HandleStatus(_launcher.Status);
+            return true;
+        }
+
+        private void HandleStatus(SessionStatus status)
+        {
+            if (!_isStarting)
+            {
+                return;
+            }
+            if (status.State == SessionState.Failed)
+            {
+                _isStarting = false;
+                Failed?.Invoke(status.Error);
+            }
+            else if (status.State == SessionState.Running)
+            {
+                _isStarting = false;
+                if (status.IsHost)
+                {
+                    _flow.GoTo(GameScene.Station);
+                }
+            }
+        }
+    }
+}

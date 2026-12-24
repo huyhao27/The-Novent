@@ -1,0 +1,103 @@
+using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.DayCycle;
+using Novent.Gameplay.Shared.Expedition;
+using Novent.Gameplay.Shared.Storage;
+using Novent.Gameplay.Shared.Trade;
+using Novent.UI.Screens;
+
+namespace Novent.UI.Station
+{
+    /// <summary>Tonight: sell, fly out, or go to bed.</summary>
+    public sealed class EveningPresenter : ScreenPresenter
+    {
+        private const string Trade = "trade";
+        private const string Night = "night";
+        private const string Sleep = "sleep";
+
+        private readonly IDayCycle _day;
+        private readonly ITrade _trade;
+        private readonly IExpedition _expedition;
+        private readonly IStorage _storage;
+        private readonly ItemPicker _picker = new();
+
+        public EveningPresenter(
+            UiText text, IScreenHost host, IDayCycle day, ITrade trade, IExpedition expedition, IStorage storage)
+            : base(text, host)
+        {
+            _day = day;
+            _trade = trade;
+            _expedition = expedition;
+            _storage = storage;
+        }
+
+        public override void Reset()
+        {
+            _picker.Clear();
+        }
+
+        public override void Select(string id)
+        {
+            _picker.Select(id);
+        }
+
+        public override void Activate(string id)
+        {
+            if (!CheckOf(id).IsOk)
+            {
+                return;
+            }
+            Host.Open(id switch
+            {
+                Trade => ScreenId.TradeMenu,
+                Night => ScreenId.Airlock,
+                _ => ScreenId.Sleep
+            });
+        }
+
+        public override ScreenModel Build()
+        {
+            var isTutorial = _trade.NextStage == TradeStage.Tutorial;
+            var model = new ScreenModel
+            {
+                Title = Text.Get("ui.evening.title"),
+                Subtitle = Text.Get("ui.day-phase", _day.Day, Text.Get("daycycle.phase." + _day.Phase)),
+                Tally = Text.Tally(_storage.Tally)
+            };
+            model.Items.Add(Card(Trade, Text.Get(isTutorial ? "ui.evening.trade-tutorial" : "ui.evening.trade-body")));
+            model.Items.Add(Card(Night, Text.Get("ui.evening.night-body")));
+            model.Items.Add(Card(Sleep, Text.Get("ui.evening.sleep-body", _day.Day + 1)));
+            if (_picker.Id == null)
+            {
+                // The first thing that can be done tonight is also the one the chapter needs.
+                _picker.Select(model.Items.Find(card => !card.IsLocked)?.Id);
+            }
+            _picker.Mark(model.Items);
+            return model;
+        }
+
+        private ItemModel Card(string id, string body)
+        {
+            var verdict = CheckOf(id);
+            return new ItemModel
+            {
+                Id = id,
+                IconId = "evening/" + id,
+                Title = Text.Get("ui.evening." + id),
+                Subtitle = body,
+                Value = Text.Reason(verdict),
+                Mark = verdict.IsOk ? ItemMark.None : ItemMark.Locked,
+                IsLocked = !verdict.IsOk
+            };
+        }
+
+        private Verdict CheckOf(string id)
+        {
+            return id switch
+            {
+                Trade => _trade.CheckOpen(),
+                Night => _expedition.CheckDepart(),
+                _ => _day.CheckSleep()
+            };
+        }
+    }
+}

@@ -1,0 +1,259 @@
+using Novent.Core;
+using Novent.Core.Events;
+using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Expedition;
+using Novent.Gameplay.Shared.Flow;
+using Novent.Gameplay.Shared.Input;
+using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Station;
+using Novent.Gameplay.Shared.Story;
+using Novent.Gameplay.Shared.Trade;
+using Novent.UI.Hints;
+using Novent.UI.Hud;
+using Novent.UI.Map;
+using Novent.UI.Menu;
+using Novent.UI.Station;
+using Novent.UI.Story;
+using Novent.UI.Trade;
+using Novent.UI.Trips;
+using UnityEngine;
+
+namespace Novent.UI.Flow
+{
+    /// <summary>
+    /// Opens panels: the HUD of the current place, the reports and scenes that come by themselves,
+    /// the room the player stands at, and the shortcut keys. Sits on the canvas next to UIRoot.
+    /// </summary>
+    [RequireComponent(typeof(UIRoot))]
+    public sealed class UiFlow : MonoBehaviour
+    {
+        private PanelService _panels;
+        private ISceneFlow _flow;
+        private IExpedition _expedition;
+        private ITrade _trade;
+        private ITripMap _map;
+        private IStory _story;
+        private UiInbox _inbox;
+        private StationQueue _queue;
+        private RoomDoor _door;
+        private StationScreen _shown;
+
+        private void Start()
+        {
+            if (!Services.TryGet(out _panels) || !Services.TryGet(out _flow))
+            {
+                enabled = false;
+                return;
+            }
+            _panels.Open<ToastPanel>();
+            if (_flow.Current == GameScene.MainMenu)
+            {
+                _panels.Open<MainMenuPanel>();
+                return;
+            }
+            _expedition = Services.Get<IExpedition>();
+            _trade = Services.Get<ITrade>();
+            _story = Services.Get<IStory>();
+            _inbox = Services.Get<UiInbox>();
+            Services.TryGet(out _map);
+            _queue = new StationQueue(_inbox, _expedition, _trade, _story);
+            _door = new RoomDoor(Services.Get<IStation>(), _trade);
+            _panels.Open<HintPanel>();
+        }
+
+        private void OnEnable()
+        {
+            EventBus<RoomOpenedEvent>.Subscribe(HandleRoomOpened);
+        }
+
+        private void OnDisable()
+        {
+            EventBus<RoomOpenedEvent>.Unsubscribe(HandleRoomOpened);
+        }
+
+        private void Update()
+        {
+            _panels.Refresh();
+            if (_expedition != null)
+            {
+                ShowHud();
+                if (_expedition.Current == null && _flow.Current != GameScene.Expedition)
+                {
+                    ShowWhatHappened();
+                }
+            }
+            ReadKeys();
+        }
+
+        private void ShowHud()
+        {
+            var isOut = _expedition.Current != null;
+            var isTrading = _trade.Session != null;
+            Show<TripHudPanel>(isOut);
+            Show<PortHudPanel>(!isOut && isTrading);
+            Show<StationHudPanel>(!isOut && !isTrading && _flow.Current != GameScene.Expedition);
+        }
+
+        private void Show<T>(bool isShown) where T : Panel
+        {
+            if (_panels.IsOpen<T>() == isShown)
+            {
+                return;
+            }
+            if (isShown)
+            {
+                _panels.Open<T>();
+            }
+            else
+            {
+                _panels.Close<T>();
+            }
+        }
+
+        private void ShowWhatHappened()
+        {
+            MarkRead();
+            if (_panels.Top != null)
+            {
+                return;
+            }
+            _shown = _queue.Next();
+            _queue.MarkShown(_shown);
+            switch (_shown)
+            {
+                case StationScreen.TripReport:
+                    _panels.Open<TripReportPanel>();
+                    break;
+                case StationScreen.TradeReport:
+                    _panels.Open<TradeReportPanel>();
+                    break;
+                case StationScreen.Dialogue:
+                    var sceneId = _story.PendingSceneId;
+                    _panels.Open<DialoguePanel>(panel => panel.Play(sceneId));
+                    break;
+                case StationScreen.ChapterEnd:
+                    _panels.Open<ChapterEndPanel>();
+                    break;
+                default:
+                    AnnounceDay();
+                    break;
+            }
+        }
+
+        // A report counts as read when it was closed here. If the scene goes first, the next one shows it again.
+        private void MarkRead()
+        {
+            if (_shown == StationScreen.TripReport && !_panels.IsOpen<TripReportPanel>())
+            {
+                _inbox.MarkTripRead();
+                _shown = StationScreen.None;
+            }
+            else if (_shown == StationScreen.TradeReport && !_panels.IsOpen<TradeReportPanel>())
+            {
+                _inbox.MarkTradeRead();
+                _shown = StationScreen.None;
+            }
+        }
+
+        private void AnnounceDay()
+        {
+            if (_inbox.NewDay > 0)
+            {
+                var day = _inbox.NewDay;
+                _inbox.MarkDayShown();
+                _panels.Open<DayCardPanel>(panel => panel.ShowDay(day));
+            }
+        }
+
+        private void ReadKeys()
+        {
+            if (!Services.TryGet(out IGameInput input))
+            {
+                return;
+            }
+            var top = _panels.Top;
+            if (top != null)
+            {
+                var isToggledOff = (top is CargoPanel or StoragePanel && input.WasPressed(InputCommand.Cargo))
+                    || (top is WorldMapPanel && input.WasPressed(InputCommand.Map))
+                    || (top is NotebookPanel && input.WasPressed(InputCommand.Notebook));
+                // A panel that leaves the player in control never sees Cancel: Esc is Pause out there.
+                var isClosed = input.WasPressed(InputCommand.Cancel)
+                    || (!top.TakesInput && input.WasPressed(InputCommand.Pause));
+                if (isToggledOff || isClosed)
+                {
+                    _panels.Back();
+                }
+                return;
+            }
+            if (_expedition == null)
+            {
+                return;
+            }
+            if (input.WasPressed(InputCommand.Pause))
+            {
+                _panels.Open<PausePanel>();
+            }
+            else if (input.WasPressed(InputCommand.Notebook))
+            {
+                _panels.Open<NotebookPanel>();
+            }
+            else if (input.WasPressed(InputCommand.Map) && _map?.Current != null)
+            {
+                _panels.Open<WorldMapPanel>();
+            }
+            else if (input.WasPressed(InputCommand.Cargo) && _trade.Session == null)
+            {
+                OpenBag();
+            }
+        }
+
+        private void OpenBag()
+        {
+            if (_expedition.Current != null)
+            {
+                _panels.Open<CargoPanel>();
+            }
+            else
+            {
+                _panels.Open<StoragePanel>();
+            }
+        }
+
+        private void HandleRoomOpened(RoomOpenedEvent e)
+        {
+            if (_door == null || _panels.Top != null)
+            {
+                return;
+            }
+            switch (_door.Open(e.RoomId, out var message))
+            {
+                case RoomScreen.Repair:
+                    _panels.Open<RepairPanel>(panel => panel.ShowRoom(e.RoomId));
+                    break;
+                case RoomScreen.Sleep:
+                    _panels.Open<SleepPanel>();
+                    break;
+                case RoomScreen.Airlock:
+                    _panels.Open<AirlockPanel>();
+                    break;
+                case RoomScreen.Storage:
+                    _panels.Open<StoragePanel>();
+                    break;
+                case RoomScreen.Workshop:
+                    _panels.Open<WorkshopPanel>();
+                    break;
+                case RoomScreen.Shop:
+                    _panels.Open<ShopPanel>();
+                    break;
+                case RoomScreen.Evening:
+                    _panels.Open<EveningPanel>();
+                    break;
+                default:
+                    EventBus<NoticePostedEvent>.Publish(new NoticePostedEvent(message));
+                    break;
+            }
+        }
+    }
+}

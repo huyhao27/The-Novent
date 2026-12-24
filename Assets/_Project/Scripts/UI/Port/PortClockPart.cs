@@ -1,0 +1,38 @@
+using Novent.Gameplay.Shared.Trade;
+using Novent.UI.Hud;
+using Novent.UI.Theme;
+using UnityEngine;
+
+namespace Novent.UI.Port
+{
+    /// <summary>Time left, and that no more ships will come.</summary>
+    public sealed class PortClockPart : PortPart
+    {
+        [SerializeField] private ThemedText _time;
+        [SerializeField] private ThemedText _closed;
+
+        private Shown<int> _seconds;
+
+        protected override void OnBegin()
+        {
+            base.OnBegin();
+            _seconds.Forget();
+        }
+
+        protected override void Animate(ITradeSession session, float deltaTime)
+        {
+            var left = Mathf.Max(0f, session.Duration - session.Time);
+            if (_seconds.Changes(Mathf.CeilToInt(left)))
+            {
+                _time.Set(Text.Get("ui.port.time", Text.Clock(left)));
+                _time.SetColor(left <= Settings.TradeLastSeconds ? ColorRole.Danger : ColorRole.Text);
+            }
+        }
+
+        protected override void Rebuild(ITradeSession session)
+        {
+            var isClosed = session.IsArrivalClosed && session.Stage != TradeStage.Tutorial;
+            _closed.SetOrHide(isClosed ? Text.Get("ui.port.closed") : null);
+        }
+    }
+}

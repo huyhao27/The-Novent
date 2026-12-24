@@ -9,12 +9,13 @@ namespace Novent.UI
     /// Opens panels by type, instantiating each prefab once on first use, and keeps them in a
     /// stack so Back closes the top one. Registered by UIRoot for the lifetime of its scene.
     /// </summary>
-    public sealed class PanelService
+    public sealed class PanelService : IDisposable
     {
         private readonly PanelRegistry _registry;
         private readonly Transform _parent;
         private readonly Dictionary<Type, Panel> _instances = new();
         private readonly List<Panel> _stack = new();
+        private readonly PanelGate _gate = new();
 
         public PanelService(PanelRegistry registry, Transform parent)
         {
@@ -31,16 +32,28 @@ namespace Novent.UI
             }
         }
 
-        public T Open<T>() where T : Panel
+        /// <param name="prepare">Runs on the instance before it opens, to hand it what to show.</param>
+        public T Open<T>(Action<T> prepare = null) where T : Panel
         {
             var panel = GetOrCreate<T>();
-            _stack.Remove(panel);
-            _stack.Add(panel);
-            panel.transform.SetAsLastSibling();
+            prepare?.Invoke(panel);
+            if (panel.Layer == PanelLayer.Screen)
+            {
+                var top = Top;
+                if (top != null && top != panel)
+                {
+                    top.RememberFocus();
+                }
+                _stack.Remove(panel);
+                _stack.Add(panel);
+            }
             if (!panel.IsOpen)
             {
                 panel.Open();
             }
+            Arrange(panel);
+            ApplyStack();
+            panel.TakeFocus();
             return panel;
         }
 
@@ -58,8 +71,24 @@ namespace Novent.UI
             {
                 return;
             }
+            var wasTop = Top == panel;
             _stack.Remove(panel);
             panel.Close();
+            ApplyStack();
+            var top = Top;
+            if (wasTop && top != null)
+            {
+                top.TakeFocus();
+            }
+        }
+
+        /// <summary>Closes every screen, the newest first. HUD and overlays stay.</summary>
+        public void CloseScreens()
+        {
+            for (var top = Top; top != null; top = Top)
+            {
+                Close(top);
+            }
         }
 
         /// <summary>Closes the top panel if it allows it. Returns true when Back was consumed by the UI.</summary>
@@ -70,7 +99,7 @@ namespace Novent.UI
             {
                 return false;
             }
-            if (top.CloseOnBack)
+            if (!top.TryHandleBack() && top.CloseOnBack)
             {
                 Close(top);
             }
@@ -82,11 +111,70 @@ namespace Novent.UI
             return _instances.TryGetValue(typeof(T), out var panel) && panel != null && panel.IsOpen;
         }
 
+        /// <summary>Re-checks input and pause; call once a frame, since players join and scenes load.</summary>
+        public void Refresh()
+        {
+            PruneDestroyed();
+            ApplyStack();
+        }
+
+        /// <summary>Gives back input and pause. The panels themselves go with their scene.</summary>
+        public void Dispose()
+        {
+            _stack.Clear();
+            _gate.Release();
+        }
+
+        private void ApplyStack()
+        {
+            _gate.Apply(_stack);
+            var isCovered = false;
+            foreach (var panel in _stack)
+            {
+                isCovered |= panel != null && panel.TakesInput;
+            }
+            foreach (var panel in _instances.Values)
+            {
+                if (panel != null && panel.Layer == PanelLayer.Hud)
+                {
+                    panel.SetCovered(isCovered);
+                }
+            }
+        }
+
+        // HUD stays behind screens and overlays in front, whatever order they were opened in.
+        private void Arrange(Panel opened)
+        {
+            if (opened.Layer == PanelLayer.Hud)
+            {
+                opened.transform.SetAsFirstSibling();
+                return;
+            }
+            opened.transform.SetAsLastSibling();
+            if (opened.Layer == PanelLayer.Overlay)
+            {
+                return;
+            }
+            foreach (var panel in _instances.Values)
+            {
+                if (panel != null && panel.Layer == PanelLayer.Overlay)
+                {
+                    panel.transform.SetAsLastSibling();
+                }
+            }
+        }
+
         // A panel destroyed by something else (its scene object removed) must not block Back/Esc
         // or be returned from the cache; "== null" is Unity's destroyed-object check.
         private void PruneDestroyed()
         {
-            _stack.RemoveAll(panel => panel == null);
+            for (var i = _stack.Count - 1; i >= 0; i--)
+            {
+                if (_stack[i] == null)
+                {
+                    _stack.RemoveAt(i);
+                }
+            }
         }
 
         private T GetOrCreate<T>() where T : Panel
@@ -102,6 +190,7 @@ namespace Novent.UI
                     $"Panel {typeof(T).Name} is not in the PanelRegistry assigned to UIRoot.");
             }
             var instance = Object.Instantiate(prefab, _parent);
+            instance.Attach(this);
             instance.HideImmediate();
             _instances[typeof(T)] = instance;
             return instance;

@@ -64,6 +64,23 @@ namespace Novent.Tests.UI
         }
 
         [Test]
+        public void Open_ScreenOverHud_HidesTheHudUntilItCloses()
+        {
+            var serialized = new SerializedObject(_otherPanelPrefab.GetComponent<OtherTestPanel>());
+            serialized.FindProperty("_layer").intValue = (int)PanelLayer.Hud;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            var hud = _panels.Open<OtherTestPanel>();
+
+            _panels.Open<TestPanel>();
+            var coveredAlpha = hud.GetComponent<CanvasGroup>().alpha;
+            _panels.Close<TestPanel>();
+
+            Assert.That(coveredAlpha, Is.EqualTo(0f));
+            Assert.That(hud.IsOpen, Is.True);
+            Assert.That(hud.GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
+        }
+
+        [Test]
         public void Back_ClosesTopAndRevealsPanelBelow()
         {
             var below = _panels.Open<TestPanel>();

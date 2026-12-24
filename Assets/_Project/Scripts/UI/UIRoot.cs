@@ -31,6 +31,7 @@ namespace Novent.UI
 
         private void OnDestroy()
         {
+            _panels?.Dispose();
             if (Services.TryGet<PanelService>(out var registered) && registered == _panels)
             {
                 Services.Unregister<PanelService>();

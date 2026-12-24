@@ -39,11 +39,12 @@ EditMode tests xanh; bot đi từ C1.1 tới C1.9; Play Mode từ MainMenu khôn
 ## Tiến độ (cập nhật sau mỗi mốc; session mới đọc mục này trước)
 Luật chạy: usage phiên 5 giờ đạt 90 % thì agent ghi tiến độ rồi dừng, đợi reset, tự làm tiếp. Không dừng chờ user cho tới khi xong P5.
 - [x] Contract Shared, bảng dữ liệu, 11 module luật chơi, art tạm, map (commit tới `61f6491`). Test ngoài Unity đạt.
-- [ ] UI (`Scripts/UI`, `Scripts/Editor/UI`, `ui.csv`): đang làm.
+- [x] UI: 29 panel, dựng bằng menu `Novent/UI/Rebuild Prefabs` (sửa giao diện ở `Scripts/Editor/UI/*Builder.cs`, không sửa tay prefab).
 - [x] Cảnh chuyến bay, trạm, cảng: scene đã dựng bằng menu, Play thẳng từng scene không lỗi Console, bay bằng phím được (25/12 02:12).
 - [x] Trong Unity: art + `VisualCatalog` + `ContentLibrary` + `ModuleCatalog` đã tạo; 737/737 EditMode test đạt.
-- [ ] Bot tự chơi hết chương (`Tests/EditMode/Gameplay/Autoplay`): đang làm.
-- [ ] Khi UI xong: `Novent/UI/Rebuild Prefabs` → chạy lại 3 menu `Novent/Scenes/Rebuild *` → dựng MainMenu.
+- [x] Bot tự chơi hết chương 1 trên 6 seed: 4–5 ngày, 8–9 chuyến, không lỗi luật chặn đường. Ở assembly riêng `Novent.Tests.Autoplay` vì chạy cả chương làm Editor treo nhiều phút.
+- [x] `Novent/Scenes/Rebuild All` dựng cả 4 scene, gồm MainMenu.
+- [x] `Novent.Editor.Play.PlayDriver` (Editor): tự đi, bay, đào, bấm nút trong Play Mode để kiểm thử.
 - [ ] Hình cần sửa: cây cầu ống ở mép sàn trạm trong Expedition bị cắt ngang.
 - [ ] Chơi thử P1 → P5 trong Play Mode, sửa lỗi; review bằng `novent-reviewer`; cập nhật memory + session log.
 Đã chốt: map coi khe < 1e-6 u là chạm nhau (lệch nhẹ so với demo, đổi lấy map giống nhau trên mọi máy).

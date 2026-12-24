@@ -1,0 +1,129 @@
+using System.Collections.Generic;
+using System.IO;
+using Novent.UI.Theme;
+using TMPro;
+using UnityEditor;
+using UnityEngine;
+
+namespace Novent.Editor.UI
+{
+    /// <summary>
+    /// Fills the theme with the frame sprites and fonts. Colours, sizes and aliases somebody changed in
+    /// the asset stay.
+    /// </summary>
+    internal static class UiThemeBuilder
+    {
+        private const string ThemePath = UiAssets.ConfigFolder + "/UiTheme.asset";
+        private const string ShapeFolder = UiAssets.ConfigFolder + "/Shapes";
+        private const string FilePrefix = "UI_";
+        private const int FlatSize = 8;
+        private const int RingSize = 128;
+        private const float RingThickness = 12f;
+
+        public static UiTheme Build()
+        {
+            var theme = UiAssets.LoadOrCreate<UiTheme>(ThemePath);
+            using var serialized = new SerializedObject(theme);
+            WriteFonts(serialized.FindProperty("_textStyles"));
+            WriteSprites(serialized.FindProperty("_sprites"), CollectSprites());
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(theme);
+            return theme;
+        }
+
+        private static void WriteFonts(SerializedProperty styles)
+        {
+            var regular = UiFontBuilder.Build("Regular");
+            var semiBold = UiFontBuilder.Build("SemiBold");
+            var bold = UiFontBuilder.Build("Bold");
+            for (var i = 0; i < styles.arraySize; i++)
+            {
+                var entry = styles.GetArrayElementAtIndex(i);
+                var font = entry.FindPropertyRelative("Font");
+                if (font.objectReferenceValue == null)
+                {
+                    font.objectReferenceValue = (TextStyle)entry.FindPropertyRelative("Style").intValue switch
+                    {
+                        TextStyle.Strong or TextStyle.Button => semiBold,
+                        TextStyle.Heading or TextStyle.Title or TextStyle.Number => bold,
+                        _ => regular
+                    };
+                }
+            }
+        }
+
+        private static SortedDictionary<string, Sprite> CollectSprites()
+        {
+            var sprites = new SortedDictionary<string, Sprite>(System.StringComparer.Ordinal);
+            foreach (var guid in AssetDatabase.FindAssets("t:Sprite", new[] { UiAssets.SpriteFolder }))
+            {
+                var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(AssetDatabase.GUIDToAssetPath(guid));
+                if (sprite != null)
+                {
+                    var name = sprite.name;
+                    sprites[name.StartsWith(FilePrefix) ? name.Substring(FilePrefix.Length) : name] = sprite;
+                }
+            }
+            if (sprites.Count == 0)
+            {
+                Debug.LogWarning($"No sprites in {UiAssets.SpriteFolder}: the UI is built as flat gray-box shapes. " +
+                    "Run Novent > Art > Reimport Placeholder Art, then rebuild.");
+            }
+            // Slots call their usual state Normal like every other frame; the art calls it Filled.
+            if (sprites.TryGetValue("SlotItem_Filled", out var slot))
+            {
+                sprites["SlotItem_Normal"] = slot;
+            }
+            sprites[UiTheme.FlatSprite] = Shape(UiTheme.FlatSprite, FlatSize, (x, y) => 1f);
+            sprites[UiTheme.RingSprite] = Shape(UiTheme.RingSprite, RingSize, RingAlpha);
+            return sprites;
+        }
+
+        private static void WriteSprites(SerializedProperty list, SortedDictionary<string, Sprite> sprites)
+        {
+            list.arraySize = sprites.Count;
+            var index = 0;
+            foreach (var pair in sprites)
+            {
+                var entry = list.GetArrayElementAtIndex(index++);
+                entry.FindPropertyRelative("Name").stringValue = pair.Key;
+                entry.FindPropertyRelative("Sprite").objectReferenceValue = pair.Value;
+            }
+        }
+
+        private static float RingAlpha(float x, float y)
+        {
+            var radius = RingSize * 0.5f;
+            var distance = Vector2.Distance(new Vector2(x, y), new Vector2(radius, radius));
+            var middle = radius - 1f - RingThickness * 0.5f;
+            return Mathf.Clamp01(RingThickness * 0.5f + 0.5f - Mathf.Abs(distance - middle));
+        }
+
+        private static Sprite Shape(string name, int size, System.Func<float, float, float> alpha)
+        {
+            var path = $"{ShapeFolder}/{name}.png";
+            if (AssetDatabase.LoadAssetAtPath<Sprite>(path) == null)
+            {
+                var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                for (var y = 0; y < size; y++)
+                {
+                    for (var x = 0; x < size; x++)
+                    {
+                        texture.SetPixel(x, y, new Color(1f, 1f, 1f, alpha(x + 0.5f, y + 0.5f)));
+                    }
+                }
+                UiAssets.EnsureFolder(ShapeFolder);
+                File.WriteAllBytes(path, texture.EncodeToPNG());
+                Object.DestroyImmediate(texture);
+                AssetDatabase.ImportAsset(path);
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.alphaIsTransparency = true;
+                importer.mipmapEnabled = false;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+    }
+}
