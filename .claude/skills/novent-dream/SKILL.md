@@ -77,6 +77,6 @@ Max ~10 items. Write nothing before the answer.
 - Write exactly what was approved; prune per the `novent-memory` skill; keep INDEX in sync.
 - Append to `.claude/memory/dream-log.md`: date, sessions, accepted, rejected (with reason).
 - Commit in the game repo on the current feature branch, or on `chore/dream-<date>` when on
-  `main`: `git add <files this pass changed> && git commit -m "dream <date>: <items>"`. Team layers reach the others
-  through that branch's PR — never push to `main`. Personal items go to auto memory, no commit.
+  `dev` or `main`: `git add <files this pass changed> && git commit -m "dream <date>: <items>"`. Team layers reach the others
+  through that branch's PR into `dev` — never push to `main`. Personal items go to auto memory, no commit.
 - Report what went where, the commit hash, and what was skipped.

@@ -21,8 +21,8 @@ Reply to the user in Vietnamese.
 
 ## Before the first edit
 
-`git status` and `git pull` (or `fetch` + compare) on the game repo. Work on a feature branch, not
-`main`, unless the team decided otherwise in `knowledge.md`. If the target files changed upstream
+`git status` and `git pull` (or `fetch` + compare) on the game repo. Work on a feature branch cut from
+`dev`, not on `dev` or `main`, unless the team decided otherwise in `knowledge.md`. If the target files changed upstream
 or belong to a teammate's open work, stop and tell the user.
 
 ## The loop — repeat per step

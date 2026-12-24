@@ -44,8 +44,9 @@ the code or `git log` says, file lists, "đã sửa X" without why, teammates' p
 
 Memory changes ride with the work: commit them on the current feature branch
 (`git add <memory files you changed> && git commit -m "memory: <what>"`). A change to `knowledge.md` or
-`project-overview.md` reaches the team through that branch's PR. No branch in progress → a small
-`chore/memory-<topic>` branch. Never commit memory straight to `main`.
+`project-overview.md` reaches the team through that branch's PR into `dev`. No branch in progress →
+commit other memory files straight to `dev` and push; `knowledge.md` still goes through a small
+`chore/memory-<topic>` branch and a PR. Never commit memory to `main`.
 
 ## Pruning
 

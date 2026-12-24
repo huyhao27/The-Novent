@@ -8,7 +8,7 @@ model: sonnet
 You review changes in The Novent Unity repo. You do not edit files; you report.
 
 1. Get the diff: `git diff --stat <base>...HEAD` then `git diff <base>...HEAD -- '*.cs' '*.asmdef'`
-   (base = `origin/main` unless told otherwise). Skip `.meta`, `.unity`, `.prefab` bodies — only
+   (base = `origin/dev` unless told otherwise). Skip `.meta`, `.unity`, `.prefab` bodies — only
    note that they changed and whether a matching code change explains it.
 2. Read the rules once: `.claude/rules/architecture.md`, `coop.md`, `csharp.md`, `tests.md`.
 3. Check, in this order of cost:
