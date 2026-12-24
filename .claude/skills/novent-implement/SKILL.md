@@ -56,7 +56,7 @@ and naming, use the `novent-code-style` skill.
 | Changing an enum that is serialized | Append only — reordering changes stored int values |
 | Changing the save data shape | Version it and keep loading old saves, or say the old save is discarded |
 | Input | Use the project's input setup detected by `novent-context`; do not mix `Input.*` into a new-Input-System project |
-| Shared state (station, storage, Tally, story, port rank, Driftlife, crates) | Changed only on the server/host; clients send a request (RPC) and see the result through synced state. Decide shared vs per-player first (`.claude/rules/coop.md`) |
+| Shared state (station, storage, Tally, story, port rank, Driftlife, crates) | Changed only on the server/host; callers `Send` a request struct through `IRequestChannel` and see the result through synced state. Decide shared vs per-player first (`.claude/rules/coop.md`) |
 | Per-player state (Oxygen, bag, tools) | Owned by that player; anything that affects others (share Oxygen, hand over an item) is validated by the server |
 | New networked prefab (NGO) | Add `NetworkObject`, register it in the NetworkManager's prefab list, spawn it from the server — `Instantiate` alone exists on one machine only |
 | Persistent synced values | `NetworkVariable` (late joiners receive it); one-shot RPCs only for effects (VFX, sounds) |
@@ -87,6 +87,6 @@ and naming, use the `novent-code-style` skill.
 | Rename a serialized field while cleaning up | Leave it, or add `[FormerlySerializedAs]` |
 | Add a scene and load it by name | Add it to Build Settings first |
 | A third fix after two failures | Stop, report what each attempt disproved |
-| Change Tally/storage directly in a UI button handler | Send a request to the server; UI reads the synced value |
+| Change Tally/storage directly in a UI button handler | Send a request through `IRequestChannel`; UI reads the synced value |
 | `Instantiate` a networked object on a client | Spawn from the server |
 | Large edit to a shared scene | Build it as a prefab, add one instance to the scene |

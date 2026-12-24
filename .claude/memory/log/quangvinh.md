@@ -1,3 +1,13 @@
+## 2026-12-22 — Đồng bộ bộ AI với kiến trúc hiện tại
+- **Đã làm** — Skill, rule, `CLAUDE.md` và `knowledge.md` còn mô tả kiến trúc trước 01/12 (netcode chưa chọn, một `Novent.Gameplay`, service đăng ký ở `GameBootstrap`). Đã sửa theo code: asmdef theo feature, `IGameModule`, `IRequestChannel`, `WorldSavingEvent`. Sửa thêm bốn lỗi vừa: ép dùng subagent, `git add` cả thư mục, trần độ dài bằng số, cấm văn phong không lý do. Nhánh `fix/ai-kit-sync-architecture`.
+- **Verify** — `check_kit.py` trả `OK`, đã đối chiếu diff với code. Chưa compile các mẫu trong `templates.md`.
+- **Tiếp theo** — Nhóm chốt quy ước nhánh: bộ AI ghi `main`, remote mặc định là `dev`. Hào xem lại entry kiến trúc trong `knowledge.md`.
+
+## 2026-12-22 — Kiểm tra lại setup workflow
+- **Đã làm** — Rà setup theo `.claude/README.md` và `README.md` trên nhánh `chore/setup-check-quangvinh`. Máy đã có đủ công cụ và merge driver, không phải cài thêm.
+- **Verify** — `check_kit.py` trả `OK`, `unity projects verify` 0 lỗi 0 cảnh báo. Chưa compile, chưa chạy test.
+- **Tiếp theo** — Trước khi làm việc trong Unity, mở Editor rồi Start Server ở `Window > MCP for Unity`.
+
 ## 2026-12-03 — Sửa ba nhận xét về snapshot inventory
 - **Đã làm** — Snapshot vượt sức chứa, túi có capacity không dương hoặc stack sai catalog đều bị từ chối trước khi đổi trạng thái. Luồng mở world vẫn đọc dữ liệu kho cũ.
 - **Verify** — Unity 6000.3.15f1 qua UnityMCP, Console 0 lỗi và EditMode 278/278, gồm kiểm tra khôi phục kho có ID cũ.

@@ -7,8 +7,10 @@
 - Save
 - Panel
 - Service
-- Net (after netcode is chosen)
-- asmdef: Gameplay, Net, Editor, PlayMode tests
+- Net
+- asmdef: feature
+- asmdef: Net and Editor
+- asmdef: PlayMode tests
 
 Replace `Oxygen` with the feature name. Numbers come from the GDD; cite the section once.
 
@@ -104,12 +106,12 @@ Create the asset with `mcp__UnityMCP__manage_asset` (or `Create > Novent > Confi
 
 ## Event
 
-`Assets/_Project/Scripts/Gameplay/Oxygen/OxygenEvents.cs`:
+`Assets/_Project/Scripts/Gameplay/Shared/Events/SuffocationStartedEvent.cs`, one event per file:
 
 ```csharp
 using Novent.Core.Session;
 
-namespace Novent.Gameplay.Oxygen
+namespace Novent.Gameplay.Shared.Events
 {
     public readonly struct SuffocationStartedEvent
     {
@@ -144,10 +146,24 @@ public sealed class StationSaveData
 }
 ```
 
-Write: `save.Set(StationSaveData.Key, data); save.Save();` at checkpoints (after a trip, after
-trade hour, on sleep) — never per frame. Read: `save.TryGet(StationSaveData.Key, out StationSaveData data)`.
+World state, in the feature service (both events are published on the host; unsubscribe both in
+`Dispose`):
+
+```csharp
+EventBus<WorldSavingEvent>.Subscribe(HandleWorldSaving);
+EventBus<WorldOpenedEvent>.Subscribe(HandleWorldOpened);
+
+private void HandleWorldSaving(WorldSavingEvent e) => _save.Set(StationSaveData.Key, _data);
+
+private void HandleWorldOpened(WorldOpenedEvent e) =>
+    _data = _save.TryGet(StationSaveData.Key, out StationSaveData saved) ? saved : new StationSaveData();
+```
+
+The file is written by `IWorldLibrary.SaveCurrent()` on the host, which collects every section.
+Call it only at a checkpoint, never per frame; `DayCycleService` already calls it after a trip,
+after trading and on sleep. Profile and settings go through `LocalSaves` instead.
 Field names are the save format: renaming one loses old values → bump
-`SaveService.CurrentVersion` and migrate. World slot is written by the host only.
+`SaveService.CurrentVersion` and migrate.
 
 ## Panel
 
@@ -175,59 +191,78 @@ Prefab: root has `RectTransform` + `CanvasGroup` + the panel script, saved under
 
 ## Service
 
-1. Plain class in the module that owns it (`Novent.Gameplay.Trade.TradeSchedule`).
-2. Register in `Assets/_Project/Scripts/Boot/GameBootstrap.cs` after the services it needs:
-   `Services.Register(new TradeSchedule(Services.Get<SaveService>()));`
-3. If `Novent.Boot` does not yet reference that module's asmdef, add it to `references`.
-4. Consumers cache it: `_trade = Services.Get<TradeSchedule>();` in `Awake`.
+Plain class in its feature (`Novent.Gameplay.Trade.TradeSchedule : ITradeSchedule, IDisposable`),
+the interface in `Gameplay/Shared/Trade/`, registered by the feature's module:
 
-## Net (after netcode is chosen)
+```csharp
+using System;
+using System.Collections.Generic;
+using Novent.Core;
+using Novent.Core.Modules;
+using Novent.Core.Save;
+using Novent.Gameplay.Shared.Trade;
 
-The netcode session implements `INetSession` and replaces the offline one:
-`Services.Unregister<INetSession>(); Services.Register<INetSession>(session);`.
-`Scripts/Net/<Feature>/<Feature>Net.cs` is a `NetworkBehaviour` that holds the synced values,
-forwards `Request…` from clients to the host, calls the model's `Apply…` on the host, and pushes
-the result to the model on clients. Netcode types never appear outside `Scripts/Net/`.
+namespace Novent.Gameplay.Trade
+{
+    [Serializable]
+    public sealed class TradeModule : IGameModule
+    {
+        private static readonly Type[] s_required = { typeof(SaveService) };
 
-## asmdef: Gameplay
+        [NonSerialized] private TradeSchedule _schedule;
 
-`Assets/_Project/Scripts/Gameplay/Novent.Gameplay.asmdef`:
+        public IReadOnlyList<Type> RequiredServices => s_required;
+
+        public void Install()
+        {
+            _schedule = new TradeSchedule(Services.Get<SaveService>());
+            Services.Register<ITradeSchedule>(_schedule);
+        }
+
+        public void Uninstall()
+        {
+            Services.Unregister<ITradeSchedule>();
+            _schedule?.Dispose();
+            _schedule = null;
+        }
+    }
+}
+```
+
+The Editor adds the module to `Resources/ModuleCatalog`; commit that asset change.
+`GameBootstrap` is for Core services only. Consumers cache it:
+`_trade = Services.Get<ITradeSchedule>();` in `Awake`.
+
+## Net
+
+The session is already handled: `NgoSessionLauncher` swaps `INetSession`; features never do.
+`Scripts/Net/<Feature>/<Feature>Net.cs` is a `NetworkBehaviour` on the world-state object the
+launcher spawns. It mirrors the host's values through a `NetworkVariable` into the feature's
+`ISynced<Feature>` (in `Gameplay/Shared/`): on the host it writes on the feature's change event,
+on a client it calls `Restore` with the spawn snapshot and `ApplySynced` on later changes.
+Requests do not go through it (`IRequestChannel` forwards them). Copy `Net/DayCycle/DayCycleNet.cs`.
+Netcode types never appear outside `Scripts/Net/`.
+
+## asmdef: feature
+
+`Assets/_Project/Scripts/Gameplay/Oxygen/Novent.Gameplay.Oxygen.asmdef`:
 
 ```json
 {
-    "name": "Novent.Gameplay",
-    "rootNamespace": "Novent.Gameplay",
-    "references": ["Novent.Core", "Unity.InputSystem"],
+    "name": "Novent.Gameplay.Oxygen",
+    "rootNamespace": "Novent.Gameplay.Oxygen",
+    "references": ["Novent.Core", "Novent.Gameplay.Shared"],
     "autoReferenced": true
 }
 ```
 
-Then add `"Novent.Gameplay"` to `Novent.UI`, `Novent.Boot` and `Novent.Tests.EditMode` references.
+Add package assemblies it uses (e.g. `Unity.InputSystem`), never another feature. Then add it to
+the `Novent.Tests.EditMode` references; `Novent.Boot` does not need it.
 
-## asmdef: Net
+## asmdef: Net and Editor
 
-```json
-{
-    "name": "Novent.Net",
-    "rootNamespace": "Novent.Net",
-    "references": ["Novent.Core", "Novent.Gameplay", "<netcode assembly, e.g. Unity.Netcode.Runtime>"],
-    "autoReferenced": true
-}
-```
-
-Add `"Novent.Net"` to `Novent.Boot`.
-
-## asmdef: Editor
-
-```json
-{
-    "name": "Novent.Editor",
-    "rootNamespace": "Novent.Editor",
-    "references": ["Novent.Core", "Novent.Gameplay", "Novent.UI"],
-    "includePlatforms": ["Editor"],
-    "autoReferenced": false
-}
-```
+`Novent.Net` and `Novent.Editor` already exist: add a reference to their asmdef only when new
+code needs one.
 
 ## asmdef: PlayMode tests
 

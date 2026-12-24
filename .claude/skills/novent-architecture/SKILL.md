@@ -6,7 +6,7 @@ description: Places new code in The Novent's module structure and reuses its Cor
 # Put new code where the structure expects it
 
 The structure exists so four people can add features without touching each other's files and
-so the netcode can still change. Reuse a Core service before writing a manager; copy a sibling
+so netcode types stay in one module. Reuse a Core service before writing a manager; copy a sibling
 feature's shape before inventing one. The invariants are in `.claude/rules/architecture.md`
 (auto-loaded under `Assets/_Project/Scripts/`); this skill is the how-to.
 
@@ -15,8 +15,7 @@ Reply to the user in Vietnamese.
 ## When this matters
 
 - A second "manager" for something Core already does (save, pool, events) forks the project.
-- Gameplay that references UI or netcode types cannot be tested and must be rewritten when the
-  netcode is chosen.
+- Gameplay that references UI or netcode types cannot be tested without them.
 - A new asmdef with the wrong references compiles alone and breaks the next teammate's pull.
 
 ## 1. Find the slot
@@ -26,14 +25,15 @@ Reply to the user in Vietnamese.
 | Feature rules (Oxy, bag, station bays, trade) | `Scripts/Gameplay/<Feature>/<Feature>Model.cs` (plain C#) | references/templates.md § Feature |
 | Its MonoBehaviour (input, physics, visuals) | `Scripts/Gameplay/<Feature>/<Feature>View.cs` or a clear role name (`PlayerMotor`) | § Feature |
 | Tuning numbers | `Scripts/Gameplay/<Feature>/<Feature>Config.cs` (SO) + asset in `Assets/_Project/Configs/` | § Config |
-| Something happened (for UI/audio/story) | `<Feature>Events.cs` beside the publisher: `readonly struct …Event` | § Event |
+| Something happened (for UI/audio/story) | `Scripts/Gameplay/Shared/Events/<Name>Event.cs`: `readonly struct`, one per file | § Event |
+| A player action on shared state | `Scripts/Gameplay/Shared/<Feature>/<Name>Request.cs` | §3 below |
 | Saved state | `[Serializable] <Feature>SaveData` + key const, via `SaveService` | § Save |
 | Screen / popup | `Scripts/UI/<Feature>/<Name>Panel.cs : Panel` + prefab in `PanelRegistry` | § Panel |
-| A service used across features | Plain class in the module that owns it, registered in `GameBootstrap` | § Service |
-| Networked sync of a feature | `Scripts/Net/<Feature>/<Feature>Net.cs` (only after netcode is chosen) | § Net |
-| Editor tool / Sheet importer | `Scripts/Editor/` (`Novent.Editor`, Editor-only) | § Editor asmdef |
+| A service used across features | Plain class in its feature, interface in `Gameplay/Shared/`, registered by `<Feature>Module` | § Service |
+| Networked sync of a feature | `Scripts/Net/<Feature>/<Feature>Net.cs` | § Net |
+| Editor tool / Sheet importer | `Scripts/Editor/` (`Novent.Editor`, Editor-only) | § asmdef: Net and Editor |
 
-First file in `Gameplay/`, `Net/` or `Editor/` creates that module's asmdef from the template.
+First file in a new `Gameplay/<Feature>/` folder creates that feature's asmdef from the template.
 
 ## 2. Reuse check (30 seconds)
 
@@ -42,16 +42,22 @@ file. Need persistence → `SaveService`. Many short-lived objects → `PoolServ
 that decides outcomes → `Services.Get<INetSession>().WorldSeed` → `new SeededRandom(seed).Fork("<feature>")`.
 Cross-feature notification → `EventBus<T>`.
 
-## 3. Shared state goes through request → apply
+## 3. Shared state goes through `IRequestChannel`
 
 ```csharp
-public void RequestRepair(string bayId)            // called by UI/input on any machine
+// Gameplay/Shared/Station/RepairBayRequest.cs: public fields, never the sender
+[Serializable]
+public struct RepairBayRequest
 {
-    if (_session.IsHost) { ApplyRepair(bayId); return; }
-    // Until the netcode lands every session is host; the Net adapter will forward this to the host.
+    public string bayId;
 }
 
-private void ApplyRepair(string bayId) { /* validate cost, change state, publish BayRepairedEvent */ }
+// Feature service: registered on every machine, runs on the host only. Unregister in Dispose.
+_requests.Register<RepairBayRequest>(HandleRepair);
+private void HandleRepair(PlayerId sender, RepairBayRequest request) { /* validate, apply */ }
+
+// UI/input on any machine
+Services.Get<IRequestChannel>().Send(new RepairBayRequest { bayId = bayId });
 ```
 
 Decide shared vs per-player first (`.claude/rules/coop.md`). UI never writes state.
@@ -65,23 +71,23 @@ Use MCP tools or give the user click steps — never edit YAML.
 
 ## 5. Test the model
 
-New Model logic gets EditMode tests (the `novent-test` skill); the test asmdef references
-`Novent.Gameplay` once it exists.
+New Model logic gets EditMode tests (the `novent-test` skill); add a new feature asmdef to the
+`Novent.Tests.EditMode` references.
 
 ## Common mistakes
 
 | Instead of | Do this |
 |---|---|
-| `XxxManager : MonoBehaviour` singleton with `Instance` | Plain service in `GameBootstrap`, or a component referenced by `[SerializeField]` |
+| `XxxManager : MonoBehaviour` singleton with `Instance` | Plain service registered by the feature's `IGameModule`, or a component referenced by `[SerializeField]` |
 | `FindAnyObjectByType<SaveService>()` | `Services.Get<SaveService>()` cached in `Awake` |
-| One `GameEvents.cs` for everyone | `<Feature>Events.cs` beside the publisher (no merge conflicts) |
+| One `GameEvents.cs` for everyone | One `<Name>Event.cs` per event in `Gameplay/Shared/Events/` (no merge conflicts) |
 | Netcode attributes in `Gameplay/` | Model stays plain; sync in `Net/<Feature>/` |
 | Writing runtime values into a Config SO | Copy into the Model at start; SOs are read-only |
 | `UnityEngine.Random` for loot/spawn | Forked `SeededRandom` from the world seed |
-| Gameplay referencing `Novent.UI` | UI listens to events / reads the model; dependencies point down |
+| Gameplay referencing `Novent.UI` | UI listens to events / reads the interface in `Gameplay/Shared/`; dependencies point down |
 | Opening a panel by `SetActive(true)` | `Services.Get<PanelService>().Open<T>()` |
 
 ## References
 
 - `references/templates.md` — read when creating a feature, config, event, save data, panel,
-  service, or a new asmdef (Gameplay / Net / Editor / PlayMode tests).
+  service, or a new asmdef (feature / PlayMode tests).
