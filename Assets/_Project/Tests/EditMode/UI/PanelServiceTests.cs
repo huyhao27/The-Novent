@@ -81,6 +81,23 @@ namespace Novent.Tests.UI
         }
 
         [Test]
+        public void Open_FullScreenWithoutInput_HidesTheHud()
+        {
+            var hudFields = new SerializedObject(_otherPanelPrefab.GetComponent<OtherTestPanel>());
+            hudFields.FindProperty("_layer").intValue = (int)PanelLayer.Hud;
+            hudFields.ApplyModifiedPropertiesWithoutUndo();
+            var mapFields = new SerializedObject(_testPanelPrefab.GetComponent<TestPanel>());
+            mapFields.FindProperty("_takesInput").boolValue = false;
+            mapFields.FindProperty("_isFullScreen").boolValue = true;
+            mapFields.ApplyModifiedPropertiesWithoutUndo();
+            var hud = _panels.Open<OtherTestPanel>();
+
+            _panels.Open<TestPanel>();
+
+            Assert.That(hud.GetComponent<CanvasGroup>().alpha, Is.EqualTo(0f));
+        }
+
+        [Test]
         public void Open_ScreenOverHud_HidesTheHudUntilItCloses()
         {
             var serialized = new SerializedObject(_otherPanelPrefab.GetComponent<OtherTestPanel>());

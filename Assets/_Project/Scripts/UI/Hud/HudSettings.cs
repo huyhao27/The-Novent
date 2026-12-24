@@ -43,6 +43,9 @@ namespace Novent.UI.Hud
         [Tooltip("Pixels an edge arrow keeps from the screen border.")]
         public float EdgeMargin = 96f;
 
+        [Tooltip("Pixels between two edge arrows that point the same way.")]
+        public float EdgeArrowGap = 92f;
+
         [Tooltip("u above the ground where prompts float.")]
         public float PromptHeight = 2.2f;
 

@@ -175,12 +175,9 @@ namespace Novent.Editor.UI
             size.minHeight = 62f;
             size.flexibleWidth = 1f;
             var fields = Clickable(kit, root, "Tab");
-            var title = kit.Write(UiNodes.Fill(root, "Title", 24f, 8f, 8f, 4f), TextStyle.Strong, ColorRole.Text, TextAnchor.MiddleCenter, false);
-            // Four tabs share one column in the workshop: rather smaller letters than a cut word.
-            var label = title.GetComponent<TMPro.TextMeshProUGUI>();
-            label.fontSizeMin = 14f;
-            label.fontSizeMax = label.fontSize;
-            label.enableAutoSizing = true;
+            var title = kit.Write(UiNodes.Fill(root, "Title", 32f, 8f, 8f, 4f), TextStyle.Strong, ColorRole.Text, TextAnchor.MiddleCenter, false);
+            // Four tabs share one column in the workshop.
+            UiWidgetBuilder.Shrinkable(title);
             Add(fields, "_title", title);
             AddFocus(kit, root, fields);
             return Finish(kit, root, fields);

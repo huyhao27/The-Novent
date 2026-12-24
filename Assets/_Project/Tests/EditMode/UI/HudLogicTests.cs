@@ -89,6 +89,20 @@ namespace Novent.Tests.UI
         }
 
         [Test]
+        public void ScreenAnchor_SamePlaceOnTheBorder_SlidesAlongIt()
+        {
+            var area = new Rect(-100f, -50f, 200f, 100f);
+            var corner = new Vector2(-60f, -40f);
+            var side = new Vector2(90f, 30f);
+
+            var alongBottom = ScreenAnchor.KeepApart(area, 10f, 20f, new[] { corner, corner + new Vector2(20f, 0f) }, corner);
+            var alongRight = ScreenAnchor.KeepApart(area, 10f, 20f, new[] { side }, side);
+
+            Assert.That(alongBottom, Is.EqualTo(corner + new Vector2(40f, 0f)));
+            Assert.That(alongRight, Is.EqualTo(side + new Vector2(0f, -20f)));
+        }
+
+        [Test]
         public void ScreenAnchor_PointInside_IsLeftAlone()
         {
             var point = new Vector2(20f, 10f);

@@ -357,7 +357,7 @@ namespace Novent.Editor.UI
 
         private static void WorldMap(UiKit kit)
         {
-            var draft = UiPanelDraft.Start<WorldMapPanel>(kit, ColorRole.Clear, pauses: false, takesInput: false);
+            var draft = UiPanelDraft.Start<WorldMapPanel>(kit, ColorRole.Background, pauses: false, takesInput: false);
             var frame = UiNodes.At(draft.Frame, "Map", UiNodes.TopLeft, UiPanelDraft.Margin, UiPanelDraft.Top, 1464f, 910f);
             var view = MapInside(kit, frame, 12f, UiWidgetBuilder.NamedMarker, 0f);
             kit.WriteKey(UiNodes.At(draft.Frame, "Title", UiNodes.TopLeft, UiPanelDraft.Margin, 26f, 900f, 60f), "ui.map.title", TextStyle.Title, ColorRole.Text, TextAnchor.MiddleLeft, false);
@@ -368,7 +368,8 @@ namespace Novent.Editor.UI
             UiNodes.Column(side, 10f, 20);
             kit.WriteKey(UiNodes.Item(side, "Title"), "ui.map.legend", TextStyle.Heading, ColorRole.Text);
             var legend = draft.FlowList(side, "Items", UiItemBuilder.LineOnNavy);
-            UiFields.Set(draft.Root.GetComponent<WorldMapPanel>(), "_config", kit.Hud, "_view", view, "_legend", legend, "_close", close);
+            UiFields.Set(draft.Root.GetComponent<WorldMapPanel>(), "_config", kit.Hud, "_view", view, "_legend", legend, "_close", close,
+                "_isFullScreen", true);
             draft.Save();
         }
 

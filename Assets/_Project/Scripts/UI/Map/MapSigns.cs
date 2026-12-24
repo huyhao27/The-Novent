@@ -75,7 +75,8 @@ namespace Novent.UI.Map
                     Sprite = isNook && nook <= MaxNumberedNooks ? "Map_Nook_" + nook + (isOpen ? string.Empty : "_Row") : null,
                     Position = mark.Position,
                     Name = mark.Name,
-                    Note = mark.Note
+                    // Region descriptions are paragraphs; on the map they would cover each other.
+                    Note = isNook ? mark.Note : null
                 });
             }
         }

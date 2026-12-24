@@ -110,6 +110,12 @@ namespace Novent.Editor.Play
             Run(GatherNodes(itemId, nodes));
         }
 
+        /// <summary>Flies into the boss room and fights until one side is down.</summary>
+        public static void Fight()
+        {
+            Run(FightBoss());
+        }
+
         public static void GoHome()
         {
             var area = Services.Get<ITripMap>().Current.ReturnArea.Value;
@@ -208,6 +214,24 @@ namespace Novent.Editor.Play
             }
             // Rooms keep their prompt while the panel they open is shown.
             s_result = wasOffered ? "used, prompt still there" : "no prompt " + kind + ":" + id;
+        }
+
+        private static IEnumerator<PlayerCommand> FightBoss()
+        {
+            var routine = new BossRoutine();
+            if (routine.Boss == null)
+            {
+                s_result = "no boss here";
+                yield break;
+            }
+            for (var way = GoTo(routine.Boss.RoomCorePosition + new Vector2(-6f, -3.5f), 0.8f); way.MoveNext();)
+            {
+                yield return way.Current;
+            }
+            for (var fight = routine.Fight(); fight.MoveNext();)
+            {
+                yield return fight.Current;
+            }
         }
 
         private static IEnumerator<PlayerCommand> GatherNodes(string itemId, int count)

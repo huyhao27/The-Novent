@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Novent.Gameplay.Shared.Common;
 using UnityEngine;
 
@@ -37,6 +38,33 @@ namespace Novent.UI.Hud
             }
             point = center + offset / overshoot;
             return true;
+        }
+
+        /// <summary>Slides a point along its border, towards the middle of that border, until it is clear of the taken ones.</summary>
+        public static Vector2 KeepApart(Rect area, float margin, float gap, IReadOnlyList<Vector2> taken, Vector2 point)
+        {
+            var center = area.center;
+            var isOnSide = Mathf.Abs(point.x - center.x) >= area.width * 0.5f - margin - 0.5f;
+            var step = isOnSide
+                ? new Vector2(0f, point.y > center.y ? -gap : gap)
+                : new Vector2(point.x > center.x ? -gap : gap, 0f);
+            for (var tries = 0; tries < taken.Count && IsNearAny(taken, point, gap); tries++)
+            {
+                point += step;
+            }
+            return point;
+        }
+
+        private static bool IsNearAny(IReadOnlyList<Vector2> taken, Vector2 point, float gap)
+        {
+            for (var i = 0; i < taken.Count; i++)
+            {
+                if (Vector2.Distance(taken[i], point) < gap - 0.5f)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>Keeps a whole element inside the area.</summary>

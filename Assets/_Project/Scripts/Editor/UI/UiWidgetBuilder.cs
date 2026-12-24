@@ -76,10 +76,19 @@ namespace Novent.Editor.UI
         private static RectTransform Button(UiKit kit, string name, float width, float height, ColorRole color)
         {
             var root = ButtonRoot(kit, name, width, height, name, color);
-            var label = UiNodes.Fill(root, Label, 20f, 6f, 20f, 8f);
-            kit.Write(label, TextStyle.Button, ColorRole.Ink, TextAnchor.MiddleCenter, false);
+            var label = UiNodes.Fill(root, Label, 14f, 6f, 14f, 8f);
+            Shrinkable(kit.Write(label, TextStyle.Button, ColorRole.Ink, TextAnchor.MiddleCenter, false));
             UiNodes.Size(root, width, height);
             return root;
+        }
+
+        /// <summary>For captions of a fixed width: rather smaller letters than a cut word.</summary>
+        public static void Shrinkable(ThemedText text)
+        {
+            var label = text.GetComponent<TMPro.TextMeshProUGUI>();
+            label.fontSizeMin = 14f;
+            label.fontSizeMax = label.fontSize;
+            label.enableAutoSizing = true;
         }
 
         private static RectTransform ButtonWithKey(UiKit kit)
@@ -232,6 +241,7 @@ namespace Novent.Editor.UI
             {
                 var texts = UiNodes.At(root, "Texts", UiNodes.Top, 0f, size + 2f, 260f, 56f);
                 UiNodes.Column(texts, 0f, 0, TextAnchor.UpperCenter);
+                UiNodes.Hug(texts, false, true);
                 UiFields.Set(marker,
                     "_name", kit.Write(UiNodes.Item(texts, "Name"), TextStyle.Small, ColorRole.Text, TextAnchor.UpperCenter),
                     "_note", kit.Write(UiNodes.Item(texts, "Note"), TextStyle.Small, ColorRole.TextSecondary, TextAnchor.UpperCenter));

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Novent.Core;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Map;
@@ -15,6 +16,8 @@ namespace Novent.UI.Hud
         [SerializeField] private EdgeArrow _home;
         [SerializeField] private EdgeArrow[] _beacons = Array.Empty<EdgeArrow>();
 
+        private readonly List<Vector2> _taken = new();
+
         private ITripMap _map;
         private IFlyers _flyers;
 
@@ -29,6 +32,7 @@ namespace Novent.UI.Hud
             var scene = _map.Current;
             var flyer = _flyers.Local;
             var used = 0;
+            _taken.Clear();
             if (scene != null && flyer != null)
             {
                 Point(_home, TryFindHome(scene, out var home), flyer.Position, home);
@@ -73,7 +77,8 @@ namespace Novent.UI.Hud
 
         private void Point(EdgeArrow arrow, bool hasTarget, Vector2 from, Vector2 to)
         {
-            var isShown = hasTarget && ScreenAnchor.TryProject(_area, to, 0f, out var local) && arrow.TryPlace(_area.rect, Settings.EdgeMargin, local);
+            var isShown = hasTarget && ScreenAnchor.TryProject(_area, to, 0f, out var local)
+                && arrow.TryPlace(_area.rect, Settings.EdgeMargin, Settings.EdgeArrowGap, _taken, local);
             SetActive(arrow, isShown);
             if (isShown)
             {

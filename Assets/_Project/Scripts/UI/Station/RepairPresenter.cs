@@ -74,14 +74,26 @@ namespace Novent.UI.Station
             }
         }
 
-        private static string SourceOf(string itemId)
+        private string SourceOf(string itemId)
         {
             return itemId switch
             {
                 GameIds.Valve => "ui.repair.from-shop",
                 GameIds.BossCore => "ui.repair.from-boss",
-                _ => "ui.repair.from-field"
+                _ => IsMadeInWorkshop(itemId) ? "ui.repair.from-workshop" : "ui.repair.from-field"
             };
+        }
+
+        private bool IsMadeInWorkshop(string itemId)
+        {
+            foreach (var recipe in _content.Recipes.All)
+            {
+                if (recipe.OutputId == itemId && recipe.IsWorkshopRecipe)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }

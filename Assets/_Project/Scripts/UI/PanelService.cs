@@ -145,7 +145,7 @@ namespace Novent.UI
             {
                 if (panel != null && panel.Layer == PanelLayer.Hud)
                 {
-                    panel.SetCovered(takesInput);
+                    panel.SetCovered(takesInput || isCovered);
                 }
             }
         }
