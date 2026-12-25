@@ -1,0 +1,786 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 673de92fba9e4ce499b218cea108abda, type: 3}
+  m_Name: VG1
+  m_EditorClassIdentifier: Novent.Gameplay.Shared::Novent.Gameplay.Shared.Stage.PaintedPlace
+  Shader: {fileID: 4800000, guid: 8d30e0479df5e2a40aaaff2be2d115c7, type: 3}
+  Center: {x: 62, y: 28}
+  Outlines:
+  - Corners:
+    - {x: 60.3, y: -69.7}
+    - {x: 68, y: -70}
+    - {x: 73.7, y: -68.7}
+    - {x: 77.7, y: -65.7}
+    - {x: 88.8, y: -53.8}
+    - {x: 94.1, y: -50.1}
+    - {x: 102.9, y: -51.1}
+    - {x: 110.1, y: -52.9}
+    - {x: 116.9, y: -52.9}
+    - {x: 117.9, y: -51.9}
+    - {x: 117.2, y: -49}
+    - {x: 118, y: -45}
+    - {x: 117.9, y: -43.1}
+    - {x: 116.9, y: -42.1}
+    - {x: 112.1, y: -42.9}
+    - {x: 97.8, y: -38.2}
+    - {x: 96.3, y: -36.7}
+    - {x: 93.2, y: -29.8}
+    - {x: 89.2, y: -25.8}
+    - {x: 80.8, y: -19.2}
+    - {x: 73.4, y: -11.7}
+    - {x: 73.1, y: -10.1}
+    - {x: 74.3, y: -8.3}
+    - {x: 82.7, y: -2.7}
+    - {x: 84.6, y: -0.7}
+    - {x: 84.6, y: 0.7}
+    - {x: 82.4, y: 3.8}
+    - {x: 88.8, y: 12.2}
+    - {x: 90.7, y: 12.6}
+    - {x: 94, y: 10.2}
+    - {x: 94.9, y: 11.1}
+    - {x: 95, y: 24}
+    - {x: 94, y: 28}
+    - {x: 94, y: 42}
+    - {x: 93, y: 46}
+    - {x: 92.9, y: 56.9}
+    - {x: 84.7, y: 69.7}
+    - {x: 81.3, y: 73.3}
+    - {x: 80.1, y: 76.9}
+    - {x: 81.8, y: 80.2}
+    - {x: 90.7, y: 89.3}
+    - {x: 95.7, y: 98.3}
+    - {x: 96, y: 103}
+    - {x: 95.1, y: 106.1}
+    - {x: 94.9, y: 113.9}
+    - {x: 90.7, y: 124.7}
+    - {x: 88.2, y: 128.2}
+    - {x: 85.7, y: 130.7}
+    - {x: 64.7, y: 139.7}
+    - {x: 58, y: 141}
+    - {x: 48.3, y: 138.7}
+    - {x: 35, y: 133}
+    - {x: 32.7, y: 129.3}
+    - {x: 27.7, y: 125.3}
+    - {x: 24.8, y: 123.5}
+    - {x: 23, y: 124.8}
+    - {x: 21.8, y: 124.2}
+    - {x: 19.3, y: 121.7}
+    - {x: 15.3, y: 114.7}
+    - {x: 14.1, y: 110.9}
+    - {x: 13.4, y: 105.3}
+    - {x: 20.2, y: 100.2}
+    - {x: 21.6, y: 98.2}
+    - {x: 15.4, y: 88.8}
+    - {x: 16, y: 84}
+    - {x: 15.2, y: 81.8}
+    - {x: 12.7, y: 79.3}
+    - {x: 7.8, y: 76.2}
+    - {x: 4.2, y: 72.8}
+    - {x: 1.1, y: 71.9}
+    - {x: 0.1, y: 70.9}
+    - {x: 0, y: 3}
+    - {x: 0.4, y: 0.4}
+    - {x: 3, y: -1}
+    - {x: 13.7, y: -19.3}
+    - {x: 15.8, y: -24}
+    - {x: 15, y: -25}
+    - {x: 7.9, y: -28.9}
+    - {x: 5.8, y: -28.2}
+    - {x: 3.3, y: -24.6}
+    - {x: 3.1, y: -38.9}
+    - {x: 6.8, y: -44.2}
+    - {x: 14.2, y: -49.8}
+    - {x: 22.3, y: -58.7}
+    - {x: 30.5, y: -61.4}
+    - {x: 29.4, y: -64.2}
+    - {x: 30.4, y: -65.7}
+    - {x: 37, y: -67.8}
+    - {x: 40.8, y: -65.4}
+    - {x: 49.1, y: -68.9}
+    - {x: 58, y: -69}
+  Replaces: []
+  Pieces:
+  - Texture: {fileID: 2800000, guid: 9faec04f809128143b2e0f69fbbc6681, type: 3}
+    Layer: 7
+    Corner: {x: -32.054, y: 73.8168}
+    Size: {x: 40, y: 24.8}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 45
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: e7e0d61d55c4b99458530078b4d7de6e, type: 3}
+    Layer: 7
+    Corner: {x: 3.9548, y: 73.8168}
+    Size: {x: 40, y: 24.8}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 44
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 9faec04f809128143b2e0f69fbbc6681, type: 3}
+    Layer: 7
+    Corner: {x: 39.946, y: 73.8168}
+    Size: {x: 40, y: 24.8}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 43
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: e7e0d61d55c4b99458530078b4d7de6e, type: 3}
+    Layer: 7
+    Corner: {x: -49.9896, y: 51.3724}
+    Size: {x: 40, y: 24.8}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 42
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 9faec04f809128143b2e0f69fbbc6681, type: 3}
+    Layer: 7
+    Corner: {x: -14.1096, y: 51.3168}
+    Size: {x: 40, y: 24.8}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 41
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: e7e0d61d55c4b99458530078b4d7de6e, type: 3}
+    Layer: 7
+    Corner: {x: 22.0104, y: 51.3724}
+    Size: {x: 40, y: 24.8}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 40
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 9faec04f809128143b2e0f69fbbc6681, type: 3}
+    Layer: 7
+    Corner: {x: 57.8904, y: 51.3168}
+    Size: {x: 40, y: 24.8}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 39
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 9faec04f809128143b2e0f69fbbc6681, type: 3}
+    Layer: 7
+    Corner: {x: -32.1096, y: 28.8724}
+    Size: {x: 40, y: 24.8}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 38
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: e7e0d61d55c4b99458530078b4d7de6e, type: 3}
+    Layer: 7
+    Corner: {x: 4.066, y: 28.8724}
+    Size: {x: 40, y: 24.8}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 37
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 9faec04f809128143b2e0f69fbbc6681, type: 3}
+    Layer: 7
+    Corner: {x: 39.946, y: 28.8168}
+    Size: {x: 40, y: 24.8}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 36
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 1e16abf6ffce33e4f95b3d8bc26ff311, type: 3}
+    Layer: 6
+    Corner: {x: -64.882, y: 102.1509}
+    Size: {x: 31.1123, y: 19.3636}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 35
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 19a060e86fa4b24469c7a1abddf89ee8, type: 3}
+    Layer: 6
+    Corner: {x: -33.0509, y: 99.3261}
+    Size: {x: 29.1331, y: 13.2775}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 34
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 6256e20915ead98498efdd4f27d51480, type: 3}
+    Layer: 6
+    Corner: {x: -5.7639, y: 102.4844}
+    Size: {x: 31.1123, y: 19.3636}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 33
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 6256e20915ead98498efdd4f27d51480, type: 3}
+    Layer: 6
+    Corner: {x: -49.4912, y: 85.4825}
+    Size: {x: 31.1123, y: 19.3636}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 32
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 1e16abf6ffce33e4f95b3d8bc26ff311, type: 3}
+    Layer: 6
+    Corner: {x: -20.5991, y: 85.8714}
+    Size: {x: 31.1123, y: 19.3636}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 31
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 19a060e86fa4b24469c7a1abddf89ee8, type: 3}
+    Layer: 6
+    Corner: {x: 11.011, y: 82.8237}
+    Size: {x: 29.1331, y: 13.2775}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 30
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 19a060e86fa4b24469c7a1abddf89ee8, type: 3}
+    Layer: 6
+    Corner: {x: -61.6107, y: 67.7103}
+    Size: {x: 29.1331, y: 13.2775}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 29
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 19a060e86fa4b24469c7a1abddf89ee8, type: 3}
+    Layer: 6
+    Corner: {x: -35.1624, y: 68.4882}
+    Size: {x: 29.1331, y: 13.2775}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 28
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 6256e20915ead98498efdd4f27d51480, type: 3}
+    Layer: 6
+    Corner: {x: -4.4305, y: 70.1474}
+    Size: {x: 31.1123, y: 19.3636}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 27
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 1e16abf6ffce33e4f95b3d8bc26ff311, type: 3}
+    Layer: 6
+    Corner: {x: 24.0726, y: 70.9807}
+    Size: {x: 31.1123, y: 19.3636}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 26
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 6256e20915ead98498efdd4f27d51480, type: 3}
+    Layer: 6
+    Corner: {x: 52.4093, y: 71.5363}
+    Size: {x: 31.1123, y: 19.3636}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 25
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 1e16abf6ffce33e4f95b3d8bc26ff311, type: 3}
+    Layer: 6
+    Corner: {x: -49.0468, y: 55.2567}
+    Size: {x: 31.1123, y: 19.3636}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 24
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 1e16abf6ffce33e4f95b3d8bc26ff311, type: 3}
+    Layer: 6
+    Corner: {x: -20.0435, y: 55.2567}
+    Size: {x: 31.1123, y: 19.3636}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 23
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 19a060e86fa4b24469c7a1abddf89ee8, type: 3}
+    Layer: 6
+    Corner: {x: 9.7332, y: 53.1528}
+    Size: {x: 29.1331, y: 13.2775}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 22
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 19a060e86fa4b24469c7a1abddf89ee8, type: 3}
+    Layer: 6
+    Corner: {x: 36.5147, y: 52.5972}
+    Size: {x: 29.1331, y: 13.2775}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 21
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 1e16abf6ffce33e4f95b3d8bc26ff311, type: 3}
+    Layer: 6
+    Corner: {x: 64.7441, y: 54.3122}
+    Size: {x: 31.1123, y: 19.3636}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 20
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 19a060e86fa4b24469c7a1abddf89ee8, type: 3}
+    Layer: 6
+    Corner: {x: -35.3845, y: 37.2614}
+    Size: {x: 29.1331, y: 13.2775}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 19
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 6256e20915ead98498efdd4f27d51480, type: 3}
+    Layer: 6
+    Corner: {x: -6.8197, y: 38.9217}
+    Size: {x: 31.1123, y: 19.3636}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 18
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 1e16abf6ffce33e4f95b3d8bc26ff311, type: 3}
+    Layer: 6
+    Corner: {x: 23.2948, y: 39.1993}
+    Size: {x: 31.1123, y: 19.3636}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 17
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 6256e20915ead98498efdd4f27d51480, type: 3}
+    Layer: 6
+    Corner: {x: 52.6315, y: 38.9772}
+    Size: {x: 31.1123, y: 19.3636}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 16
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 19a060e86fa4b24469c7a1abddf89ee8, type: 3}
+    Layer: 6
+    Corner: {x: 83.9104, y: 36.4837}
+    Size: {x: 29.1331, y: 13.2775}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 15
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 1e16abf6ffce33e4f95b3d8bc26ff311, type: 3}
+    Layer: 6
+    Corner: {x: -19.2654, y: 23.6421}
+    Size: {x: 31.1123, y: 19.3636}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 14
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 19a060e86fa4b24469c7a1abddf89ee8, type: 3}
+    Layer: 6
+    Corner: {x: 11.3999, y: 20.9259}
+    Size: {x: 29.1331, y: 13.2775}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 13
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 19a060e86fa4b24469c7a1abddf89ee8, type: 3}
+    Layer: 6
+    Corner: {x: 38.7374, y: 20.7593}
+    Size: {x: 29.1331, y: 13.2775}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 12
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 1e16abf6ffce33e4f95b3d8bc26ff311, type: 3}
+    Layer: 6
+    Corner: {x: 64.9663, y: 25.2532}
+    Size: {x: 31.1123, y: 19.3636}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 11
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 6256e20915ead98498efdd4f27d51480, type: 3}
+    Layer: 6
+    Corner: {x: -7.0419, y: 8.4738}
+    Size: {x: 31.1123, y: 19.3636}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 10
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 1e16abf6ffce33e4f95b3d8bc26ff311, type: 3}
+    Layer: 6
+    Corner: {x: 22.8504, y: 8.6402}
+    Size: {x: 31.1123, y: 19.3636}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 9
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 6256e20915ead98498efdd4f27d51480, type: 3}
+    Layer: 6
+    Corner: {x: 50.9646, y: 9.4738}
+    Size: {x: 31.1123, y: 19.3636}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 8
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 1c44848496bd4ac4e81aabd65e8a8454, type: 3}
+    Layer: 5
+    Corner: {x: 20.249, y: 38.9427}
+    Size: {x: 9.0556, y: 5.3333}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 7
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: a5bace6620e1e894492e435c3c0a1229, type: 3}
+    Layer: 5
+    Corner: {x: 48.6378, y: 13.9653}
+    Size: {x: 6.2778, y: 4.1111}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 6
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: f1b8bf7a8c7a85c41b0dd068f0d04780, type: 3}
+    Layer: 5
+    Corner: {x: -52.9161, y: 79.8}
+    Size: {x: 5.4444, y: 3.4444}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 5
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 3a7e3f6ba7766d44f911663031c20192, type: 3}
+    Layer: 5
+    Corner: {x: 12.1386, y: 64.6309}
+    Size: {x: 6.2778, y: 4.1111}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 4
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: a3ee19626261dcc4da1c6af48120a2a2, type: 3}
+    Layer: 5
+    Corner: {x: 70.4176, y: 19.294}
+    Size: {x: 5.6667, y: 5.2222}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 3
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 55ea5f67ab3bd674c950e499072c3c63, type: 3}
+    Layer: 5
+    Corner: {x: 28.0274, y: 13.5786}
+    Size: {x: 5.4444, y: 3.4444}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 2
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
+  - Texture: {fileID: 2800000, guid: 97339e5ecc0a3dc4d84d50e615ade010, type: 3}
+    Layer: 5
+    Corner: {x: -27.1948, y: 46.85}
+    Size: {x: 5.6667, y: 5.2222}
+    Foot: []
+    Height: 0
+    IsWall: 0
+    Show: 0
+    SharedWith: 
+    DoorId: 
+    Item: 1
+    Frame: 0
+    FrameCount: 1
+    FrameSeconds: 0
+    BlinkSeconds: 0
