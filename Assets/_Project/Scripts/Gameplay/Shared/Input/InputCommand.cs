@@ -25,5 +25,8 @@ namespace Novent.Gameplay.Shared.Input
         Ping,
         Notebook,
         Decline,
+        PreviousPage,
+        NextPage,
+        ResetSetting,
     }
 }

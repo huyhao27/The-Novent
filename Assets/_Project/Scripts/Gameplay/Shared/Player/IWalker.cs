@@ -15,8 +15,14 @@ namespace Novent.Gameplay.Shared.Player
 
         Vector2 Facing { get; }
 
+        /// <summary>Double steps per second at the current speed, for the walk animation.</summary>
+        float StepRate { get; }
+
+        /// <summary>Slower while carrying a crate.</summary>
+        bool IsCarrying { get; set; }
+
         /// <summary>Starts walking inside a room. Movement comes from IPlayerCommands.</summary>
-        void Enter(IMapGeometry room, Vector2 position, Vector2 facing);
+        void Enter(IMapGeometry room, Vector2 position, Vector2 facing, WalkPace pace = WalkPace.Station);
 
         void Leave();
 

@@ -13,11 +13,14 @@ namespace Novent.Gameplay.TripViews
         private const float RingWidth = 0.05f;
 
         private readonly TripViewKit _kit;
+        private readonly SpritePool _pool;
         private readonly List<ISpriteView> _views = new();
 
-        public MarkerSet(TripViewKit kit)
+        /// <param name="pool">Where the pictures come from; by default things that keep their full brightness.</param>
+        public MarkerSet(TripViewKit kit, SpritePool pool = null)
         {
             _kit = kit;
+            _pool = pool ?? kit.Sprites;
         }
 
         /// <summary>Call before drawing when the list may have changed length.</summary>
@@ -45,7 +48,7 @@ namespace Novent.Gameplay.TripViews
             var view = _views[index];
             if (view == null)
             {
-                _views[index] = view = _kit.Sprites.Rent();
+                _views[index] = view = _pool.Rent();
                 view.SetFallbackSize(marker.BoxSize, marker.BoxHeight);
             }
             view.SetFlip(marker.IsFlipped);
@@ -65,7 +68,7 @@ namespace Novent.Gameplay.TripViews
         {
             if (_views[index] != null)
             {
-                _kit.Sprites.Return(_views[index]);
+                _pool.Return(_views[index]);
                 _views[index] = null;
             }
         }

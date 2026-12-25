@@ -1,0 +1,19 @@
+using UnityEngine;
+
+namespace Novent.Gameplay.TripViews
+{
+    /// <summary>One lamp as it shines this frame.</summary>
+    public struct PointLight
+    {
+        public Vector2 Position;
+        public float Height;
+        public float Radius;
+        public Color Color;
+
+        /// <summary>1 lights a white floor fully.</summary>
+        public float Strength;
+
+        /// <summary>Its light stays inside this room; null = it shines everywhere.</summary>
+        public Rect? Room;
+    }
+}

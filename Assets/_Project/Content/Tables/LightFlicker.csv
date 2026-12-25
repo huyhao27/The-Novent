@@ -1,0 +1,7 @@
+FlickerKind,PeriodMin,PeriodMax,LevelMin,LevelMax,BurstMin,BurstMax,BurstGap,OnSeconds,FadeSeconds,Status,Note
+Static,,,1,1,,,,,,PROPOSED,Tĩnh: không đổi
+Breathe,3,6,0.88,1,,,,,,PROPOSED,Thở: lên xuống êm. Period là giây một nhịp
+Flicker,6,12,0.15,0.5,2,4,0.4,,,PROPOSED,Lập lòe: mỗi Period có một đợt chập từ BurstMin tới BurstMax lần cách nhau ít nhất BurstGap giây. Level là mức còn lại lúc chập
+Dying,2,4,0.25,0.6,,,,,,PROPOSED,Le lói: yếu và dao động chậm không đều
+Pulse,,,0.12,1,,,,1,1.5,PROPOSED,Nhịp: sáng OnSeconds rồi tắt dần trong FadeSeconds
+Screen,2,6,0.86,1,,,,,,PROPOSED,Màn hình: rung 5% và cứ một Period thì đổi mức

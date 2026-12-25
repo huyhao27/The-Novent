@@ -17,6 +17,9 @@ namespace Novent.Gameplay.Shared.Visuals
 
         void SetPose(CharacterPose pose);
 
+        /// <summary>Double steps per second of the walk pose.</summary>
+        void SetStepRate(float stepsPerSecond);
+
         /// <summary>Plane direction the body turns to; zero keeps the current one.</summary>
         void SetFacing(Vector2 direction);
 

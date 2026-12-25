@@ -6,6 +6,8 @@ using Novent.Gameplay.Shared.Creatures;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Gear;
 using Novent.Gameplay.Shared.Hazards;
+using Novent.Gameplay.Shared.Input;
+using Novent.Gameplay.Shared.Interaction;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Simulation;
@@ -27,10 +29,13 @@ namespace Novent.Gameplay.TripViews
             Gear = Services.Get<IGear>();
             Hazards = Services.Get<IHazards>();
             Content = Services.Get<IContentDatabase>();
+            Files = Services.Get<IContentFiles>();
             Factory = Services.Get<IVisualFactory>();
             Catalog = Services.Get<IVisualCatalog>();
             Camera = Services.Get<ICameraRig>();
             Pool = Services.Get<PoolService>();
+            Interactions = Services.TryGet<IInteractions>(out var interactions) ? interactions : null;
+            Commands = Services.TryGet<IPlayerCommands>(out var commands) ? commands : null;
         }
 
         public IExpedition Expedition { get; }
@@ -51,6 +56,8 @@ namespace Novent.Gameplay.TripViews
 
         public IContentDatabase Content { get; }
 
+        public IContentFiles Files { get; }
+
         public IVisualFactory Factory { get; }
 
         public IVisualCatalog Catalog { get; }
@@ -58,5 +65,11 @@ namespace Novent.Gameplay.TripViews
         public ICameraRig Camera { get; }
 
         public PoolService Pool { get; }
+
+        /// <summary>Null when nothing can be used here; only effects read it.</summary>
+        public IInteractions Interactions { get; }
+
+        /// <summary>Null without input; only effects read it.</summary>
+        public IPlayerCommands Commands { get; }
     }
 }

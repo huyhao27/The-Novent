@@ -37,6 +37,9 @@ namespace Novent.Gameplay.Shared.Map
         /// <summary>False for an open door.</summary>
         public bool IsBlocking { get; set; }
 
+        /// <summary>How far a door has slid open, 0-1, for views. It stops blocking halfway.</summary>
+        public float OpenShare { get; set; }
+
         public static MapSolid Circle(string id, string kind, Vector2 center, float radius, float height)
         {
             return new MapSolid(id, kind, center, height) { IsCircle = true, Radius = radius };

@@ -24,7 +24,8 @@ namespace Novent.Gameplay.Shared.Cameras
         void SetBounds(Rect? bounds);
 
         /// <summary>Half of the view height, u. Zero or less = the scene's default.</summary>
-        void SetSize(float size);
+        /// <param name="seconds">Time to ease into it; 0 = at once.</param>
+        void SetSize(float size, float seconds = 0f);
 
         /// <summary>Trembles, fading out. A weaker shake never cuts a stronger one short.</summary>
         void Shake(float distance, float seconds);

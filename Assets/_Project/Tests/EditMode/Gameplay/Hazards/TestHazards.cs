@@ -25,7 +25,7 @@ namespace Novent.Tests.Gameplay.Hazards
         public static HazardProfile Vent => new()
         {
             Id = "H03", IsFlow = true, HalfWidth = 1.5f, WarningSeconds = 1f, ActiveSeconds = 3f, RestSeconds = 3f,
-            PushSpeed = 4f, HitIntervalSeconds = 1f
+            PushSpeed = 3.2f, HitIntervalSeconds = 1f
         };
 
         public static Dictionary<string, HazardProfile> All => new()

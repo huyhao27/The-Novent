@@ -13,6 +13,9 @@ namespace Novent.Gameplay.Visuals
         // Keeps the lying part above ground decals.
         public const float GroundLift = 0.03f;
 
+        // Painted floors lie under the lying part of what stands on them, or the two flicker in stripes.
+        public const float FloorLift = 0.005f;
+
         /// <param name="sizePixels">Size of the picture.</param>
         /// <param name="pivotPixels">Pivot from the bottom left corner; may lie outside the picture.</param>
         /// <param name="uv">Area of the texture holding the picture, 0-1.</param>
@@ -47,15 +50,15 @@ namespace Novent.Gameplay.Visuals
         }
 
         /// <summary>World offset from the pivot of a picture point given in screen units.</summary>
-        public static Vector3 Place(float x, float y, bool isFlat)
+        public static Vector3 Place(float x, float y, bool lies, float lift = GroundLift)
         {
             var side = IsoProjection.Right * x;
             var pitch = IsoProjection.PitchDegrees * Mathf.Deg2Rad;
-            if (!isFlat && y >= 0f)
+            if (!lies && y >= 0f)
             {
-                return side + Vector3.up * (y / Mathf.Cos(pitch) + GroundLift);
+                return side + Vector3.up * (y / Mathf.Cos(pitch) + lift);
             }
-            return side + IsoProjection.Away * (y / Mathf.Sin(pitch)) + Vector3.up * GroundLift;
+            return side + IsoProjection.Away * (y / Mathf.Sin(pitch)) + Vector3.up * lift;
         }
 
         private static void AddBand(MeshData mesh, float left, float right, float bottom, float top,
@@ -64,10 +67,11 @@ namespace Novent.Gameplay.Visuals
             var white = new Color32(255, 255, 255, 255);
             // A band above the fold stands up even where it starts at the pivot.
             var lies = isFlat || top <= 0f;
-            var first = mesh.AddVertex(Place(left, bottom, lies), new Vector2(uLeft, vBottom), white);
-            mesh.AddVertex(Place(left, top, lies), new Vector2(uLeft, vTop), white);
-            mesh.AddVertex(Place(right, top, lies), new Vector2(uRight, vTop), white);
-            mesh.AddVertex(Place(right, bottom, lies), new Vector2(uRight, vBottom), white);
+            var lift = isFlat ? FloorLift : GroundLift;
+            var first = mesh.AddVertex(Place(left, bottom, lies, lift), new Vector2(uLeft, vBottom), white);
+            mesh.AddVertex(Place(left, top, lies, lift), new Vector2(uLeft, vTop), white);
+            mesh.AddVertex(Place(right, top, lies, lift), new Vector2(uRight, vTop), white);
+            mesh.AddVertex(Place(right, bottom, lies, lift), new Vector2(uRight, vBottom), white);
             mesh.AddQuad(first, first + 1, first + 2, first + 3);
         }
     }

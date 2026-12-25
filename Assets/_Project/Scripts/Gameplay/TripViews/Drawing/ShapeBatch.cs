@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Novent.Gameplay.TripViews
 {
     /// <summary>
-    /// Collects the frame's lines, rings, glows and sparks as one mesh, so a hundred of them cost one
+    /// Collects lines, rings, glows and sheets of one frame as one mesh, so a hundred of them cost one
     /// draw call and no objects. The lists keep their memory from frame to frame.
     /// </summary>
     public sealed class ShapeBatch
@@ -15,8 +15,12 @@ namespace Novent.Gameplay.TripViews
         public const float GroundHeight = 0.05f;
 
         // Far enough to clear the tallest solid; an orthographic view does not show the shift.
-        private const float OnTop = -8f;
+        public const float OnTop = -8f;
         private const int GlowSides = 16;
+        private const int SoftSides = 14;
+        // A soft ellipse keeps this share of its strength at this share of its radius.
+        private const float SoftMiddle = 0.6f;
+        private const float SoftMiddleAlpha = 0.55f;
 
         private readonly Vector2[] _outline = new Vector2[OutlineMath.MaxPoints];
 
@@ -43,10 +47,10 @@ namespace Novent.Gameplay.TripViews
         {
             var side = Vector3.Cross(to - from, IsoView.Forward).normalized;
             var first = Vertices.Count;
-            Add(from + side * (fromWidth / 2f), fromColor);
-            Add(to + side * (toWidth / 2f), toColor);
-            Add(to - side * (toWidth / 2f), toColor);
-            Add(from - side * (fromWidth / 2f), fromColor);
+            AddPoint(from + side * (fromWidth / 2f), fromColor);
+            AddPoint(to + side * (toWidth / 2f), toColor);
+            AddPoint(to - side * (toWidth / 2f), toColor);
+            AddPoint(from - side * (fromWidth / 2f), fromColor);
             AddQuad(first);
         }
 
@@ -114,41 +118,131 @@ namespace Novent.Gameplay.TripViews
             var right = IsoView.Right * (size / 2f);
             var up = IsoView.Up * (size / 2f);
             var first = Vertices.Count;
-            Add(center - right - up, color);
-            Add(center - right + up, color);
-            Add(center + right + up, color);
-            Add(center + right - up, color);
+            AddPoint(center - right - up, color);
+            AddPoint(center - right + up, color);
+            AddPoint(center + right + up, color);
+            AddPoint(center + right - up, color);
             AddQuad(first);
         }
 
         /// <summary>A round light fading to nothing at its edge.</summary>
         public void AddGlow(Vector3 center, float radius, Color color)
         {
+            // Moved along the view the glow keeps its place on screen, and its lower half stays out of the floor.
+            var sunk = radius * IsoView.Up.y - center.y;
+            if (sunk > 0f)
+            {
+                center = IsoView.PushBack(center, sunk / IsoView.Forward.y);
+            }
             var edge = new Color(color.r, color.g, color.b, 0f);
             var first = Vertices.Count;
-            Add(center, color);
+            AddPoint(center, color);
             for (var i = 0; i < GlowSides; i++)
             {
                 var angle = i * Mathf.PI * 2f / GlowSides;
-                Add(center + (IsoView.Right * Mathf.Cos(angle) + IsoView.Up * Mathf.Sin(angle)) * radius, edge);
+                AddPoint(center + (IsoView.Right * Mathf.Cos(angle) + IsoView.Up * Mathf.Sin(angle)) * radius, edge);
                 AddTriangle(first, first + 1 + i, first + 1 + (i + 1) % GlowSides);
             }
+        }
+
+        /// <summary>A soft ellipse across the screen, turned counter-clockwise by the angle.</summary>
+        public void AddSoftEllipse(Vector3 center, Vector2 radii, float angle, Color color)
+        {
+            var along = IsoView.Right * Mathf.Cos(angle) + IsoView.Up * Mathf.Sin(angle);
+            var across = IsoView.Up * Mathf.Cos(angle) - IsoView.Right * Mathf.Sin(angle);
+            var middle = color;
+            middle.a *= SoftMiddleAlpha;
+            var edge = new Color(color.r, color.g, color.b, 0f);
+            var first = AddPoint(center, color);
+            for (var i = 0; i < SoftSides; i++)
+            {
+                var turn = i * Mathf.PI * 2f / SoftSides;
+                var way = along * (Mathf.Cos(turn) * radii.x) + across * (Mathf.Sin(turn) * radii.y);
+                AddPoint(center + way * SoftMiddle, middle);
+                AddPoint(center + way, edge);
+                var a = first + 1 + i * 2;
+                var b = first + 1 + (i + 1) % SoftSides * 2;
+                AddTriangle(first, a, b);
+                AddTriangle(a, a + 1, b + 1);
+                AddTriangle(a, b + 1, b);
+            }
+        }
+
+        /// <summary>A sheet facing the camera, one colour at its top edge and one at its bottom edge.</summary>
+        public void AddSheet(Vector3 center, Vector2 half, Color top, Color bottom)
+        {
+            var right = IsoView.Right * half.x;
+            var up = IsoView.Up * half.y;
+            var first = AddPoint(center - right - up, bottom);
+            AddPoint(center - right + up, top);
+            AddPoint(center + right + up, top);
+            AddPoint(center + right - up, bottom);
+            AddQuad(first);
+        }
+
+        /// <summary>A sheet facing the camera that is clear in the middle and full in the corners.</summary>
+        public void AddVignette(Vector3 center, Vector2 half, float clearRadius, float fullRadius, Color color)
+        {
+            const int Columns = 12;
+            const int Rows = 8;
+            var first = Vertices.Count;
+            for (var row = 0; row <= Rows; row++)
+            {
+                for (var column = 0; column <= Columns; column++)
+                {
+                    var offset = new Vector2(
+                        Mathf.Lerp(-half.x, half.x, column / (float)Columns), Mathf.Lerp(-half.y, half.y, row / (float)Rows));
+                    var tint = color;
+                    tint.a *= Mathf.InverseLerp(clearRadius, fullRadius, offset.magnitude);
+                    AddPoint(center + IsoView.Right * offset.x + IsoView.Up * offset.y, tint);
+                }
+            }
+
+            AddGridTriangles(first, Columns, Rows);
+        }
+
+        /// <summary>Joins points added row by row, columns + 1 of them in each row.</summary>
+        public void AddGridTriangles(int first, int columns, int rows)
+        {
+            for (var row = 0; row < rows; row++)
+            {
+                for (var column = 0; column < columns; column++)
+                {
+                    var corner = first + row * (columns + 1) + column;
+                    AddTriangle(corner, corner + columns + 1, corner + columns + 2);
+                    AddTriangle(corner, corner + columns + 2, corner + 1);
+                }
+            }
+        }
+
+        /// <summary>A strip on the ground that fades away along its length.</summary>
+        public void AddGroundTrail(Vector2 from, Vector2 to, float fromWidth, float toWidth, Color color)
+        {
+            var along = (to - from).normalized;
+            var side = new Vector2(-along.y, along.x) / 2f;
+            _outline[0] = from - side * fromWidth;
+            _outline[1] = from + side * fromWidth;
+            _outline[2] = to + side * toWidth;
+            _outline[3] = to - side * toWidth;
+            AddGround(color, new Color(color.r, color.g, color.b, 0f));
         }
 
         private void AddGround(Color start, Color end)
         {
             var first = Vertices.Count;
-            Add(_outline[0].ToWorld(GroundHeight), start);
-            Add(_outline[1].ToWorld(GroundHeight), start);
-            Add(_outline[2].ToWorld(GroundHeight), end);
-            Add(_outline[3].ToWorld(GroundHeight), end);
+            AddPoint(_outline[0].ToWorld(GroundHeight), start);
+            AddPoint(_outline[1].ToWorld(GroundHeight), start);
+            AddPoint(_outline[2].ToWorld(GroundHeight), end);
+            AddPoint(_outline[3].ToWorld(GroundHeight), end);
             AddQuad(first);
         }
 
-        private void Add(Vector3 position, Color color)
+        /// <summary>One corner of a shape built by hand; returns its number for AddTriangle.</summary>
+        public int AddPoint(Vector3 position, Color color)
         {
             Vertices.Add(position);
             Colors.Add(color);
+            return Vertices.Count - 1;
         }
 
         private void AddQuad(int first)
@@ -157,7 +251,7 @@ namespace Novent.Gameplay.TripViews
             AddTriangle(first, first + 2, first + 3);
         }
 
-        private void AddTriangle(int a, int b, int c)
+        public void AddTriangle(int a, int b, int c)
         {
             Triangles.Add(a);
             Triangles.Add(b);

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
@@ -51,10 +52,7 @@ namespace Novent.Gameplay.TripViews
             {
                 BuildFloors(root.transform);
             }
-            if (Kit.IsNight)
-            {
-                DarkenPictures(root);
-            }
+            DarkenPictures(root);
             return root;
         }
 
@@ -87,15 +85,16 @@ namespace Novent.Gameplay.TripViews
             }
         }
 
-        // The night overlay lies over solids but under every picture, so pictures of rocks are tinted here.
+        // The sheets of the night and of far space lie over solids but under every picture, so pictures of
+        // rocks are tinted here.
         private void DarkenPictures(GameObject root)
         {
             var block = new MaterialPropertyBlock();
-            block.SetColor(s_color, Kit.BackdropTint(Color.white));
             foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>())
             {
                 if (renderer.sharedMaterial.renderQueue >= (int)RenderQueue.AlphaTest)
                 {
+                    block.SetColor(s_color, Kit.SceneryTint(Scene.Id, renderer.bounds.center.ToPlane()));
                     renderer.SetPropertyBlock(block);
                 }
             }

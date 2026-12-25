@@ -1,3 +1,4 @@
+using Novent.Gameplay.Shared.Looks;
 using UnityEngine;
 
 namespace Novent.Gameplay.TripViews
@@ -36,9 +37,12 @@ namespace Novent.Gameplay.TripViews
         public float Phase { get; }
 
         /// <summary>False when the cell stays empty.</summary>
+        /// <param name="cellSize">u; smaller than the layer's own when the map asks for more cover.</param>
         /// <param name="density">Chance that a cell holds a piece.</param>
         /// <param name="keep">Share of the pieces that is shown at all, for the night.</param>
-        public static bool TryOf(in DepthLayer layer, int layerIndex, Vector2Int cell, float density, float keep, out ParallaxPiece piece)
+        public static bool TryOf(
+            in DepthLayer layer, in LayerNumbers numbers, int layerIndex, Vector2Int cell, float cellSize, float density,
+            float keep, out ParallaxPiece piece)
         {
             var salt = layerIndex * SaltsPerLayer;
             piece = default;
@@ -46,10 +50,11 @@ namespace Novent.Gameplay.TripViews
             {
                 return false;
             }
+
             var inCell = new Vector2(Share(cell, salt + SideSalt), Share(cell, salt + DepthSalt));
             piece = new ParallaxPiece(
-                (cell + inCell) * layer.CellSize,
-                Mathf.Lerp(layer.MinHeight, layer.MaxHeight, Share(cell, salt + HeightSalt)),
+                (cell + inCell) * cellSize,
+                Mathf.Lerp(numbers.MinHeight, numbers.MaxHeight, Share(cell, salt + HeightSalt)),
                 Mathf.Lerp(layer.MinScale, layer.MaxScale, Share(cell, salt + ScaleSalt)),
                 Share(cell, salt + ArtSalt),
                 Share(cell, salt + PhaseSalt));

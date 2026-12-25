@@ -22,7 +22,7 @@ namespace Novent.Gameplay.Input
 
         public void Install()
         {
-            _commands = new PlayerCommands();
+            _commands = new PlayerCommands(HoldFactsReader.Read);
             Services.Register<IPlayerCommands>(_commands);
             Services.Get<ISimulation>().Add(_commands);
 

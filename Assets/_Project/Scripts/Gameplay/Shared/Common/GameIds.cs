@@ -8,6 +8,8 @@ namespace Novent.Gameplay.Shared.Common
         public const string PlasmaRifle = "TOL-603";
         public const string MiningDrill = "TOL-604";
         public const string PowerKey = "TOL-401";
+        /// <summary>The Cinder door that needs the power key at its post.</summary>
+        public const string PoweredDoor = "D1";
         public const string OxygenBottle = "CON-101";
         public const string Valve = "ENG-101";
         public const string BossCore = "SMP-191";

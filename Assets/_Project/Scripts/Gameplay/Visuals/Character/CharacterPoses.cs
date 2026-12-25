@@ -7,10 +7,10 @@ namespace Novent.Gameplay.Visuals
     public static class CharacterPoses
     {
         private const float IdleRate = 2f;
-        private const float WalkRate = 9f;
         private const float StunRate = 14f;
 
-        public static CharacterJoints Evaluate(CharacterPose pose, float time)
+        /// <param name="stride">Phase of the walk in double steps; one whole number = both legs once.</param>
+        public static CharacterJoints Evaluate(CharacterPose pose, float time, float stride = 0f)
         {
             var breathe = Mathf.Sin(time * IdleRate);
             var joints = new CharacterJoints { ArmSpread = 18f, Bob = breathe * 0.015f };
@@ -37,7 +37,7 @@ namespace Novent.Gameplay.Visuals
                     joints.RightLeg = -shake * 20f;
                     break;
                 case CharacterPose.Walk:
-                    var swing = Mathf.Sin(time * WalkRate);
+                    var swing = Mathf.Sin(stride * 2f * Mathf.PI);
                     joints.ArmSpread = 8f;
                     joints.LeftLeg = swing * 35f;
                     joints.RightLeg = -swing * 35f;

@@ -13,7 +13,7 @@ namespace Novent.Tests.Gameplay.Autoplay
         private const string HomeBeacon = "B1";
         private const float TowSpeed = 2.4f;
         private const float TowDrain = 1.25f;
-        private const float CruiseSpeed = 4.5f;
+        private const float CruiseSpeed = 3.6f;
         private const float RecallSeconds = 8f;
         private const float WorthLeaving = 130f;
         private const float FightSeconds = 110f;
@@ -51,6 +51,10 @@ namespace Novent.Tests.Gameplay.Autoplay
             }
 
             var pod = Pod(plan);
+            if (pod != null && pod.Id == GameIds.PodLinh)
+            {
+                PowerDoors();
+            }
             if (plan.HasFlag(TripPlan.LootCinder))
             {
                 Loot(pod);
@@ -64,6 +68,34 @@ namespace Novent.Tests.Gameplay.Autoplay
                 Leave();
             }
             Recall();
+        }
+
+        private void PowerDoors()
+        {
+            foreach (var socket in _pilot.Scene.Sockets)
+            {
+                if (socket.IsPowered)
+                {
+                    continue;
+                }
+                var door = DoorOf(socket.DoorId);
+                var isOpen = _pilot.FlyTo(socket.Position, 1.8f)
+                    && _pilot.Use(InteractionKinds.PowerSocket, socket.DoorId, () => socket.Position, () => !door.IsBlocking, 8f);
+                _log.Note((isOpen ? "powered " : "could not power ") + socket.DoorId);
+                _pilot.ReadMap();
+            }
+        }
+
+        private MapSolid DoorOf(string id)
+        {
+            foreach (var door in _pilot.Scene.Doors)
+            {
+                if (door.Id == id)
+                {
+                    return door;
+                }
+            }
+            return null;
         }
 
         private IRescuePod Pod(TripPlan plan)

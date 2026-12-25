@@ -78,7 +78,7 @@ namespace Novent.Tests.Gameplay.Player
         }
 
         [Test]
-        public void Tow_Attached_HalvesSpeedCostsMoreOxygenAndForbidsDash()
+        public void Tow_Attached_SlowsDownCostsMoreOxygenAndForbidsDash()
         {
             Begin(near: new Vector2(16f, 15f));
             Attach();
@@ -88,7 +88,7 @@ namespace Novent.Tests.Gameplay.Player
             Assert.That(flyer.OxygenDrain, Is.EqualTo(1.25f));
             _rig.Run(60, new PlayerCommand { Move = Vector2.right, DashPressed = true });
 
-            Assert.That(flyer.Velocity.x, Is.EqualTo(3f).Within(Close));
+            Assert.That(flyer.Velocity.x, Is.EqualTo(3.75f).Within(Close));
             Assert.That(flyer.Oxygen, Is.EqualTo(330f - 1.5f).Within(Close));
         }
 
@@ -102,7 +102,7 @@ namespace Novent.Tests.Gameplay.Player
             _rig.Run(1);
 
             Assert.That(_rig.Flyer.IsDashing, Is.False);
-            Assert.That(_rig.Flyer.Velocity.magnitude, Is.LessThanOrEqualTo(3f));
+            Assert.That(_rig.Flyer.Velocity.magnitude, Is.LessThanOrEqualTo(3.75f));
         }
 
         [Test]

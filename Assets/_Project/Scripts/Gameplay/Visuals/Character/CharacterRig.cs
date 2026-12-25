@@ -21,6 +21,8 @@ namespace Novent.Gameplay.Visuals
         private ISpriteView _tool;
         private string _toolId;
         private CharacterPose _pose;
+        private float _stepRate = 2f;
+        private float _stride;
         private CharacterJoints _joints;
         private Vector2 _facing = new Vector2(-1f, -1f);
         private Vector2 _aim = Vector2.right;
@@ -53,6 +55,11 @@ namespace Novent.Gameplay.Visuals
         public void SetPose(CharacterPose pose)
         {
             _pose = pose;
+        }
+
+        public void SetStepRate(float stepsPerSecond)
+        {
+            _stepRate = stepsPerSecond;
         }
 
         public void SetFacing(Vector2 direction)
@@ -99,7 +106,8 @@ namespace Novent.Gameplay.Visuals
         {
             var delta = Time.deltaTime;
             _body.rotation = Quaternion.RotateTowards(_body.rotation, Facing(), TurnDegreesPerSecond * delta);
-            Apply(CharacterPoses.Evaluate(_pose, Time.time), Mathf.Clamp01(PoseBlendPerSecond * delta));
+            _stride = Mathf.Repeat(_stride + _stepRate * delta, 1f);
+            Apply(CharacterPoses.Evaluate(_pose, Time.time, _stride), Mathf.Clamp01(PoseBlendPerSecond * delta));
             if (_toolId != null)
             {
                 _tool.Root.position = ToolSocket.position;

@@ -37,6 +37,7 @@ namespace Novent.Gameplay.Story
             EventBus<RoomRepairedEvent>.Subscribe(HandleRoomRepaired);
             EventBus<TripStartedEvent>.Subscribe(HandleTripStarted);
             EventBus<TripSceneChangedEvent>.Subscribe(HandleSceneChanged);
+            EventBus<DoorOpenedEvent>.Subscribe(HandleDoorOpened);
             EventBus<PodDeliveredEvent>.Subscribe(HandlePodDelivered);
             EventBus<BossDefeatedEvent>.Subscribe(HandleBossDefeated);
             EventBus<TripEndedEvent>.Subscribe(HandleTripEnded);
@@ -51,6 +52,7 @@ namespace Novent.Gameplay.Story
             EventBus<RoomRepairedEvent>.Unsubscribe(HandleRoomRepaired);
             EventBus<TripStartedEvent>.Unsubscribe(HandleTripStarted);
             EventBus<TripSceneChangedEvent>.Unsubscribe(HandleSceneChanged);
+            EventBus<DoorOpenedEvent>.Unsubscribe(HandleDoorOpened);
             EventBus<PodDeliveredEvent>.Unsubscribe(HandlePodDelivered);
             EventBus<BossDefeatedEvent>.Unsubscribe(HandleBossDefeated);
             EventBus<TripEndedEvent>.Unsubscribe(HandleTripEnded);
@@ -96,6 +98,16 @@ namespace Novent.Gameplay.Story
             if (IsHost && e.ToSceneId == SceneIds.Cinder && !_story.HasReached(GameIds.MilestoneCinder))
             {
                 Reach(GameIds.MilestoneCinder);
+                SaveNow();
+            }
+        }
+
+        // Saved on the spot: a powered door stays open for good.
+        private void HandleDoorOpened(DoorOpenedEvent e)
+        {
+            if (IsHost && e.DoorId == GameIds.PoweredDoor && !_story.HasFlag(StoryFlags.DoorPowered))
+            {
+                _story.SetFlag(StoryFlags.DoorPowered);
                 SaveNow();
             }
         }

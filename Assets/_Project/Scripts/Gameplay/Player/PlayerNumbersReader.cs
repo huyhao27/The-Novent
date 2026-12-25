@@ -50,8 +50,23 @@ namespace Novent.Gameplay.Player
                 TowSpeedMultiplier = Number("TowProfile", "SoloSpeedMultiplier"),
                 TowOxygenMultiplier = Number("TowProfile", "TowOxyMultiplier"),
                 DockRadius = Number("TowProfile", "ReceiptRadius"),
-                WalkSpeed = _content.Number("StationMovement", "c1", "MoveSpeed")
+                WalkSpeed = OnFoot("WalkSpeed"),
+                JogSpeed = OnFoot("MoveSpeed"),
+                JogDelaySeconds = OnFoot("JogDelaySeconds"),
+                JogBlendSeconds = OnFoot("JogBlendSeconds"),
+                PortSpeed = OnFoot("PortMoveSpeed"),
+                CarrySpeedRatio = OnFoot("CarrySpeedRatio"),
+                WalkAcceleration = OnFoot("Acceleration"),
+                WalkDeceleration = OnFoot("Deceleration"),
+                WalkTurnSpeed = OnFoot("TurnSpeed"),
+                WalkCadence = OnFoot("WalkCadence"),
+                StrideCadence = OnFoot("StrideCadence")
             };
+        }
+
+        private float OnFoot(string field)
+        {
+            return _content.Number("StationMovement", "c1", field);
         }
 
         private float Number(string table, string field)

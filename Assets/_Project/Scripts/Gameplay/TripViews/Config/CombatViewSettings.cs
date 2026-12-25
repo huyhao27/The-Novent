@@ -19,9 +19,6 @@ namespace Novent.Gameplay.TripViews
         [Header("Tools")]
         public float AimAlpha = 0.35f;
         public float AimWidth = 0.03f;
-        public float BeamWidth = 0.07f;
-        public float TracerSeconds = 0.12f;
-        public float TracerWidth = 0.06f;
         [Tooltip("Length of a shot's streak when it hits nothing, u.")]
         public float TracerLength = 3.2f;
         [Tooltip("The hand the tool sits in, u above the play plane.")]
@@ -32,16 +29,24 @@ namespace Novent.Gameplay.TripViews
         public float TargetRingWidth = 0.05f;
         public float CaptureRingWidth = 0.12f;
 
-        [Tooltip("Tools with a longer range than this slide the view towards the aim, u.")]
+        [Tooltip("Tools with a longer range than this show it as a line, u.")]
         public float LongRange = 10f;
-        public float MaxLookAhead = 2f;
+
+        [Header("Camera")]
+        [Tooltip("The view slides at most this far towards the aim, u.")]
+        public float MaxLookAhead = 4f;
+        [Tooltip("Shown past the end of the range, so a whole creature fits, u.")]
+        public float ReachMargin = 0.7f;
+        [Tooltip("The view leans this way at the airlock: full up to the first distance, gone at the second, u.")]
+        public Vector2 StationLean = new(-2f, 0f);
+        public float StationLeanFull = 5f;
+        public float StationLeanEnd = 13f;
+        [Tooltip("The middle of the screen stays this far inside Cinder and east of this line in the belt, u.")]
+        public float CinderInset = 3f;
+        public float BeltWestLimit = -2f;
 
         [Header("Shake")]
         [Tooltip("Screen pixels of the recoil table per u.")]
         [Min(1f)] public float PixelsPerUnit = 108f;
-        public float HitShake = 0.05f;
-        public float HitShakeSeconds = 0.2f;
-        public float BossPhaseShake = 0.083f;
-        public float BossPhaseShakeSeconds = 0.5f;
     }
 }

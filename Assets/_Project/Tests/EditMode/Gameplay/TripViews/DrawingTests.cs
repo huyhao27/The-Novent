@@ -61,18 +61,6 @@ namespace Novent.Tests.Gameplay.TripViews
         }
 
         [Test]
-        public void Sparks_MoreThanFit_KeepTheNewest()
-        {
-            var sparks = new SparkField();
-
-            sparks.Burst(Vector3.zero, SparkField.Capacity + 100, 1f, 0.1f, 1f, Color.white);
-
-            Assert.That(sparks.AliveCount, Is.EqualTo(SparkField.Capacity));
-            sparks.Step(1.1f);
-            Assert.That(sparks.AliveCount, Is.EqualTo(0));
-        }
-
-        [Test]
         public void LiveViews_IdNoLongerDrawn_IsReleasedOnce()
         {
             var released = new List<string>();

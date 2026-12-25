@@ -14,7 +14,6 @@ namespace Novent.Gameplay.TripViews
     {
         private const int Sides = 48;
         private const int FadeRings = 8;
-        private const int DrawOrder = (int)RenderQueue.AlphaTest - 50;
 
         // Wider than any screen, measured from a player who may stand near its edge.
         private const float Outside = 80f;
@@ -70,7 +69,7 @@ namespace Novent.Gameplay.TripViews
             _mesh.SetColors(colors);
             _mesh.SetTriangles(triangles, 0);
 
-            _material = new Material(Kit.ShapeShader) { renderQueue = DrawOrder };
+            _material = new Material(Kit.ShapeShader) { renderQueue = DrawOrder.Night.Queue };
             var sheet = new GameObject("Night");
             sheet.transform.SetParent(Kit.Root, false);
             sheet.AddComponent<MeshFilter>().sharedMesh = _mesh;

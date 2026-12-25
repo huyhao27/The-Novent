@@ -73,7 +73,9 @@ namespace Novent.Gameplay.Creatures
             }
             else if (distance > Fight.Settings.ChaseStopDistance)
             {
-                var direction = (Fight.Target.Position - body.Position) / distance;
+                var arena = Fight.Arena;
+                var pillar = arena.CoreRadius > 0f ? arena.CoreRadius + body.Radius + Fight.Settings.PillarClearance : 0f;
+                var direction = PillarDetour.Direction(body.Position, Fight.Target.Position, arena.Core, pillar);
                 body.Slide(Fight.Geometry, direction * (Fight.Definition.Movement.ChaseSpeed * deltaTime), deltaTime);
                 body.FacingDegrees = CreatureBody.AngleOf(direction);
             }

@@ -85,7 +85,14 @@ namespace Novent.Gameplay.Map
 
         private void HandleOpenDoor(PlayerId sender, OpenDoorRequest request)
         {
-            _map.TryOpenDoor(request.DoorId);
+            if (!_map.TryFindSocket(request.DoorId, out DoorSocket socket))
+            {
+                _map.TryOpenDoor(request.DoorId);
+            }
+            else if (IsNear(sender, socket.Position, _map.Sockets.UseRange))
+            {
+                _map.Power(socket);
+            }
         }
 
         private void HandleEnterPortal(PlayerId sender, EnterPortalRequest request)
@@ -115,7 +122,12 @@ namespace Novent.Gameplay.Map
 
         private bool IsNear(PlayerId player, Vector2 target)
         {
-            float reach = _map.PickupRadius + ReachLeeway;
+            return IsNear(player, target, _map.PickupRadius);
+        }
+
+        private bool IsNear(PlayerId player, Vector2 target, float range)
+        {
+            float reach = range + ReachLeeway;
             return TryGetPosition(player, out Vector2 position) && (position - target).sqrMagnitude <= reach * reach;
         }
 

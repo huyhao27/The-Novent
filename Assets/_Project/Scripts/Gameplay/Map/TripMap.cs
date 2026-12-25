@@ -36,6 +36,8 @@ namespace Novent.Gameplay.Map
         private MapScene _cinder;
         private uint _seed;
         private int _usedCaches;
+        private MapSolid _slidingDoor;
+        private float _slideSeconds;
 
         public TripMap(
             MapBuilder builder,
@@ -67,6 +69,8 @@ namespace Novent.Gameplay.Map
         /// <summary>Reach for a cache, u.</summary>
         public float PickupRadius => _builder.PickupRadius;
 
+        public PowerSocketRules Sockets => _builder.Sockets;
+
         /// <summary>False once the crew used as many caches as a trip allows.</summary>
         public bool HasCacheUsesLeft => _usedCaches < _builder.CacheUseLimit;
 
@@ -83,6 +87,7 @@ namespace Novent.Gameplay.Map
             _usedCaches = 0;
             _belt = _builder.BuildBelt(_seed, trip.Phase);
             _cinder = _builder.BuildCinder(_seed, IsHome);
+            _slidingDoor = null;
             _nodes.Clear();
             Index(_belt.Nodes);
             Index(_cinder.Nodes);
@@ -105,6 +110,7 @@ namespace Novent.Gameplay.Map
             Current = null;
             _belt = null;
             _cinder = null;
+            _slidingDoor = null;
             _nodes.Clear();
             _rim.Reset();
         }
@@ -133,9 +139,13 @@ namespace Novent.Gameplay.Map
             return IsInBelt ? _rim.Step(position) : Vector2.zero;
         }
 
-        /// <summary>Finds beacons near any flyer. Runs on every machine, from the same synced positions.</summary>
+        /// <summary>
+        /// Slides a powered door and finds beacons near any flyer. Runs on every machine, from the same synced
+        /// positions.
+        /// </summary>
         public void Step(float deltaTime)
         {
+            SlideDoor(deltaTime);
             IFlyers flyers = _flyers();
             if (flyers == null)
             {
@@ -196,6 +206,37 @@ namespace Novent.Gameplay.Map
             return Open(doorId);
         }
 
+        /// <summary>The post that opens this door, in the space the crew is in.</summary>
+        public bool TryFindSocket(string doorId, out DoorSocket socket)
+        {
+            socket = null;
+            for (int i = 0; Current != null && i < Current.Sockets.Count; i++)
+            {
+                socket = Current.Sockets[i].DoorId == doorId ? Current.Sockets[i] : socket;
+            }
+
+            return socket != null;
+        }
+
+        public Verdict CheckSocket(DoorSocket socket)
+        {
+            return _doors.CanOpen(socket.DoorId) ? Verdict.Ok : Verdict.No("map.socket.need-key");
+        }
+
+        /// <summary>Powers the post beside a door; the door slides open a moment later.</summary>
+        public void Power(DoorSocket socket)
+        {
+            MapSolid door = _cinder != null ? DoorOf(socket.DoorId) : null;
+            if (door == null || !door.IsBlocking || socket.IsPowered || !CheckSocket(socket).IsOk)
+            {
+                return;
+            }
+
+            socket.IsPowered = true;
+            _slidingDoor = door;
+            _slideSeconds = 0f;
+        }
+
         /// <summary>Moves the whole crew. Doors the crew earned since stand open when they come in.</summary>
         public void MoveTo(string sceneId)
         {
@@ -216,27 +257,67 @@ namespace Novent.Gameplay.Map
             {
                 for (int i = 0; i < _cinder.Doors.Count; i++)
                 {
-                    TryOpenDoor(_cinder.Doors[i].Id);
+                    if (_doors.IsOpenOnEntry(_cinder.Doors[i].Id))
+                    {
+                        Open(_cinder.Doors[i].Id);
+                    }
                 }
             }
 
             EventBus<TripSceneChangedEvent>.Publish(new TripSceneChangedEvent(from, sceneId));
         }
 
-        private bool Open(string doorId)
+        private void SlideDoor(float deltaTime)
         {
-            MapSolid door = null;
-            for (int i = 0; i < _cinder.Doors.Count; i++)
+            if (_slidingDoor == null)
             {
-                door = _cinder.Doors[i].Id == doorId ? _cinder.Doors[i] : door;
+                return;
             }
 
+            _slideSeconds += deltaTime;
+            MapSolid door = _slidingDoor;
+            float share = Sockets.OpenShare(_slideSeconds);
+            if (share >= 0.5f)
+            {
+                Open(door.Id);
+            }
+
+            // Set last: opening counts as fully open, for doors that do not slide.
+            door.OpenShare = share;
+            if (share >= 1f)
+            {
+                _slidingDoor = null;
+            }
+        }
+
+        private MapSolid DoorOf(string doorId)
+        {
+            for (int i = 0; i < _cinder.Doors.Count; i++)
+            {
+                if (_cinder.Doors[i].Id == doorId)
+                {
+                    return _cinder.Doors[i];
+                }
+            }
+
+            return null;
+        }
+
+        private bool Open(string doorId)
+        {
+            MapSolid door = DoorOf(doorId);
             if (door == null || !door.IsBlocking)
             {
                 return false;
             }
 
             door.IsBlocking = false;
+            door.OpenShare = 1f;
+            for (int i = 0; i < _cinder.Sockets.Count; i++)
+            {
+                _cinder.Sockets[i].IsPowered |= _cinder.Sockets[i].DoorId == doorId;
+            }
+
             for (int i = 0; i < _cinder.Beacons.Count; i++)
             {
                 _cinder.Beacons[i].IsActive |= _cinder.Beacons[i].RequiredDoorId == doorId;

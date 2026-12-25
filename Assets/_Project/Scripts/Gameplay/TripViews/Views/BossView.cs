@@ -29,7 +29,6 @@ namespace Novent.Gameplay.TripViews
         private string _hitPart;
         private float _flashLeft;
         private bool _isRight;
-        private int _phase;
 
         public BossView(TripViewKit kit)
             : base(kit)
@@ -66,7 +65,6 @@ namespace Novent.Gameplay.TripViews
 
         protected override void OnEnter()
         {
-            _phase = 0;
             foreach (var mark in Scene.Marks)
             {
                 if (mark.Kind == AnchorKind)
@@ -104,14 +102,9 @@ namespace Novent.Gameplay.TripViews
             {
                 var core = Kit.Settings.Colors.Valid;
                 Kit.Shapes.AddTopRing(position, body.HitRadius, Kit.Settings.Combat.TargetRingWidth, core);
-                core.a = CoreGlowAlpha * Pulse(frame.Time);
+                core.a = CoreGlowAlpha * Pulse(Kit.Comfort.IsFlickerReduced ? 0f : frame.Time);
                 Kit.Shapes.AddGlow(position.ToWorld(ChainHeight), body.HitRadius * 2f, core);
             }
-            if (_phase != 0 && _phase != boss.Phase)
-            {
-                Kit.Game.Camera.Shake(Kit.Settings.Combat.BossPhaseShake, Kit.Settings.Combat.BossPhaseShakeSeconds);
-            }
-            _phase = boss.Phase;
         }
 
         private void DrawRoomCore(IBoss boss, in TripFrame frame)
@@ -119,7 +112,7 @@ namespace Novent.Gameplay.TripViews
             if (boss.IsRoomCoreReady)
             {
                 var ring = Kit.Settings.Colors.Slipping;
-                ring.a = RoomCoreAlpha * Pulse(frame.Time);
+                ring.a = RoomCoreAlpha * Pulse(Kit.Comfort.IsFlickerReduced ? 0f : frame.Time);
                 Kit.Shapes.AddTopRing(boss.RoomCorePosition, boss.RoomCoreRange, RoomCoreRingWidth, ring);
                 Kit.Shapes.AddGlow(boss.RoomCorePosition.ToWorld(ChainHeight), RoomCoreGlow, ring);
             }

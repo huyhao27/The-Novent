@@ -83,6 +83,16 @@ namespace Novent.Tests.Gameplay.Story
         }
 
         [Test]
+        public void PoweredDoorOpened_ThenTripLost_StaysPowered()
+        {
+            _rig.Depart();
+            EventBus<DoorOpenedEvent>.Publish(new DoorOpenedEvent(GameIds.PoweredDoor));
+            _rig = _rig.Reload();
+
+            Assert.That(_rig.Story.HasFlag(StoryFlags.DoorPowered), Is.True);
+        }
+
+        [Test]
         public void BossDefeated_ThenTripLost_StaysDefeated()
         {
             _rig.Depart();

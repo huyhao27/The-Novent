@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Novent.Gameplay.TripViews
 {
     /// <summary>
-    /// Effects made by an artist. An empty slot uses the built-in sparks; a prefab comes from
+    /// Effects made by an artist. An empty slot plays the rows of VfxProfile.csv; a prefab comes from
     /// PoolService and goes back after Seconds.
     /// </summary>
     [Serializable]

@@ -15,7 +15,7 @@ namespace Novent.Tests.Gameplay.Autoplay
 
         // Little is known farther out and the way back eats the Oxy.
         private const float MaxX = 160f;
-        private const float CruiseSpeed = 5f;
+        private const float CruiseSpeed = 4f;
         private const float RecallSeconds = 6.5f;
         private const int FullGrams = 1200;
         private const int DecisionLimit = 250;

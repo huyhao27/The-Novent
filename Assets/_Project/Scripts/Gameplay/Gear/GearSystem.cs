@@ -16,6 +16,7 @@ using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Simulation;
+using UnityEngine;
 
 namespace Novent.Gameplay.Gear
 {
@@ -37,12 +38,14 @@ namespace Novent.Gameplay.Gear
         private readonly Func<ICreatures> _creaturesSource;
         private readonly ToolRegistry _registry = new();
         private readonly LootDesk _loot;
+        private readonly Func<Vector2, bool> _isOnScreen;
         private IFlyers _flyers;
         private Toolbelt _belt;
         private PlayerId _owner;
 
         /// <param name="flyers">Read when a trip begins: that module may be installed after this one.</param>
         /// <param name="creatures">Read when a trip begins, for the same reason.</param>
+        /// <param name="isOnScreen">Whether the local player's picture shows a point; null = everything is seen.</param>
         public GearSystem(
             IContentDatabase content,
             IRequestChannel requests,
@@ -51,7 +54,8 @@ namespace Novent.Gameplay.Gear
             Func<INetSession> session,
             Func<IFlyers> flyers,
             Func<ICreatures> creatures,
-            GearSettings settings)
+            GearSettings settings,
+            Func<Vector2, bool> isOnScreen = null)
         {
             _content = content ?? throw new ArgumentNullException(nameof(content));
             _requests = requests ?? throw new ArgumentNullException(nameof(requests));
@@ -60,6 +64,7 @@ namespace Novent.Gameplay.Gear
             _session = session ?? throw new ArgumentNullException(nameof(session));
             _flyersSource = flyers ?? throw new ArgumentNullException(nameof(flyers));
             _creaturesSource = creatures ?? throw new ArgumentNullException(nameof(creatures));
+            _isOnScreen = isOnScreen;
             Settings = settings ?? throw new ArgumentNullException(nameof(settings));
             _loot = new LootDesk(content, requests, equipment, session, settings);
             EventBus<PlayerHitEvent>.Subscribe(HandlePlayerHit);
@@ -109,7 +114,7 @@ namespace Novent.Gameplay.Gear
             _loot.BeginTrip(_flyers);
             var context = new ToolContext(
                 _owner, _content, _requests, Creatures, _equipment, Settings,
-                ReadResistanceScale(session.Players.Count));
+                ReadResistanceScale(session.Players.Count), _isOnScreen);
             _belt = new Toolbelt(context, _registry, _equipment.LoadoutOf(_owner));
         }
 

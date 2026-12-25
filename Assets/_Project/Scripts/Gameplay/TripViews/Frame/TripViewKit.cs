@@ -1,4 +1,7 @@
 using System;
+using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Looks;
+using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 
@@ -7,7 +10,10 @@ namespace Novent.Gameplay.TripViews
     /// <summary>Drawing tools shared by all trip views.</summary>
     public sealed class TripViewKit : IDisposable
     {
-        private readonly ShapeBatchRenderer _shapeRenderer;
+        private const string BeltMap = "BeltAndCinder";
+
+        private readonly ShapeBatch[] _batches;
+        private readonly ShapeBatchRenderer[] _renderers;
 
         public TripViewKit(TripContracts game, TripViewSettings settings, Transform root, Shader shapeShader, bool isNight)
         {
@@ -16,12 +22,36 @@ namespace Novent.Gameplay.TripViews
             Root = root;
             ShapeShader = shapeShader;
             IsNight = isNight;
-            Sprites = new SpritePool(game.Factory, root);
-            Shapes = new ShapeBatch();
-            Sparks = new SparkField();
+            Comfort = ViewComfort.Current;
+            Sprites = new SpritePool(game.Factory, root, true);
+            Scenery = new SpritePool(game.Factory, root, false);
+            Lights = new SceneLightTable(game.Content);
+            Space = new SpaceState(game.Content.Rows("SpaceMood"), game.Content.Rows("SpaceZoneTint"), Lights, settings.Backdrop);
+            Layers = new LayerTable(game.Files.Map(BeltMap));
             Floats = new FloatMotion(game.Content.Rows("FloatProfile"), game.Content.Rows("FloatRule"));
             Effects = new EffectSpawner(game.Pool);
-            _shapeRenderer = new ShapeBatchRenderer(root, shapeShader);
+            Sky = new ShapeBatch();
+            Haze = new ShapeBatch();
+            LightSheet = new ShapeBatch();
+            UnderActors = new ShapeBatch();
+            Shapes = new ShapeBatch();
+            Vfx = new VfxPlayer(new VfxTable(game.Content.Rows("VfxProfile")), UnderActors, Shapes);
+            foreach (var row in Vfx.Undrawable)
+            {
+                Debug.LogWarning($"VfxProfile: row '{row}' cannot be drawn as asked (unknown Shape or Blend).");
+            }
+
+            _batches = new[] { Sky, Haze, LightSheet, UnderActors, Shapes };
+            var light = new ShapeBatchRenderer(root, shapeShader, "Light", DrawOrder.LightSheet);
+            light.Multiply();
+            _renderers = new[]
+            {
+                new ShapeBatchRenderer(root, shapeShader, "Sky", DrawOrder.Sky),
+                new ShapeBatchRenderer(root, shapeShader, "Haze", DrawOrder.Haze),
+                light,
+                new ShapeBatchRenderer(root, shapeShader, "Under Actors", DrawOrder.UnderActors),
+                new ShapeBatchRenderer(root, shapeShader, "Shapes", DrawOrder.Top)
+            };
         }
 
         public TripContracts Game { get; }
@@ -36,22 +66,51 @@ namespace Novent.Gameplay.TripViews
         /// <summary>The part of the day never changes during a trip.</summary>
         public bool IsNight { get; }
 
+        /// <summary>The player's comfort options, read anew every frame.</summary>
+        public IViewComfort Comfort { get; private set; }
+
+        /// <summary>Pictures of people, animals and things to take: never darkened.</summary>
         public SpritePool Sprites { get; }
 
-        /// <summary>Lines, rings and glows of this frame. Views add to it in Refresh; it starts empty every frame.</summary>
-        public ShapeBatch Shapes { get; }
+        /// <summary>Pictures of the surroundings, which light and haze lie over.</summary>
+        public SpritePool Scenery { get; }
 
-        public SparkField Sparks { get; }
+        public SceneLightTable Lights { get; }
+
+        public LayerTable Layers { get; }
+
+        public SpaceState Space { get; }
+
+        /// <summary>The batches start empty every frame; views add to them in Refresh. This one is behind everything.</summary>
+        public ShapeBatch Sky { get; }
+
+        /// <summary>Between the background and the play plane, and on the floor.</summary>
+        public ShapeBatch Haze { get; }
+
+        public ShapeBatch LightSheet { get; }
+
+        public ShapeBatch UnderActors { get; }
+
+        /// <summary>Lines, rings and glows over everything.</summary>
+        public ShapeBatch Shapes { get; }
 
         public FloatMotion Floats { get; }
 
+        /// <summary>The effects of VfxProfile.csv.</summary>
+        public VfxPlayer Vfx { get; }
+
+        /// <summary>Effects made as prefabs.</summary>
         public EffectSpawner Effects { get; }
 
         /// <summary>Where the local player is drawn; the last place when there is no player.</summary>
         public Vector2 LocalPosition { get; set; }
 
         /// <summary>Tip of the tool in the local player's hand.</summary>
-        public Vector3 Muzzle { get; set; }
+        public Vector3 Muzzle
+        {
+            get => Vfx.Muzzle;
+            set => Vfx.Muzzle = value;
+        }
 
         public bool HasArt(string id, string state)
         {
@@ -70,37 +129,68 @@ namespace Novent.Gameplay.TripViews
             return Game.Catalog.TryGet(id, state, out entry) && (entry.Prefab != null || entry.Sprite != null);
         }
 
-        /// <summary>Night colour for a background picture that is not lit by itself.</summary>
-        public Color BackdropTint(Color tint)
+        /// <summary>Colour for a picture of the surroundings: darker at night and far from Ember.</summary>
+        public Color SceneryTint(string sceneId, Vector2 place)
         {
-            return IsNight ? NightLook.Darken(tint, Settings.Night) : tint;
+            var tint = IsNight ? NightLook.Darken(Color.white, Settings.Night) : Color.white;
+            if (sceneId == SceneIds.Belt)
+            {
+                tint = Color.Lerp(tint, Color.black, Space.SceneryDarkAt(place));
+            }
+
+            return tint;
         }
 
-        public void BeginFrame()
+        public void BeginFrame(float deltaTime)
         {
-            Shapes.Clear();
+            Comfort = ViewComfort.Current;
+            Floats.IsCalm = Comfort.IsMotionReduced;
+            Vfx.Step(deltaTime, Comfort);
+            foreach (var batch in _batches)
+            {
+                batch.Clear();
+            }
         }
 
         public void EndFrame(in TripFrame frame)
         {
-            Sparks.Step(frame.DeltaTime);
-            Sparks.Draw(Shapes);
+            Vfx.Draw();
+            if (Vfx.TryTakeShake(out var distance, out var seconds))
+            {
+                Game.Camera.Shake(distance, seconds);
+            }
+
             Effects.Step(frame.DeltaTime);
-            _shapeRenderer.Upload(Shapes, frame.Window.Focus);
+            Upload(frame.Window.Focus);
         }
 
         public void Clear()
         {
-            Shapes.Clear();
-            Sparks.Clear();
+            foreach (var batch in _batches)
+            {
+                batch.Clear();
+            }
+
+            Vfx.Clear();
             Effects.Clear();
-            _shapeRenderer.Upload(Shapes, Vector2.zero);
+            Upload(Vector2.zero);
         }
 
         public void Dispose()
         {
             Effects.Clear();
-            _shapeRenderer.Dispose();
+            foreach (var renderer in _renderers)
+            {
+                renderer.Dispose();
+            }
+        }
+
+        private void Upload(Vector2 focus)
+        {
+            for (var i = 0; i < _batches.Length; i++)
+            {
+                _renderers[i].Upload(_batches[i], focus);
+            }
         }
     }
 }

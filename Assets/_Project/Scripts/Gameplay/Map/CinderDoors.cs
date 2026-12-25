@@ -8,8 +8,8 @@ namespace Novent.Gameplay.Map
     /// <summary>What opens each door of Station Cinder.</summary>
     internal sealed class CinderDoors
     {
-        /// <summary>Between the corridor and the right sleeping bay: the crew's power key.</summary>
-        public const string PoweredDoor = "D1";
+        /// <summary>Between the corridor and the right sleeping bay: powered with the crew's key at its post.</summary>
+        public const string PoweredDoor = GameIds.PoweredDoor;
 
         /// <summary>Into the engine room: the first order done.</summary>
         public const string EngineRoomDoor = "D2";
@@ -35,6 +35,17 @@ namespace Novent.Gameplay.Map
                 BossDoor => _story.HasFlag(StoryFlags.BossDefeated),
                 _ => false
             };
+        }
+
+        /// <summary>
+        /// Doors that stand open when the crew comes in. The powered one has to be opened by hand once; worlds
+        /// saved before that rule count as opened when Linh is home.
+        /// </summary>
+        public bool IsOpenOnEntry(string doorId)
+        {
+            return doorId == PoweredDoor
+                ? _story.HasFlag(StoryFlags.DoorPowered) || _story.HasReached(GameIds.MilestoneLinh)
+                : CanOpen(doorId);
         }
     }
 }

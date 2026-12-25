@@ -2,6 +2,7 @@ using Novent.Core;
 using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Input;
+using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 
 namespace Novent.Gameplay.Cameras
@@ -24,6 +25,7 @@ namespace Novent.Gameplay.Cameras
         private CameraSettings _settings;
         private CameraFollow _follow;
         private CameraShake _shake;
+        private CameraZoom _zoom;
         private Camera _camera;
         private ICameraTarget _target;
         private float _screenAspect;
@@ -51,19 +53,21 @@ namespace Novent.Gameplay.Cameras
             _follow.Bounds = bounds;
         }
 
-        public void SetSize(float size)
+        public void SetSize(float size, float seconds = 0f)
         {
-            _camera.orthographicSize = size > 0f ? size : _settings.Size;
+            var isInstant = ViewComfort.Current.IsMotionReduced;
+            _zoom.MoveTo(size > 0f ? size : _settings.Size, isInstant ? 0f : seconds);
+            _camera.orthographicSize = _zoom.Size;
         }
 
         public void Shake(float distance, float seconds)
         {
-            _shake.Shake(distance * _settings.ShakeScale, seconds);
+            _shake.Shake(distance * ShakeScale, seconds);
         }
 
         public void Kick(Vector2 offset, float seconds)
         {
-            _shake.Kick(offset * _settings.ShakeScale, seconds);
+            _shake.Kick(offset * ShakeScale, seconds);
         }
 
         public bool TryGetPointerOnPlane(Vector2 screenPoint, out Vector2 planePoint)
@@ -72,6 +76,8 @@ namespace Novent.Gameplay.Cameras
             return CameraFraming.TryHitPlane(ray.origin, ray.direction, out planePoint);
         }
 
+        private float ShakeScale => ViewComfort.Current.IsMotionReduced ? 0f : _settings.ShakeScale;
+
         private void Awake()
         {
             _settings = _config != null ? _config.Settings : new CameraSettings();
@@ -79,6 +85,7 @@ namespace Novent.Gameplay.Cameras
             _shake = new CameraShake();
             _camera = GetComponent<Camera>();
             _camera.orthographic = true;
+            _zoom = new CameraZoom(_settings.Size);
             _camera.orthographicSize = _settings.Size;
             _camera.farClipPlane = Mathf.Max(_camera.farClipPlane, _settings.Distance * 3f);
             transform.rotation = Quaternion.Euler(IsoView.PitchDegrees, IsoView.YawDegrees, 0f);
@@ -106,6 +113,8 @@ namespace Novent.Gameplay.Cameras
                 _follow.Step(_target.Position, _target.LookAhead, Time.deltaTime);
             }
             _shake.Step(Time.deltaTime);
+            _zoom.Step(Time.deltaTime);
+            _camera.orthographicSize = _zoom.Size;
             Place();
         }
 

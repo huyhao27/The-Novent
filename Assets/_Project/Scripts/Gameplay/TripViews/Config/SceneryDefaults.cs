@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 
 namespace Novent.Gameplay.TripViews
@@ -45,6 +46,10 @@ namespace Novent.Gameplay.TripViews
             {
                 pieces.Add(new SceneryPiece { SceneId = SceneIds.Cinder, ArtId = room });
             }
+            pieces.Add(new SceneryPiece
+            {
+                SceneId = SceneIds.Cinder, ArtId = VisualIds.BossPartPrefix + "Core", Position = new Vector2(48f, 6f), SolidId = "CINDER:CORE"
+            });
             return pieces.ToArray();
         }
 

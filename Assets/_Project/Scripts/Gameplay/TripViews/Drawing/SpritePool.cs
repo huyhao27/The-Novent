@@ -12,11 +12,14 @@ namespace Novent.Gameplay.TripViews
     {
         private readonly IVisualFactory _factory;
         private readonly Transform _root;
+        private readonly bool _isBright;
         private readonly Stack<ISpriteView> _idle = new();
 
-        public SpritePool(IVisualFactory factory, Transform root)
+        /// <param name="isBright">Its pictures keep their full brightness wherever they are.</param>
+        public SpritePool(IVisualFactory factory, Transform root, bool isBright)
         {
             _factory = factory;
+            _isBright = isBright;
             _root = root;
         }
 
@@ -28,7 +31,8 @@ namespace Novent.Gameplay.TripViews
                 idle.SetVisible(true);
                 return idle;
             }
-            return _factory.CreateSprite(_root);
+            var view = _factory.CreateSprite(_root);
+            return _isBright ? new BrightSprite(view) : view;
         }
 
         public void Return(ISpriteView view)

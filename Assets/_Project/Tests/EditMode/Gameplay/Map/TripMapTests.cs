@@ -223,9 +223,10 @@ namespace Novent.Tests.Gameplay.Map
         }
 
         [Test]
-        public void EnterCinder_WithKeyAndFirstOrder_OpensThoseDoorsOnce()
+        public void EnterCinder_DoorPoweredBeforeAndFirstOrder_OpensThoseDoorsOnce()
         {
             _progress.Tools.Add(GameIds.PowerKey);
+            _progress.Flags.Add(StoryFlags.DoorPowered);
             _progress.Milestones.Add(GameIds.MilestoneFirstOrder);
             Begin();
             EnterCinder();
@@ -238,18 +239,79 @@ namespace Novent.Tests.Gameplay.Map
         }
 
         [Test]
-        public void OpenDoor_ConditionMetInside_Opens()
+        public void PowerSocket_WithoutKey_IsOfferedWithItsReason()
         {
             Begin();
             EnterCinder();
+            _flyer.Position = AtSocket();
+
+            InteractionOption option = Offered(InteractionKinds.PowerSocket).Single();
             _requests.Send(new OpenDoorRequest { DoorId = "D1" });
+            Slide(2f);
+
+            Assert.That(option.Availability.IsOk, Is.False);
+            Assert.That(_events, Has.No.Member("door D1"));
+        }
+
+        [Test]
+        public void PowerSocket_KeyOwned_DoorStaysShutUntilPowered()
+        {
+            _progress.Tools.Add(GameIds.PowerKey);
+            Begin();
+            EnterCinder();
             Assert.That(_events, Has.No.Member("door D1"));
 
-            _progress.Tools.Add(GameIds.PowerKey);
             _requests.Send(new OpenDoorRequest { DoorId = "D1" });
+            Slide(2f);
+            Assert.That(_events, Has.No.Member("door D1"), "Powered from across the station.");
+        }
+
+        [Test]
+        public void EnterCinder_OldWorldWithLinhHome_HasTheDoorOpen()
+        {
+            _progress.Milestones.Add(GameIds.MilestoneLinh);
+            Begin();
+            EnterCinder();
 
             Assert.That(_events, Has.Member("door D1"));
+        }
+
+        [Test]
+        public void PowerSocket_Powered_SlidesOpenAfterTheDelay()
+        {
+            _progress.Tools.Add(GameIds.PowerKey);
+            Begin();
+            EnterCinder();
+            _flyer.Position = AtSocket();
+            InteractionOption option = Offered(InteractionKinds.PowerSocket).Single();
+            Assert.That(option.HoldSeconds, Is.EqualTo(1.5f));
+
+            _interactions.Complete(_flyer, option);
+            MapSolid door = _map.Current.Doors.Single(candidate => candidate.Id == "D1");
+            Assert.That(Offered(InteractionKinds.PowerSocket), Is.Empty);
+            Slide(0.7f);
+            Assert.That(door.OpenShare, Is.Zero);
+            Slide(0.2f);
+            Assert.That(door.OpenShare, Is.InRange(0.1f, 0.4f));
+            Assert.That(door.IsBlocking, Is.True);
+            Slide(0.4f);
+
+            Assert.That(door.OpenShare, Is.EqualTo(1f));
+            Assert.That(_events.Count(line => line == "door D1"), Is.EqualTo(1));
             Assert.That(_map.Current.Geometry.HasLineOfSight(new Vector2(30f, 9f), new Vector2(30f, 15f)), Is.True);
+        }
+
+        private Vector2 AtSocket()
+        {
+            return _map.Current.Sockets.Single().Position + new Vector2(0f, -1f);
+        }
+
+        private void Slide(float seconds)
+        {
+            for (int i = 0; i < Mathf.RoundToInt(seconds / Step); i++)
+            {
+                _map.Step(Step);
+            }
         }
 
         [Test]

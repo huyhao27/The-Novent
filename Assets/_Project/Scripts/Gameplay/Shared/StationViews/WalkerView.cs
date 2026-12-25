@@ -37,6 +37,7 @@ namespace Novent.Gameplay.Shared.StationViews
             Position = Vector2.Lerp(_walker.PreviousPosition, _walker.Position, _simulation.InterpolationAlpha);
             _body.SetPosition(Position);
             _body.SetFacing(_walker.Facing);
+            _body.SetStepRate(_walker.StepRate);
             _body.SetPose(_walker.Velocity == Vector2.zero ? CharacterPose.Idle : CharacterPose.Walk);
         }
     }

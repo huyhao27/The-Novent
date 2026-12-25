@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
-  "LayoutVersion": 19,
-  "LayoutHash": "a6740157",
+  "LayoutVersion": 23,
+  "LayoutHash": "951de063",
   "Meta": {
     "DocumentID": "GD-088",
     "Description": "Dữ liệu greybox web chương 1. Bảng trùng tên với config/FieldRegistry.csv dùng đúng trường ở đó. Khóa nằm trong ExtensionKeys chưa có trong FieldRegistry, nhãn PROPOSED.",
@@ -1365,7 +1365,7 @@
   "HazardMotion": [
     {"HazardProfileID": "H01", "MoveSpeed": 2, "PushMode": "Impulse", "PushDirection": "AwayFromHazardCenter", "PushSpeed": 4, "PushSpeedReference": null, "PushDuration": 0, "StunDuration": 0, "EdgeArrowLeadTime": 1, "CyclePeriod": null, "MaxHitsPerActivation": null, "LoopMode": "RestartAtStart"},
     {"HazardProfileID": "H02", "MoveSpeed": 0, "PushMode": "None", "PushDirection": null, "PushSpeed": 0, "PushSpeedReference": null, "PushDuration": null, "StunDuration": 0.5, "EdgeArrowLeadTime": 0, "CyclePeriod": 5, "MaxHitsPerActivation": 1, "LoopMode": "Timed"},
-    {"HazardProfileID": "H03", "MoveSpeed": 0, "PushMode": "Flow", "PushDirection": "StartToEnd", "PushSpeed": 4, "PushSpeedReference": 6, "PushDuration": null, "StunDuration": 0, "EdgeArrowLeadTime": 0, "CyclePeriod": 6, "MaxHitsPerActivation": null, "LoopMode": "Timed"}
+    {"HazardProfileID": "H03", "MoveSpeed": 0, "PushMode": "Flow", "PushDirection": "StartToEnd", "PushSpeed": 3.2, "PushSpeedReference": 4.8, "PushDuration": null, "StunDuration": 0, "EdgeArrowLeadTime": 0, "CyclePeriod": 6, "MaxHitsPerActivation": null, "LoopMode": "Timed"}
   ],
   "Landmark": [
     {"LandmarkID": "LM-CORRIDOR", "LayoutID": "ML-WAKE-Z1", "LandmarkType": "RecoveryCorridor", "Position": [-3,36], "PrefabID": null, "IsPermanent": true, "DiscoveryRadius": null, "UnlockConditionID": null},
@@ -1404,9 +1404,9 @@
       "Shatterline": {"Min": [480,-96], "Max": [488,192]},
       "DecorMargin": 48,
       "DebrisCoverage": [
-        {"FromDistance": 0, "ToDistance": 8, "L2CoveragePercent": 12, "L3CoveragePercent": 14},
-        {"FromDistance": 8, "ToDistance": 16, "L2CoveragePercent": 8, "L3CoveragePercent": 12},
-        {"FromDistance": 16, "ToDistance": 48, "L2CoveragePercent": 4, "L3CoveragePercent": 8}
+        {"FromDistance": 0, "ToDistance": 8, "L2CoveragePercent": 12, "L3CoveragePercent": 30},
+        {"FromDistance": 8, "ToDistance": 16, "L2CoveragePercent": 8, "L3CoveragePercent": 24},
+        {"FromDistance": 16, "ToDistance": 48, "L2CoveragePercent": 4, "L3CoveragePercent": 16}
       ],
       "FlowStreak": {"FromDistance": 0, "ToDistance": 10, "CountPer100SquareU": 6, "Length": [0.6,1.5], "MaxWidth": 0.15, "Speed": [6,12]},
       "ShowBorderOnMinimap": true,
@@ -1417,7 +1417,7 @@
     "DepthColumns": [{"DepthTag": "Near", "MinX": 0, "MaxX": 80}, {"DepthTag": "Mid", "MinX": 80, "MaxX": 280}, {"DepthTag": "Far", "MinX": 280, "MaxX": 480}]
   },
   "PlayerMovement": [
-    {"PlayerMovementID": "thruster_lv0", "MaxMoveSpeed": 6, "Acceleration": 18, "Deceleration": 12, "BrakeDeceleration": 36, "TurnSpeed": null, "AimIndependent": true, "WallSlide": true, "CornerCorrection": 0.25, "ExternalForceSpeedCap": 12, "CargoSpeedMultiplier": 1}
+    {"PlayerMovementID": "thruster_lv0", "MaxMoveSpeed": 4.8, "Acceleration": 18, "Deceleration": 12, "BrakeDeceleration": 36, "TurnSpeed": null, "AimIndependent": true, "WallSlide": true, "CornerCorrection": 0.25, "ExternalForceSpeedCap": 12, "CargoSpeedMultiplier": 1}
   ],
   "DashProfile": [
     {"DashProfileID": "dash_lv0", "DashSpeed": 15, "DashDuration": 0.22, "DashCooldown": 1.2, "DashOxyCost": 4, "InvulnerabilityDuration": 0.2, "DashDirectionMode": "MovementOrAim"}
@@ -1567,9 +1567,9 @@
       "RopeLength": 3,
       "Stiffness": null,
       "Damping": null,
-      "SoloSpeedMultiplier": 0.5,
-      "TwoPlayerSpeedMultiplier": 0.65,
-      "ThreePlayerSpeedMultiplier": 0.8,
+      "SoloSpeedMultiplier": 0.625,
+      "TwoPlayerSpeedMultiplier": 0.8,
+      "ThreePlayerSpeedMultiplier": 0.9,
       "FourPlayerSpeedMultiplier": 0.95,
       "TowOxyMultiplier": 1.25,
       "DashWhileTowing": false,
@@ -1580,16 +1580,16 @@
   "LayerVisualProfile": [
     {"LayerID": "L0", "HeightRange": [2.5,4], "Parallax": 1.25, "Fog": 0, "BrightnessCap": 35, "Blur": 3, "Saturation": 30, "Outline": 0, "MaxDriftSpeed": null, "PiecesPerScreen": [0,2], "ReceivesShadow": false, "HasGameplay": false},
     {"LayerID": "L1", "HeightRange": [0,0], "Parallax": 1, "Fog": 0, "BrightnessCap": 100, "Blur": 0, "Saturation": 100, "Outline": 2, "MaxDriftSpeed": null, "PiecesPerScreen": null, "ReceivesShadow": false, "HasGameplay": true},
-    {"LayerID": "L2", "HeightRange": [-2.5,-1.5], "Parallax": 0.85, "Fog": 15, "BrightnessCap": 60, "Blur": 1.5, "Saturation": 55, "Outline": 0, "MaxDriftSpeed": 0.3, "PiecesPerScreen": null, "ReceivesShadow": true, "HasGameplay": false},
-    {"LayerID": "L3", "HeightRange": [-5,-4], "Parallax": 0.65, "Fog": 45, "BrightnessCap": 40, "Blur": 3, "Saturation": 35, "Outline": 0, "MaxDriftSpeed": 0.2, "PiecesPerScreen": null, "ReceivesShadow": true, "HasGameplay": false},
-    {"LayerID": "L4", "HeightRange": [-12,-8], "Parallax": 0.4, "Fog": 75, "BrightnessCap": 25, "Blur": 6, "Saturation": 20, "Outline": 0, "MaxDriftSpeed": 0.1, "PiecesPerScreen": [1,2], "ReceivesShadow": false, "HasGameplay": false},
+    {"LayerID": "L2", "HeightRange": [-2.5,-1.5], "Parallax": 0.85, "Fog": 15, "BrightnessCap": 62, "Blur": 0, "Saturation": 95, "Outline": 0, "MaxDriftSpeed": 0.3, "PiecesPerScreen": null, "ReceivesShadow": true, "HasGameplay": false},
+    {"LayerID": "L3", "HeightRange": [-5,-4], "Parallax": 0.65, "Fog": 45, "BrightnessCap": 50, "Blur": 0, "Saturation": 85, "Outline": 0, "MaxDriftSpeed": 0.2, "PiecesPerScreen": null, "ReceivesShadow": true, "HasGameplay": false},
+    {"LayerID": "L4", "HeightRange": [-12,-8], "Parallax": 0.4, "Fog": 75, "BrightnessCap": 38, "Blur": 2, "Saturation": 70, "Outline": 0, "MaxDriftSpeed": 0.1, "PiecesPerScreen": [1,2], "ReceivesShadow": false, "HasGameplay": false},
     {"LayerID": "Sky", "HeightRange": null, "Parallax": 0.05, "Fog": null, "BrightnessCap": null, "Blur": null, "Saturation": null, "Outline": null, "MaxDriftSpeed": null, "PiecesPerScreen": null, "ReceivesShadow": false, "HasGameplay": false}
   ],
   "LayerCoverage": [
-    {"Area": "outer_belt_near", "L2CoveragePercent": 4, "L3CoveragePercent": 6, "WreckRatioPercent": 60, "L0MaxScreenCoveragePercent": 15, "L2PieceSize": [2,5], "L2WidthRatio": [0.4,0.8], "L2ClusterPieces": [1,1]},
-    {"Area": "outer_belt_mid", "L2CoveragePercent": 8, "L3CoveragePercent": 12, "WreckRatioPercent": 90, "L0MaxScreenCoveragePercent": 15, "L2PieceSize": [4,12], "L2WidthRatio": [0.2,0.35], "L2ClusterPieces": [1,1]},
-    {"Area": "outer_belt_far", "L2CoveragePercent": 12, "L3CoveragePercent": 14, "WreckRatioPercent": 15, "L0MaxScreenCoveragePercent": 15, "L2PieceSize": [2,8], "L2WidthRatio": [0.6,0.9], "L2ClusterPieces": [3,6]},
-    {"Area": "ember_mooring", "L2CoveragePercent": 25, "L3CoveragePercent": 6, "WreckRatioPercent": 60, "L0MaxScreenCoveragePercent": 15}
+    {"Area": "outer_belt_near", "L2CoveragePercent": 12, "L3CoveragePercent": 30, "WreckRatioPercent": 60, "L0MaxScreenCoveragePercent": 15, "L2PieceSize": [2,5], "L2WidthRatio": [0.4,0.8], "L2ClusterPieces": [1,1]},
+    {"Area": "outer_belt_mid", "L2CoveragePercent": 16, "L3CoveragePercent": 35, "WreckRatioPercent": 90, "L0MaxScreenCoveragePercent": 15, "L2PieceSize": [4,12], "L2WidthRatio": [0.2,0.35], "L2ClusterPieces": [1,1]},
+    {"Area": "outer_belt_far", "L2CoveragePercent": 16, "L3CoveragePercent": 30, "WreckRatioPercent": 15, "L0MaxScreenCoveragePercent": 15, "L2PieceSize": [2,8], "L2WidthRatio": [0.6,0.9], "L2ClusterPieces": [3,6]},
+    {"Area": "ember_mooring", "L2CoveragePercent": 28, "L3CoveragePercent": 30, "WreckRatioPercent": 60, "L0MaxScreenCoveragePercent": 15}
   ],
   "SightMark": [
     {"SightMarkID": "G-M01:MN", "ChunkID": "G-M01", "LocalPosition": [21,6], "Kind": "LitWreck", "ContentID": null, "Size": [5,2], "RotationDeg": 45, "Height": -2},
@@ -2693,8 +2693,8 @@
     "ExitTrigger": {"Min": [-1,4], "Max": [0.6,8]},
     "Zones": [
       {"ZoneID": "C1", "ZoneName": "Cửa khí hỏng", "Min": [0,0], "Max": [8,12], "Probe": [4.1,6.1]},
-      {"ZoneID": "C2", "ZoneName": "Hành lang trục", "Min": [8,0], "Max": [40,12], "Probe": [28.1,6.1]},
-      {"ZoneID": "C3", "ZoneName": "Khoang ngủ đông trái", "Min": [8,12], "Max": [24,24], "Probe": [16.1,18.1]},
+      {"ZoneID": "C2", "ZoneName": "Hành lang trục", "Min": [8,0], "Max": [40,12], "Probe": [28.1,7.1]},
+      {"ZoneID": "C3", "ZoneName": "Khoang ngủ đông trái", "Min": [8,12], "Max": [24,24], "Probe": [14.1,18.1]},
       {"ZoneID": "C5", "ZoneName": "Khoang ngủ đông phải", "Min": [26,12], "Max": [40,24], "Probe": [33.1,17.1]},
       {"ZoneID": "C6", "ZoneName": "Khoang máy", "Min": [40,0], "Max": [56,12], "Probe": [44.1,6.1]},
       {"ZoneID": "C7", "ZoneName": "Khoang lái", "Min": [56,0], "Max": [64,24], "Probe": [60.1,12.1]}
@@ -2722,7 +2722,21 @@
       {"ObstacleID": "STAND-M4", "Shape": "Box", "Center": [11.91, 19.93], "Size": [0.71, 0.49], "Radius": null, "RotationDeg": 0, "Note": "Bệ nhật ký CLUE-M4, đồ đạc. map.md 6.5"},
       {"ObstacleID": "STAND-M3", "Shape": "Box", "Center": [59.98, 17.99], "Size": [0.58, 0.78], "Radius": null, "RotationDeg": 0, "Note": "Bệ bản tin CLUE-M3, đồ đạc. map.md 6.5"},
       {"ObstacleID": "CONSOLE-C7", "Shape": "Box", "Center": [63.32, 12.91], "Size": [0.96, 2.46], "Radius": null, "RotationDeg": 0, "Note": "Bàn lái C7, đồ đạc. map.md 6.5"},
-      {"ObstacleID": "DESK-C6", "Shape": "Box", "Center": [42.28, 11.47], "Size": [2.2, 0.61], "Radius": null, "RotationDeg": 0, "Note": "Bàn máy C6, đồ đạc. map.md 6.5"}
+      {"ObstacleID": "DESK-C6", "Shape": "Box", "Center": [42.28, 11.47], "Size": [2.2, 0.61], "Radius": null, "RotationDeg": 0, "Note": "Bàn máy C6, đồ đạc. map.md 6.5"},
+      {"ObstacleID": "C1-BAC", "Shape": "Box", "Center": [4.1, 11.4], "Size": [7.6, 0.8], "Radius": null, "RotationDeg": 0, "Note": "Tủ mặc đồ, trạm kiểm đồ. boi-canh-tung-noi.md 3.2"},
+      {"ObstacleID": "C1-DONG-BAC", "Shape": "Box", "Center": [7.35, 10], "Size": [0.9, 2], "Radius": null, "RotationDeg": 0, "Note": "Máy áp suất. boi-canh-tung-noi.md 3.2"},
+      {"ObstacleID": "C1-DONG-NAM", "Shape": "Box", "Center": [7.45, 1.975], "Size": [0.7, 2.05], "Radius": null, "RotationDeg": 0, "Note": "Bảng van. boi-canh-tung-noi.md 3.2"},
+      {"ObstacleID": "C1-NAM", "Shape": "Box", "Center": [4, 0.575], "Size": [7.6, 0.75], "Radius": null, "RotationDeg": 0, "Note": "Bơm, bình khí. boi-canh-tung-noi.md 3.2"},
+      {"ObstacleID": "C1-TAY-NAM", "Shape": "Box", "Center": [0.525, 1.975], "Size": [0.65, 2.05], "Radius": null, "RotationDeg": 0, "Note": "Tủ điện vách tây. boi-canh-tung-noi.md 3.2"},
+      {"ObstacleID": "C2-XE", "Shape": "Box", "Center": [16, 4.7], "Size": [3, 1.4], "Radius": null, "RotationDeg": 0, "Note": "CUM-99 xe chở buồng trật ray. boi-canh-tung-noi.md"},
+      {"ObstacleID": "C2-BAN", "Shape": "Box", "Center": [22.3, 4.7], "Size": [2.2, 1.4], "Radius": null, "RotationDeg": 0, "Note": "CUM-100 trạm chia nguồn tạm. boi-canh-tung-noi.md"},
+      {"ObstacleID": "C2-RAO", "Shape": "Box", "Center": [28.6, 4.7], "Size": [2.4, 1.4], "Radius": null, "RotationDeg": 0, "Note": "CUM-101 chốt chắn giữa. boi-canh-tung-noi.md"},
+      {"ObstacleID": "C2-VAN", "Shape": "Box", "Center": [34.1, 7.55], "Size": [1.4, 1.1], "Radius": null, "RotationDeg": 0, "Note": "CUM-102 trụ van chính. boi-canh-tung-noi.md"},
+      {"ObstacleID": "C3-HOI-SUC", "Shape": "Box", "Center": [18, 19.4], "Size": [2.4, 1.2], "Radius": null, "RotationDeg": 0, "Note": "CUM-103 bàn hồi sức. boi-canh-tung-noi.md"},
+      {"ObstacleID": "C3-TRUC", "Shape": "Box", "Center": [9.3, 15.95], "Size": [2.2, 1.1], "Radius": null, "RotationDeg": 0, "Note": "CUM-104 bàn trực. boi-canh-tung-noi.md"},
+      {"ObstacleID": "C5-HOI-SUC", "Shape": "Box", "Center": [30.1, 16.55], "Size": [1.8, 1.1], "Radius": null, "RotationDeg": 0, "Note": "CUM-105 xe hồi sức bỏ dở. boi-canh-tung-noi.md"},
+      {"ObstacleID": "C7-SAO", "Shape": "Box", "Center": [60, 18.95], "Size": [1.2, 1.3], "Radius": null, "RotationDeg": 0, "Note": "CUM-106 bàn hải đồ. boi-canh-tung-noi.md"},
+      {"ObstacleID": "C7-MAY", "Shape": "Box", "Center": [60, 6.9], "Size": [1.2, 1], "Radius": null, "RotationDeg": 0, "Note": "CUM-107 trụ la bàn quán tính. boi-canh-tung-noi.md"}
     ],
     "Doors": [
       {"DoorID": "D1", "DoorName": "Cửa khóa nguồn", "Collider": {"Shape": "Box", "Center": [30,12], "Size": [6,0.4], "Radius": null, "RotationDeg": 0}, "OpensBy": "Bộ kích nguồn TOL-401, sau mốc C1.5", "TestKey": "1"},

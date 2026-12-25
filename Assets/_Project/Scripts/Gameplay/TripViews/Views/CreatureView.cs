@@ -65,9 +65,10 @@ namespace Novent.Gameplay.TripViews
             var motion = Kit.Settings.Motion;
             var floats = Kit.Floats;
             var isFrozen = creature.Mood == CreatureMood.Stasis;
-            animal.Time += frame.DeltaTime / (isFrozen ? floats.StasisPeriod : 1f);
+            var step = Kit.Vfx.IsHolding ? 0f : frame.DeltaTime;
+            animal.Time += step / (isFrozen ? floats.StasisPeriod : 1f);
             animal.FlashLeft -= frame.DeltaTime;
-            animal.ShiftLeft -= frame.DeltaTime;
+            animal.ShiftLeft -= step;
             animal.IsRight = CreatureLook.FacesRight(creature.Facing, animal.IsRight, motion.FlipDeadZone);
 
             var pose = floats.Pose(creature.SpeciesId, creature.Id, position, animal.Time, isFrozen);

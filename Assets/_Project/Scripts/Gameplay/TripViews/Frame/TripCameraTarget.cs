@@ -1,6 +1,7 @@
 using Novent.Core;
 using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Input;
+using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 
 namespace Novent.Gameplay.TripViews
@@ -40,16 +41,36 @@ namespace Novent.Gameplay.TripViews
         {
             get
             {
-                var belt = _game.Gear.Belt;
-                if (belt == null || belt.Range <= _settings.LongRange ||
-                    (_input == null && !Services.TryGet(out _input)) || _input.Context != InputContext.Flight ||
-                    (_projector == null && !Services.TryGet(out _projector)) ||
-                    !_projector.TryGetPointerOnPlane(_input.PointerPosition, out var pointer))
+                if (ViewComfort.Current.IsMotionReduced)
                 {
                     return Vector2.zero;
                 }
-                return AimSlide.Of(pointer - _game.Camera.Focus, _game.Camera.HalfView, _settings.MaxLookAhead);
+                var slide = SlideToAim();
+                return slide != Vector2.zero ? slide : LeanToStation();
             }
+        }
+
+        private Vector2 SlideToAim()
+        {
+            var belt = _game.Gear.Belt;
+            if (belt == null ||
+                (_input == null && !Services.TryGet(out _input)) || _input.Context != InputContext.Flight ||
+                (_projector == null && !Services.TryGet(out _projector)) ||
+                !_projector.TryGetPointerOnPlane(_input.PointerPosition, out var pointer))
+            {
+                return Vector2.zero;
+            }
+            return AimSlide.Of(
+                pointer - Position, pointer - _game.Camera.Focus, _game.Camera.HalfView,
+                belt.Range + _settings.ReachMargin, _settings.MaxLookAhead);
+        }
+
+        private Vector2 LeanToStation()
+        {
+            var scene = _game.Map.Current;
+            return scene?.ReturnArea is Rect airlock
+                ? CameraLimits.LeanToStation(Vector2.Distance(Position, airlock.center), _settings)
+                : Vector2.zero;
         }
     }
 }

@@ -45,6 +45,9 @@ namespace Novent.Gameplay.StationViews
         private ScreenTint _tint;
         private IShapeDecal _ring;
         private bool _isStale;
+        private float _cameraSize;
+        private float _roomCameraSize;
+        private float _roomCameraSeconds;
 
         private void Start()
         {
@@ -54,6 +57,8 @@ namespace Novent.Gameplay.StationViews
             _story = Services.Get<IStory>();
             _guide = Services.Get<IStationGuide>();
             _content = Services.Get<IContentDatabase>();
+            _roomCameraSize = _content.Number("StationMovement", "c1", "RoomCameraSize");
+            _roomCameraSeconds = _content.Number("StationMovement", "c1", "RoomCameraSeconds");
             _interactions = Services.Get<IInteractions>();
             _camera = Services.Get<ICameraRig>();
 
@@ -62,7 +67,6 @@ namespace Novent.Gameplay.StationViews
             BuildViews(walker);
             Refresh();
             _tint.Show(_settings.TintOf(Services.Get<IDayCycle>().Phase));
-            _camera.SetSize(_settings.CameraSize);
             _camera.Follow(_walker);
             Enter(Services.Get<StationArrival>().Next);
         }
@@ -103,6 +107,7 @@ namespace Novent.Gameplay.StationViews
             _walker.Refresh();
             var time = Time.time;
             var room = _presence.IsInside ? _plan.RoomAt(_walker.Position) : null;
+            Frame(room, _roomCameraSeconds);
             foreach (var space in _spaces)
             {
                 space.Refresh(time);
@@ -164,7 +169,21 @@ namespace Novent.Gameplay.StationViews
         {
             _presence.Enter(spawn);
             _walker.Refresh();
+            Frame(_plan.RoomAt(_walker.Position), 0f);
             _camera.Snap();
+        }
+
+        // Closer inside a small room; the hub and the port hall keep the wide view.
+        private void Frame(string room, float seconds)
+        {
+            var size = room != null && room != GameIds.RoomPort
+                ? _roomCameraSize
+                : _settings.CameraSize;
+            if (size != _cameraSize)
+            {
+                _cameraSize = size;
+                _camera.SetSize(size, seconds);
+            }
         }
 
         private void Refresh()

@@ -1,4 +1,5 @@
 using Novent.Gameplay.Shared.Cameras;
+using Novent.Gameplay.Shared.Looks;
 using UnityEngine;
 
 namespace Novent.Gameplay.TripViews

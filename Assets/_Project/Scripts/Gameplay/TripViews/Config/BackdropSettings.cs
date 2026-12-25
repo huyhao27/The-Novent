@@ -3,51 +3,67 @@ using UnityEngine;
 
 namespace Novent.Gameplay.TripViews
 {
-    /// <summary>Sky, the parallax layers under the play plane and drifting dust.</summary>
+    /// <summary>
+    /// Sky, the parallax layers under the play plane and drifting dust. How dark, hazy and dusty it is comes
+    /// from SpaceMood.csv; heights, speeds and coverage of the layers from the map file.
+    /// </summary>
     [Serializable]
     public sealed class BackdropSettings
     {
-        public string SkyId = "ENV-01";
-
-        [Tooltip("How far behind the play plane the sky and the layers are pushed along the view, u; the sky stays behind every layer.")]
+        [Tooltip("How far behind the play plane the sky and the nearest layer are pushed along the view, u; the sky stays behind every layer.")]
         public float SkyPushBack = 90f;
         public float LayerPushBack = 30f;
-
-        [Tooltip("Size of the sky picture on screen before scaling, u.")]
-        public Vector2 SkySize = new Vector2(14.7f, 9.11f);
+        [Tooltip("Each further layer lies this much deeper, u: enough room for the haze between them.")]
+        public float LayerSpacing = 20f;
         [Range(0f, 1f)] public float SkyParallax = 0.05f;
-
-        [Tooltip("Lengths of the map the sky slides across, u.")]
+        [Range(0f, 1f)] public float NebulaParallax = 0.03f;
+        [Tooltip("Length of the belt over which a layer without coverage in the map file fills up, u.")]
         [Min(1f)] public float SkyTravel = 480f;
-
+        [Tooltip("L2, L3 and L4 of the map file, nearest first.")]
         public DepthLayer[] Layers =
         {
             new DepthLayer
             {
                 ArtId = "L2/Near", Variants = 5, CellSize = 9f, NearDensity = 0.3f, FarDensity = 0.55f,
-                Parallax = 0.85f, MinHeight = -2.5f, MaxHeight = -1.5f, MinScale = 0.6f, MaxScale = 1.3f,
-                Tint = Color.white, Drift = 0.15f
+                MinScale = 0.6f, MaxScale = 1.3f, Tint = Color.white
             },
             new DepthLayer
             {
                 ArtId = "L2/Mid", Variants = 5, CellSize = 13f, NearDensity = 0.35f, FarDensity = 0.6f,
-                Parallax = 0.65f, MinHeight = -5f, MaxHeight = -4f, MinScale = 0.6f, MaxScale = 1.2f,
-                Tint = new Color(0.78f, 0.8f, 0.9f), Drift = 0.6f
+                MinScale = 0.6f, MaxScale = 1.2f, Tint = new Color(0.78f, 0.8f, 0.9f)
             },
             new DepthLayer
             {
                 ArtId = "L2/Far", Variants = 6, CellSize = 12f, NearDensity = 0.35f, FarDensity = 0.55f,
-                Parallax = 0.4f, MinHeight = -12f, MaxHeight = -8f, MinScale = 0.7f, MaxScale = 1.4f,
-                Tint = new Color(0.6f, 0.62f, 0.75f), Drift = 1f
+                MinScale = 0.7f, MaxScale = 1.4f, Tint = new Color(0.6f, 0.62f, 0.75f)
             }
         };
 
+        [Tooltip("Average picture of each layer at scale 1, u; turns the coverage of the map file into a number of pieces.")]
+        public Vector2[] LayerArtSize = { new Vector2(3.2f, 2f), new Vector2(6.4f, 2f), new Vector2(3.8f, 3f) };
+        [Tooltip("The pictures were painted this much darker than the brightness cap of their layer allows.")]
+        public float[] LayerArtGain = { 2.13f, 2.9f, 3.8f };
+        [Tooltip("Brightness of the layers around Ember and in the depth columns of the map.")]
+        public float MooringBrightness = 0.6f;
+        public float[] AreaBrightness = { 0.6f, 0.35f, 1f };
+        [Tooltip("The mooring area reaches this far from the airlock, u.")]
+        [Min(0f)] public float MooringRadius = 22f;
+        [Tooltip("The colours of two neighbouring zones blend over this distance, u.")]
+        [Min(0.1f)] public float ZoneBorder = 40f;
+
         [Header("Dust")]
-        [Min(1f)] public float DustCell = 7f;
+        [Tooltip("Front dust never hides an attack: it stays below this share.")]
+        [Range(0f, 1f)] public float MaxFrontDust = 0.08f;
+        [Tooltip("Front dust leaves this circle around the player clear, u.")]
+        [Min(0f)] public float FrontDustHole = 1.5f;
+        [Tooltip("One drifting speck per cell at most, u.")]
+        [Min(1f)] public float SpeckSpacing = 3.5f;
         [Min(0f)] public float DustMinSize = 0.022f;
         [Min(0f)] public float DustMaxSize = 0.044f;
         [Range(0f, 1f)] public float DustAlpha = 0.28f;
         [Min(0f)] public float DustDrift = 1.5f;
+        [Tooltip("A flying player pushes specks aside within this distance, u.")]
+        [Min(0f)] public float SpeckPushRadius = 1.8f;
 
         [Header("Sights")]
         [Tooltip("Parallax of far wrecks and animal shadows.")]

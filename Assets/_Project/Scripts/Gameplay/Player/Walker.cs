@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace Novent.Gameplay.Player
 {
-    /// <summary>The local player on foot. No inertia: indoors the character does exactly what the keys say.</summary>
+    /// <summary>The local player on foot, in the station and the port.</summary>
     public sealed class Walker : IWalker, ISimulationSystem
     {
         private readonly PlayerNumbers _numbers;
@@ -17,7 +17,10 @@ namespace Novent.Gameplay.Player
         private readonly Func<INetSession> _session;
         private readonly IPlayerCommands _commands;
 
+        private readonly WalkGait _gait;
+
         private IMapGeometry _room;
+        private WalkPace _pace;
 
         public Walker(
             PlayerNumbers numbers, IInteractions interactions, Func<INetSession> session, IPlayerCommands commands)
@@ -26,6 +29,7 @@ namespace Novent.Gameplay.Player
             _interactions = interactions ?? throw new ArgumentNullException(nameof(interactions));
             _session = session ?? throw new ArgumentNullException(nameof(session));
             _commands = commands ?? throw new ArgumentNullException(nameof(commands));
+            _gait = new WalkGait(numbers);
         }
 
         public int Order => SimulationOrder.Player;
@@ -44,19 +48,28 @@ namespace Novent.Gameplay.Player
 
         public Vector2 Facing { get; private set; } = Vector2.up;
 
+        public float StepRate => Mathf.Lerp(
+            _numbers.WalkCadence, _numbers.StrideCadence,
+            Mathf.InverseLerp(_numbers.WalkSpeed, _numbers.JogSpeed, Velocity.magnitude));
+
+        public bool IsCarrying { get; set; }
+
         public bool IsMovementEnabled { get; set; } = true;
 
         public bool CanInteract => IsActive && IsMovementEnabled;
 
         public bool IsDashing => false;
 
-        public void Enter(IMapGeometry room, Vector2 position, Vector2 facing)
+        public void Enter(IMapGeometry room, Vector2 position, Vector2 facing, WalkPace pace = WalkPace.Station)
         {
             _room = room ?? throw new ArgumentNullException(nameof(room));
             Owner = _session().LocalPlayer;
             Position = room.NearestFree(position, _numbers.BodyRadius);
             PreviousPosition = Position;
             Velocity = Vector2.zero;
+            _pace = pace;
+            _gait.Stop();
+            IsCarrying = false;
             IsMovementEnabled = true;
             if (facing != Vector2.zero)
             {
@@ -83,17 +96,44 @@ namespace Novent.Gameplay.Player
         public void Step(float deltaTime)
         {
             PreviousPosition = Position;
-            var steer = IsMovementEnabled ? Vector2.ClampMagnitude(_commands.Current.Move, 1f) : Vector2.zero;
-            if (steer == Vector2.zero)
+            if (!IsMovementEnabled)
+            {
+                _gait.Stop();
+                Velocity = Vector2.zero;
+                return;
+            }
+            var steer = Vector2.ClampMagnitude(_commands.Current.Move, 1f);
+            _gait.Step(steer, FixedSpeed(), deltaTime);
+            if (steer != Vector2.zero)
+            {
+                Facing = Turn(Facing, steer, _numbers.WalkTurnSpeed * deltaTime);
+            }
+            if (_gait.Drive == Vector2.zero)
             {
                 Velocity = Vector2.zero;
                 return;
             }
-            Facing = steer.normalized;
             Position = _room.Sweep(
-                Position, steer * (_numbers.WalkSpeed * deltaTime), _numbers.BodyRadius, _numbers.CornerCorrection).Position;
+                Position, _gait.Drive * deltaTime, _numbers.BodyRadius, _numbers.CornerCorrection).Position;
             // What it really covered, so the walk animation stops against a wall.
             Velocity = (Position - PreviousPosition) / deltaTime;
+        }
+
+        private float FixedSpeed()
+        {
+            if (_pace != WalkPace.Port)
+            {
+                return 0f;
+            }
+            return IsCarrying ? _numbers.PortSpeed * _numbers.CarrySpeedRatio : _numbers.PortSpeed;
+        }
+
+        private static Vector2 Turn(Vector2 from, Vector2 to, float maxDegrees)
+        {
+            var turn = Mathf.Clamp(Vector2.SignedAngle(from, to), -maxDegrees, maxDegrees) * Mathf.Deg2Rad;
+            var cos = Mathf.Cos(turn);
+            var sin = Mathf.Sin(turn);
+            return new Vector2(from.x * cos - from.y * sin, from.x * sin + from.y * cos).normalized;
         }
     }
 }

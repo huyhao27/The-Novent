@@ -18,6 +18,9 @@ namespace Novent.Gameplay.Map.Scenes
         public const string EnterPortalId = "cinder-enter";
         public const string ExitPortalId = "cinder-exit";
 
+        /// <summary>Id of the post beside a door is this and the door's id.</summary>
+        public const string SocketPrefix = "CINDER:SOCKET-";
+
         /// <summary>The remains of the boss, once it is down.</summary>
         public const string BossLootNodeId = NodeFactory.BossLootId;
 
@@ -36,6 +39,7 @@ namespace Novent.Gameplay.Map.Scenes
             _data = MapDataReader.Read(files, content);
             _generator = new BeltGenerator(_data.Belt);
             _nodes = new NodeFactory(content);
+            Sockets = new PowerSocketRules(content);
         }
 
         /// <summary>A beacon becomes known when a flyer comes this close, u.</summary>
@@ -43,6 +47,8 @@ namespace Novent.Gameplay.Map.Scenes
 
         /// <summary>Reach for using a cache, u.</summary>
         public float PickupRadius => (float)_data.PickupRadius;
+
+        public PowerSocketRules Sockets { get; }
 
         public int CacheUseLimit => _data.Belt.CacheUseLimit;
 
@@ -82,6 +88,7 @@ namespace Novent.Gameplay.Map.Scenes
                     new BeaconPoint(beacon.Id, beacon.Position.ToVector(), beacon.DoorId) { IsActive = beacon.DoorId == null }),
                 Portals = new[] { new MapPortal(ExitPortalId, SceneIds.Belt, cinder.Exit.ToRect(), (float)cinder.ExitSeconds) },
                 Doors = doors,
+                Sockets = SocketsOf(doors, solids),
                 Hazards = cinder.Hazards.ConvertAll(hazard => ToSite(hazard, hazard.PhaseOffset)),
                 Marks = cinder.Props.FindAll(prop => !NodeFactory.IsCinderBox(prop.Id)).ConvertAll(prop =>
                     new MapMark(prop.Id, prop.Kind, prop.Position.ToVector(), Vector2.zero, 0f, 0f))
@@ -101,6 +108,21 @@ namespace Novent.Gameplay.Map.Scenes
             MapPoint core = _data.Cinder.Prop("CORE").Position;
             return _nodes.CreateBossLoot(
                 seed, NodeFactory.BossBox(_data.Cinder), new MapPoint(core.X - BossRemainsOffset, core.Z), false, isHome);
+        }
+
+        private static IReadOnlyList<DoorSocket> SocketsOf(List<MapSolid> doors, List<MapSolid> solids)
+        {
+            var sockets = new List<DoorSocket>();
+            foreach (MapSolid door in doors)
+            {
+                MapSolid post = solids.Find(solid => solid.Id == SocketPrefix + door.Id);
+                if (post != null)
+                {
+                    sockets.Add(new DoorSocket(door.Id, post.Center));
+                }
+            }
+
+            return sockets;
         }
 
         internal RimData Rim => _data.Belt.Rim;

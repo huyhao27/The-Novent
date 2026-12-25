@@ -1,5 +1,6 @@
 using System;
 using Novent.Gameplay.Shared.Input;
+using Novent.Gameplay.Shared.Interaction;
 using Novent.Gameplay.Shared.Simulation;
 using UnityEngine;
 
@@ -11,6 +12,12 @@ namespace Novent.Gameplay.Input
     /// </summary>
     public sealed class PlayerCommands : IPlayerCommands, ISimulationSystem
     {
+        private readonly Func<HoldFacts> _readHoldFacts;
+        private readonly TapLatch _fireTap = new();
+        private readonly TapLatch _interactTap = new();
+        private readonly TapLatch _recallTap = new();
+        private readonly TapLatch _bottleTap = new();
+        private readonly TapLatch _shareTap = new();
         private PlayerCommand _frame;
         private Func<PlayerCommand> _override;
         private bool _isFireStale;
@@ -18,6 +25,15 @@ namespace Novent.Gameplay.Input
         private bool _isRecallStale;
         private bool _isBottleStale;
         private bool _isShareStale;
+        private bool _isRecallPressed;
+        private bool _isBottlePressed;
+        private bool _isSharePressed;
+
+        /// <param name="readHoldFacts">Read once per step; null = keys are always held by hand.</param>
+        public PlayerCommands(Func<HoldFacts> readHoldFacts = null)
+        {
+            _readHoldFacts = readHoldFacts;
+        }
 
         public PlayerCommand Current { get; private set; }
 
@@ -40,6 +56,8 @@ namespace Novent.Gameplay.Input
                 _frame = default;
                 // A key or click that was busy with a panel must be let go before it drives the game.
                 _isFireStale = _isInteractStale = _isRecallStale = _isBottleStale = _isShareStale = true;
+                _isRecallPressed = _isBottlePressed = _isSharePressed = false;
+                ReleaseTaps();
                 return;
             }
 
@@ -60,6 +78,9 @@ namespace Novent.Gameplay.Input
             _frame.DashPressed |= input.WasPressed(InputCommand.Dash);
             _frame.DeclinePressed |= input.WasPressed(InputCommand.Decline);
             _frame.PingPressed |= input.WasPressed(InputCommand.Ping);
+            _isRecallPressed |= input.WasPressed(InputCommand.Recall);
+            _isBottlePressed |= input.WasPressed(InputCommand.Bottle);
+            _isSharePressed |= input.WasPressed(InputCommand.ShareOxygen);
 
             for (var slot = InputCommand.Slot1; slot <= InputCommand.Slot4; slot++)
             {
@@ -78,7 +99,15 @@ namespace Novent.Gameplay.Input
 
         public void Step(float deltaTime)
         {
-            Current = _override != null ? _override() : _frame;
+            if (_override != null)
+            {
+                ReleaseTaps();
+                Current = _override();
+            }
+            else
+            {
+                Current = WithTaps(_frame, deltaTime);
+            }
             _frame.FirePressed = false;
             _frame.InteractPressed = false;
             _frame.DashPressed = false;
@@ -86,6 +115,7 @@ namespace Novent.Gameplay.Input
             _frame.PingPressed = false;
             _frame.Slot = 0;
             _frame.SlotStep = 0;
+            _isRecallPressed = _isBottlePressed = _isSharePressed = false;
         }
 
         /// <summary>Screen directions to the XZ plane for a camera turned by yaw; length at most 1.</summary>
@@ -96,6 +126,38 @@ namespace Novent.Gameplay.Input
             var sin = Mathf.Sin(radians);
             var plane = new Vector2(screen.x * cos + screen.y * sin, -screen.x * sin + screen.y * cos);
             return Vector2.ClampMagnitude(plane, 1f);
+        }
+
+        private PlayerCommand WithTaps(PlayerCommand command, float deltaTime)
+        {
+            var facts = _readHoldFacts != null ? _readHoldFacts() : default;
+            if (!facts.IsTapToHold)
+            {
+                ReleaseTaps();
+                return command;
+            }
+            command.InteractHeld = _interactTap.Step(command.InteractPressed, facts.Running == InteractionButton.Interact, deltaTime);
+            command.RecallHeld = _recallTap.Step(_isRecallPressed, facts.Running == InteractionButton.Recall, deltaTime);
+            command.BottleHeld = _bottleTap.Step(_isBottlePressed, facts.Running == InteractionButton.Bottle, deltaTime);
+            command.ShareHeld = _shareTap.Step(_isSharePressed, facts.Running == InteractionButton.Share, deltaTime);
+            if (facts.DoesToolHold)
+            {
+                command.FireHeld = _fireTap.Step(command.FirePressed, facts.IsToolWorking, deltaTime);
+            }
+            else
+            {
+                _fireTap.Release();
+            }
+            return command;
+        }
+
+        private void ReleaseTaps()
+        {
+            _fireTap.Release();
+            _interactTap.Release();
+            _recallTap.Release();
+            _bottleTap.Release();
+            _shareTap.Release();
         }
 
         private static bool Held(IGameInput input, InputCommand command, ref bool isStale)

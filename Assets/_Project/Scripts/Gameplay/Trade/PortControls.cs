@@ -46,7 +46,7 @@ namespace Novent.Gameplay.Trade
 
         public void Enter()
         {
-            _walker.Enter(_trade.Port.Geometry, _settings.Start, _settings.StartFacing);
+            _walker.Enter(_trade.Port.Geometry, _settings.Start, _settings.StartFacing, WalkPace.Port);
             // The key still held from the menu must not count as the first press.
             _interactions.Cancel();
             _interactions.SetActor(_walker);
@@ -65,6 +65,7 @@ namespace Novent.Gameplay.Trade
         public void Step()
         {
             SyncWork();
+            _walker.IsCarrying = _trade.Session?.Hand(_walker.Owner) != null;
             if (!_commands.Current.DeclinePressed)
             {
                 return;

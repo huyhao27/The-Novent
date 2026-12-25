@@ -36,7 +36,7 @@ namespace Novent.Gameplay.TripViews
                 if (_beacons.Draw(i, marker, frame.Window) && isLit)
                 {
                     var glow = colors.Beacon;
-                    glow.a = GlowAlpha * (0.75f + 0.25f * Mathf.Sin(frame.Time * PulseSpeed));
+                    glow.a = GlowAlpha * (0.75f + 0.25f * Mathf.Sin(Kit.Comfort.IsFlickerReduced ? 0f : frame.Time * PulseSpeed));
                     Kit.Shapes.AddGlow(beacon.Position.ToWorld(GlowHeight), GlowRadius, glow);
                 }
             }

@@ -7,7 +7,7 @@ using Novent.Gameplay.Shared.Map;
 
 namespace Novent.Gameplay.Map
 {
-    /// <summary>Oxy caches and the way in and out of Cinder. Nodes belong to Gear, which knows tools and Cargo.</summary>
+    /// <summary>Oxy caches, door posts and the way in and out of Cinder. Nodes belong to Gear, which knows tools and Cargo.</summary>
     public sealed class MapInteractions : IInteractionProvider
     {
         // Collision leaves a flyer pressed against the wall just outside the area, by rounding.
@@ -49,6 +49,23 @@ namespace Novent.Gameplay.Map
                 }
             }
 
+            for (int i = 0; i < scene.Sockets.Count; i++)
+            {
+                DoorSocket socket = scene.Sockets[i];
+                if (CanUse(actor, socket))
+                {
+                    Verdict verdict = _map.CheckSocket(socket);
+                    options.Add(new InteractionOption(
+                        InteractionKinds.PowerSocket,
+                        socket.DoorId,
+                        socket.Position,
+                        verdict.IsOk ? InteractionPriority.PowerSocket : InteractionPriority.Locked,
+                        _map.Sockets.HoldSeconds,
+                        interrupts: InteractionInterrupts.AnyHit,
+                        availability: verdict));
+                }
+            }
+
             for (int i = 0; _map.HasCacheUsesLeft && i < scene.Caches.Count; i++)
             {
                 OxygenCachePoint cache = scene.Caches[i];
@@ -81,6 +98,11 @@ namespace Novent.Gameplay.Map
                 }
             }
 
+            if (option.Kind == InteractionKinds.PowerSocket)
+            {
+                return _map.TryFindSocket(option.TargetId, out DoorSocket socket) && CanUse(actor, socket);
+            }
+
             for (int i = 0; i < scene.Caches.Count; i++)
             {
                 if (option.Kind == InteractionKinds.Cache && scene.Caches[i].Id == option.TargetId)
@@ -98,10 +120,20 @@ namespace Novent.Gameplay.Map
             {
                 _requests.Send(new EnterPortalRequest { PortalId = option.TargetId });
             }
+            else if (option.Kind == InteractionKinds.PowerSocket)
+            {
+                _requests.Send(new OpenDoorRequest { DoorId = option.TargetId });
+            }
             else
             {
                 _requests.Send(new UseCacheRequest { CacheId = option.TargetId });
             }
+        }
+
+        private bool CanUse(IInteractionActor actor, DoorSocket socket)
+        {
+            float range = _map.Sockets.UseRange;
+            return !socket.IsPowered && (socket.Position - actor.Position).sqrMagnitude <= range * range;
         }
 
         private bool CanUse(IInteractionActor actor, OxygenCachePoint cache)

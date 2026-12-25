@@ -59,16 +59,20 @@ namespace Novent.Tests.Gameplay.Gear
         }
 
         [Test]
-        public void Rifle_Held_FiresEveryTwentyStepsUntilEmpty()
+        public void Rifle_TriggerPulled_FiresOnceEverySeventyFiveStepsUntilEmpty()
         {
             _rig.SelectSlot(2);
 
-            _rig.Hold(461);
-            Assert.That(_rig.Shots, Has.Count.EqualTo(24));
+            _rig.Press();
+            _rig.Hold(200);
+            Assert.That(_rig.Shots, Has.Count.EqualTo(1), "Holding the trigger does not fire again.");
+
+            _rig.Press(11 * 75);
+            Assert.That(_rig.Shots, Has.Count.EqualTo(12));
             Assert.That(_rig.Gear.Belt.Ammo, Is.Zero);
 
             _rig.Hold(100);
-            Assert.That(_rig.Shots, Has.Count.EqualTo(24));
+            Assert.That(_rig.Shots, Has.Count.EqualTo(12));
             Assert.That(_rig.Notices, Is.Empty);
 
             _rig.Press();
@@ -80,16 +84,36 @@ namespace Novent.Tests.Gameplay.Gear
         {
             _rig.AddCreature(Eel, 80f, 80f);
             _rig.SelectSlot(2);
-            _rig.Hold();
+            _rig.Press();
 
             _rig.SelectSlot(1);
             _rig.SelectSlot(2);
-            Assert.That(_rig.Gear.Belt.Ammo, Is.EqualTo(23));
-            Assert.That(_rig.Gear.Belt.CooldownRatio, Is.EqualTo(18f / 20f).Within(1e-4f));
+            Assert.That(_rig.Gear.Belt.Ammo, Is.EqualTo(11));
+            Assert.That(_rig.Gear.Belt.CooldownRatio, Is.EqualTo(73f / 75f).Within(1e-4f));
 
-            _rig.Hold();
+            _rig.Press();
             Assert.That(_rig.Creatures.Hits, Has.Count.EqualTo(1));
-            Assert.That(_rig.Creatures.Hits[0].Amount, Is.EqualTo(8f));
+            Assert.That(_rig.Creatures.Hits[0].Amount, Is.EqualTo(16f));
+        }
+
+        [Test]
+        public void Rifle_TargetOffScreen_PassesByUntilItIsSeen()
+        {
+            _rig.Dispose();
+            var isSeen = false;
+            _rig = new GearRig(
+                equipment => equipment.Loadout = new[] { null, GameIds.PlasmaRifle, null, null },
+                isOnScreen: _ => isSeen);
+            _rig.AddCreature(Eel, 80f, 80f);
+            _rig.SelectSlot(2);
+
+            _rig.Press();
+            Assert.That(_rig.Creatures.Hits, Is.Empty);
+            _rig.Idle(75);
+            isSeen = true;
+            _rig.Press();
+
+            Assert.That(_rig.Creatures.Hits, Has.Count.EqualTo(1));
         }
 
         [Test]
@@ -188,14 +212,14 @@ namespace Novent.Tests.Gameplay.Gear
         public void EquipmentChanged_MidTrip_NewLevelAndToolApplyWithoutRefill()
         {
             _rig.SelectSlot(2);
-            _rig.Hold();
+            _rig.Press();
             _rig.Equipment.Levels[GameIds.PlasmaRifle] = 2;
             _rig.Equipment.Loadout[2] = GameIds.StasisGun;
 
             EventBus<EquipmentChangedEvent>.Publish(new EquipmentChangedEvent());
 
-            Assert.That(_rig.Gear.Belt.Range, Is.EqualTo(12f));
-            Assert.That(_rig.Gear.Belt.Ammo, Is.EqualTo(23));
+            Assert.That(_rig.Gear.Belt.Range, Is.EqualTo(11f));
+            Assert.That(_rig.Gear.Belt.Ammo, Is.EqualTo(11));
             Assert.That(_rig.Gear.Belt.Slots[2], Is.EqualTo(GameIds.StasisGun));
         }
 

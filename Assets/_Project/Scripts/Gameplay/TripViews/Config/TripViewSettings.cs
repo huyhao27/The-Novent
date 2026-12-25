@@ -9,6 +9,7 @@ namespace Novent.Gameplay.TripViews
     {
         public ViewColors Colors = new();
         public NightSettings Night = new();
+        public LightSettings Light = new();
         public BackdropSettings Backdrop = new();
         public CombatViewSettings Combat = new();
         public MotionSettings Motion = new();

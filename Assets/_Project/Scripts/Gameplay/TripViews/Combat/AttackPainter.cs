@@ -21,7 +21,7 @@ namespace Novent.Gameplay.TripViews
         {
             var settings = _kit.Settings.Combat;
             var color = _kit.Settings.Colors.Danger;
-            color.a = attack.IsActive ? 1f : AlphaOf(attack.Progress, time, settings);
+            color.a = attack.IsActive ? 1f : AlphaOf(attack.Progress, _kit.Comfort.IsFlickerReduced ? 0f : time, settings);
             var width = attack.IsActive ? settings.ActiveWidth : settings.WarningWidth;
             _kit.Shapes.AddOutline(_outline, Trace(attack), true, width, color);
         }

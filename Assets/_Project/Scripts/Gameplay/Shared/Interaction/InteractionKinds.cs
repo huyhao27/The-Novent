@@ -7,6 +7,7 @@ namespace Novent.Gameplay.Shared.Interaction
         public const string Return = "return";
         public const string Portal = "portal";
         public const string AttachPod = "attach-pod";
+        public const string PowerSocket = "power-socket";
         public const string Recall = "recall";
         public const string Bottle = "bottle";
         public const string ShareOxygen = "share";

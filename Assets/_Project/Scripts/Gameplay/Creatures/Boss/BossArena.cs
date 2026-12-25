@@ -11,10 +11,11 @@ namespace Novent.Gameplay.Creatures
         public const string CoreMarkId = "CORE";
         public const string AnchorMarkKind = "BossAnchor";
 
-        private BossArena(Rect area, Vector2 core, IReadOnlyList<MapMark> anchors)
+        private BossArena(Rect area, Vector2 core, float coreRadius, IReadOnlyList<MapMark> anchors)
         {
             Area = area;
             Core = core;
+            CoreRadius = coreRadius;
             Anchors = anchors;
         }
 
@@ -23,6 +24,9 @@ namespace Novent.Gameplay.Creatures
 
         /// <summary>The room's energy core, which the boss nests around.</summary>
         public Vector2 Core { get; }
+
+        /// <summary>Size of the solid the core stands in, 0 without one.</summary>
+        public float CoreRadius { get; }
 
         public IReadOnlyList<MapMark> Anchors { get; }
 
@@ -49,8 +53,20 @@ namespace Novent.Gameplay.Creatures
             {
                 return false;
             }
-            arena = new BossArena(BoundsOf(zone.Outline), core.Position, anchors);
+            arena = new BossArena(BoundsOf(zone.Outline), core.Position, PillarRadius(scene, core.Position), anchors);
             return true;
+        }
+
+        private static float PillarRadius(MapScene scene, Vector2 core)
+        {
+            foreach (var solid in scene.Geometry.Solids)
+            {
+                if (solid.IsCircle && Vector2.Distance(solid.Center, core) < solid.Radius)
+                {
+                    return solid.Radius;
+                }
+            }
+            return 0f;
         }
 
         private static Rect BoundsOf(IReadOnlyList<Vector2> outline)

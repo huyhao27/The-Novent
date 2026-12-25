@@ -39,6 +39,8 @@ namespace Novent.Gameplay.Shared.Map
         /// <summary>Door solids by id; open = IsBlocking false.</summary>
         public IReadOnlyList<MapSolid> Doors { get; set; } = Array.Empty<MapSolid>();
 
+        public IReadOnlyList<DoorSocket> Sockets { get; set; } = Array.Empty<DoorSocket>();
+
         public IReadOnlyList<HazardSite> Hazards { get; set; } = Array.Empty<HazardSite>();
 
         public IReadOnlyList<CreatureSite> Creatures { get; set; } = Array.Empty<CreatureSite>();

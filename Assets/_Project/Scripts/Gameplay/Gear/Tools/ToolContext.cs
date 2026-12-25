@@ -22,6 +22,7 @@ namespace Novent.Gameplay.Gear.Tools
         private const float MinAimDistance = 1e-3f;
 
         private readonly IEquipment _equipment;
+        private readonly Func<Vector2, bool> _isOnScreen;
         private int _noticeSteps;
         private float _deltaTime;
 
@@ -32,7 +33,8 @@ namespace Novent.Gameplay.Gear.Tools
             ICreatures creatures,
             IEquipment equipment,
             GearSettings settings,
-            float resistanceScale)
+            float resistanceScale,
+            Func<Vector2, bool> isOnScreen = null)
         {
             Owner = owner;
             Content = content ?? throw new ArgumentNullException(nameof(content));
@@ -41,6 +43,7 @@ namespace Novent.Gameplay.Gear.Tools
             _equipment = equipment ?? throw new ArgumentNullException(nameof(equipment));
             Settings = settings ?? throw new ArgumentNullException(nameof(settings));
             ResistanceScale = resistanceScale;
+            _isOnScreen = isOnScreen;
         }
 
         public PlayerId Owner { get; }
@@ -86,7 +89,8 @@ namespace Novent.Gameplay.Gear.Tools
         }
 
         /// <summary>First living creature on the aim line within range, unless a solid is in between.</summary>
-        public ICreature FindCreature(float range)
+        /// <param name="isSeenOnly">Skips creatures outside the shooter's picture.</param>
+        public ICreature FindCreature(float range, bool isSeenOnly = false)
         {
             ICreature best = null;
             var bestDistance = range;
@@ -95,6 +99,7 @@ namespace Novent.Gameplay.Gear.Tools
             {
                 var creature = creatures[i];
                 if (creature.Hp > 0f
+                    && (!isSeenOnly || _isOnScreen == null || _isOnScreen(creature.Position))
                     && RayMath.TryHitCircle(Origin, Aim, creature.Position, creature.HitRadius, out var distance)
                     && distance <= bestDistance)
                 {

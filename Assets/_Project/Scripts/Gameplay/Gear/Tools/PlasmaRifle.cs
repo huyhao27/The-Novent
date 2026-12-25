@@ -1,10 +1,9 @@
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Creatures;
-using Novent.Gameplay.Shared.Input;
 
 namespace Novent.Gameplay.Gear.Tools
 {
-    /// <summary>Fires as long as the trigger is held; only kills.</summary>
+    /// <summary>One heavy shot per pull; only kills. Outranges the screen, so it hits only what can be seen.</summary>
     public sealed class PlasmaRifle : Gun
     {
         public PlasmaRifle(ToolContext context)
@@ -12,10 +11,7 @@ namespace Novent.Gameplay.Gear.Tools
         {
         }
 
-        protected override bool IsTriggered(in PlayerCommand command)
-        {
-            return command.FireHeld || command.FirePressed;
-        }
+        protected override bool NeedsSight => true;
 
         protected override void Shoot(ICreature hit)
         {

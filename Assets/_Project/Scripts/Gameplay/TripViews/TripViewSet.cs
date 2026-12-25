@@ -29,7 +29,14 @@ namespace Novent.Gameplay.TripViews
             // Tells the kit where the local player's tool tip is, which the tools need.
             views.Add(new PlayerView(kit));
             views.Add(new ToolView(kit));
-            views.Add(new ImpactView(kit));
+            views.Add(new NodeBreakView(kit));
+            views.Add(new SceneEffectsView(kit));
+            views.Add(new CreatureEffectsView(kit));
+            views.Add(new BossEffectsView(kit));
+            views.Add(new PlayerEffectsView(kit));
+            views.Add(new ToolEffectsView(kit));
+            // Last: collects the light of everything that glows this frame.
+            views.Add(new LightView(kit));
         }
     }
 }

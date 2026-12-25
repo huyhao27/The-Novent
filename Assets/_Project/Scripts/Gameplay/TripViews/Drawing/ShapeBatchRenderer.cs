@@ -8,6 +8,9 @@ namespace Novent.Gameplay.TripViews
     /// <summary>Puts a ShapeBatch on screen.</summary>
     public sealed class ShapeBatchRenderer : IDisposable
     {
+        private static readonly int s_sourceBlend = Shader.PropertyToID("_SourceBlend");
+        private static readonly int s_targetBlend = Shader.PropertyToID("_TargetBlend");
+
         // Never culled: the batch always holds what is around the camera.
         private static readonly Vector3 s_size = new Vector3(1000f, 1000f, 1000f);
 
@@ -15,18 +18,27 @@ namespace Novent.Gameplay.TripViews
         private readonly Mesh _mesh;
         private readonly Material _material;
 
-        public ShapeBatchRenderer(Transform root, Shader shader)
+        /// <param name="slot">When it is drawn among everything else, see DrawOrder.</param>
+        public ShapeBatchRenderer(Transform root, Shader shader, string name, DrawSlot slot)
         {
-            _object = new GameObject("Shapes");
+            _object = new GameObject(name);
             _object.transform.SetParent(root, false);
-            _mesh = new Mesh { name = "Shapes", indexFormat = IndexFormat.UInt32 };
+            _mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
             _mesh.MarkDynamic();
-            _material = new Material(shader);
+            _material = new Material(shader) { renderQueue = slot.Queue };
             _object.AddComponent<MeshFilter>().sharedMesh = _mesh;
             var renderer = _object.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = _material;
+            renderer.sortingOrder = slot.SortingOrder;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
+        }
+
+        /// <summary>Multiplies the picture below by twice the vertex colour instead of covering it.</summary>
+        public void Multiply()
+        {
+            _material.SetFloat(s_sourceBlend, (float)BlendMode.DstColor);
+            _material.SetFloat(s_targetBlend, (float)BlendMode.SrcColor);
         }
 
         public void Upload(ShapeBatch batch, Vector2 focus)

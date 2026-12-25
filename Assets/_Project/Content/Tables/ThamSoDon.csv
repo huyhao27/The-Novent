@@ -4,8 +4,8 @@ OxygenProfile,oxy_lv1,OxygenCapacity,450,REFERENCE,
 OxygenProfile,oxy_lv0,BaseConsumption,1,REFERENCE,
 CargoStats,cargo_lv0,CapacityKg,30,PROTOTYPE,
 CargoStats,cargo_lv1,CapacityKg,40,PROTOTYPE,
-PlayerMovement,thruster_lv0,MaxMoveSpeed,6,REFERENCE,
-PlayerMovement,thruster_lv1,MaxMoveSpeed,6.5,REFERENCE,
+PlayerMovement,thruster_lv0,MaxMoveSpeed,4.8,PROTOTYPE,Lead giảm 20% ngày 2026-12-25. Trước là 6
+PlayerMovement,thruster_lv1,MaxMoveSpeed,5.2,PROTOTYPE,Lead giảm 20% ngày 2026-12-25. Trước là 6.5
 SuitStats,suit_lv1,CombatOxyDamageMultiplier,0.9,PROPOSED,
 OxygenConsumable,CON-101,RestoreAmount,40,REFERENCE,
 OxygenConsumable,CON-101,MaxCarryPerTrip,2,REFERENCE,
@@ -80,7 +80,20 @@ Menu,c1,MaxProductTypes,4,REFERENCE,Đếm theo họ
 Menu,c1,UnusedMaterialLossRatio,1,LOCKED,
 Fabricator,c1,OutputCapacity,3,REFERENCE,
 PortLayout,c1,DockCount,3,LOCKED,
-StationMovement,c1,MoveSpeed,5.5,REFERENCE,
+StationMovement,c1,MoveSpeed,3,PROPOSED,Tốc độ chạy nhẹ trong trạm sau khi giữ hướng một lúc. Trước là 5.5 (GD-119)
+StationMovement,c1,WalkSpeed,1.8,PROPOSED,Tốc độ đi bộ lúc mới bước (GD-119)
+StationMovement,c1,JogDelaySeconds,1,PROPOSED,Giữ hướng chừng này giây thì bắt đầu chạy nhẹ. Đổi hướng quá 90 độ thì về đi bộ (GD-119)
+StationMovement,c1,JogBlendSeconds,0.5,PROPOSED,Giây tăng từ đi bộ lên chạy nhẹ (GD-119)
+StationMovement,c1,PortMoveSpeed,4.75,PROPOSED,Tốc độ chạy ở Cảng trong giờ giao thương. Ở 4 thì sim giảm tới 9.8% số khách. Ở 4.75 giảm nhiều nhất 4.3% (GD-119)
+StationMovement,c1,CarrySpeedRatio,0.85,PROPOSED,Nhân tốc độ ở Cảng khi bưng thùng (GD-119)
+StationMovement,c1,Acceleration,16.7,PROPOSED,Đạt tốc độ đi trong 0.18 giây (GD-119)
+StationMovement,c1,Deceleration,25,PROPOSED,Dừng từ tốc độ đi trong 0.12 giây (GD-119)
+StationMovement,c1,TurnSpeed,540,PROPOSED,Độ mỗi giây thân xoay theo hướng đi (GD-119)
+StationMovement,c1,WalkCadence,1.9,PROPOSED,Bước đôi mỗi giây ở WalkSpeed. Chỉ là hình (GD-119)
+StationMovement,c1,StrideCadence,2.2,PROPOSED,Bước đôi mỗi giây từ MoveSpeed trở lên. Chỉ là hình (GD-119)
+StationMovement,c1,FootContactLength,0.5,PROPOSED,Quãng một bàn chân nằm trên sàn. Chỉ là hình (GD-119)
+StationMovement,c1,RoomCameraSize,5.1,PROPOSED,Cỡ khung camera khi đứng trong phòng nhỏ. Trung tâm và Cảng dùng Camera.Size. Trước là 4.2 (GD-119)
+StationMovement,c1,RoomCameraSeconds,0.9,PROPOSED,Giây đổi cỡ khung khi qua cửa. Bật Giảm chuyển động thì đổi ngay (GD-119)
 RewardProfile,c1,MaxTipRatio,0.25,PROPOSED,Trần tip theo giá hàng. Nhân phần kiên nhẫn còn lại
 RewardProfile,c1,ServiceBaseReward,20,PROPOSED,
 ServiceProfile,c1,PreDeliveryRequestChance,0.15,PROPOSED,
@@ -104,3 +117,22 @@ Reputation,c1,OrderFailureRP,-4,REFERENCE,
 Reputation,c1,ServiceFailureRP,-2,PROPOSED,
 Reputation,c1,MinRP,0,PROTOTYPE,
 Waste,c1,WarningThreshold,0.7,PROPOSED,Gần đầy của khay chất thải
+NodeBreakVisual,c1,ShardCountMin,6,PROPOSED,Số mảnh ít nhất
+NodeBreakVisual,c1,ShardCountMax,9,PROPOSED,Số mảnh nhiều nhất
+NodeBreakVisual,c1,CrumbCountMin,8,PROPOSED,Số hạt vụn ít nhất
+NodeBreakVisual,c1,CrumbCountMax,12,PROPOSED,Số hạt vụn nhiều nhất
+NodeBreakVisual,c1,BurstSeconds,0.3,PROPOSED,Thời gian bung ra
+NodeBreakVisual,c1,BurstDistanceMin,0.6,PROPOSED,Bung gần nhất
+NodeBreakVisual,c1,BurstDistanceMax,1.4,PROPOSED,Bung xa nhất
+NodeBreakVisual,c1,DriftSpeedMin,0.1,PROPOSED,Trôi chậm nhất sau khi bung
+NodeBreakVisual,c1,DriftSpeedMax,0.2,PROPOSED,Trôi nhanh nhất sau khi bung
+NodeBreakVisual,c1,EndScale,0.7,PROPOSED,Cỡ mảnh lúc tan hết
+NodeBreakVisual,c1,FadeStartSeconds,1.5,PROPOSED,Bắt đầu mờ
+NodeBreakVisual,c1,LifeSeconds,4,PROPOSED,Tan hết
+NodeBreakVisual,c1,CalmLifeSeconds,1,PROPOSED,Bật Giảm chuyển động: mảnh đứng yên và tan trong thời gian này
+NodeBreakVisual,c1,FlashSeconds,0.08,PROPOSED,Chớp sáng lúc vỡ. Tắt khi bật Giảm nhấp nháy
+NodeBreakVisual,c1,MaxShards,40,PROPOSED,Trần số mảnh cùng lúc. Quá thì bỏ mảnh cũ nhất
+PowerSocket,c1,HoldDuration,1.5,PROPOSED,Giây giữ E ở trụ cắm nguồn để mở cửa D1 bằng Bộ kích nguồn (GD-121)
+PowerSocket,c1,UseRange,1.6,PROPOSED,Khoảng cách tới giữa trụ thì thao tác được. Trụ là vật cản nên không đứng sát hơn 0.8 u (GD-121)
+PowerSocket,c1,SlideDelay,0.8,PROPOSED,Giây từ lúc kích xong tới lúc hai cánh cửa bắt đầu trượt: hồ quang 0.3 rồi sóng sáng 0.5 (GD-121)
+PowerSocket,c1,SlideDuration,0.4,PROPOSED,Giây hai cánh trượt hết sang hai bên. Trượt được nửa thì cửa hết chặn (GD-121)

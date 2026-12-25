@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Content;
+using Novent.Gameplay.Shared.Looks;
 using UnityEngine;
 
 namespace Novent.Gameplay.TripViews
@@ -22,6 +23,7 @@ namespace Novent.Gameplay.TripViews
         private readonly float _waveLength = 14f;
         private readonly float _stasisBob = 1.5f;
         private readonly float _stasisSpin = 10f;
+        private readonly float _calmShare = 0.3f;
 
         public FloatMotion(IReadOnlyList<ITableRow> profiles, IReadOnlyList<ITableRow> rules)
         {
@@ -49,6 +51,7 @@ namespace Novent.Gameplay.TripViews
                     case "StasisBob": _stasisBob = value; break;
                     case "StasisPeriod": StasisPeriod = value; break;
                     case "StasisSpin": _stasisSpin = value; break;
+                    case "ReducedMotion": _calmShare = value; break;
                     case "HitShiftTime": HitShiftSeconds = value; break;
                 }
             }
@@ -56,6 +59,9 @@ namespace Novent.Gameplay.TripViews
 
         /// <summary>A frozen animal's own time runs this many times slower.</summary>
         public float StasisPeriod { get; } = 2f;
+
+        /// <summary>The player asked for less motion.</summary>
+        public bool IsCalm { get; set; }
 
         public float HitShiftSeconds { get; } = 0.15f;
 
@@ -70,9 +76,10 @@ namespace Novent.Gameplay.TripViews
             var phase = (position.x + position.y * RowWeight) / _waveLength + StableHash.Share(id) * profile.Jitter;
             var bob = Mathf.Min(_maxBob, profile.Bob * (isFrozen ? _stasisBob : 1f));
             var spin = isFrozen ? _stasisSpin : profile.Spin;
+            var share = IsCalm ? _calmShare : 1f;
             return new FloatPose(
-                bob * Mathf.Sin(FullTurn * (time / profile.Period + phase)),
-                profile.Sway * Mathf.Sin(FullTurn * (time / (profile.Period * SwayPeriodFactor) + phase)) + spin * time % 360f);
+                share * bob * Mathf.Sin(FullTurn * (time / profile.Period + phase)),
+                share * profile.Sway * Mathf.Sin(FullTurn * (time / (profile.Period * SwayPeriodFactor) + phase)) + share * spin * time % 360f);
         }
 
         /// <summary>0–1: how much this kind leans towards where it swims.</summary>

@@ -131,7 +131,8 @@ namespace Novent.Tests.Gameplay.Input
             var flight = _actions.FindActionMap("Flight");
             foreach (InputCommand command in Enum.GetValues(typeof(InputCommand)))
             {
-                if (command is InputCommand.Submit or InputCommand.Cancel)
+                if (command is InputCommand.Submit or InputCommand.Cancel
+                    or InputCommand.PreviousPage or InputCommand.NextPage or InputCommand.ResetSetting)
                 {
                     continue;
                 }

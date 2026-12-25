@@ -47,12 +47,28 @@ MonoBehaviour:
       BackdropKeep: 0.65
       CreatureGlow: 2.4
       CreatureGlowColor: {r: 0.47058824, g: 0.74509805, b: 1, a: 0.27450982}
+    Light:
+      CellSize: 0.6
+      MaxGain: 1.3
+      BlendSeconds: 0.9
+      MooringFade: {x: 6, y: 22}
+      RoomGain: 1.5
+      WallHeight: 2.4
+      CornerWidth: 1.3
+      CornerLayers: 2.5
+      NightDark: 0.22
+      NightLampGain: 0.15
+      SunColor: {r: 0.74509805, g: 0.8039216, b: 1, a: 1}
+      ShadowLength: 1
+      ShadowWidth: 0.5
+      ContactShadow: 0.3
+      ShadowColor: {r: 0.03137255, g: 0.03137255, b: 0.11764706, a: 1}
     Backdrop:
-      SkyId: ENV-01
       SkyPushBack: 90
       LayerPushBack: 30
-      SkySize: {x: 14.7, y: 9.11}
+      LayerSpacing: 20
       SkyParallax: 0.05
+      NebulaParallax: 0.03
       SkyTravel: 480
       Layers:
       - ArtId: L2/Near
@@ -60,42 +76,48 @@ MonoBehaviour:
         CellSize: 9
         NearDensity: 0.3
         FarDensity: 0.55
-        Parallax: 0.85
-        MinHeight: -2.5
-        MaxHeight: -1.5
         MinScale: 0.6
         MaxScale: 1.3
         Tint: {r: 1, g: 1, b: 1, a: 1}
-        Drift: 0.15
       - ArtId: L2/Mid
         Variants: 5
         CellSize: 13
         NearDensity: 0.35
         FarDensity: 0.6
-        Parallax: 0.65
-        MinHeight: -5
-        MaxHeight: -4
         MinScale: 0.6
         MaxScale: 1.2
         Tint: {r: 0.78, g: 0.8, b: 0.9, a: 1}
-        Drift: 0.6
       - ArtId: L2/Far
         Variants: 6
         CellSize: 12
         NearDensity: 0.35
         FarDensity: 0.55
-        Parallax: 0.4
-        MinHeight: -12
-        MaxHeight: -8
         MinScale: 0.7
         MaxScale: 1.4
         Tint: {r: 0.6, g: 0.62, b: 0.75, a: 1}
-        Drift: 1
-      DustCell: 7
+      LayerArtSize:
+      - {x: 3.2, y: 2}
+      - {x: 6.4, y: 2}
+      - {x: 3.8, y: 3}
+      LayerArtGain:
+      - 2.13
+      - 2.9
+      - 3.8
+      MooringBrightness: 0.6
+      AreaBrightness:
+      - 0.6
+      - 0.35
+      - 1
+      MooringRadius: 22
+      ZoneBorder: 40
+      MaxFrontDust: 0.08
+      FrontDustHole: 1.5
+      SpeckSpacing: 3.5
       DustMinSize: 0.022
       DustMaxSize: 0.044
       DustAlpha: 0.28
       DustDrift: 1.5
+      SpeckPushRadius: 1.8
       SightParallax: 0.85
       WreckArtId: L2/Near
       WreckArtVariants: 5
@@ -112,9 +134,6 @@ MonoBehaviour:
       BlinkRate: 12
       AimAlpha: 0.35
       AimWidth: 0.03
-      BeamWidth: 0.07
-      TracerSeconds: 0.12
-      TracerWidth: 0.06
       TracerLength: 3.2
       HandHeight: 0.74
       ToolLength: 0.36
@@ -122,12 +141,14 @@ MonoBehaviour:
       TargetRingWidth: 0.05
       CaptureRingWidth: 0.12
       LongRange: 10
-      MaxLookAhead: 2
+      MaxLookAhead: 4
+      ReachMargin: 0.7
+      StationLean: {x: -2, y: 0}
+      StationLeanFull: 5
+      StationLeanEnd: 13
+      CinderInset: 3
+      BeltWestLimit: -2
       PixelsPerUnit: 108
-      HitShake: 0.05
-      HitShakeSeconds: 0.2
-      BossPhaseShake: 0.083
-      BossPhaseShakeSeconds: 0.5
     Motion:
       CreatureHeight: 0.25
       CreatureSizeSpread: 0.12
@@ -136,10 +157,6 @@ MonoBehaviour:
       MaxHeadingTilt: 40
       HitFlashSeconds: 0.15
       HitFlash: {r: 2, g: 2, b: 2, a: 1}
-      PlumeSpeed: 6
-      PlumeLength: 0.65
-      DashPlumeScale: 2
-      PlumeWidth: 0.22
       IdleSpeed: 0.6
       BuoySpacing: 6
       BuoyGap: 4
@@ -528,6 +545,14 @@ MonoBehaviour:
       Height: 0
       PushBack: 0
       SolidId: 
+      IsLamp: 0
+    - SceneId: cinder
+      ArtId: BS-1/Core
+      State: 
+      Position: {x: 48, y: 6}
+      Height: 0
+      PushBack: 0
+      SolidId: CINDER:CORE
       IsLamp: 0
     Marks:
     - Kind: DeadPod

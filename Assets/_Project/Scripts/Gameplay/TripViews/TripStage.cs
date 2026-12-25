@@ -62,7 +62,7 @@ namespace Novent.Gameplay.TripViews
             var window = new ViewWindow(_game.Camera.Focus, _game.Camera.HalfView, _settings.WindowMargin);
             var frame = new TripFrame(Time.time, Time.deltaTime, _game.Simulation.InterpolationAlpha, window);
             _kit.LocalPosition = _target.Position;
-            _kit.BeginFrame();
+            _kit.BeginFrame(frame.DeltaTime);
             for (var i = 0; i < _views.Count; i++)
             {
                 _views[i].Refresh(frame);
@@ -106,6 +106,8 @@ namespace Novent.Gameplay.TripViews
             _root.transform.SetParent(transform, false);
             _game = new TripContracts();
             _kit = new TripViewKit(_game, _settings, _root.transform, _shapeShader, _game.Expedition.Current.IsNight);
+            // Every trip begins at the airlock.
+            _kit.Space.Home = _game.Map.Current.Spawn;
             _target = new TripCameraTarget(_game, _settings.Combat);
             TripViewSet.AddTo(_views, _kit);
             _game.Camera.Follow(_target);
@@ -115,7 +117,7 @@ namespace Novent.Gameplay.TripViews
         private void Enter()
         {
             var scene = _game.Map.Current;
-            _game.Camera.SetBounds(scene.Geometry.Bounds);
+            _game.Camera.SetBounds(CameraLimits.Of(scene, _settings.Combat));
             _game.Camera.Snap();
             foreach (var view in _views)
             {

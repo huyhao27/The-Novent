@@ -7,20 +7,19 @@ using UnityEngine;
 
 namespace Novent.Gameplay.TripViews
 {
-    /// <summary>The crew: bodies, tool in hand, thruster plume and the ring that tells players apart.</summary>
+    /// <summary>The crew: bodies, tool in hand and the ring that tells players apart.</summary>
     public sealed class PlayerView : TripView
     {
         private const float RingRadius = 0.42f;
         private const float RingWidth = 0.05f;
         private const float RingAlpha = 0.7f;
-        private const float PlumeHeight = 0.45f;
-        private const float PlumeAlpha = 0.75f;
 
         // The aim pose stays this long after a shot, so single shots do not flicker between poses.
         private const float AimSeconds = 0.4f;
 
         private readonly LiveViews<PlayerId, ICharacterVisual> _bodies;
         private float _aimLeft;
+        private string _toolId;
 
         public PlayerView(TripViewKit kit)
             : base(kit)
@@ -42,6 +41,7 @@ namespace Novent.Gameplay.TripViews
         protected override void OnLeave()
         {
             _bodies.Clear();
+            _toolId = null;
         }
 
         private void Draw(IFlyer flyer, int seat, in TripFrame frame)
@@ -63,32 +63,27 @@ namespace Novent.Gameplay.TripViews
             body.SetFacing(flyer.Facing);
             body.SetAim(aim);
             body.SetPose(PlayerLook.PoseOf(flyer.State, speed, isLocal && _aimLeft > 0f, Kit.Settings.Motion.IdleSpeed));
-            body.SetHeldTool(belt?.ActiveToolId);
-            body.SetVisible(PlayerLook.IsShown(flyer.IsInvulnerable, frame.Time));
+            Hold(body, belt?.ActiveToolId);
+            body.SetVisible(PlayerLook.IsShown(flyer.IsInvulnerable && !Kit.Comfort.IsFlickerReduced, frame.Time));
 
             var ring = AccentOf(seat);
             ring.a = RingAlpha;
             Kit.Shapes.AddGroundRing(position, RingRadius, RingWidth, ring);
-            DrawPlume(position, flyer.Velocity, speed, flyer.State == FlyerState.Dashing);
             if (isLocal)
             {
                 Kit.Muzzle = body.ToolSocket.position + aim.ToWorld() * Kit.Settings.Combat.ToolLength;
             }
         }
 
-        private void DrawPlume(Vector2 position, Vector2 velocity, float speed, bool isDashing)
+        // Only the local player's tool is known, so one id is enough to notice a new one.
+        private void Hold(ICharacterVisual body, string toolId)
         {
-            var motion = Kit.Settings.Motion;
-            if (speed <= motion.IdleSpeed)
+            body.SetHeldTool(toolId);
+            if (toolId != null && toolId != _toolId)
             {
-                return;
+                _toolId = toolId;
+                BrightSprite.Lift(body.Root);
             }
-            var length = Mathf.Min(1f, speed / motion.PlumeSpeed) * motion.PlumeLength * (isDashing ? motion.DashPlumeScale : 1f);
-            var back = -velocity / speed;
-            var from = (position + back * RingRadius / 2f).ToWorld(PlumeHeight);
-            var color = Kit.Settings.Colors.Thruster;
-            color.a = PlumeAlpha;
-            Kit.Shapes.AddLine(from, from + back.ToWorld() * length, motion.PlumeWidth, 0f, color, new Color(color.r, color.g, color.b, 0f));
         }
 
         private ICharacterVisual Create(PlayerId player)
@@ -102,7 +97,9 @@ namespace Novent.Gameplay.TripViews
             var characterId = Services.TryGet<ICharacterChoice>(out var choice)
                 ? player == Kit.Game.Flyers.Local?.Owner ? choice.LocalCharacterId : choice.OtherCharacterId
                 : seat % 2 == 0 ? VisualIds.CharacterViet : VisualIds.CharacterNiamh;
-            return Kit.Game.Factory.CreateCharacter(Kit.Root, characterId, AccentOf(seat));
+            var body = Kit.Game.Factory.CreateCharacter(Kit.Root, characterId, AccentOf(seat));
+            BrightSprite.Lift(body.Root);
+            return body;
         }
 
         private Color AccentOf(int seat)

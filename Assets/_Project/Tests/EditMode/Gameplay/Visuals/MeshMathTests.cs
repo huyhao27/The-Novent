@@ -100,6 +100,19 @@ namespace Novent.Tests.Gameplay.Visuals
         }
 
         [Test]
+        public void Billboard_PaintedFloor_LiesUnderWhatStandsOnIt()
+        {
+            var floor = new MeshData();
+            var size = new Vector2(100f, 100f);
+            BillboardMeshMath.Build(floor, size, size / 2f, 100f, new Rect(0f, 0f, 1f, 1f), true, false);
+
+            foreach (var vertex in floor.Vertices)
+            {
+                Assert.That(vertex.y, Is.GreaterThan(0f).And.LessThan(BillboardMeshMath.GroundLift / 2f));
+            }
+        }
+
+        [Test]
         public void Billboard_Flipped_MirrorsAroundPivot()
         {
             var mesh = new MeshData();
@@ -112,7 +125,7 @@ namespace Novent.Tests.Gameplay.Visuals
         [Test]
         public void Poses_Walk_SwingsLegsInOpposition()
         {
-            var joints = CharacterPoses.Evaluate(CharacterPose.Walk, 0.2f);
+            var joints = CharacterPoses.Evaluate(CharacterPose.Walk, 0f, 0.2f);
 
             Assert.That(joints.LeftLeg, Is.EqualTo(-joints.RightLeg));
             Assert.That(CharacterPoses.Evaluate(CharacterPose.Dash, 0f).Lean,

@@ -1,5 +1,6 @@
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Creatures;
+using Novent.Gameplay.Shared.Looks;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
@@ -22,7 +23,7 @@ namespace Novent.Gameplay.TripViews
         public SightView(TripViewKit kit)
             : base(kit)
         {
-            _sights = new MarkerSet(kit);
+            _sights = new MarkerSet(kit, kit.Scenery);
         }
 
         public override void Refresh(in TripFrame frame)
@@ -53,7 +54,6 @@ namespace Novent.Gameplay.TripViews
             var state = ArtVariants.Pick(StableHash.Share(mark.Id), settings.WreckArtVariants);
             var marker = Marker.Of(settings.WreckArtId, state, default);
             marker.Scale = mark.Size.x / settings.WreckArtWidth;
-            marker.Tint = Kit.BackdropTint(Color.white);
             var plane = Place(ref marker, mark, frame);
             if (_sights.Draw(index, marker, frame.Window))
             {
@@ -69,7 +69,7 @@ namespace Novent.Gameplay.TripViews
             var settings = Kit.Settings.Backdrop;
             var marker = Marker.Of(settings.SilhouetteId, s_calm, default);
             marker.Scale = mark.Size.x / settings.SilhouetteArtWidth;
-            marker.Tint = Kit.BackdropTint(settings.SilhouetteTint);
+            marker.Tint = settings.SilhouetteTint;
             marker.IsFlipped = StableHash.Share(mark.Id) < 0.5f;
             var plane = Place(ref marker, mark, frame);
             if (HasAnimalNear(plane, settings.SilhouetteHideRange))

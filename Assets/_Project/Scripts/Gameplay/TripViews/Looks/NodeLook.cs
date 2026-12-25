@@ -35,10 +35,10 @@ namespace Novent.Gameplay.TripViews
                 : VisualStates.Default;
         }
 
-        /// <summary>A picked up item is gone; rubble and open boxes stay.</summary>
+        /// <summary>A picked up item is gone and a mined out node has flown apart; open boxes stay.</summary>
         public static bool IsVisible(MapNode node)
         {
-            return !node.IsDone || node.Definition.Kind != LooseKind;
+            return !node.IsDone || (node.Definition.Kind != LooseKind && node.Definition.Kind != MinedKind);
         }
 
         public static string FloatIdOf(MapNode node)

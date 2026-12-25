@@ -3,6 +3,7 @@ using Novent.Core.Session;
 using Novent.Gameplay.Player;
 using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Player;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -25,51 +26,91 @@ namespace Novent.Tests.Gameplay.Player
         }
 
         [Test]
-        public void Step_AnyDirection_WalksFivePointFiveUnitsPerSecond()
+        public void Step_DirectionHeld_WalksThenJogs()
         {
             Enter(Vector2.zero);
 
-            Walk(Vector2.one, 50);
+            Walk(Vector2.one, 45);
+            Assert.That(_walker.Velocity.magnitude, Is.EqualTo(1.8f).Within(Close));
+            Assert.That(_walker.StepRate, Is.EqualTo(1.9f).Within(Close));
 
-            Assert.That(_walker.Position.magnitude, Is.EqualTo(5.5f).Within(Close));
+            Walk(Vector2.one, 40);
+            Assert.That(_walker.Velocity.magnitude, Is.EqualTo(3f).Within(Close));
+            Assert.That(_walker.StepRate, Is.EqualTo(2.2f).Within(Close));
             Assert.That(_walker.Facing.x, Is.EqualTo(_walker.Facing.y).Within(Close));
         }
 
         [Test]
-        public void Step_KeysReleased_StopsAtOnceAndKeepsFacing()
+        public void Step_TurnsBackWhileJogging_WalksAgain()
         {
             Enter(Vector2.zero);
-            Walk(Vector2.left, 5);
+            Walk(Vector2.right, 100);
+
+            Walk(Vector2.left, 25);
+
+            Assert.That(_walker.Velocity.x, Is.EqualTo(-1.8f).Within(Close));
+        }
+
+        [Test]
+        public void Step_KeysReleased_StopsWithinAnEighthOfASecondAndKeepsFacing()
+        {
+            Enter(Vector2.zero);
+            Walk(Vector2.left, 30);
             var position = _walker.Position;
 
-            Walk(Vector2.zero, 5);
+            Walk(Vector2.zero, 7);
 
-            Assert.That(_walker.Position, Is.EqualTo(position));
-            Assert.That(_walker.PreviousPosition, Is.EqualTo(position));
             Assert.That(_walker.Velocity, Is.EqualTo(Vector2.zero));
-            Assert.That(_walker.Facing, Is.EqualTo(Vector2.left));
+            Assert.That(Vector2.Distance(_walker.Position, position), Is.InRange(0.001f, 0.1f));
+            Assert.That(Vector2.Distance(_walker.Facing, Vector2.left), Is.LessThan(Close));
+        }
+
+        [Test]
+        public void Step_NewDirection_TurnsTheBodyAtTheTableSpeed()
+        {
+            Enter(Vector2.zero);
+
+            Walk(Vector2.right, 5);
+
+            // 540 degrees per second for a tenth of a second.
+            Assert.That(Vector2.Angle(Vector2.up, _walker.Facing), Is.EqualTo(54f).Within(0.1f));
+        }
+
+        [Test]
+        public void Step_InThePort_RunsAtOnceAndSlowerWithACrate()
+        {
+            Enter(Vector2.zero, WalkPace.Port);
+            Walk(Vector2.right, 30);
+            Assert.That(_walker.Velocity.x, Is.EqualTo(4.75f).Within(Close));
+
+            _walker.IsCarrying = true;
+            Walk(Vector2.right, 30);
+
+            Assert.That(_walker.Velocity.x, Is.EqualTo(4.75f * 0.85f).Within(Close));
         }
 
         [Test]
         public void Step_DiagonallyIntoACounter_SlidesAlongIt()
         {
-            Enter(Vector2.zero, MapSolid.Box("counter", "Counter", new Vector2(2f, 0f), new Vector2(1f, 20f), 0f, 1f));
+            Enter(Vector2.zero, WalkPace.Port,
+                MapSolid.Box("counter", "Counter", new Vector2(2f, 0f), new Vector2(1f, 20f), 0f, 1f));
 
             Walk(Vector2.one, 50);
 
             Assert.That(_walker.Position.x, Is.EqualTo(1.1f).Within(0.01f));
-            Assert.That(_walker.Position.y, Is.EqualTo(5.5f / Mathf.Sqrt(2f)).Within(0.01f));
             Assert.That(_walker.Velocity.x, Is.EqualTo(0f).Within(0.02f));
+            Assert.That(_walker.Velocity.y, Is.EqualTo(4.75f / Mathf.Sqrt(2f)).Within(0.02f));
         }
 
         [Test]
         public void Step_ClippingACorner_RoundsIt()
         {
-            Enter(new Vector2(0f, 0.7f), MapSolid.Box("crate", "Crate", new Vector2(3f, 0f), Vector2.one, 0f, 1f));
+            Enter(new Vector2(0f, 0.7f), WalkPace.Port,
+                MapSolid.Box("crate", "Crate", new Vector2(3f, 0f), Vector2.one, 0f, 1f));
 
-            Walk(Vector2.right, 50);
+            Walk(Vector2.right, 60);
 
-            Assert.That(_walker.Position.x, Is.EqualTo(5.5f).Within(0.01f));
+            Assert.That(_walker.Position.x, Is.GreaterThan(4.5f));
         }
 
         [Test]
@@ -98,9 +139,9 @@ namespace Novent.Tests.Gameplay.Player
             Assert.That(_interactions.Actor, Is.Null);
         }
 
-        private void Enter(Vector2 position, params MapSolid[] solids)
+        private void Enter(Vector2 position, WalkPace pace = WalkPace.Station, params MapSolid[] solids)
         {
-            _walker.Enter(PlayerRig.Space(solids ?? Array.Empty<MapSolid>()), position, Vector2.up);
+            _walker.Enter(PlayerRig.Space(solids ?? Array.Empty<MapSolid>()), position, Vector2.up, pace);
         }
 
         private void Walk(Vector2 move, int steps)

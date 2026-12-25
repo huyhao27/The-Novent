@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using Novent.Gameplay.Input;
 using Novent.Gameplay.Shared.Input;
+using Novent.Gameplay.Shared.Interaction;
 using UnityEngine;
 
 namespace Novent.Tests.Gameplay.Input
@@ -119,6 +120,97 @@ namespace Novent.Tests.Gameplay.Input
             SampleAndStep();
             _input.Held.Add(InputCommand.Interact);
             Assert.That(SampleAndStep().InteractHeld);
+        }
+
+        [Test]
+        public void Step_HoldByHand_PassesTheKeysThroughUnchanged()
+        {
+            _commands = new PlayerCommands(() => new HoldFacts(false, null, true, false));
+            Press(InputCommand.Interact);
+
+            Assert.That(SampleAndStep().InteractHeld, Is.True);
+            Release();
+            Assert.That(SampleAndStep().InteractHeld, Is.False);
+        }
+
+        [Test]
+        public void Step_TapToHold_OnePressKeepsTheKeyUntilItsWorkEnds()
+        {
+            InteractionButton? running = null;
+            _commands = new PlayerCommands(() => new HoldFacts(true, running, false, false));
+            Press(InputCommand.Recall);
+            Assert.That(SampleAndStep().RecallHeld, Is.True);
+            Release();
+
+            running = InteractionButton.Recall;
+            for (var i = 0; i < 100; i++)
+            {
+                Assert.That(SampleAndStep().RecallHeld, Is.True, i.ToString());
+            }
+            running = null;
+
+            Assert.That(SampleAndStep().RecallHeld, Is.False);
+        }
+
+        [Test]
+        public void Step_TapShorterThanAStep_StillCounts()
+        {
+            _commands = new PlayerCommands(() => new HoldFacts(true, null, false, false));
+            Press(InputCommand.Bottle);
+            _commands.Sample(_input, null);
+            Release();
+
+            Assert.That(SampleAndStep().BottleHeld, Is.True);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Step_TapToHold_OnlyHoldsTheTriggerOfAToolThatNeedsIt(bool doesToolHold)
+        {
+            _commands = new PlayerCommands(() => new HoldFacts(true, null, doesToolHold, false));
+            Press(InputCommand.Attack);
+            Assert.That(SampleAndStep().FirePressed, Is.True);
+            Release();
+
+            Assert.That(SampleAndStep().FireHeld, Is.EqualTo(doesToolHold));
+        }
+
+        [Test]
+        public void Step_PanelOpened_LetsGoOfATappedKey()
+        {
+            _commands = new PlayerCommands(() => new HoldFacts(true, InteractionButton.Share, false, false));
+            Press(InputCommand.ShareOxygen);
+            Assert.That(SampleAndStep().ShareHeld, Is.True);
+            Release();
+            _input.Context = InputContext.UI;
+            SampleAndStep();
+            _input.Context = InputContext.Flight;
+
+            Assert.That(SampleAndStep().ShareHeld, Is.False);
+        }
+
+        [Test]
+        public void Step_BotInTapToHold_CommandIsNotTouched()
+        {
+            _commands = new PlayerCommands(() => new HoldFacts(true, null, true, false));
+            _commands.SetOverride(() => new PlayerCommand { InteractHeld = true, FireHeld = true });
+
+            for (var i = 0; i < 50; i++)
+            {
+                Assert.That(SampleAndStep().InteractHeld && _commands.Current.FireHeld, Is.True);
+            }
+        }
+
+        private void Press(InputCommand command)
+        {
+            _input.Held.Add(command);
+            _input.Pressed.Add(command);
+        }
+
+        private void Release()
+        {
+            _input.Held.Clear();
+            _input.Pressed.Clear();
         }
 
         [TestCase(-120f, 1)]

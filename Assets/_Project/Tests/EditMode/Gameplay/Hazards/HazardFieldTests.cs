@@ -113,7 +113,7 @@ namespace Novent.Tests.Gameplay.Hazards
 
             Run(1);
 
-            Assert.That(_field.FlowAt(_flyer.Position, 0.4f), Is.EqualTo(new Vector2(0f, 4f)));
+            Assert.That(_field.FlowAt(_flyer.Position, 0.4f), Is.EqualTo(new Vector2(0f, 3.2f)));
             Assert.That(_field.FlowAt(new Vector2(2f, 6f), 0.4f), Is.EqualTo(Vector2.zero));
             Assert.That(_flyer.Hits, Is.Empty);
         }

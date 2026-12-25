@@ -24,12 +24,6 @@ namespace Novent.Gameplay.TripViews
         public float HitFlashSeconds = 0.15f;
         public Color HitFlash = new Color(2f, 2f, 2f, 1f);
 
-        [Tooltip("Player speed for a full thruster plume, u/s.")]
-        [Min(0.1f)] public float PlumeSpeed = 6f;
-        public float PlumeLength = 0.65f;
-        public float DashPlumeScale = 2f;
-        public float PlumeWidth = 0.22f;
-
         [Tooltip("Below this speed the player floats idle, u/s.")]
         public float IdleSpeed = 0.6f;
 

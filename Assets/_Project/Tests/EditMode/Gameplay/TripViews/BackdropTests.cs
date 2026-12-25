@@ -8,6 +8,9 @@ namespace Novent.Tests.Gameplay.TripViews
     public sealed class BackdropTests
     {
         private const float Tolerance = 1e-3f;
+        private const float CellSize = 5f;
+
+        private static readonly LayerNumbers s_numbers = new LayerNumbers { MinHeight = -5f, MaxHeight = -4f };
 
         [Test]
         public void Anchored_CameraOnThePlace_ShowsItThere()
@@ -45,13 +48,13 @@ namespace Novent.Tests.Gameplay.TripViews
             var layer = new BackdropSettings().Layers[0];
             var cell = new Vector2Int(4, -7);
 
-            var first = ParallaxPiece.TryOf(layer, 0, cell, 1f, 1f, out var a);
-            var second = ParallaxPiece.TryOf(layer, 0, cell, 1f, 1f, out var b);
+            var first = ParallaxPiece.TryOf(layer, s_numbers, 0, cell, CellSize, 1f, 1f, out var a);
+            var second = ParallaxPiece.TryOf(layer, s_numbers, 0, cell, CellSize, 1f, 1f, out var b);
 
             Assert.That(first && second, Is.True);
             Assert.That(b, Is.EqualTo(a));
-            Assert.That(a.Position.x, Is.InRange(4f * layer.CellSize, 5f * layer.CellSize));
-            Assert.That(a.Position.y, Is.InRange(-7f * layer.CellSize, -6f * layer.CellSize));
+            Assert.That(a.Position.x, Is.InRange(4f * CellSize, 5f * CellSize));
+            Assert.That(a.Position.y, Is.InRange(-7f * CellSize, -6f * CellSize));
         }
 
         [Test]
@@ -63,26 +66,11 @@ namespace Novent.Tests.Gameplay.TripViews
             {
                 for (var y = 0; y < 50; y++)
                 {
-                    filled += ParallaxPiece.TryOf(layer, 1, new Vector2Int(x, y), 0.4f, 1f, out _) ? 1 : 0;
+                    filled += ParallaxPiece.TryOf(layer, s_numbers, 1, new Vector2Int(x, y), CellSize, 0.4f, 1f, out _) ? 1 : 0;
                 }
             }
 
             Assert.That(filled / 2500f, Is.EqualTo(0.4f).Within(0.04f));
-        }
-
-        [TestCase(0f, 0f)]
-        [TestCase(480f, 72f)]
-        [TestCase(240f, 36f)]
-        public void SkyFit_AnywhereOnTheMap_CoversTheScreen(float x, float z)
-        {
-            var settings = new BackdropSettings();
-            var half = new Vector2(15.6f, 6.5f);
-
-            var fit = SkyFit.Of(settings, new Vector2(x, z), half, new Vector2(240f, 36f));
-
-            var size = settings.SkySize * fit.Scale / 2f;
-            Assert.That(size.x - Mathf.Abs(fit.Offset.x), Is.GreaterThanOrEqualTo(half.x - Tolerance));
-            Assert.That(size.y - Mathf.Abs(fit.Offset.y), Is.GreaterThanOrEqualTo(half.y - Tolerance));
         }
 
         [Test]

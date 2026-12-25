@@ -12,7 +12,7 @@ namespace Novent.Tests.Gameplay.Autoplay
     /// <summary>Hands on the keys during a trip. Everything here ends in a PlayerCommand.</summary>
     internal sealed class Pilot
     {
-        private const float MaxSpeed = 6f;
+        private const float MaxSpeed = 4.8f;
         private const float Braking = 9f;
         private const float DodgeAt = 0.96f;
         private const int LookAheadSteps = 5;

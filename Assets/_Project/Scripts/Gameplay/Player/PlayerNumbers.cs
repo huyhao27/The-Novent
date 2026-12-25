@@ -36,11 +36,23 @@ namespace Novent.Gameplay.Player
         public float TowAttachRange = 1.5f;
         public float TowAttachSeconds = 0.4f;
         public float RopeLength = 3f;
-        public float TowSpeedMultiplier = 0.5f;
+        public float TowSpeedMultiplier = 0.625f;
         public float TowOxygenMultiplier = 1.25f;
         public float DockRadius = 3f;
 
-        /// <summary>StationMovement, u/s.</summary>
-        public float WalkSpeed = 5.5f;
+        // StationMovement: u/s, seconds, degrees per second
+        public float WalkSpeed = 1.8f;
+        public float JogSpeed = 3f;
+        /// <summary>A direction held this long turns the walk into a jog.</summary>
+        public float JogDelaySeconds = 1f;
+        public float JogBlendSeconds = 0.5f;
+        public float PortSpeed = 4.75f;
+        public float CarrySpeedRatio = 0.85f;
+        public float WalkAcceleration = 16.7f;
+        public float WalkDeceleration = 25f;
+        public float WalkTurnSpeed = 540f;
+        /// <summary>Double steps per second at WalkSpeed, and from JogSpeed up.</summary>
+        public float WalkCadence = 1.9f;
+        public float StrideCadence = 2.2f;
     }
 }

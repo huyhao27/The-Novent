@@ -114,8 +114,8 @@ namespace Novent.Tests.Gameplay.TripViews
         {
             var half = new Vector2(11f, 6.5f);
 
-            Assert.That(AimSlide.Of(s_screenRight * 3f, half, 2f), Is.EqualTo(Vector2.zero));
-            Assert.That(AimSlide.Of(s_screenRight * 11f, half, 2f).magnitude, Is.EqualTo(2f).Within(1e-4f));
+            Assert.That(AimSlide.Of(s_screenRight * 3f, s_screenRight * 3f, half, 16f, 4f), Is.EqualTo(Vector2.zero));
+            Assert.That(AimSlide.Of(s_screenRight * 11f, s_screenRight * 11f, half, half.x + 2f, 4f).magnitude, Is.EqualTo(2f).Within(1e-4f));
         }
 
         [Test]

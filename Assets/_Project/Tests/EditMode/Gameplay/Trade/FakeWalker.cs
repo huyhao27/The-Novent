@@ -26,9 +26,13 @@ namespace Novent.Tests.Gameplay.Trade
 
         public Vector2 Facing { get; private set; }
 
+        public float StepRate => 0f;
+
+        public bool IsCarrying { get; set; }
+
         public bool IsMovementEnabled { get; set; } = true;
 
-        public void Enter(IMapGeometry room, Vector2 position, Vector2 facing)
+        public void Enter(IMapGeometry room, Vector2 position, Vector2 facing, WalkPace pace = WalkPace.Station)
         {
             Room = room;
             Position = position;

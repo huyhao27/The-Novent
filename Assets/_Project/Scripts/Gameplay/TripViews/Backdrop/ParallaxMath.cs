@@ -32,5 +32,16 @@ namespace Novent.Gameplay.TripViews
             var under = IsoView.UnderHeight(plane, height);
             return IsoView.PushBack(new Vector3(under.x, height, under.y), pushBack);
         }
+
+        /// <summary>A little nearer than anything of a layer on screen: where its haze hangs.</summary>
+        /// <param name="topHeight">Highest place in the layer, u, below 0.</param>
+        public static float FrontOf(float pushBack, float topHeight, float halfHeight)
+        {
+            // Down the screen the plane comes nearer by as much as the screen is high; a thing drawn over a spot
+            // from a lower place lies deeper by the diagonal.
+            const float Diagonal = 1.4142135f;
+            const float Margin = 3f;
+            return pushBack - topHeight * Diagonal - halfHeight - Margin;
+        }
     }
 }

@@ -52,7 +52,7 @@ namespace Novent.Gameplay.Gear.Tools
             }
             _intervalSteps = SimulationSteps.From(Stats.FireInterval, step.DeltaTime);
             _cooldownSteps = _intervalSteps;
-            Shoot(Context.FindCreature(Stats.Range));
+            Shoot(Context.FindCreature(Stats.Range, NeedsSight));
         }
 
         public virtual void Release()
@@ -72,6 +72,9 @@ namespace Novent.Gameplay.Gear.Tools
         {
             return MiningRules.Check(Context.Content, node.Definition, Id, Context.LevelOf(Id));
         }
+
+        /// <summary>True = passes by what is not on the shooter's screen yet.</summary>
+        protected virtual bool NeedsSight => false;
 
         protected virtual bool IsTriggered(in PlayerCommand command)
         {

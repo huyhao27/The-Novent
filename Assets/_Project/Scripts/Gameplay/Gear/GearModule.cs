@@ -5,6 +5,7 @@ using Novent.Core.Modules;
 using Novent.Core.Requests;
 using Novent.Core.Session;
 using Novent.Gameplay.Gear.Interaction;
+using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.Creatures;
 using Novent.Gameplay.Shared.Equipment;
@@ -50,7 +51,8 @@ namespace Novent.Gameplay.Gear
                 () => Services.Get<INetSession>(),
                 () => Services.Get<IFlyers>(),
                 () => Services.Get<ICreatures>(),
-                _config != null ? _config.Settings : new GearSettings());
+                _config != null ? _config.Settings : new GearSettings(),
+                IsOnScreen);
             Services.Register<IGear>(_gear);
             Services.Register<IGearAuthority>(_gear);
             Services.Get<ISimulation>().Add(_gear);
@@ -67,6 +69,17 @@ namespace Novent.Gameplay.Gear
             {
                 interactions.AddProvider(provider);
             }
+        }
+
+        // No camera (tests, a server without a picture): nothing is off screen.
+        private static bool IsOnScreen(Vector2 position)
+        {
+            if (!Services.TryGet<ICameraRig>(out var rig))
+            {
+                return true;
+            }
+            var offset = IsoView.ToScreen(position - rig.Focus);
+            return Mathf.Abs(offset.x) <= rig.HalfView.x && Mathf.Abs(offset.y) <= rig.HalfView.y;
         }
 
         public void Uninstall()

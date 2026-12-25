@@ -19,6 +19,9 @@ namespace Novent.Gameplay.Creatures
         [field: Tooltip("Stops closing in at this distance between lunges.")]
         [field: SerializeField, Min(0f)] public float ChaseStopDistance { get; private set; } = 3f;
 
+        [field: Tooltip("Room left between its body and the core's pillar when it goes around.")]
+        [field: SerializeField, Min(0f)] public float PillarClearance { get; private set; } = 0.1f;
+
         [field: Tooltip("Where it appears after leaving the nest, from the room core: the door side.")]
         [field: SerializeField] public Vector2 NestExit { get; private set; } = new(-2.6f, 0f);
 
