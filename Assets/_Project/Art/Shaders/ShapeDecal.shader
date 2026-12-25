@@ -4,6 +4,8 @@ Shader "Novent/Shape Decal"
     Properties
     {
         [MainColor] _Color ("Tint", Color) = (1, 1, 1, 1)
+        [Enum(UnityEngine.Rendering.BlendMode)] _SourceBlend ("Source Blend", Float) = 5
+        [Enum(UnityEngine.Rendering.BlendMode)] _TargetBlend ("Target Blend", Float) = 10
     }
     SubShader
     {
@@ -12,7 +14,7 @@ Shader "Novent/Shape Decal"
         Pass
         {
             Tags { "LightMode" = "UniversalForward" }
-            Blend SrcAlpha OneMinusSrcAlpha
+            Blend [_SourceBlend] [_TargetBlend]
             ZWrite Off
             Cull Off
             Offset -1, -1
@@ -24,6 +26,8 @@ Shader "Novent/Shape Decal"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _Color;
+                float _SourceBlend;
+                float _TargetBlend;
             CBUFFER_END
 
             struct Attributes
