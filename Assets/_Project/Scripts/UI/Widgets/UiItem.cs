@@ -12,7 +12,7 @@ namespace Novent.UI.Widgets
     /// layout and frame art; parts a prefab does not have are skipped.
     /// </summary>
     public sealed class UiItem : MonoBehaviour,
-        ISelectHandler, IDeselectHandler, IPointerEnterHandler, IPointerExitHandler
+        ISelectHandler, IDeselectHandler, IPointerEnterHandler, IPointerExitHandler, IMoveHandler
     {
         private static readonly string[] s_markSprites =
         {
@@ -50,6 +50,10 @@ namespace Novent.UI.Widgets
         [Tooltip("Shown while selected, for layouts whose frame has no selected art.")]
         [SerializeField] private GameObject _selectMark;
 
+        [Tooltip("Optional: buttons that change the value. Left and right on the focused item then do the same.")]
+        [SerializeField] private Button _decrease;
+        [SerializeField] private Button _increase;
+
         [SerializeField, Range(0f, 1f)] private float _dimmedAlpha = 0.5f;
 
         private bool _isCream;
@@ -65,6 +69,9 @@ namespace Novent.UI.Widgets
         /// <summary>The pointer came over it or left it.</summary>
         public event Action<UiItem, bool> Hovered;
 
+        /// <summary>The value should go one back (-1) or on (+1).</summary>
+        public event Action<UiItem, int> Stepped;
+
         public ItemModel Model { get; private set; }
 
         /// <summary>Plain lines have no button.</summary>
@@ -75,6 +82,11 @@ namespace Novent.UI.Widgets
             if (_button != null)
             {
                 _button.onClick.AddListener(() => Clicked?.Invoke(this));
+            }
+            if (_decrease != null && _increase != null)
+            {
+                _decrease.onClick.AddListener(() => StepByMouse(-1));
+                _increase.onClick.AddListener(() => StepByMouse(1));
             }
             ShowFocus();
         }
@@ -137,6 +149,14 @@ namespace Novent.UI.Widgets
             Unfocused?.Invoke();
         }
 
+        public void OnMove(AxisEventData eventData)
+        {
+            if (_increase != null && eventData.moveDir is MoveDirection.Left or MoveDirection.Right)
+            {
+                Stepped?.Invoke(this, eventData.moveDir == MoveDirection.Left ? -1 : 1);
+            }
+        }
+
         public void OnPointerEnter(PointerEventData eventData)
         {
             _isHovered = true;
@@ -149,6 +169,17 @@ namespace Novent.UI.Widgets
             _isHovered = false;
             ShowFocus();
             Hovered?.Invoke(this, false);
+        }
+
+        // The click took the focus off the item; the keyboard should go on from here.
+        private void StepByMouse(int delta)
+        {
+            var events = EventSystem.current;
+            if (events != null)
+            {
+                events.SetSelectedGameObject(gameObject);
+            }
+            Stepped?.Invoke(this, delta);
         }
 
         private void ShowFocus()

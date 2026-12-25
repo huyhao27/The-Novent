@@ -67,7 +67,7 @@ namespace Novent.Editor.UI
             size.minHeight = 38f;
             // The text inside grows to centre itself; the cap itself must not take the row's spare width.
             size.flexibleWidth = 0f;
-            var text = kit.Write(UiNodes.Item(cap, "KeyText", grows: true), TextStyle.Small, ColorRole.Ink, TextAnchor.MiddleCenter, false);
+            var text = kit.Write(UiNodes.Item(cap, "KeyText", grows: true), TextStyle.Key, ColorRole.Ink, TextAnchor.MiddleCenter, false);
             // A cap is laid out before its letter arrives; an ellipsis would then swallow the letter.
             text.GetComponent<TMPro.TextMeshProUGUI>().overflowMode = TMPro.TextOverflowModes.Overflow;
             return text;
@@ -130,9 +130,9 @@ namespace Novent.Editor.UI
             return root;
         }
 
-        private static Button SquareButton(UiKit kit, Transform parent, string name, string family)
+        public static Button SquareButton(UiKit kit, Transform parent, string name, string family, float size = 56f)
         {
-            var rect = UiNodes.Item(parent, name, 56f, 56f);
+            var rect = UiNodes.Item(parent, name, size, size);
             rect.gameObject.AddComponent<Image>();
             var button = rect.gameObject.AddComponent<Button>();
             Skin(kit, rect, family, ColorRole.Cream);
@@ -209,7 +209,7 @@ namespace Novent.Editor.UI
             var gauge = UiFields.Set(cooldown.gameObject.AddComponent<UiGauge>(), "_fill", fill);
             var cap = UiNodes.At(root, "Key", UiNodes.TopLeft, -6f, -10f, 32f, 34f);
             kit.Paint(cap, "KeyCap_Short", ColorRole.Cream);
-            var key = kit.Write(UiNodes.Fill(cap, "Text", bottom: 4f), TextStyle.Small, ColorRole.Ink, TextAnchor.MiddleCenter, false);
+            var key = kit.Write(UiNodes.Fill(cap, "Text", bottom: 4f), TextStyle.Key, ColorRole.Ink, TextAnchor.MiddleCenter, false);
             var ammo = kit.Write(UiNodes.At(root, "Ammo", UiNodes.Bottom, 0f, -28f, 96f, 26f), TextStyle.Small, ColorRole.Text, TextAnchor.MiddleCenter, false);
             UiNodes.Size(root, 96f, 96f);
             UiFields.Set(root.gameObject.AddComponent<BeltSlot>(),

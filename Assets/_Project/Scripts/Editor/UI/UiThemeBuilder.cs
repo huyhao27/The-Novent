@@ -36,6 +36,7 @@ namespace Novent.Editor.UI
             var regular = UiFontBuilder.Build("Regular");
             var semiBold = UiFontBuilder.Build("SemiBold");
             var bold = UiFontBuilder.Build("Bold");
+            AddKeyStyle(styles);
             for (var i = 0; i < styles.arraySize; i++)
             {
                 var entry = styles.GetArrayElementAtIndex(i);
@@ -44,12 +45,29 @@ namespace Novent.Editor.UI
                 {
                     font.objectReferenceValue = (TextStyle)entry.FindPropertyRelative("Style").intValue switch
                     {
-                        TextStyle.Strong or TextStyle.Button => semiBold,
+                        TextStyle.Strong or TextStyle.Button or TextStyle.Key => semiBold,
                         TextStyle.Heading or TextStyle.Title or TextStyle.Number => bold,
                         _ => regular
                     };
                 }
             }
+        }
+
+        // A theme saved before key caps had their own style keeps its other sizes.
+        private static void AddKeyStyle(SerializedProperty styles)
+        {
+            for (var i = 0; i < styles.arraySize; i++)
+            {
+                if (styles.GetArrayElementAtIndex(i).FindPropertyRelative("Style").intValue == (int)TextStyle.Key)
+                {
+                    return;
+                }
+            }
+            styles.InsertArrayElementAtIndex(styles.arraySize);
+            var entry = styles.GetArrayElementAtIndex(styles.arraySize - 1);
+            entry.FindPropertyRelative("Style").intValue = (int)TextStyle.Key;
+            entry.FindPropertyRelative("Size").floatValue = UiTheme.KeySize;
+            entry.FindPropertyRelative("Font").objectReferenceValue = null;
         }
 
         private static SortedDictionary<string, Sprite> CollectSprites()

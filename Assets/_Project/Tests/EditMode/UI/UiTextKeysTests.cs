@@ -69,6 +69,7 @@ namespace Novent.Tests.UI
 
         [TestCase(typeof(MachineState), "ui.port.machine.")]
         [TestCase(typeof(PlayMode), "ui.play-mode.")]
+        [TestCase(typeof(PictureQuality), "ui.quality.")]
         [TestCase(typeof(InteractionButton), "ui.key.")]
         public void EnumKeys_EveryValue_HasText(Type type, string prefix)
         {
@@ -104,15 +105,17 @@ namespace Novent.Tests.UI
         }
 
         [TestCase("ui.chapter.", "trips days trades rank")]
+        [TestCase("ui.character.", "viet niamh")]
         [TestCase("ui.evening.", "trade night sleep")]
         [TestCase("ui.help.", "fly fly.body tools tools.body home home.body")]
-        [TestCase("ui.menu.", "continue new worlds join settings quit key.0 key.0.action")]
+        [TestCase("ui.keys.", "0 0.action")]
+        [TestCase("ui.menu.", "continue new worlds join how settings quit")]
         [TestCase("ui.notebook.tab.", "goals creatures recipes help")]
         [TestCase("ui.pause.", "resume notebook settings abandon to-menu")]
         [TestCase("ui.port.dock.", "ship jammed empty docking undocking")]
         [TestCase("ui.port.service.", "offered accepted")]
         [TestCase("ui.port.ship.", "unknown")]
-        [TestCase("ui.settings.", "scale volume motion hints character")]
+        [TestCase("ui.settings.", "full-screen brightness quality scale volume hold hints motion flicker page.picture page.controls page.support")]
         [TestCase("ui.storage.group.", "all materials parts live dead supplies")]
         [TestCase("ui.suit.", "Oxygen Cargo Thruster Suit")]
         [TestCase("ui.workshop.tab.", "refine craft tools upgrades")]

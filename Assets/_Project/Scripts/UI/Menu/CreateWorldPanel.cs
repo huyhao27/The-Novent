@@ -11,11 +11,12 @@ using UnityEngine.UI;
 
 namespace Novent.UI.Menu
 {
-    /// <summary>Name a new world and choose who can join.</summary>
+    /// <summary>Name a new world, choose who to be and who can join.</summary>
     public sealed class CreateWorldPanel : Panel
     {
         [SerializeField] private TMP_InputField _name;
         [SerializeField] private UiItemList _modes;
+        [SerializeField] private UiItemList _characters;
         [SerializeField] private ThemedText _error;
         [SerializeField] private Button _create;
         [SerializeField] private Button _back;
@@ -24,6 +25,7 @@ namespace Novent.UI.Menu
         private UiText _text;
         private IWorldLibrary _worlds;
         private WorldStarter _starter;
+        private CharacterPicker _character;
         private PlayMode _mode;
 
         private void Awake()
@@ -39,6 +41,8 @@ namespace Novent.UI.Menu
             _text ??= new UiText(Services.Get<IGameText>());
             _worlds ??= Services.Get<IWorldLibrary>();
             _starter ??= Services.Get<WorldStarter>();
+            _character ??= new CharacterPicker(_characters, Services.Get<UiSettings>(), _text);
+            _character.Begin();
             _mode = PlayMode.Alone;
             _name.text = WorldNameRules.Suggest(_worlds, _text.Get("ui.create.default-name"));
             ShowModes();
@@ -73,6 +77,7 @@ namespace Novent.UI.Menu
         {
             if (_starter.TryCreate(_name.text, _mode))
             {
+                _character.Keep();
                 Panels.Open<LoadingPanel>();
                 return;
             }

@@ -241,12 +241,11 @@ namespace Novent.Editor.UI
         private static void Pause(UiKit kit)
         {
             var draft = UiPanelDraft.Start<PausePanel>(kit, ColorRole.Scrim);
-            var box = draft.Box("Box", 100f, 0f, 480f, 600f, false);
-            UiNodes.Place(box, UiNodes.Left, 100f, 0f);
+            var box = draft.Box("Box", 0f, 0f, 560f, 600f, false);
+            UiNodes.Place(box, UiNodes.Center, 0f, 0f);
             UiNodes.Column(box, 14f, (int)Padding + 6);
             UiNodes.Hug(box, false, true);
-            draft.Show("_title", kit.Write(UiNodes.Item(box, "Title"), TextStyle.Title, ColorRole.Text));
-            draft.Show("_subtitle", kit.Write(UiNodes.Item(box, "Objective"), TextStyle.Body, ColorRole.TextSecondary));
+            draft.Show("_title", kit.Write(UiNodes.Item(box, "Title"), TextStyle.Title, ColorRole.Text, TextAnchor.UpperCenter));
             draft.Show("_items", draft.FlowList(box, "Items", UiItemBuilder.MenuButton, 10f));
             draft.Show("_note", kit.Write(UiNodes.Item(box, "Note"), TextStyle.Small, ColorRole.TextSecondary, TextAnchor.UpperCenter));
             draft.Save();

@@ -106,7 +106,7 @@ namespace Novent.UI.Screens
             }
         }
 
-        private void Rebuild()
+        protected void Rebuild()
         {
             _isDirty = false;
             var model = _presenter.Build();

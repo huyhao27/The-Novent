@@ -11,6 +11,7 @@ namespace Novent.UI.Screens
         Airlock,
         TradeMenu,
         Sleep,
-        Loading
+        Loading,
+        HowToPlay
     }
 }

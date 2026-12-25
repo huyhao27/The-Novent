@@ -11,25 +11,35 @@ namespace Novent.UI.Menu
         private const string New = "new";
         private const string Worlds = "worlds";
         private const string Join = "join";
+        private const string How = "how";
         private const string Settings = "settings";
         private const string Quit = "quit";
 
         private readonly IWorldLibrary _worlds;
         private readonly WorldStarter _starter;
+        private readonly Func<WorldInfo, WorldSummaryData> _readSummary;
         private readonly Action _quit;
         private bool _hasFailed;
+        private string _summarySlot;
+        private long _summaryTicks;
+        private WorldSummaryData _summary;
 
-        public MainMenuPresenter(UiText text, IScreenHost host, IWorldLibrary worlds, WorldStarter starter, Action quit)
+        /// <param name="readSummary">Null for a world whose file cannot be read.</param>
+        public MainMenuPresenter(
+            UiText text, IScreenHost host, IWorldLibrary worlds, WorldStarter starter,
+            Func<WorldInfo, WorldSummaryData> readSummary, Action quit)
             : base(text, host)
         {
             _worlds = worlds;
             _starter = starter;
+            _readSummary = readSummary;
             _quit = quit;
         }
 
         public override void Reset()
         {
             _hasFailed = false;
+            _summarySlot = null;
         }
 
         public override ScreenModel Build()
@@ -39,12 +49,11 @@ namespace Novent.UI.Menu
             {
                 PictureId = "ILL_TitleScreen",
                 Subtitle = Text.Get("ui.menu.intro"),
-                LinesTitle = Text.Get("ui.menu.controls"),
-                Note = Text.Get(_hasFailed ? "ui.worlds.unreadable" : "ui.menu.needs-keyboard")
+                Note = _hasFailed ? Text.Get("ui.worlds.unreadable") : null
             };
             if (worlds.Count > 0)
             {
-                Add(model, Continue, Text.Get("ui.menu.last-save", worlds[0].Name, SavedAt(worlds[0])));
+                model.Items.Add(ContinueCard(worlds[0]));
             }
             Add(model, New);
             if (worlds.Count > 0)
@@ -52,18 +61,10 @@ namespace Novent.UI.Menu
                 Add(model, Worlds);
             }
             Add(model, Join);
+            Add(model, How);
             Add(model, Settings);
             Add(model, Quit);
             model.Items[0].IsSelected = true;
-            for (var i = 0; Text.Has("ui.menu.key." + i); i++)
-            {
-                model.Lines.Add(new ItemModel
-                {
-                    Id = i.ToString(),
-                    Title = Text.Get("ui.menu.key." + i),
-                    Value = Text.Get("ui.menu.key." + i + ".action")
-                });
-            }
             return model;
         }
 
@@ -90,6 +91,9 @@ namespace Novent.UI.Menu
                 case Join:
                     Host.Open(ScreenId.JoinWorld);
                     break;
+                case How:
+                    Host.Open(ScreenId.HowToPlay);
+                    break;
                 case Settings:
                     Host.Open(ScreenId.Settings);
                     break;
@@ -105,9 +109,35 @@ namespace Novent.UI.Menu
                 .ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
         }
 
-        private void Add(ScreenModel model, string id, string subtitle = null)
+        private ItemModel ContinueCard(WorldInfo world)
         {
-            model.Items.Add(new ItemModel { Id = id, Title = Text.Get("ui.menu." + id), Subtitle = subtitle });
+            // Every focus change rebuilds the menu; the world's file is only read when the world is another one.
+            if (_summarySlot != world.Slot || _summaryTicks != world.LastSavedUtcTicks)
+            {
+                _summary = _readSummary(world);
+                _summarySlot = world.Slot;
+                _summaryTicks = world.LastSavedUtcTicks;
+            }
+            var hasDay = _summary != null && _summary.day > 0;
+            var phase = hasDay ? Text.Get("daycycle.phase." + _summary.phase) : null;
+            var warning = _summary == null ? Text.Get("ui.worlds.unreadable")
+                : hasDay && _summary.isTripRunning ? Text.Get("ui.menu.trip-lost", phase)
+                : null;
+            return new ItemModel
+            {
+                Id = Continue,
+                Title = Text.Get("ui.menu." + Continue),
+                Subtitle = hasDay
+                    ? Text.Get("ui.menu.summary", world.Name, Text.Get("ui.day-phase", _summary.day, phase), _summary.chapter)
+                    : Text.Get("ui.menu.last-save", world.Name, SavedAt(world)),
+                Value = warning,
+                Mark = warning != null ? ItemMark.Warning : ItemMark.None
+            };
+        }
+
+        private void Add(ScreenModel model, string id)
+        {
+            model.Items.Add(new ItemModel { Id = id, Title = Text.Get("ui.menu." + id) });
         }
     }
 }

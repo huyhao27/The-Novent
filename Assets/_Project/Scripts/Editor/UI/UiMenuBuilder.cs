@@ -2,6 +2,7 @@ using Novent.UI.Menu;
 using Novent.UI.Screens;
 using Novent.UI.Story;
 using Novent.UI.Theme;
+using Novent.UI.Widgets;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
@@ -12,12 +13,14 @@ namespace Novent.Editor.UI
     /// <summary>The main menu and its sub-screens, settings, confirmation and dialogue.</summary>
     internal static class UiMenuBuilder
     {
-        private const float MenuWidth = 440f;
+        private const float MenuWidth = 520f;
+        private const float FormTop = 220f;
         private const string LogoPath = UiAssets.BrandingFolder + "/Logo_TheNovent.png";
 
         public static void Build(UiKit kit)
         {
             MainMenu(kit);
+            HowToPlay(kit);
             Worlds(kit);
             Settings(kit);
             CreateWorld(kit);
@@ -34,22 +37,35 @@ namespace Novent.Editor.UI
             Logo(kit, draft.Frame);
             draft.Show("_subtitle", kit.Write(
                 UiNodes.At(draft.Frame, "Intro", UiNodes.TopLeft, 96f, 176f, 900f, 40f), TextStyle.Strong, ColorRole.Text));
-            var items = UiNodes.At(draft.Frame, "Items", UiNodes.TopLeft, 96f, 236f, MenuWidth, 510f);
+            var items = UiNodes.At(draft.Frame, "Items", UiNodes.TopLeft, 96f, 236f, MenuWidth, 640f);
             UiNodes.Column(items, 12f);
             draft.Show("_items", kit.List(items, UiItemBuilder.MenuButton));
+            draft.Show("_note", kit.Write(
+                UiNodes.At(draft.Frame, "Note", UiNodes.BottomLeft, 96f, 60f, 900f, 40f), TextStyle.Body, ColorRole.Warning));
+            draft.Save();
+        }
 
-            var keys = draft.Box("Controls", 0f, 0f, 920f, 260f, false);
-            UiNodes.Place(keys, UiNodes.BottomLeft, 96f, 32f);
-            var column = UiNodes.Fill(keys, "Content", 28f, 16f, 28f, 14f);
-            UiNodes.Column(column, 4f);
-            draft.Show("_linesTitle", kit.Write(UiNodes.Item(column, "Title"), TextStyle.Strong, ColorRole.Text));
+        private static void HowToPlay(UiKit kit)
+        {
+            var draft = UiPanelDraft.Start<HowToPlayPanel>(kit, ColorRole.Background);
+            draft.Header();
+            var box = draft.Box("Box", 0f, 0f, 1000f, 600f, false);
+            UiNodes.Place(box, UiNodes.Center, 0f, 0f);
+            UiNodes.Column(box, 16f, 40);
+            UiNodes.Hug(box, false, true);
+            KeyGrid(kit, draft, box);
+            draft.Show("_note", kit.Write(UiNodes.Item(box, "Note"), TextStyle.Small, ColorRole.TextSecondary));
+            draft.Save();
+        }
+
+        /// <summary>The keys in two columns, inside a box 1000 wide with a padding of 40.</summary>
+        private static void KeyGrid(UiKit kit, UiPanelDraft draft, RectTransform column)
+        {
             var lines = UiNodes.Item(column, "Lines");
-            var grid = UiNodes.Grid(lines, new Vector2(424f, 42f), new Vector2(12f, 0f));
+            var grid = UiNodes.Grid(lines, new Vector2(454f, 46f), new Vector2(12f, 0f));
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = 2;
             draft.Show("_lines", kit.List(lines, UiItemBuilder.KeyLine));
-            draft.Show("_note", kit.Write(UiNodes.Item(column, "Note"), TextStyle.Small, ColorRole.TextSecondary));
-            draft.Save();
         }
 
         private static void Logo(UiKit kit, Transform frame)
@@ -88,23 +104,46 @@ namespace Novent.Editor.UI
         private static void Settings(UiKit kit)
         {
             var draft = UiPanelDraft.Start<SettingsPanel>(kit, ColorRole.Scrim);
-            var box = draft.Box("Box", 0f, 0f, 820f, 600f, false);
-            UiNodes.Place(box, UiNodes.Center, 0f, 0f);
+            var box = draft.Box("Box", 0f, 0f, 1000f, 600f, false);
+            // Hangs from the top: the pages differ in height, and the title must not jump between them.
+            UiNodes.Place(box, UiNodes.Top, 0f, 110f);
             UiNodes.Column(box, 14f, 40);
             UiNodes.Hug(box, false, true);
-            draft.Show("_title", kit.Write(UiNodes.Item(box, "Title"), TextStyle.Heading, ColorRole.Text));
-            draft.Show("_items", draft.FlowList(box, "Items", UiItemBuilder.PlainRow, 8f));
-            var foot = UiNodes.Item(box, "Buttons", height: 64f);
-            UiNodes.Row(foot, 16f, 0, TextAnchor.MiddleRight);
-            draft.Show("_stepper", kit.Add<Novent.UI.Widgets.UiStepper>(foot, UiWidgetBuilder.Stepper, "Stepper"));
+            draft.Show("_title", kit.Write(UiNodes.Item(box, "Title"), TextStyle.Title, ColorRole.Text, TextAnchor.UpperCenter));
+            var tabs = UiNodes.Item(box, "Tabs", height: 62f);
+            UiNodes.Row(tabs, 4f);
+            draft.Show("_tabs", kit.List(tabs, UiItemBuilder.Tab));
+            draft.Show("_items", draft.FlowList(box, "Items", UiItemBuilder.SettingRow, 6f));
+            KeyGrid(kit, draft, box);
+            draft.Show("_detailBody", kit.Write(
+                UiNodes.Item(box, "About", height: 60f), TextStyle.Body, ColorRole.TextSecondary, TextAnchor.MiddleCenter));
+            var foot = UiNodes.Item(box, "Foot", height: 60f);
+            UiNodes.Row(foot, 10f);
+            KeyHint(kit, foot, "ui.settings.turn-page", "ui.key.PreviousPage", "ui.key.NextPage");
+            KeyHint(kit, foot, "ui.settings.adjust", "ui.key.Adjust");
             UiNodes.Item(foot, "Space", grows: true);
-            UiPanelDraft.Compact(draft.Actions(foot, ColorRole.TextSecondary, false, false));
+            var reset = kit.AddAction(foot, UiWidgetBuilder.KeyButton, "Reset");
+            UiFields.Set(reset.transform.Find(UiWidgetBuilder.KeyText).gameObject.AddComponent<LocalizedText>(),
+                "_key", "ui.key.Reset");
+            draft.Show("_extra", reset);
+            draft.Show("_close", draft.CloseButton(foot));
             draft.Save();
+        }
+
+        private static void KeyHint(UiKit kit, RectTransform row, string textKey, params string[] keyNames)
+        {
+            foreach (var keyName in keyNames)
+            {
+                var cap = UiWidgetBuilder.KeyCap(kit, row, "Key");
+                UiFields.Set(cap.gameObject.AddComponent<LocalizedText>(), "_key", keyName);
+            }
+            kit.WriteKey(UiNodes.Item(row, "Hint"), textKey, TextStyle.Small, ColorRole.TextSecondary, TextAnchor.MiddleLeft, false);
         }
 
         private static void CreateWorld(UiKit kit)
         {
             var draft = UiPanelDraft.Start<CreateWorldPanel>(kit, ColorRole.Background);
+            var characters = Characters(kit, draft);
             var box = Form(kit, draft, "ui.create.title", 420f);
             kit.WriteKey(UiNodes.Item(box, "NameLabel"), "ui.create.name", TextStyle.Strong, ColorRole.Text);
             var input = Input(kit, box, "Name", null, 24);
@@ -114,19 +153,20 @@ namespace Novent.Editor.UI
             var list = kit.List(modes, UiItemBuilder.Tab);
             var error = FormFooter(kit, draft, "ui.create.create", out var create, out var back);
             UiFields.Set(draft.Root.GetComponent<CreateWorldPanel>(),
-                "_name", input, "_modes", list, "_error", error, "_create", create, "_back", back, "_firstSelected", create);
+                "_name", input, "_modes", list, "_characters", characters, "_error", error, "_create", create, "_back", back, "_firstSelected", create);
             draft.Save();
         }
 
         private static void JoinWorld(UiKit kit)
         {
             var draft = UiPanelDraft.Start<JoinWorldPanel>(kit, ColorRole.Background);
+            var characters = Characters(kit, draft);
             var box = Form(kit, draft, "ui.join.title", 260f);
             kit.WriteKey(UiNodes.Item(box, "TargetLabel"), "ui.join.target", TextStyle.Strong, ColorRole.Text);
             var input = Input(kit, box, "Target", "ui.join.placeholder", 64);
             var error = FormFooter(kit, draft, "ui.join.join", out var join, out var back);
             UiFields.Set(draft.Root.GetComponent<JoinWorldPanel>(),
-                "_target", input, "_error", error, "_join", join, "_back", back, "_firstSelected", input);
+                "_target", input, "_characters", characters, "_error", error, "_join", join, "_back", back, "_firstSelected", input);
             draft.Save();
         }
 
@@ -185,7 +225,7 @@ namespace Novent.Editor.UI
             var row = UiNodes.At(box, "Buttons", UiNodes.BottomRight, 40f, 22f, 700f, 60f);
             UiNodes.Row(row, 16f, 0, TextAnchor.MiddleRight);
             var skip = kit.AddButton(row, UiWidgetBuilder.KeyButton, "Skip", "ui.dialogue.skip");
-            UiFields.Set(skip.transform.Find(UiWidgetBuilder.KeyText).gameObject.AddComponent<Novent.UI.Widgets.LocalizedText>(), "_key", "ui.key.Cancel");
+            UiFields.Set(skip.transform.Find(UiWidgetBuilder.KeyText).gameObject.AddComponent<LocalizedText>(), "_key", "ui.key.Cancel");
             var next = kit.Add<Button>(row, UiWidgetBuilder.Primary, "Next");
             UiPanelDraft.Compact((RectTransform)next.transform);
             UiFields.Set(draft.Root.GetComponent<DialoguePanel>(),
@@ -195,11 +235,25 @@ namespace Novent.Editor.UI
             draft.Save();
         }
 
+        /// <summary>Two cards to the right of the form.</summary>
+        private static UiItemList Characters(UiKit kit, UiPanelDraft draft)
+        {
+            const float gap = 28f;
+            const float left = 976f;
+            var width = UiItemBuilder.LargeCardSize.x * 2f + gap;
+            kit.WriteKey(UiNodes.At(draft.Frame, "CharacterLabel", UiNodes.TopLeft, left, FormTop - 46f, width, 34f),
+                "ui.character.label", TextStyle.Strong, ColorRole.Text);
+            var cards = UiNodes.At(draft.Frame, "Characters", UiNodes.TopLeft, left, FormTop, width, UiItemBuilder.LargeCardSize.y);
+            UiNodes.Grid(cards, UiItemBuilder.LargeCardSize, new Vector2(gap, 0f));
+            kit.WriteKey(UiNodes.At(draft.Frame, "CharacterNote", UiNodes.TopLeft, left, FormTop + UiItemBuilder.LargeCardSize.y + 16f, width, 34f),
+                "ui.character.same", TextStyle.Body, ColorRole.TextSecondary, TextAnchor.UpperCenter);
+            return kit.List(cards, UiItemBuilder.LargeCard);
+        }
+
         private static RectTransform Form(UiKit kit, UiPanelDraft draft, string titleKey, float height)
         {
-            const float width = 880f;
             kit.WriteKey(UiNodes.At(draft.Frame, "Title", UiNodes.TopLeft, UiPanelDraft.Margin, 26f, 1100f, 60f), titleKey, TextStyle.Title, ColorRole.Text, TextAnchor.MiddleLeft, false);
-            var box = draft.Box("Box", (UiPanelDraft.FrameWidth - width) * 0.5f, 270f, width, height, false);
+            var box = draft.Box("Box", UiPanelDraft.Margin, FormTop, 860f, height, false);
             UiNodes.Column(box, 16f, 36);
             return box;
         }

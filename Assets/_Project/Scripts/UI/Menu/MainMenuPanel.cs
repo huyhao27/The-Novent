@@ -10,7 +10,8 @@ namespace Novent.UI.Menu
         protected override ScreenPresenter CreatePresenter(UiText text)
         {
             return new MainMenuPresenter(
-                text, this, Services.Get<IWorldLibrary>(), Services.Get<WorldStarter>(), Quit);
+                text, this, Services.Get<IWorldLibrary>(), Services.Get<WorldStarter>(),
+                Services.Get<WorldSummaries>().Read, Quit);
         }
 
         private static void Quit()

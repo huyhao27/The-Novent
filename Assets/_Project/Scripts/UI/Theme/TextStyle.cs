@@ -10,6 +10,8 @@ namespace Novent.UI.Theme
         Title = 4,
         Number = 5,
         Button = 6,
-        Dialogue = 7
+        Dialogue = 7,
+        /// <summary>A letter on a key cap: heavier than Small, which fades on cream.</summary>
+        Key = 8
     }
 }

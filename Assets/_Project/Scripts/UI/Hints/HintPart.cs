@@ -84,7 +84,8 @@ namespace Novent.UI.Hints
                 return;
             }
             _ring.transform.localPosition = local;
-            var isDim = _director.IsBlinking && !_settings.HasReducedMotion && Mathf.Repeat(Time.unscaledTime * _blinkRate, 1f) > 0.5f;
+            var isSteady = _settings.IsFlickerReduced || _settings.IsMotionReduced;
+            var isDim = _director.IsBlinking && !isSteady && Mathf.Repeat(Time.unscaledTime * _blinkRate, 1f) > 0.5f;
             _ring.alpha = isDim ? 0.25f : 1f;
         }
     }

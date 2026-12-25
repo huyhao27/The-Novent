@@ -66,11 +66,13 @@ namespace Novent.UI.Flow
         private void OnEnable()
         {
             EventBus<RoomOpenedEvent>.Subscribe(HandleRoomOpened);
+            Application.focusChanged += HandleFocusChanged;
         }
 
         private void OnDisable()
         {
             EventBus<RoomOpenedEvent>.Unsubscribe(HandleRoomOpened);
+            Application.focusChanged -= HandleFocusChanged;
         }
 
         private void Update()
@@ -219,6 +221,19 @@ namespace Novent.UI.Flow
             else
             {
                 _panels.Open<StoragePanel>();
+            }
+        }
+
+        private void HandleFocusChanged(bool isFocused)
+        {
+            // Automated play checks run the Editor in the background and must not be stopped.
+            if (isFocused || (Application.isEditor && Application.runInBackground))
+            {
+                return;
+            }
+            if (FocusPause.ShouldPause(_expedition != null, _panels?.Top != null))
+            {
+                _panels.Open<PausePanel>();
             }
         }
 

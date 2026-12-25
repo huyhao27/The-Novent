@@ -125,7 +125,7 @@ namespace Novent.UI.Hud
             {
                 return;
             }
-            var isSteady = _preferences != null && _preferences.HasReducedMotion;
+            var isSteady = _preferences != null && (_preferences.IsFlickerReduced || _preferences.IsMotionReduced);
             var alpha = isSteady ? 1f : 0.65f + 0.35f * Mathf.Cos(Time.unscaledTime * Settings.WarningBlinkRate * 2f * Mathf.PI);
             (level == OxygenLevel.Low ? _lowFrame : _criticalFrame).alpha = alpha;
         }

@@ -176,6 +176,9 @@ namespace Novent.UI.Theme
             };
         }
 
+        /// <summary>Letter size on key caps, px at 1080p.</summary>
+        public const float KeySize = 20f;
+
         private static List<TextStyleEntry> DefaultTextStyles()
         {
             return new List<TextStyleEntry>
@@ -187,7 +190,8 @@ namespace Novent.UI.Theme
                 new(TextStyle.Title, 42f),
                 new(TextStyle.Number, 56f),
                 new(TextStyle.Button, 26f),
-                new(TextStyle.Dialogue, 32f)
+                new(TextStyle.Dialogue, 32f),
+                new(TextStyle.Key, KeySize)
             };
         }
     }

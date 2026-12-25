@@ -11,6 +11,7 @@ namespace Novent.Editor.UI
     {
         public const string Row = "ItemRow";
         public const string PlainRow = "ItemRowPlain";
+        public const string SettingRow = "ItemRowSetting";
         public const string LineOnCream = "ItemLineCream";
         public const string PlainLineOnCream = "ItemLineCreamPlain";
         public const string LineOnNavy = "ItemLineNavy";
@@ -35,6 +36,7 @@ namespace Novent.Editor.UI
         {
             kit.SaveWidget(BuildRow(kit, Row, true));
             kit.SaveWidget(BuildRow(kit, PlainRow, false));
+            kit.SaveWidget(BuildSettingRow(kit));
             kit.SaveWidget(BuildLine(kit, LineOnCream, true, true));
             kit.SaveWidget(BuildLine(kit, PlainLineOnCream, true, false));
             kit.SaveWidget(BuildLine(kit, LineOnNavy, false, true));
@@ -56,6 +58,35 @@ namespace Novent.Editor.UI
             AddLineParts(kit, root, hasIcon, false, fields);
             AddFocus(kit, root, fields);
             return Finish(kit, root, fields);
+        }
+
+        /// <summary>A name, and its value between two buttons.</summary>
+        private static RectTransform BuildSettingRow(UiKit kit)
+        {
+            const float height = 64f;
+            const float arrowSize = 44f;
+            var root = UiNodes.Root(SettingRow, 900f, height);
+            var fields = Clickable(kit, root, "Row");
+            root.gameObject.AddComponent<LayoutElement>().minHeight = height;
+            // Left and right change the value instead of leaving the row.
+            root.GetComponent<Button>().navigation = new Navigation { mode = Navigation.Mode.Vertical };
+            UiNodes.Row(root, 12f).padding = new RectOffset(24, 14, 6, 6);
+            Add(fields, "_title", kit.Write(UiNodes.Item(root, "Title", grows: true), TextStyle.Strong, ColorRole.Text, TextAnchor.MiddleLeft, false));
+            Add(fields, "_decrease", ArrowButton(kit, root, "Decrease", "ButtonMinus", arrowSize));
+            var value = kit.Write(UiNodes.Item(root, "Value", 200f, arrowSize), TextStyle.Strong, ColorRole.Text, TextAnchor.MiddleCenter, false);
+            UiWidgetBuilder.Shrinkable(value);
+            Add(fields, "_value", value);
+            Add(fields, "_increase", ArrowButton(kit, root, "Increase", "ButtonPlus", arrowSize));
+            AddFocus(kit, root, fields);
+            return Finish(kit, root, fields);
+        }
+
+        // For the mouse only: the keyboard and the gamepad stay on the row.
+        private static Button ArrowButton(UiKit kit, RectTransform row, string name, string family, float size)
+        {
+            var button = UiWidgetBuilder.SquareButton(kit, row, name, family, size);
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            return button;
         }
 
         private static RectTransform BuildLine(UiKit kit, string name, bool isOnCream, bool hasIcon)
@@ -136,7 +167,7 @@ namespace Novent.Editor.UI
             Add(fields, "_icon", kit.Picture(UiNodes.Fill(frame, "Icon", 16f, 16f, 16f, 16f)));
             var number = UiNodes.At(frame, "Number", UiNodes.TopLeft, -10f, -8f, 48f, 38f);
             kit.Paint(number, "KeyCap_Short", ColorRole.Cream);
-            var value = kit.Write(UiNodes.Fill(number, "Value", bottom: 4f), TextStyle.Small, ColorRole.Ink, TextAnchor.MiddleCenter, false);
+            var value = kit.Write(UiNodes.Fill(number, "Value", bottom: 4f), TextStyle.Key, ColorRole.Ink, TextAnchor.MiddleCenter, false);
             Add(fields, "_mark", kit.Paint(UiNodes.At(frame, "Mark", UiNodes.TopRight, 4f, 4f, 32f, 32f), null, ColorRole.Text));
             var texts = UiNodes.At(root, "Texts", UiNodes.Top, 0f, frameSize + 6f, SlotSize.x, SlotSize.y - frameSize - 6f);
             UiNodes.Column(texts, 0f, 0, TextAnchor.UpperCenter);
@@ -195,6 +226,11 @@ namespace Novent.Editor.UI
             var fields = new List<object> { "_isOnCream", true, "_button", button };
             Add(fields, "_title", kit.Write(UiNodes.Item(root, "Title"), TextStyle.Button, ColorRole.Ink, TextAnchor.MiddleCenter));
             Add(fields, "_subtitle", kit.Write(UiNodes.Item(root, "Subtitle"), TextStyle.Small, ColorRole.InkSecondary, TextAnchor.MiddleCenter));
+            var warning = UiNodes.Item(root, "Warning");
+            UiNodes.Row(warning, 8f, 0, TextAnchor.MiddleCenter);
+            Add(fields, "_mark", kit.Paint(UiNodes.Item(warning, "Mark", 28f, 28f), null, ColorRole.Text));
+            Add(fields, "_value", kit.Write(UiNodes.Item(warning, "Text"), TextStyle.Small, ColorRole.InkMissing, TextAnchor.MiddleLeft));
+            Add(fields, "_valueFrame", warning.gameObject);
             AddFocus(kit, root, fields);
             return Finish(kit, root, fields);
         }
@@ -207,7 +243,7 @@ namespace Novent.Editor.UI
             kit.Paint(cap, "KeyCap_Long", ColorRole.Cream);
             UiNodes.Row(cap, 0f, 8, TextAnchor.MiddleCenter);
             var fields = new List<object>();
-            Add(fields, "_title", kit.Write(UiNodes.Item(cap, "Title"), TextStyle.Small, ColorRole.Ink, TextAnchor.MiddleCenter, false));
+            Add(fields, "_title", kit.Write(UiNodes.Item(cap, "Title"), TextStyle.Key, ColorRole.Ink, TextAnchor.MiddleCenter, false));
             var action = kit.Write(UiNodes.Item(root, "Action", grows: true), TextStyle.Small, ColorRole.Text, TextAnchor.MiddleLeft);
             Add(fields, "_value", action);
             Add(fields, "_keepsTextColors", true);

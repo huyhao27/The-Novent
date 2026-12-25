@@ -1,84 +1,173 @@
 using System;
+using System.Collections.Generic;
 using Novent.Core.Save;
+using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Visuals;
 
 namespace Novent.UI.Menu
 {
-    /// <summary>This machine's preferences. Kept apart from the world save.</summary>
-    public sealed class UiSettings : ICharacterChoice
+    /// <summary>This machine's preferences, saved on every change. Kept apart from the world save.</summary>
+    public sealed class UiSettings : ICharacterChoice, IViewComfort, IHoldMode
     {
         public const string SectionKey = "ui";
+        public const int MaxVolume = 10;
+        public const int MinBrightness = 40;
+        public const int MaxBrightness = 100;
+        public const int BrightnessStep = 10;
 
-        private static readonly float[] s_scales = { 1f, 1.25f };
+        /// <summary>The scene exactly as drawn.</summary>
+        public const int NormalBrightness = 60;
+        public const int NormalScale = 100;
 
-        private readonly SaveService _save;
+        private const int OldLargeScale = 125;
+
+        private static readonly int[] s_scales = { 90, NormalScale, 110, OldLargeScale };
+        private static readonly float[] s_dustShares = { 0.4f, 1f, 1.6f };
+
         private readonly UiSettingsData _data;
+        private readonly Action<UiSettingsData> _store;
 
         public UiSettings(SaveService save)
+            : this(Load(save), data => Write(save, data))
         {
-            _save = save ?? throw new ArgumentNullException(nameof(save));
-            _data = _save.TryGet(SectionKey, out UiSettingsData data) ? data : new UiSettingsData();
-            // The file can be edited or come from an older build.
-            _data.scaleIndex = Math.Clamp(_data.scaleIndex, 0, s_scales.Length - 1);
-            _data.volume = Math.Clamp(_data.volume, 0, MaxVolume);
         }
 
-        public const int MaxVolume = 10;
+        /// <param name="store">Called with the data after every change.</param>
+        public UiSettings(UiSettingsData data, Action<UiSettingsData> store)
+        {
+            _data = data ?? throw new ArgumentNullException(nameof(data));
+            _store = store ?? throw new ArgumentNullException(nameof(store));
+            Repair(_data);
+        }
 
         public event Action Changed;
 
-        public float Scale => s_scales[_data.scaleIndex];
+        public static IReadOnlyList<int> Scales => s_scales;
 
-        public bool IsLargestScale => _data.scaleIndex == s_scales.Length - 1;
+        public float Scale => _data.scalePercent / 100f;
 
-        public bool HasReducedMotion => _data.hasReducedMotion;
+        /// <summary>One of Scales.</summary>
+        public int ScalePercent
+        {
+            get => _data.scalePercent;
+            set => Change(ref _data.scalePercent, Nearest(s_scales, value));
+        }
 
-        public bool ShowsHints => _data.showsHints;
+        /// <summary>40–100 in steps of 10; 60 is the scene as drawn.</summary>
+        public int BrightnessPercent
+        {
+            get => _data.brightnessPercent;
+            set => Change(ref _data.brightnessPercent, ToBrightness(value));
+        }
+
+        public PictureQuality Quality
+        {
+            get => _data.quality;
+            set => Change(ref _data.quality, value);
+        }
+
+        /// <summary>0–10.</summary>
+        public int Volume
+        {
+            get => _data.volume;
+            set => Change(ref _data.volume, Math.Clamp(value, 0, MaxVolume));
+        }
+
+        public bool IsTapToHold
+        {
+            get => _data.isTapToHold;
+            set => Change(ref _data.isTapToHold, value);
+        }
+
+        public bool ShowsHints
+        {
+            get => _data.showsHints;
+            set => Change(ref _data.showsHints, value);
+        }
+
+        public bool IsMotionReduced
+        {
+            get => _data.hasReducedMotion;
+            set => Change(ref _data.hasReducedMotion, value);
+        }
+
+        public bool IsFlickerReduced
+        {
+            get => _data.hasReducedFlicker;
+            set => Change(ref _data.hasReducedFlicker, value);
+        }
 
         /// <summary>Look only; both characters play the same.</summary>
-        public bool IsNiamh => _data.isNiamh;
+        public bool IsNiamh
+        {
+            get => _data.isNiamh;
+            set => Change(ref _data.isNiamh, value);
+        }
+
+        public float Brightness => _data.brightnessPercent / (float)NormalBrightness;
+
+        public float DustShare => s_dustShares[(int)_data.quality];
+
+        public bool HasLights => _data.quality != PictureQuality.Light;
 
         public string LocalCharacterId => IsNiamh ? VisualIds.CharacterNiamh : VisualIds.CharacterViet;
 
         public string OtherCharacterId => IsNiamh ? VisualIds.CharacterViet : VisualIds.CharacterNiamh;
 
-        /// <summary>0–10.</summary>
-        public int Volume => _data.volume;
-
-        public void StepScale(int delta)
+        private static UiSettingsData Load(SaveService save)
         {
-            _data.scaleIndex = Math.Clamp(_data.scaleIndex + delta, 0, s_scales.Length - 1);
-            Store();
+            if (save == null)
+            {
+                throw new ArgumentNullException(nameof(save));
+            }
+            return save.TryGet(SectionKey, out UiSettingsData data) ? data : new UiSettingsData();
         }
 
-        public void ToggleReducedMotion()
+        private static void Write(SaveService save, UiSettingsData data)
         {
-            _data.hasReducedMotion = !_data.hasReducedMotion;
-            Store();
+            save.Set(SectionKey, data);
+            save.Save();
         }
 
-        public void ToggleHints()
+        // The file can be edited or come from an older build.
+        private static void Repair(UiSettingsData data)
         {
-            _data.showsHints = !_data.showsHints;
-            Store();
+            if (data.scalePercent == 0)
+            {
+                data.scalePercent = data.scaleIndex > 0 ? OldLargeScale : NormalScale;
+            }
+            data.scalePercent = Nearest(s_scales, data.scalePercent);
+            data.brightnessPercent = ToBrightness(data.brightnessPercent);
+            data.quality = (PictureQuality)Math.Clamp((int)data.quality, 0, s_dustShares.Length - 1);
+            data.volume = Math.Clamp(data.volume, 0, MaxVolume);
         }
 
-        public void ToggleCharacter()
+        private static int ToBrightness(int value)
         {
-            _data.isNiamh = !_data.isNiamh;
-            Store();
+            return Math.Clamp(value, MinBrightness, MaxBrightness) / BrightnessStep * BrightnessStep;
         }
 
-        public void StepVolume(int delta)
+        private static int Nearest(int[] values, int value)
         {
-            _data.volume = Math.Clamp(_data.volume + delta, 0, MaxVolume);
-            Store();
+            var best = values[0];
+            foreach (var candidate in values)
+            {
+                if (Math.Abs(candidate - value) < Math.Abs(best - value))
+                {
+                    best = candidate;
+                }
+            }
+            return best;
         }
 
-        private void Store()
+        private void Change<T>(ref T field, T value)
         {
-            _save.Set(SectionKey, _data);
-            _save.Save();
+            if (EqualityComparer<T>.Default.Equals(field, value))
+            {
+                return;
+            }
+            field = value;
+            _store(_data);
             Changed?.Invoke();
         }
     }

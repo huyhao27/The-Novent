@@ -82,6 +82,10 @@ namespace Novent.UI.Screens
             }
             Connect(_tabs, _presenter.SelectTab, null);
             Connect(_items, HandleItemClicked, HandleItemFocused);
+            if (_items != null)
+            {
+                _items.Stepped += HandleItemStepped;
+            }
             Connect(_side, _presenter.ActivateSide, null);
             Connect(_lines, null, null);
             if (_stepper != null)
@@ -157,6 +161,12 @@ namespace Novent.UI.Screens
         {
             _presenter.Select(id);
             _host.Refresh();
+        }
+
+        private void HandleItemStepped(UiItem item, int delta)
+        {
+            _presenter.Select(item.Model.Id);
+            HandleStepped(delta);
         }
 
         private void HandleStepped(int delta)

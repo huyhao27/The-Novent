@@ -2,6 +2,7 @@ using Novent.Core;
 using Novent.Gameplay.Shared.Common;
 using Novent.UI.Screens;
 using Novent.UI.Theme;
+using Novent.UI.Widgets;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,12 +13,14 @@ namespace Novent.UI.Menu
     public sealed class JoinWorldPanel : Panel
     {
         [SerializeField] private TMP_InputField _target;
+        [SerializeField] private UiItemList _characters;
         [SerializeField] private ThemedText _error;
         [SerializeField] private Button _join;
         [SerializeField] private Button _back;
 
         private UiText _text;
         private WorldStarter _starter;
+        private CharacterPicker _character;
 
         private void Awake()
         {
@@ -30,6 +33,9 @@ namespace Novent.UI.Menu
         {
             _text ??= new UiText(Services.Get<IGameText>());
             _starter ??= Services.Get<WorldStarter>();
+            // A guest never sees "new world", so this is where they choose who to be.
+            _character ??= new CharacterPicker(_characters, Services.Get<UiSettings>(), _text);
+            _character.Begin();
             ShowProblem();
         }
 
@@ -46,6 +52,7 @@ namespace Novent.UI.Menu
             {
                 return;
             }
+            _character.Keep();
             if (target.IsAddress)
             {
                 _starter.JoinAddress(target.Address, target.Port);

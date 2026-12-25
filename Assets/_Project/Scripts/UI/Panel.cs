@@ -123,6 +123,13 @@ namespace Novent.UI
             }
         }
 
+        /// <summary>For a panel that swaps its whole content while it is open.</summary>
+        protected void FocusDefault()
+        {
+            _lastSelected = null;
+            TakeFocus();
+        }
+
         internal void TakeFocus()
         {
             var events = EventSystem.current;
