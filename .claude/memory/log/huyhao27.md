@@ -1,5 +1,12 @@
 # Session log — huyhao27 (mới nhất trên cùng, giữ ≤ 15 mục)
 
+## 2026-12-25 — tranh và hiệu ứng của demo (nhánh `feat/graybox-chapter1`, đã push, chưa PR)
+- **Đã làm**: 33 nơi có tranh (trạm, vành đai, Cinder), ánh sáng, bóng đổ, đèn mũ, bụi sáng, lỗ nhìn xuyên, cửa trượt; phần vẽ dùng chung ở `Gameplay/Shared/Stage`.
+  Repo asset `main` có thêm `Paintings/` (173 MB, LFS), đã bump.
+- **Verify**: EditMode 1099 đạt, 7 bỏ qua; xem trong Play Mode: trạm, vành đai, mọi phòng Cinder, boss 2 pha, Cảng. Chỗ nặng nhất ~61 fps (Editor, Release), ~41 (Debug).
+- **Tiếp theo**: PR vào `dev` khi sẵn sàng; phần chưa đưa vào ở `plans/2026-12-25-graybox-chapter1.md` § Còn lại.
+- **Vướng**: chưa thử 2 máy.
+
 ## 2026-12-25 — theo bản demo HTML mới (nhánh `feat/graybox-chapter1`, chưa push)
 - **Đã làm**: đưa thay đổi của `The-Novent-Demo.html` vào game: tốc độ bay/kéo, súng bắn từng phát, ổ điện cửa D1, boss tránh trụ, zoom camera theo phòng,
   sắc thái + ánh sáng từng vùng, hiệu ứng, cửa trượt, Cài đặt 3 trang, Cách chơi, thẻ nhân vật, tạm dừng, chế độ nhấn-thay-giữ, 59 ảnh tạm.

@@ -53,8 +53,10 @@ Luật chạy: usage phiên 5 giờ đạt 90 % thì agent ghi tiến độ rồ
 - **Co-op chưa xong**: mạng mới đồng bộ ngày/pha. Trước khi chơi 2 người phải sửa: `EquipmentService` chỉ lưu đồ của host; `TripMap` CacheUsedEvent chỉ ở host;
   `BottleInteraction` hồi Oxy trước khi host nhận; `CreatureSystem` host tin số client gửi; `ExpeditionService` không xoá chuyến khi rời phiên; `TripLoot` một lựa chọn giữ món cho cả nhóm.
 - Chưa làm: 3 minigame bảo trì, mảnh vỡ H01 không làm đau Driftlife, nói chuyện với Ingrid/Linh, nút UI chưa nhận E/Space.
-- Từ demo HTML 25/12 chưa đưa vào: tranh phòng nhiều lớp (~39 MB, thuộc repo asset), chế độ trình diễn, vệt bụi sáng, bóng đổ, đèn mũ, ảnh lõi phòng lúc nạp/phóng;
-  gợi ý vẫn ghi "Giữ…" khi bật nhấn-thay-giữ; cỡ HUD chỉ đổi HUD.
+- Từ demo HTML 25/12: tranh phòng, ánh sáng, bóng đổ, đèn mũ, bụi sáng, lỗ nhìn xuyên đã vào game. Chưa đưa vào: chế độ trình diễn, ảnh lõi phòng lúc nạp/phóng,
+  thân DL-G05 uốn sóng + viền trắng khi trúng, người chơi bất tử mờ 0,45 khi giảm nhấp nháy, viền phòng khi rê chuột; lỗ nhìn xuyên không khoét ảnh đá (chỉ có viền đứt).
+- Tranh nằm ở `Assets/NoventAssets/Paintings` (871 PNG, 173 MB). Đổi tranh: sửa PNG/`paintings.json` rồi chạy menu `Novent/Art/Rebuild Painted Places`;
+  xuất lại từ demo bằng `Tools/Art/export_paintings.py`. Phòng có tranh thì ảnh cũ `C3_*`…`C7_*` tự ẩn.
 - Camera từng nhận vị trí NaN một lần khi chạy tốc độ 12x, không tái hiện được; `GameCamera.Place` giờ ghi rõ giá trị hỏng.
 - **GD xem cân bằng** (số do bot đo, chưa đổi): chuyến ~2,3 phút (mục tiêu 4–6); túi đầy trước khi thiếu Oxy nên không cần Oxygen Cache; Scrapmaw chết sau 32–36 giây với súng (mục tiêu 1–2 phút);
   một phiên cảng kiếm ~950–1835 Tally; buồng ngủ đông phải nằm trong 3 u quanh B1 mới tính là kéo về, gọi về sớm là mất công kéo.
