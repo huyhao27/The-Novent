@@ -1,5 +1,12 @@
 # Session log — huyhao27 (mới nhất trên cùng, giữ ≤ 15 mục)
 
+## 2026-12-25 — theo bản demo HTML mới (nhánh `feat/graybox-chapter1`, chưa push)
+- **Đã làm**: đưa thay đổi của `The-Novent-Demo.html` vào game: tốc độ bay/kéo, súng bắn từng phát, ổ điện cửa D1, boss tránh trụ, zoom camera theo phòng,
+  sắc thái + ánh sáng từng vùng, hiệu ứng, cửa trượt, Cài đặt 3 trang, Cách chơi, thẻ nhân vật, tạm dừng, chế độ nhấn-thay-giữ, 59 ảnh tạm.
+- **Verify**: EditMode 1020/1020; bot chơi hết chương 6/6 seed (chạy ngoài Unity); chơi thử vành đai, chuyến đêm, cửa D1, trận boss.
+- **Tiếp theo**: xem tay chế độ nhấn-thay-giữ, giảm chuyển động, Cảng; tranh phòng nhiều lớp (~39 MB) đưa vào repo asset rồi bump.
+- **Vướng**: chưa thử 2 người. `LightSettings.RoomGain = 1.5` chỉ để bù khối xám tối, có tranh phòng thì về 1.
+
 ## 2026-12-25 — gray-box trọn chương 1 (nhánh `feat/graybox-chapter1`, chưa push)
 - **Đã làm**: chơi đơn được từ menu tới hết chương 1 theo GDD v0.6; bot tự chơi (`Tests/Autoplay`) và `PlayDriver` để kiểm trong Play Mode;
   sửa lỗi chơi thử + review (kẹt màn giữ món khi hết Oxy, mất thông báo bỏ dở chuyến, HUD/bản đồ/Cảng che nhau).
