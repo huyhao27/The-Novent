@@ -1,10 +1,11 @@
 using System.Collections.Generic;
 using System.Reflection;
+using NUnit.Framework;
 using Novent.Gameplay.Content;
 using Novent.Gameplay.Shared.Looks;
+using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.TripViews;
 using Novent.Tests.Gameplay.Content;
-using NUnit.Framework;
 using UnityEngine;
 
 namespace Novent.Tests.Gameplay.TripViews

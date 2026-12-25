@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Interaction;
 using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Stage;
 using UnityEngine;
 
 namespace Novent.Gameplay.TripViews
@@ -57,16 +58,22 @@ namespace Novent.Gameplay.TripViews
 
         protected override void OnEnter()
         {
+            var isPainted = Kit.Paintings.Load(PaintedIds.CinderHull) != null;
             foreach (var solid in Scene.Doors)
             {
                 var door = new Door { Solid = solid, Open = solid.OpenShare };
+                _doors.Add(door);
+                if (isPainted)
+                {
+                    continue;
+                }
+
                 for (var i = 0; i < door.Leaves.Length; i++)
                 {
                     door.Leaves[i] = Kit.Game.Factory.CreateSolid(DoorLeaves.Leaf(solid, i * 2 - 1), Kit.Root);
                 }
 
                 Place(door);
-                _doors.Add(door);
             }
 
             foreach (var socket in Scene.Sockets)
@@ -91,7 +98,7 @@ namespace Novent.Gameplay.TripViews
 
         private static void Place(Door door)
         {
-            for (var i = 0; i < door.Leaves.Length; i++)
+            for (var i = 0; i < door.Leaves.Length && door.Leaves[i] != null; i++)
             {
                 var way = DoorLeaves.Axis(door.Solid) * ((i * 2 - 1) * DoorLeaves.Reach(door.Solid) * door.Open);
                 door.Leaves[i].transform.position = way.ToWorld(door.Open > 0f ? -Sink : 0f);

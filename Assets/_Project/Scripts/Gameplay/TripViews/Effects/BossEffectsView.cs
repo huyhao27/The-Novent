@@ -3,6 +3,7 @@ using Novent.Core.Events;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Creatures;
 using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 

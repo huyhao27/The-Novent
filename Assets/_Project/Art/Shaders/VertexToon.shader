@@ -17,6 +17,10 @@ Shader "Novent/Vertex Toon"
             float _ShadowTone;
         CBUFFER_END
 
+        // Set by RimLight: the lamp the character stands by. Black = none.
+        float4 _NoventRimColor;
+        float4 _NoventRimDirection;
+
         struct Attributes
         {
             float4 positionOS : POSITION;
@@ -52,6 +56,11 @@ Shader "Novent/Vertex Toon"
                 const float3 light = normalize(float3(-0.6, 0.75, -0.25));
                 float lit = smoothstep(-0.05, 0.15, dot(normalize(input.normalWS), light));
                 float3 tone = input.color.rgb * lerp(_ShadowTone, 1.0, lit);
+                float3 normal = normalize(input.normalWS);
+                float3 toCamera = normalize(UNITY_MATRIX_V[2].xyz);
+                float edge = smoothstep(0.45, 0.75, 1.0 - abs(dot(normal, toCamera)));
+                float side = smoothstep(0.1, 0.4, dot(normal, _NoventRimDirection.xyz));
+                tone = 1.0 - (1.0 - tone) * (1.0 - saturate(_NoventRimColor.rgb) * edge * side);
                 // Vertex colours are authored in sRGB and Unity passes them through unconverted.
                 #ifndef UNITY_COLORSPACE_GAMMA
                 tone = SRGBToLinear(tone);

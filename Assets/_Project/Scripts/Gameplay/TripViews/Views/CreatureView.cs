@@ -1,8 +1,10 @@
 using System;
 using Novent.Core.Events;
+using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Creatures;
 using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Looks;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 
@@ -12,6 +14,8 @@ namespace Novent.Gameplay.TripViews
     public sealed class CreatureView : TripView
     {
         private const string AreaAttack = "Area";
+        private const int ShadeSalt = 1;
+        private const float BeatSpread = 130f;
 
         private readonly LiveViews<string, Animal> _animals;
         private readonly AttackPainter _attacks;
@@ -39,6 +43,7 @@ namespace Novent.Gameplay.TripViews
                 if (creature.Attack is { } attack)
                 {
                     _attacks.Draw(attack, frame.Time);
+                    DrawCue(creature, attack, frame);
                 }
                 var position = Vector2.LerpUnclamped(creature.PreviousPosition, creature.Position, frame.Alpha);
                 if (frame.Window.Contains(position))
@@ -66,9 +71,12 @@ namespace Novent.Gameplay.TripViews
             var floats = Kit.Floats;
             var isFrozen = creature.Mood == CreatureMood.Stasis;
             var step = Kit.Vfx.IsHolding ? 0f : frame.DeltaTime;
-            animal.Time += step / (isFrozen ? floats.StasisPeriod : 1f);
+            var pace = CreatureFlourish.Pace(creature.Hp, creature.MaxHp, Kit.Settings.Flourish.WeakPace);
+            animal.Time += step * pace / (isFrozen ? floats.StasisPeriod : 1f);
             animal.FlashLeft -= frame.DeltaTime;
             animal.ShiftLeft -= step;
+            animal.SinceHit += step;
+            animal.SincePose += step;
             animal.IsRight = CreatureLook.FacesRight(creature.Facing, animal.IsRight, motion.FlipDeadZone);
 
             var pose = floats.Pose(creature.SpeciesId, creature.Id, position, animal.Time, isFrozen);
@@ -83,17 +91,80 @@ namespace Novent.Gameplay.TripViews
                 position += animal.ShiftDirection * (floats.HitShift(creature.SpeciesId) * animal.ShiftLeft / floats.HitShiftSeconds);
             }
 
+            var state = StateOf(creature, animal);
+            if (state != animal.State)
+            {
+                // The first picture is not a change of pose.
+                animal.SincePose = animal.State == null ? float.PositiveInfinity : 0f;
+                animal.State = state;
+            }
+
+            var posture = PostureOf(creature, position, animal, isFrozen, step * pace, frame);
+            var side = animal.IsRight ? 1f : -1f;
+            tilt += posture.Tilt * side + animal.Bank * floats.Bank(creature.SpeciesId);
+            var scale = animal.Scale;
+            if (!isFrozen && !Kit.Comfort.IsMotionReduced)
+            {
+                scale *= CreatureFlourish.Pop(animal.SincePose, Kit.Settings.Flourish);
+            }
+
             var sprite = animal.Sprite;
             sprite.SetFlip(animal.IsRight == motion.CreatureArtFacesLeft);
-            sprite.Show(creature.SpeciesId, StateOf(creature, animal));
-            sprite.SetScale(animal.Scale);
+            sprite.Show(creature.SpeciesId, state);
+            posture.ApplyStretch(sprite, scale);
             sprite.SetTilt(tilt);
-            sprite.SetTint(animal.FlashLeft > 0f ? motion.HitFlash : Color.white);
-            sprite.SetPosition(position, motion.CreatureHeight + pose.Height);
+            sprite.SetTint(animal.FlashLeft > 0f
+                ? Color.Lerp(animal.Tint, motion.HitFlash, animal.FlashLeft / motion.HitFlashSeconds)
+                : animal.Tint);
+            sprite.SetPosition(posture.MovePlane(position), posture.MoveHeight(motion.CreatureHeight + pose.Height));
             if (Kit.IsNight)
             {
                 Kit.Shapes.AddGlow(position.ToWorld(motion.CreatureHeight),
                     creature.HitRadius * Kit.Settings.Night.CreatureGlow, Kit.Settings.Night.CreatureGlowColor);
+            }
+        }
+
+        private Posture PostureOf(
+            ICreature creature, Vector2 position, Animal animal, bool isFrozen, float step, in TripFrame frame)
+        {
+            var settings = Kit.Settings.Flourish;
+            var posture = Posture.Rest;
+            var facing = creature.Facing;
+            if (isFrozen || Kit.Comfort.IsMotionReduced)
+            {
+                animal.Bank = 0f;
+                animal.LastFacing = facing;
+                return posture;
+            }
+
+            var isHurried = creature.Mood == CreatureMood.Fleeing || creature.Mood == CreatureMood.Attacking;
+            animal.Beat += step * (isHurried ? settings.HurryRate : 1f);
+            animal.Bank = CreatureFlourish.Bank(animal.Bank, animal.LastFacing, facing, frame.DeltaTime, settings);
+            animal.LastFacing = facing;
+            CreatureFlourish.Swim(ref posture, animal.Style, animal.Beat, Kit.Floats.WingSquash(creature.SpeciesId));
+            if (creature.Mood == CreatureMood.Telegraphing)
+            {
+                posture.Shift.x += Mathf.Sin(settings.WarnShakeRate * frame.Time) * settings.WarnShake;
+            }
+
+            if (creature.Mood == CreatureMood.Struggling)
+            {
+                CreatureFlourish.Struggle(ref posture, IsoView.ToScreen(Kit.LocalPosition - position), frame.Time, settings);
+            }
+
+            CreatureFlourish.Recoil(ref posture, animal.SinceHit, frame.Time, settings);
+            return posture;
+        }
+
+        // The attack shape lies on the floor; the ring tells which animal it belongs to.
+        private void DrawCue(ICreature creature, in AttackView attack, in TripFrame frame)
+        {
+            var position = Vector2.LerpUnclamped(creature.PreviousPosition, creature.Position, frame.Alpha);
+            if (creature.Mood != CreatureMood.Recovering && frame.Window.Contains(position))
+            {
+                var settings = Kit.Settings.Flourish;
+                Kit.Shapes.AddTopRing(position, creature.HitRadius, settings.CueRingWidth,
+                    CreatureFlourish.IsWide(attack, settings.WideConeLength) ? settings.WideCue : settings.NarrowCue);
             }
         }
 
@@ -108,9 +179,17 @@ namespace Novent.Gameplay.TripViews
         {
             var hasAreaArt = Kit.Game.Creatures.TryGet(id, out var creature) &&
                 Kit.HasStateArt(creature.SpeciesId, VisualStates.Attack2);
+            var flourish = Kit.Settings.Flourish;
+            var dark = StableHash.Share(StableHash.Seed(id), 0, ShadeSalt) * flourish.ShadeSpread;
             return new Animal
             {
                 Sprite = Kit.Sprites.Rent(),
+                Style = CreatureFlourish.StyleOf(flourish.Swimmers, creature?.SpeciesId),
+                // Two of a kind never beat together.
+                Beat = StableHash.Share(id) * BeatSpread,
+                Tint = Color.Lerp(Color.white, flourish.Shade, dark),
+                LastFacing = creature?.Facing ?? Vector2.zero,
+                SinceHit = float.PositiveInfinity,
                 Scale = CreatureLook.ScaleOf(id, Kit.Settings.Motion.CreatureSizeSpread),
                 HasAreaArt = hasAreaArt
             };
@@ -121,6 +200,7 @@ namespace Novent.Gameplay.TripViews
             if (_animals.TryGet(e.CreatureId, out var animal))
             {
                 animal.FlashLeft = Kit.Settings.Motion.HitFlashSeconds;
+                animal.SinceHit = 0f;
             }
         }
 
@@ -136,10 +216,18 @@ namespace Novent.Gameplay.TripViews
         private sealed class Animal
         {
             public ISpriteView Sprite;
+            public SwimStyle Style;
+            public Color Tint;
+            public string State;
             public float Scale;
             public bool HasAreaArt;
             public bool IsRight;
             public float Time;
+            public float Beat;
+            public float Bank;
+            public Vector2 LastFacing;
+            public float SinceHit;
+            public float SincePose;
             public float FlashLeft;
             public float ShiftLeft;
             public Vector2 ShiftDirection;

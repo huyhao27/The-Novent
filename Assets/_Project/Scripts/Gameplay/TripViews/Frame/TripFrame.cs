@@ -1,3 +1,5 @@
+using Novent.Gameplay.Shared.Stage;
+
 namespace Novent.Gameplay.TripViews
 {
     /// <summary>What all views need to know about the frame being drawn.</summary>

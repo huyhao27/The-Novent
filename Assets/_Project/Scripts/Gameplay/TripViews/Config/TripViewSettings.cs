@@ -1,4 +1,5 @@
 using System;
+using Novent.Gameplay.Shared.Stage;
 using UnityEngine;
 
 namespace Novent.Gameplay.TripViews
@@ -13,6 +14,9 @@ namespace Novent.Gameplay.TripViews
         public BackdropSettings Backdrop = new();
         public CombatViewSettings Combat = new();
         public MotionSettings Motion = new();
+        public FlourishSettings Flourish = new();
+        public AmbientSettings Ambient = new();
+        public CoverSettings Cover = new();
         public EffectPrefabs Effects = new();
         public SceneryPiece[] Scenery = SceneryDefaults.Create();
         public MarkLook[] Marks =

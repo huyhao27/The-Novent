@@ -1,9 +1,10 @@
+using NUnit.Framework;
 using Novent.Gameplay.Content;
 using Novent.Gameplay.Shared.Creatures;
 using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.TripViews;
 using Novent.Tests.Gameplay.Content;
-using NUnit.Framework;
 using UnityEngine;
 
 namespace Novent.Tests.Gameplay.TripViews

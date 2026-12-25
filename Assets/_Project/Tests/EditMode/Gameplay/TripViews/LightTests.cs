@@ -1,9 +1,10 @@
 using System.Collections.Generic;
+using NUnit.Framework;
 using Novent.Gameplay.Content;
 using Novent.Gameplay.Shared.Looks;
+using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.TripViews;
 using Novent.Tests.Gameplay.Content;
-using NUnit.Framework;
 using UnityEngine;
 
 namespace Novent.Tests.Gameplay.TripViews
@@ -82,7 +83,7 @@ namespace Novent.Tests.Gameplay.TripViews
         [Test]
         public void At_LampInARoom_LightsItsRoomOnly()
         {
-            var room = new Rect(0f, 0f, 10f, 10f);
+            var room = FloorOutline.Of(new Rect(0f, 0f, 10f, 10f));
             var map = new LightMap(new LightSettings()) { Base = new Color(0.4f, 0.4f, 0.4f) };
             map.Lights.Add(new PointLight { Position = new Vector2(5f, 1f), Radius = 6f, Color = Color.white, Strength = 0.5f, Room = room });
 
@@ -94,7 +95,7 @@ namespace Novent.Tests.Gameplay.TripViews
         public void At_CornerOfARoom_IsDarkerThanTheMiddle()
         {
             var map = new LightMap(new LightSettings());
-            map.Rooms.Add(new LitRoom { Floor = new Rect(0f, 0f, 20f, 20f), Ambient = Color.white * 0.5f, CornerDark = 0.3f, Weight = 1f });
+            map.Rooms.Add(new LitRoom { Floor = FloorOutline.Of(new Rect(0f, 0f, 20f, 20f)), Ambient = Color.white * 0.5f, CornerDark = 0.3f, Weight = 1f });
 
             Assert.That(map.At(new Vector2(10f, 10f)).r, Is.EqualTo(0.5f).Within(Tolerance));
             Assert.That(map.At(new Vector2(0.1f, 0.1f)).r, Is.LessThan(0.45f));
@@ -155,6 +156,41 @@ namespace Novent.Tests.Gameplay.TripViews
 
             Assert.That(light.r, Is.LessThanOrEqualTo(settings.MaxGain));
             Assert.That(light.g / light.r, Is.LessThan(0.7f));
+        }
+
+        [Test]
+        public void Depth_InsideAndOutsideARoom_HasTheRightSign()
+        {
+            var floor = new FloorOutline(new[] { new Vector2(0f, 2f), new Vector2(2f, 0f), new Vector2(6f, 0f), new Vector2(6f, 6f), new Vector2(0f, 6f) });
+
+            Assert.That(floor.Depth(new Vector2(3f, 1f)), Is.EqualTo(1f).Within(Tolerance));
+            Assert.That(floor.Contains(new Vector2(0.5f, 0.5f)), Is.False);
+            Assert.That(floor.Contains(new Vector2(9f, 3f)), Is.False);
+        }
+
+        [Test]
+        public void Sweep_SquareFoot_CoversTheFootAndItsShadow()
+        {
+            var foot = new List<Vector2> { Vector2.zero, Vector2.up, Vector2.one, Vector2.right };
+            var hull = new List<Vector2>();
+
+            ShadowMath.Sweep(foot, new Vector2(3f, 0f), new List<Vector2>(), hull);
+
+            Assert.That(hull, Is.EquivalentTo(new[] { Vector2.zero, Vector2.up, new Vector2(4f, 1f), new Vector2(4f, 0f) }));
+        }
+
+        [Test]
+        public void TryByLamp_FurtherFromTheLamp_IsLongerAndWeaker()
+        {
+            var near = ShadowCaster.Round(new Vector2(1f, 0f), 0.3f, 1f);
+            var far = ShadowCaster.Round(new Vector2(4f, 0f), 0.3f, 1f);
+
+            ShadowMath.TryByLamp(near, Vector2.zero, 5f, 1f, 2f, out var nearWay, out var nearDark);
+            ShadowMath.TryByLamp(far, Vector2.zero, 5f, 1f, 2f, out var farWay, out var farDark);
+
+            Assert.That(farWay.x, Is.GreaterThan(nearWay.x));
+            Assert.That(farDark, Is.LessThan(nearDark));
+            Assert.That(ShadowMath.TryByLamp(far, Vector2.zero, 4f, 1f, 2f, out _, out _), Is.False);
         }
 
         // What the blend of the light sheet does: twice the sheet times the picture.

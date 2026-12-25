@@ -1,9 +1,11 @@
 using System.Collections.Generic;
 using Novent.Core.Events;
+using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Creatures;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 
@@ -13,6 +15,8 @@ namespace Novent.Gameplay.TripViews
     public sealed class BossView : TripView
     {
         private const string AnchorKind = "BossAnchor";
+        // Its picture shows the chains as well.
+        private const string ChainedState = "Phase1";
         private const float ChainHeight = 0.6f;
         private const float ChainWidth = 0.09f;
         private const float InkWidth = 0.17f;
@@ -29,6 +33,11 @@ namespace Novent.Gameplay.TripViews
         private string _hitPart;
         private float _flashLeft;
         private bool _isRight;
+        private bool _hasPaintedChains;
+        private int _phase;
+        private float _sinceLoose = float.PositiveInfinity;
+        private float _sinceHit = float.PositiveInfinity;
+        private Vector2 _hitSpot;
 
         public BossView(TripViewKit kit)
             : base(kit)
@@ -41,6 +50,8 @@ namespace Novent.Gameplay.TripViews
         public override void Refresh(in TripFrame frame)
         {
             _flashLeft -= frame.DeltaTime;
+            _sinceHit += frame.DeltaTime;
+            _sinceLoose += frame.DeltaTime;
             var boss = Kit.Game.Creatures.Boss;
             var position = Vector2.zero;
             var isAlive = Kit.Game.Creatures.TryGet(GameIds.Boss, out var body) && boss != null;
@@ -73,10 +84,13 @@ namespace Novent.Gameplay.TripViews
                 }
             }
             _anchorPictures.Resize(_anchors.Count);
+            _hasPaintedChains = Kit.HasArt(GameIds.Boss, ChainedState);
         }
 
         protected override void OnLeave()
         {
+            _phase = 0;
+            _sinceLoose = float.PositiveInfinity;
             _anchors.Clear();
             _anchorPictures.Clear();
             if (_body != null)
@@ -92,7 +106,8 @@ namespace Novent.Gameplay.TripViews
             _body ??= Kit.Sprites.Rent();
             _body.Show(GameIds.Boss, BossLook.BodyState(boss.Phase, body.Mood, boss.IsCoreOpen, boss.IsStunned, _isRight));
             _body.SetPosition(position);
-            _body.SetTint(TintOf(GameIds.Boss));
+            Move(boss.Phase, frame.Time);
+            LightHitSpot();
 
             if (body.Attack is { } attack)
             {
@@ -104,6 +119,35 @@ namespace Novent.Gameplay.TripViews
                 Kit.Shapes.AddTopRing(position, body.HitRadius, Kit.Settings.Combat.TargetRingWidth, core);
                 core.a = CoreGlowAlpha * Pulse(Kit.Comfort.IsFlickerReduced ? 0f : frame.Time);
                 Kit.Shapes.AddGlow(position.ToWorld(ChainHeight), body.HitRadius * 2f, core);
+            }
+        }
+
+        private void Move(int phase, float time)
+        {
+            if (_phase == 1 && phase > 1)
+            {
+                _sinceLoose = 0f;
+            }
+
+            _phase = phase;
+            var posture = Posture.Rest;
+            if (!Kit.Comfort.IsMotionReduced)
+            {
+                posture.Stretch = CreatureFlourish.BossStretch(time, _sinceLoose, Kit.Settings.Flourish);
+            }
+
+            posture.ApplyStretch(_body, 1f);
+        }
+
+        // Too large to flash as a whole: only the spot that was hit lights up.
+        private void LightHitSpot()
+        {
+            var settings = Kit.Settings.Flourish;
+            if (_sinceHit < settings.HitLightSeconds)
+            {
+                Kit.Shapes.AddSoftEllipse(IsoView.PushBack(_hitSpot.ToWorld(settings.HitLightHeight), ShapeBatch.OnTop),
+                    Vector2.one * settings.HitLightRadius, 0f,
+                    new Color(1f, 1f, 1f, settings.HitLightAlpha * (1f - _sinceHit / settings.HitLightSeconds)));
             }
         }
 
@@ -136,7 +180,7 @@ namespace Novent.Gameplay.TripViews
                 {
                     continue;
                 }
-                if (isBossAlive)
+                if (isBossAlive && _phase <= 1 && !_hasPaintedChains)
                 {
                     var from = mark.Position.ToWorld(ChainHeight);
                     var to = body.ToWorld(ChainHeight);
@@ -162,6 +206,13 @@ namespace Novent.Gameplay.TripViews
 
         private void HandleHit(CreatureHitEvent e)
         {
+            if (e.CreatureId == GameIds.Boss)
+            {
+                _sinceHit = 0f;
+                _hitSpot = e.Position;
+                return;
+            }
+
             _hitPart = e.CreatureId;
             _flashLeft = Kit.Settings.Motion.HitFlashSeconds;
         }

@@ -6,6 +6,7 @@ using Novent.Gameplay.Shared.Creatures;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Gear;
 using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Stage;
 using UnityEngine;
 
 namespace Novent.Gameplay.TripViews

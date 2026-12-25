@@ -77,5 +77,10 @@ namespace Novent.Gameplay.TripViews
         [Min(0.1f)] public float SilhouetteArtWidth = 1.4f;
         [Tooltip("The shadow of an animal fades out this close to a real one, u.")]
         [Min(0f)] public float SilhouetteHideRange = 7f;
+        [Tooltip("Half the distance over which it fades, u.")]
+        [Min(0.01f)] public float SilhouetteFade = 1f;
+        [Tooltip("Shadows of animals wander sideways this far, u, and this fast, radians a second.")]
+        public float SilhouetteSway = 1.2f;
+        public float SilhouetteSwayRate = 0.35f;
     }
 }

@@ -1,0 +1,40 @@
+using UnityEngine;
+
+namespace Novent.Gameplay.TripViews
+{
+    /// <summary>ShadowVisualProfile of the map file: a shadow on something far below gets smaller, softer and weaker.</summary>
+    public struct DropShadowNumbers
+    {
+        public float MaxDepth;
+        public float SizeFloor;
+        public float SizeDivisor;
+        public float AlphaFloor;
+        public float AlphaBase;
+        public float AlphaDivisor;
+        public float Strength;
+
+        /// <summary>u the shadow moves sideways for every u of depth.</summary>
+        public Vector2 OffsetPerDepth;
+
+        public bool Reaches(float depth)
+        {
+            return depth >= 0f && depth <= MaxDepth;
+        }
+
+        /// <summary>Share of the caster's width.</summary>
+        public float SizeAt(float depth)
+        {
+            return Mathf.Max(SizeFloor, 1f - depth / SizeDivisor);
+        }
+
+        public float AlphaAt(float depth)
+        {
+            return Mathf.Min(1f, Mathf.Max(AlphaFloor, AlphaBase * (1f - depth / AlphaDivisor)) * Strength);
+        }
+
+        public Vector2 SpotUnder(Vector2 place, float depth)
+        {
+            return place + OffsetPerDepth * depth;
+        }
+    }
+}

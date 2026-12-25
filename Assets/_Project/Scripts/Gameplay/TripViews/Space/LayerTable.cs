@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
+using UnityEngine;
 
 namespace Novent.Gameplay.TripViews
 {
-    /// <summary>LayerVisualProfile, LayerCoverage and DepthColumns of the belt's map file.</summary>
+    /// <summary>What the belt's map file says about the background layers, the current round the belt and shadows.</summary>
     public sealed class LayerTable
     {
         private const string MooringArea = "ember_mooring";
@@ -43,7 +44,14 @@ namespace Novent.Gameplay.TripViews
             {
                 _columns.Add((AreaPrefix + ((string)row["DepthTag"]).ToLowerInvariant(), (float)row["MaxX"]));
             }
+
+            Streaks = ReadStreaks(root["MapBounds"]["OpenRim"]);
+            Shadow = ReadShadow(root["ShadowVisualProfile"][0]);
         }
+
+        public StreakNumbers Streaks { get; }
+
+        public DropShadowNumbers Shadow { get; }
 
         public LayerNumbers Of(string layerId)
         {
@@ -63,6 +71,41 @@ namespace Novent.Gameplay.TripViews
             }
 
             return new LayerCoverage(areas, Coverage(MooringArea, column));
+        }
+
+        private static StreakNumbers ReadStreaks(JToken rim)
+        {
+            const float CountedArea = 100f;
+            var row = rim["FlowStreak"];
+            return new StreakNumbers
+            {
+                From = Number(row, "FromDistance"),
+                To = Number(row, "ToDistance"),
+                CellSize = Mathf.Sqrt(CountedArea / Number(row, "CountPer100SquareU")),
+                MinLength = (float)row["Length"][0],
+                MaxLength = (float)row["Length"][1],
+                MaxWidth = Number(row, "MaxWidth"),
+                MinSpeed = (float)row["Speed"][0],
+                MaxSpeed = (float)row["Speed"][1],
+                CalmWidth = Number(rim, "CalmWidth"),
+                PushSpeed = Number(rim, "PushSpeed")
+            };
+        }
+
+        private static DropShadowNumbers ReadShadow(JToken row)
+        {
+            var offset = row["OffsetDirection"];
+            return new DropShadowNumbers
+            {
+                MaxDepth = Number(row, "MaxReceiverDistance"),
+                SizeFloor = Number(row, "SizeFloor"),
+                SizeDivisor = Number(row, "SizeDistanceDivisor"),
+                AlphaFloor = Number(row, "OpacityFloor"),
+                AlphaBase = Number(row, "OpacityBase"),
+                AlphaDivisor = Number(row, "OpacityDistanceDivisor"),
+                Strength = Number(row, "StrengthMultiplier"),
+                OffsetPerDepth = new Vector2((float)offset[0], (float)offset[1]) * Number(row, "OffsetPerHeight")
+            };
         }
 
         private static IEnumerable<JToken> Rows(JToken parent, string name)

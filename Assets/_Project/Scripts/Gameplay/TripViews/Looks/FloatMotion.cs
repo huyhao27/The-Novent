@@ -37,6 +37,8 @@ namespace Novent.Gameplay.TripViews
                     Sway = row.Float("SwayDeg"),
                     Spin = row.Float("SpinDegPerSec"),
                     Jitter = row.Float("PhaseJitter"),
+                    Bank = row.Float("BankDeg"),
+                    WingSquash = row.Float("WingSquash"),
                     HeadingTilt = row.Float("HeadingTilt"),
                     HitShift = row.Float("HitShift")
                 };
@@ -94,6 +96,18 @@ namespace Novent.Gameplay.TripViews
             return _profiles.TryGetValue(profileId, out var profile) ? profile.HitShift : 0f;
         }
 
+        /// <summary>Degrees this kind leans into its sharpest turn.</summary>
+        public float Bank(string profileId)
+        {
+            return _profiles.TryGetValue(profileId, out var profile) ? profile.Bank : 0f;
+        }
+
+        /// <summary>Share of its width a body loses at the end of each wing beat.</summary>
+        public float WingSquash(string profileId)
+        {
+            return _profiles.TryGetValue(profileId, out var profile) ? profile.WingSquash : 0f;
+        }
+
         private struct Profile
         {
             public float Bob;
@@ -101,6 +115,8 @@ namespace Novent.Gameplay.TripViews
             public float Sway;
             public float Spin;
             public float Jitter;
+            public float Bank;
+            public float WingSquash;
             public float HeadingTilt;
             public float HitShift;
         }

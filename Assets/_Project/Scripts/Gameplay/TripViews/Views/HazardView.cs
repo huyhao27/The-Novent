@@ -1,6 +1,7 @@
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Hazards;
 using Novent.Gameplay.Shared.Looks;
+using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 

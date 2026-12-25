@@ -17,6 +17,13 @@ namespace Novent.Gameplay.TripViews
         // The aim pose stays this long after a shot, so single shots do not flicker between poses.
         private const float AimSeconds = 0.4f;
 
+        private const int StunPoints = 24;
+        private const float StunRadius = 1.2f;
+        private const float StunHeight = 1.25f;
+        private const float StunWidth = 0.037f;
+        private static readonly Vector2 s_stunDash = new Vector2(0.074f, 0.056f);
+
+        private readonly Vector3[] _stunRing = new Vector3[StunPoints];
         private readonly LiveViews<PlayerId, ICharacterVisual> _bodies;
         private float _aimLeft;
         private string _toolId;
@@ -69,10 +76,26 @@ namespace Novent.Gameplay.TripViews
             var ring = AccentOf(seat);
             ring.a = RingAlpha;
             Kit.Shapes.AddGroundRing(position, RingRadius, RingWidth, ring);
+            if (flyer.State == FlyerState.Stunned)
+            {
+                DrawStun(position, flyer.Radius * StunRadius);
+            }
+
             if (isLocal)
             {
                 Kit.Muzzle = body.ToolSocket.position + aim.ToWorld() * Kit.Settings.Combat.ToolLength;
             }
+        }
+
+        private void DrawStun(Vector2 position, float radius)
+        {
+            for (var i = 0; i < StunPoints; i++)
+            {
+                var angle = i * Mathf.PI * 2f / StunPoints;
+                _stunRing[i] = (position + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius).ToWorld(StunHeight);
+            }
+
+            DashedLine.Add(Kit.Shapes, _stunRing, StunPoints, true, s_stunDash, StunWidth, Kit.Settings.Colors.Cable);
         }
 
         // Only the local player's tool is known, so one id is enough to notice a new one.

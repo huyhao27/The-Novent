@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Stage;
 using UnityEngine;
 using UnityEngine.Rendering;
 

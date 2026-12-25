@@ -1,4 +1,5 @@
 using Novent.Gameplay.Shared.Creatures;
+using Novent.Gameplay.Shared.Stage;
 using UnityEngine;
 
 namespace Novent.Gameplay.TripViews

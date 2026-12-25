@@ -2,6 +2,7 @@ using System;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Looks;
 using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 
@@ -31,24 +32,31 @@ namespace Novent.Gameplay.TripViews
             Floats = new FloatMotion(game.Content.Rows("FloatProfile"), game.Content.Rows("FloatRule"));
             Effects = new EffectSpawner(game.Pool);
             Sky = new ShapeBatch();
+            Fog = new ShapeBatch();
             Haze = new ShapeBatch();
             LightSheet = new ShapeBatch();
+            Glow = new ShapeBatch();
             UnderActors = new ShapeBatch();
             Shapes = new ShapeBatch();
             Vfx = new VfxPlayer(new VfxTable(game.Content.Rows("VfxProfile")), UnderActors, Shapes);
+            Lighting = new PlaceLighting(settings.Light, Lights, Vfx) { RoomGain = settings.Light.RoomGain };
             foreach (var row in Vfx.Undrawable)
             {
                 Debug.LogWarning($"VfxProfile: row '{row}' cannot be drawn as asked (unknown Shape or Blend).");
             }
 
-            _batches = new[] { Sky, Haze, LightSheet, UnderActors, Shapes };
+            _batches = new[] { Sky, Fog, Haze, LightSheet, Glow, UnderActors, Shapes };
             var light = new ShapeBatchRenderer(root, shapeShader, "Light", DrawOrder.LightSheet);
             light.Multiply();
+            var glow = new ShapeBatchRenderer(root, shapeShader, "Glow", DrawOrder.Glow);
+            glow.Add();
             _renderers = new[]
             {
                 new ShapeBatchRenderer(root, shapeShader, "Sky", DrawOrder.Sky),
+                new ShapeBatchRenderer(root, shapeShader, "Fog", DrawOrder.Fog),
                 new ShapeBatchRenderer(root, shapeShader, "Haze", DrawOrder.Haze),
                 light,
+                glow,
                 new ShapeBatchRenderer(root, shapeShader, "Under Actors", DrawOrder.UnderActors),
                 new ShapeBatchRenderer(root, shapeShader, "Shapes", DrawOrder.Top)
             };
@@ -77,6 +85,10 @@ namespace Novent.Gameplay.TripViews
 
         public SceneLightTable Lights { get; }
 
+        public PlaceLighting Lighting { get; }
+
+        public PaintedLibrary Paintings { get; } = new();
+
         public LayerTable Layers { get; }
 
         public SpaceState Space { get; }
@@ -84,10 +96,16 @@ namespace Novent.Gameplay.TripViews
         /// <summary>The batches start empty every frame; views add to them in Refresh. This one is behind everything.</summary>
         public ShapeBatch Sky { get; }
 
-        /// <summary>Between the background and the play plane, and on the floor.</summary>
+        /// <summary>Between the layers of the background, and dust below the play plane.</summary>
+        public ShapeBatch Fog { get; }
+
+        /// <summary>On the floor, under what stands on it.</summary>
         public ShapeBatch Haze { get; }
 
         public ShapeBatch LightSheet { get; }
+
+        /// <summary>Added over the lit surroundings.</summary>
+        public ShapeBatch Glow { get; }
 
         public ShapeBatch UnderActors { get; }
 

@@ -1,4 +1,5 @@
 using Novent.Core.Rng;
+using Novent.Gameplay.Shared.Stage;
 using UnityEngine;
 
 namespace Novent.Gameplay.TripViews

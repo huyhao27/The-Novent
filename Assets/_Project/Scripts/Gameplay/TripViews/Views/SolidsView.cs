@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -10,6 +11,7 @@ namespace Novent.Gameplay.TripViews
     /// <summary>Everything one bumps into, plus the floors of the rooms. Built once per space and trip.</summary>
     public sealed class SolidsView : TripView
     {
+        private const string Wall = "CinderWall";
         private const float FloorThickness = 0.2f;
 
         // Below the play plane, so floor pictures and ground shapes lie on top.
@@ -45,15 +47,22 @@ namespace Novent.Gameplay.TripViews
 
         private GameObject Build()
         {
+            var isBelt = Scene.Id == SceneIds.Belt;
+            var painting = Kit.Paintings.Load(isBelt ? PaintedIds.Mooring : PaintedIds.CinderHull);
             var solids = new List<MapSolid>(Scene.Geometry.Solids);
-            solids.RemoveAll(IsShownByScenery);
+            solids.RemoveAll(solid => IsShownByScenery(solid) || (painting != null && IsPainted(solid, painting)));
             var root = Kit.Game.Factory.CreateSolids(solids, Kit.Root);
-            if (Scene.Id != SceneIds.Belt)
+            if (!isBelt && painting == null)
             {
                 BuildFloors(root.transform);
             }
             DarkenPictures(root);
             return root;
+        }
+
+        private static bool IsPainted(MapSolid solid, PaintedPlace painting)
+        {
+            return solid.Kind == Wall || System.Array.IndexOf(painting.Replaces, solid.Id) >= 0;
         }
 
         private bool IsShownByScenery(MapSolid solid)

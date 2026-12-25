@@ -3,6 +3,7 @@ using Novent.Core;
 using Novent.Core.Events;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Expedition;
+using Novent.Gameplay.Shared.Stage;
 using UnityEngine;
 
 namespace Novent.Gameplay.TripViews

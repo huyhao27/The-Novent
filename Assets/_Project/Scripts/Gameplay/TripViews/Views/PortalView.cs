@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Novent.Gameplay.Shared.Stage;
 using UnityEngine;
 
 namespace Novent.Gameplay.TripViews

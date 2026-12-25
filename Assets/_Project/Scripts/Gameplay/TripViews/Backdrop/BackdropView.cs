@@ -3,6 +3,7 @@ using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Looks;
 using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 
@@ -29,6 +30,7 @@ namespace Novent.Gameplay.TripViews
         private readonly List<BackdropLayer> _layers = new();
         private readonly List<LiveViews<Vector2Int, ISpriteView>> _pictures = new();
         private readonly SkyPainter _painter = new();
+        private bool _isPainted;
 
         public BackdropView(TripViewKit kit)
             : base(kit)
@@ -51,13 +53,19 @@ namespace Novent.Gameplay.TripViews
             // Everything drifting in the background stands still while motion is reduced.
             var time = Kit.Comfort.IsMotionReduced ? 0f : frame.Time;
             PaintSky(frame, time);
-            for (var i = 0; i < _layers.Count; i++)
+            // A painted belt brings its own wreckage; two sets would only hide each other.
+            for (var i = 0; i < _layers.Count && !_isPainted; i++)
             {
                 DrawLayer(i, frame, time);
             }
 
             PaintHaze(frame, time);
             DrawSpecks(frame, time);
+        }
+
+        protected override void OnEnter()
+        {
+            _isPainted = Scene.Id == SceneIds.Belt && Kit.Paintings.Load(PaintedIds.Channels) != null;
         }
 
         protected override void OnLeave()
@@ -87,7 +95,7 @@ namespace Novent.Gameplay.TripViews
             for (var i = _layers.Count - 1; i >= 0; i--)
             {
                 var layer = _layers[i];
-                Begin(Kit.Haze, frame, ParallaxMath.FrontOf(layer.PushBack, layer.Numbers.MaxHeight, frame.Window.HalfView.y));
+                Begin(Kit.Fog, frame, ParallaxMath.FrontOf(layer.PushBack, layer.Numbers.MaxHeight, frame.Window.HalfView.y));
                 _painter.Sheet(mood.SkyTop, mood.SkyBottom, layer.HazeOf(i == 0 ? mood.FogL2 : i == 1 ? mood.FogL3 : mood.FogL4));
                 if (i < _layers.Count - 1)
                 {

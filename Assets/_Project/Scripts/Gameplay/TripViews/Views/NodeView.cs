@@ -58,7 +58,7 @@ namespace Novent.Gameplay.TripViews
             var pose = Kit.Floats.Pose(NodeLook.FloatIdOf(node), node.Id, node.Position, frame.Time);
             marker.Height = pose.Height;
             marker.Tilt = pose.Tilt;
-            if (isDrilled)
+            if (isDrilled && !Kit.Comfort.IsMotionReduced)
             {
                 marker.Position.x += Mathf.Sin(frame.Time * DrillRate) * DrillShake;
             }

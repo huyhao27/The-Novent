@@ -21,6 +21,8 @@ namespace Novent.Gameplay.Shared.Looks
             SunStrength = row.Float("SunStrength");
             SunRadius = row.Float("SunRadius");
             PlayerShadow = row.Float("PlayerShadow");
+            ShadowPerHeight = row.Float("ShadowPerHeight", 2.2f);
+            DustBeam = row.Float("DustBeam");
             HasAnchor = row.Has("AnchorX") && row.Has("AnchorZ");
             Anchor = new Vector2(row.Float("AnchorX"), row.Float("AnchorZ"));
             Sources = sources;
@@ -52,6 +54,12 @@ namespace Novent.Gameplay.Shared.Looks
         public float SunRadius { get; }
 
         public float PlayerShadow { get; }
+
+        /// <summary>u of shadow per u of height.</summary>
+        public float ShadowPerHeight { get; }
+
+        /// <summary>How clearly light shows in the dust of the air, 0–1.</summary>
+        public float DustBeam { get; }
 
         public bool HasAnchor { get; }
 
