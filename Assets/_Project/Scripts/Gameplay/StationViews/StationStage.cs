@@ -9,6 +9,7 @@ using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Interaction;
 using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Simulation;
+using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.Shared.Station;
 using Novent.Gameplay.Shared.StationViews;
 using Novent.Gameplay.Shared.Story;
@@ -29,7 +30,9 @@ namespace Novent.Gameplay.StationViews
         [Tooltip("Empty = the built-in look.")]
         [SerializeField] private StationViewsConfig _config;
 
-        private readonly List<SpaceView> _spaces = new();
+        [Tooltip("Novent/Shape Decal: roofs, light, shadows and effects.")]
+        [SerializeField] private Shader _shapeShader;
+
         private readonly List<RoomSign> _signs = new();
         private readonly List<ResidentView> _residents = new();
         private StationViewsSettings _settings;
@@ -42,12 +45,23 @@ namespace Novent.Gameplay.StationViews
         private IInteractions _interactions;
         private ICameraRig _camera;
         private WalkerView _walker;
-        private ScreenTint _tint;
-        private IShapeDecal _ring;
+        private StationCameraTarget _view;
+        private StationRoomViews _rooms;
+        private StationCanvas _canvas;
+        private StationLight _light;
         private bool _isStale;
         private float _cameraSize;
         private float _roomCameraSize;
         private float _roomCameraSeconds;
+
+        private void Awake()
+        {
+            if (_shapeShader == null)
+            {
+                Debug.LogError($"{name}: StationStage needs the shader Novent/Shape Decal. Run Novent > Scenes > Rebuild Station.", this);
+                enabled = false;
+            }
+        }
 
         private void Start()
         {
@@ -65,9 +79,7 @@ namespace Novent.Gameplay.StationViews
             var walker = Services.Get<IWalker>();
             _presence = new StationPresence(_plan, walker, _interactions, new StationInteractions(_plan, _station));
             BuildViews(walker);
-            Refresh();
-            _tint.Show(_settings.TintOf(Services.Get<IDayCycle>().Phase));
-            _camera.Follow(_walker);
+            _camera.Follow(_view);
             Enter(Services.Get<StationArrival>().Next);
         }
 
@@ -96,32 +108,41 @@ namespace Novent.Gameplay.StationViews
             EventBus<MilestoneReachedEvent>.Unsubscribe(HandleMilestoneReached);
             EventBus<StoryChangedEvent>.Unsubscribe(HandleStoryChanged);
             _presence?.Leave();
+            RimLight.Clear();
+        }
+
+        private void OnDestroy()
+        {
+            _canvas?.Dispose();
+            _rooms?.Dispose();
         }
 
         private void Update()
         {
+            _walker.Refresh();
+            // Gone to the port or outside: the picture stays until the next scene takes over.
+            if (_presence.IsInside)
+            {
+                Show(_plan.RoomAt(_walker.Position), Time.deltaTime);
+                Frame(_roomCameraSeconds);
+            }
             if (_isStale)
             {
                 Refresh();
             }
-            _walker.Refresh();
-            var time = Time.time;
-            var room = _presence.IsInside ? _plan.RoomAt(_walker.Position) : null;
-            Frame(room, _roomCameraSeconds);
-            foreach (var space in _spaces)
-            {
-                space.Refresh(time);
-            }
-            for (var i = 0; i < _signs.Count; i++)
-            {
-                _signs[i].Refresh(time, _plan.Spots[i].RoomId == room);
-            }
-            ShowRing(time);
         }
 
+        // After the camera has moved, so the light sheet covers just what is on screen.
         private void LateUpdate()
         {
-            _tint.Refresh(_camera);
+            var time = Time.time;
+            var window = new ViewWindow(_camera.Focus, _camera.HalfView, _settings.WindowMargin);
+            _canvas.Begin(window, Time.deltaTime, _settings.Outside);
+            _rooms.Draw(_canvas, window, time, Time.deltaTime);
+            _light.Draw(_canvas, _rooms, window, time, Time.deltaTime, _walker.Position, _presence.IsInside, _story);
+            DrawSigns(window, time);
+            DrawRing(time);
+            _canvas.End(_camera);
         }
 
         private void BuildViews(IWalker walker)
@@ -130,22 +151,22 @@ namespace Novent.Gameplay.StationViews
             var markers = Services.Get<IWorldMarkers>();
             var text = Services.Get<IGameText>();
             var blocks = new StationBlocks(factory, Services.Get<IVisualCatalog>(), _settings);
-            foreach (var space in _plan.Spaces)
-            {
-                _spaces.Add(new SpaceView(space, SpotOf(space.Id), blocks, factory, _settings, transform));
-            }
+            _rooms = new StationRoomViews(_plan, blocks, factory, _settings, transform);
+            _rooms.Repaired += HandleRoomLitUp;
             foreach (var spot in _plan.Spots)
             {
-                _signs.Add(new RoomSign(_plan.Space(spot.RoomId), markers, text, _settings, transform));
+                _signs.Add(new RoomSign(_plan.Space(spot.RoomId), spot, _plan.WallHeight, markers, text, factory, _settings, transform));
             }
             foreach (var resident in _plan.Residents)
             {
-                _residents.Add(new ResidentView(resident, _plan, factory, markers, text, _settings, transform));
+                _residents.Add(new ResidentView(resident, factory, markers, text, _settings, transform));
             }
-            _walker = new WalkerView(walker, Services.Get<ISimulation>(),
-                factory.CreateCharacter(transform, CharacterId(), _settings.CharacterAccent));
-            _ring = factory.CreateDecal(transform);
-            _tint = new ScreenTint(transform);
+            var body = factory.CreateCharacter(transform, CharacterId(), _settings.CharacterAccent);
+            ActorLayer.Lift(body.Root);
+            _walker = new WalkerView(walker, Services.Get<ISimulation>(), body);
+            _view = new StationCameraTarget(_walker, _camera, _settings);
+            _canvas = new StationCanvas(transform, _shapeShader, _content);
+            _light = new StationLight(_plan, _content, _settings.Light, _canvas.Vfx);
         }
 
         private string CharacterId()
@@ -153,32 +174,29 @@ namespace Novent.Gameplay.StationViews
             return Services.TryGet<ICharacterChoice>(out var choice) ? choice.LocalCharacterId : _settings.CharacterId;
         }
 
-        private StationSpot? SpotOf(string spaceId)
-        {
-            foreach (var spot in _plan.Spots)
-            {
-                if (spot.RoomId == spaceId)
-                {
-                    return spot;
-                }
-            }
-            return null;
-        }
-
         private void Enter(StationSpawn spawn)
         {
             _presence.Enter(spawn);
             _walker.Refresh();
-            Frame(_plan.RoomAt(_walker.Position), 0f);
+            Show(_plan.RoomAt(_walker.Position), 0f);
+            Refresh();
+            Frame(0f);
             _camera.Snap();
         }
 
-        // Closer inside a small room; the hub and the port hall keep the wide view.
-        private void Frame(string room, float seconds)
+        /// <param name="room">Null = the hub.</param>
+        private void Show(string room, float deltaTime)
         {
-            var size = room != null && room != GameIds.RoomPort
-                ? _roomCameraSize
-                : _settings.CameraSize;
+            var space = room ?? StationLayoutSettings.Hub;
+            _isStale |= space != _rooms.Current;
+            _rooms.Step(space, deltaTime, ViewComfort.Current.IsMotionReduced);
+        }
+
+        // Closer inside a small room; the hub and the port hall keep the wide view.
+        private void Frame(float seconds)
+        {
+            var isWide = _rooms.Current == StationLayoutSettings.Hub || _rooms.Current == GameIds.RoomPort;
+            var size = isWide ? _settings.CameraSize : _roomCameraSize;
             if (size != _cameraSize)
             {
                 _cameraSize = size;
@@ -189,10 +207,7 @@ namespace Novent.Gameplay.StationViews
         private void Refresh()
         {
             _isStale = false;
-            foreach (var space in _spaces)
-            {
-                space.Show(_station.IsWorking(space.Id));
-            }
+            _rooms.Refresh(_station, _story);
             var hintedRoom = _guide.Hint.RoomId;
             for (var i = 0; i < _signs.Count; i++)
             {
@@ -201,20 +216,64 @@ namespace Novent.Gameplay.StationViews
             }
             foreach (var resident in _residents)
             {
-                resident.Refresh(_story);
+                resident.Refresh(_story, _rooms.Current);
             }
         }
 
-        private void ShowRing(float time)
+        private void DrawSigns(in ViewWindow window, float time)
+        {
+            var isCalm = _canvas.Comfort.IsMotionReduced;
+            var prompts = _interactions.Prompts;
+            Vector2? taken = null;
+            // The walker's own room first: the others keep off its name.
+            foreach (var sign in _signs)
+            {
+                if (sign.RoomId == _rooms.Current)
+                {
+                    DrawSign(sign, window, ref taken, isCalm ? 0f : time, prompts);
+                }
+            }
+
+            foreach (var sign in _signs)
+            {
+                if (sign.RoomId != _rooms.Current)
+                {
+                    DrawSign(sign, window, ref taken, isCalm ? 0f : time, prompts);
+                }
+            }
+        }
+
+        private void DrawSign(RoomSign sign, in ViewWindow window, ref Vector2? taken, float time, IReadOnlyList<InteractionOption> prompts)
+        {
+            var isHere = sign.RoomId == _rooms.Current;
+            var isAtSpot = prompts.Count > 0 && prompts[0].TargetId == sign.RoomId;
+            sign.Refresh(window, ref taken, time, isHere, isAtSpot, _rooms.RoofHeightOf(sign.RoomId));
+            if (sign.IsHinted && !isHere)
+            {
+                _rooms.DrawHint(_canvas.Top, sign.RoomId);
+            }
+        }
+
+        private void DrawRing(float time)
         {
             var prompts = _interactions.Prompts;
             if (!_presence.IsInside || prompts.Count == 0)
             {
-                _ring.Hide();
                 return;
             }
-            var radius = _settings.SpotRadius + _settings.SpotPulse.x * Mathf.Sin(time * _settings.SpotPulse.y);
-            _ring.ShowRing(prompts[0].Position, radius, _settings.SpotRingWidth, _settings.SpotColor);
+            var pulse = _canvas.Comfort.IsMotionReduced ? 0f : _settings.SpotPulse.x * Mathf.Sin(time * _settings.SpotPulse.y);
+            _canvas.Top.AddGroundRing(prompts[0].Position, _settings.SpotRadius + pulse, _settings.SpotRingWidth, _settings.SpotColor);
+        }
+
+        private void HandleRoomLitUp(string roomId)
+        {
+            foreach (var spot in _plan.Spots)
+            {
+                if (spot.RoomId == roomId)
+                {
+                    RepairWave.Emit(_canvas.Vfx, spot.Position, _plan.Space(roomId).Rim.Points, _settings.RepairWaveSpeed);
+                }
+            }
         }
 
         private void HandleDayStarted(DayStartedEvent e)
@@ -228,7 +287,6 @@ namespace Novent.Gameplay.StationViews
 
         private void HandlePhaseChanged(DayPhaseChangedEvent e)
         {
-            _tint?.Show(_settings.TintOf(e.Phase));
             _isStale = _presence != null;
         }
 
@@ -245,6 +303,7 @@ namespace Novent.Gameplay.StationViews
 
         private void HandleWorldOpened(WorldOpenedEvent e)
         {
+            _rooms?.Forget();
             _isStale = _presence != null;
         }
 

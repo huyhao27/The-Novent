@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 
@@ -27,8 +28,7 @@ namespace Novent.Gameplay.StationViews
         }
 
         /// <summary>Builds solids of one kind under one object.</summary>
-        /// <param name="light">Multiplied over the kind's colour.</param>
-        public GameObject Build(IReadOnlyList<MapSolid> solids, string kind, Transform parent, Color light)
+        public GameObject Build(IReadOnlyList<MapSolid> solids, string kind, Transform parent)
         {
             var artId = ArtOf(kind, out var art);
             var drawn = new List<MapSolid>(solids.Count);
@@ -41,7 +41,7 @@ namespace Novent.Gameplay.StationViews
             {
                 return root;
             }
-            var color = ColorOf(kind) * light;
+            var color = ColorOf(kind);
             var isTextured = art != null && art.TopTexture != null;
             foreach (var filter in root.GetComponentsInChildren<MeshFilter>())
             {
@@ -50,15 +50,15 @@ namespace Novent.Gameplay.StationViews
             return root;
         }
 
-        public GameObject Build(MapSolid solid, Transform parent, Color light)
+        public GameObject Build(MapSolid solid, Transform parent)
         {
             _one.Clear();
             _one.Add(solid);
-            return Build(_one, solid.Kind, parent, light);
+            return Build(_one, solid.Kind, parent);
         }
 
         /// <summary>A flat floor in the shape of an outline, textured in plane coordinates so tiles run on across spaces.</summary>
-        public GameObject BuildFloor(SpaceOutline outline, string kind, float height, Transform parent, Color light)
+        public GameObject BuildFloor(SpaceOutline outline, string kind, float height, Transform parent)
         {
             var artId = ArtOf(kind, out var art);
             var tile = art != null && art.TopTileSize.x > 0f ? art.TopTileSize : Vector2.one;
@@ -66,7 +66,7 @@ namespace Novent.Gameplay.StationViews
             var root = _factory.CreateSolid(MapSolid.Box("Floor", artId, Vector2.zero, Vector2.one, 0f, height), parent);
             if (art != null && art.Prefab != null)
             {
-                root.transform.position = outline.ToPlane(Vector2.zero).ToWorld();
+                root.transform.position = new FloorOutline(outline.Points).Middle.ToWorld();
                 return root;
             }
             var filters = root.GetComponentsInChildren<MeshFilter>();
@@ -74,7 +74,7 @@ namespace Novent.Gameplay.StationViews
             {
                 filters[i].gameObject.SetActive(false);
             }
-            Reshape(filters[0].sharedMesh, outline.Points, height, tile, ColorOf(kind) * light);
+            Reshape(filters[0].sharedMesh, outline.Points, height, tile, ColorOf(kind));
             return root;
         }
 

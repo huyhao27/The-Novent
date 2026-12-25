@@ -26,6 +26,8 @@ namespace Novent.Editor.Scenes
         private const string InputActionsPath = "Assets/_Project/Input/NoventInput.inputactions";
         private const string UiPrefabsFolder = "Assets/_Project/Prefabs/UI";
 
+        private const string ShapeShader = "Novent/Shape Decal";
+
         private static readonly Color s_space = new Color32(18, 18, 54, 255);
         private static readonly Vector2 s_referenceResolution = new Vector2(1920f, 1080f);
 
@@ -124,6 +126,29 @@ namespace Novent.Editor.Scenes
                 AssetDatabase.CreateAsset(asset, path);
             }
             return asset;
+        }
+
+        /// <summary>Writes the code's defaults over an asset, whose GUID and references to it stay.</summary>
+        public static void ResetToDefaults<T>(string path) where T : ScriptableObject
+        {
+            var asset = LoadOrCreate<T>(path);
+            var name = asset.name;
+            var fresh = ScriptableObject.CreateInstance<T>();
+            EditorUtility.CopySerialized(fresh, asset);
+            asset.name = name;
+            Object.DestroyImmediate(fresh);
+            EditorUtility.SetDirty(asset);
+        }
+
+        /// <summary>The shader a stage draws light, shadows and effects with.</summary>
+        public static void SetShapeShader(Object stage)
+        {
+            var shader = Shader.Find(ShapeShader);
+            if (shader == null)
+            {
+                throw new FileNotFoundException($"The shader {ShapeShader} is missing.");
+            }
+            SetReference(stage, "_shapeShader", shader);
         }
 
         /// <summary>Fills a private serialized field; a renamed field fails here instead of at Play.</summary>

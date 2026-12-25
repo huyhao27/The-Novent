@@ -54,11 +54,6 @@ MonoBehaviour:
         serializedVersion: 2
         rgba: 4288585912
       ArtId: 
-    - Kind: Station/Toolbox
-      Color:
-        serializedVersion: 2
-        rgba: 4282023136
-      ArtId: 
     - Kind: Station/GasBottle
       Color:
         serializedVersion: 2
@@ -94,20 +89,15 @@ MonoBehaviour:
         serializedVersion: 2
         rgba: 4282940126
       ArtId: 
-    - Kind: Station/Bollard
+    - Kind: Station/Pulley
       Color:
         serializedVersion: 2
-        rgba: 4291739848
+        rgba: 4284520136
       ArtId: 
     - Kind: Station/Engine
       Color:
         serializedVersion: 2
         rgba: 4290159792
-      ArtId: 
-    - Kind: Station/FuelCell
-      Color:
-        serializedVersion: 2
-        rgba: 4287517770
       ArtId: 
     - Kind: Station/Fabricator
       Color:
@@ -124,31 +114,82 @@ MonoBehaviour:
         serializedVersion: 2
         rgba: 4287130228
       ArtId: 
-    - Kind: Station/Lamp
+    - Kind: Station/Desk
       Color:
         serializedVersion: 2
-        rgba: 4286107391
+        rgba: 4288711836
+      ArtId: 
+    - Kind: Station/Server
+      Color:
+        serializedVersion: 2
+        rgba: 4288181872
+      ArtId: 
+    - Kind: Station/DroneBay
+      Color:
+        serializedVersion: 2
+        rgba: 4289761932
+      ArtId: 
+    - Kind: Station/HoloTable
+      Color:
+        serializedVersion: 2
+        rgba: 4290680416
+      ArtId: 
+    - Kind: Station/Stool
+      Color:
+        serializedVersion: 2
+        rgba: 4285039792
+      ArtId: 
+    - Kind: Station/Furnace
+      Color:
+        serializedVersion: 2
+        rgba: 4283199694
       ArtId: 
     - Kind: Station/Debris
       Color:
         serializedVersion: 2
         rgba: 4286342768
       ArtId: 
-    BrokenLight: {r: 0.5, g: 0.5, b: 0.68, a: 1}
-    LampGlow: {r: 1, g: 0.74, b: 0.4, a: 0.16}
-    LampGlowShare: 0.4
     Tape: {r: 0.96, g: 0.56, b: 0.2, a: 0.9}
     TapeWidth: 0.16
-    Spark: {r: 1, g: 0.92, b: 0.6, a: 0.95}
-    SparkRadius: 0.22
-    SparkRate: 1.6
-    SparkShare: 0.22
-    SignHeight: 3.1
+    Steam: {r: 0.86, g: 0.94, b: 1, a: 0.34}
+    SteamPuff: {x: 0.12, y: 0.42, z: 0.95}
+    RepairWaveSpeed: 5
+    FadeSeconds: 0.3
+    RoofHeights: {x: 2, y: 0.35}
+    RoofSlack: 0.7
+    Roof: {r: 0.14901961, g: 0.13333334, b: 0.22745098, a: 1}
+    RoofSide: {r: 0.10980392, g: 0.09803922, b: 0.17254902, a: 1}
+    RoofEdge: {r: 0.2901961, g: 0.25882354, b: 0.39215687, a: 1}
+    Outside: {r: 0.09803922, g: 0.08627451, b: 0.15686275, a: 1}
+    HintLine: {x: 0.073, y: 0.29, z: 0.18}
+    BadgeSize: 0.3
+    Light:
+      CellSize: 0.6
+      MaxGain: 1.3
+      BlendSeconds: 0.9
+      MooringFade: {x: 6, y: 22}
+      RoomGain: 1.5
+      WallHeight: 2.4
+      CornerWidth: 1.3
+      CornerLayers: 2.5
+      NightDark: 0.22
+      NightLampGain: 0.15
+      SunColor: {r: 0.74509805, g: 0.8039216, b: 1, a: 1}
+      SunRim: 0.6
+      ContactShadows:
+      - {x: 0.22, y: 0.16}
+      - {x: 0.1, y: 0.24}
+      ShadowColor: {r: 0.03137255, g: 0.03137255, b: 0.11764706, a: 1}
+      Headlamp:
+      - {x: 0.9, y: 1.3, z: 0.2}
+      - {x: 2, y: 2, z: 0.26}
+      - {x: 3.3, y: 2.7, z: 0.16}
+      HeadlampColor: {r: 1, g: 0.95686275, b: 0.8627451, a: 1}
+    SignHeight: 0.7
     SignSize: 0.42
     NoteSize: 0.3
     NoteGap: 0.5
     SignColor: {r: 0.93, g: 0.9, b: 1, a: 1}
-    FarSignColor: {r: 0.72, g: 0.68, b: 0.84, a: 0.8}
     HintColor: {r: 1, g: 0.72, b: 0.3, a: 1}
     StateColors:
     - {r: 0.62, g: 0.9, b: 0.72, a: 1}
@@ -162,13 +203,7 @@ MonoBehaviour:
     HintBob: {x: 0.12, y: 4}
     CharacterId: Character/Viet
     CharacterAccent: {r: 1, g: 0.6, b: 0.24, a: 1}
-    CameraSize: 6.5
-    PhaseTints:
-    - Phase: 0
-      Tint: {r: 1, g: 0.95, b: 0.85, a: 0}
-    - Phase: 1
-      Tint: {r: 1, g: 0.7, b: 0.35, a: 0.06}
-    - Phase: 2
-      Tint: {r: 0.16, g: 0.12, b: 0.42, a: 0.18}
-    - Phase: 3
-      Tint: {r: 0.06, g: 0.05, b: 0.25, a: 0.34}
+    CameraSize: 5.7
+    PictureHalf: {x: 17.4545, y: 9.8182}
+    TopShare: 0.0926
+    WindowMargin: 1.5

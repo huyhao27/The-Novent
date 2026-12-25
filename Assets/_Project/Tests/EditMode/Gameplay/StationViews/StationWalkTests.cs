@@ -3,6 +3,7 @@ using Novent.Core.Events;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Interaction;
+using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Station;
 using Novent.Gameplay.StationViews;
 using NUnit.Framework;
@@ -44,6 +45,71 @@ namespace Novent.Tests.Gameplay.StationViews
         }
 
         [Test]
+        public void Walk_FromEveryRoomToEveryOther_FindsItsWay()
+        {
+            var spots = _rig.Plan.Spots;
+            foreach (var from in spots)
+            {
+                foreach (var to in spots)
+                {
+                    if (from.RoomId == to.RoomId)
+                    {
+                        continue;
+                    }
+                    _rig.Presence.Enter(StationSpawn.Bed);
+                    Assert.That(_rig.WalkTo(from), Is.LessThan(20f), from.RoomId);
+                    Assert.That(_rig.WalkTo(to), Is.LessThan(20f), $"{from.RoomId} to {to.RoomId}");
+                    _rig.Presence.Leave();
+                }
+            }
+        }
+
+        // The bots that play whole chapters keep a little more distance on a coarse grid.
+        [Test]
+        public void Walk_WithTheMarginOfTheBots_StillReachesEveryRoom()
+        {
+            var ways = new GridPathfinder(_rig.Plan.Geometry, 0.45f, 0.25f);
+            Assert.That(ways.SetTarget(_rig.Plan.Spawn(StationSpawn.Bed).Position));
+            foreach (var spot in _rig.Plan.Spots)
+            {
+                Assert.That(ways.DistanceFrom(spot.Position), Is.LessThan(60f), spot.RoomId);
+            }
+            foreach (var spawn in new[] { StationSpawn.Airlock, StationSpawn.Port })
+            {
+                Assert.That(ways.DistanceFrom(_rig.Plan.Spawn(spawn).Position), Is.LessThan(60f), spawn.ToString());
+            }
+        }
+
+        // Cut corners and narrow passages must not catch a body that slides along the walls.
+        [Test]
+        public void Walk_OverEveryRoomFloor_ReachesItsWholeWidth()
+        {
+            // Finer than usual: beside the sorter in the port there is just enough room for one body.
+            const float cellSize = 0.05f;
+            var ways = new GridPathfinder(_rig.Plan.Geometry, _rig.Numbers.BodyRadius, cellSize);
+            Assert.That(ways.SetTarget(_rig.Plan.Spawn(StationSpawn.Bed).Position));
+            foreach (var space in _rig.Plan.Spaces)
+            {
+                var free = 0;
+                var reached = 0;
+                foreach (var corner in space.Outline.Points)
+                {
+                    foreach (var other in space.Outline.Points)
+                    {
+                        var point = Vector2.Lerp(corner, other, 0.3f);
+                        if (_rig.Plan.Geometry.IsFree(point, _rig.Numbers.BodyRadius))
+                        {
+                            free++;
+                            reached += float.IsInfinity(ways.DistanceFrom(point)) ? 0 : 1;
+                        }
+                    }
+                }
+                // Pockets behind a machine may stay closed.
+                Assert.That(reached, Is.GreaterThanOrEqualTo(free * 0.9f), space.Id);
+            }
+        }
+
+        [Test]
         public void Walk_BetweenTheFarthestRooms_TakesUnderFifteenSeconds()
         {
             var longest = 0f;
@@ -75,15 +141,16 @@ namespace Novent.Tests.Gameplay.StationViews
         }
 
         [Test]
-        public void Spots_Neighbours_NeverOverlap()
+        public void Spots_Neighbours_LeaveEachOtherMostOfTheirReach()
         {
+            // The nearest one wins, so reaches may touch but not swallow each other.
             var spots = _rig.Plan.Spots;
             for (var i = 0; i < spots.Count; i++)
             {
                 for (var k = i + 1; k < spots.Count; k++)
                 {
                     Assert.That(Vector2.Distance(spots[i].Position, spots[k].Position),
-                        Is.GreaterThan(_rig.Plan.InteractRange * 2f));
+                        Is.GreaterThan(_rig.Plan.InteractRange * 1.5f), $"{spots[i].RoomId} and {spots[k].RoomId}");
                 }
             }
         }

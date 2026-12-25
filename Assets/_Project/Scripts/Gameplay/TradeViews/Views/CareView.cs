@@ -31,13 +31,13 @@ namespace Novent.Gameplay.TradeViews
             _kit = kit;
             _wasteWarning = wasteWarning;
             var settings = kit.Settings;
-            var unit = kit.CreateSprite(new Vector2(0.9f, 0.9f), 0.9f);
+            var unit = kit.CreateScenery(new Vector2(0.9f, 0.9f), 0.9f);
             unit.Show(CoolingId, VisualStates.Default);
             unit.SetPosition(layout.Cooling);
             _cooling = kit.CreateLabel(layout.Cooling, settings.SmallMachineTextHeight);
             _cooling.SetText(kit.Texts.Get("tradeviews.cooling"));
 
-            _bin = kit.CreateSprite(new Vector2(0.9f, 0.9f), 0.3f);
+            _bin = kit.CreateScenery(new Vector2(0.9f, 0.9f), 0.3f);
             _bin.SetPosition(layout.Waste);
             _waste = kit.CreateLabel(layout.Waste, settings.WasteTextHeight);
             _level = kit.CreateBar(PortPlacement.Beside(layout.Waste, settings.WasteBarAt.y), settings.WasteBarAt.x,

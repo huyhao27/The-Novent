@@ -1,5 +1,5 @@
 using System;
-using Novent.Gameplay.Shared.DayCycle;
+using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 
@@ -19,7 +19,6 @@ namespace Novent.Gameplay.StationViews
             new(FurnitureKinds.Locker, 168, 158, 178),
             new(FurnitureKinds.Bench, 142, 128, 156),
             new(FurnitureKinds.Workbench, 184, 160, 158),
-            new(FurnitureKinds.Toolbox, 224, 124, 58),
             new(FurnitureKinds.GasBottle, 158, 164, 186),
             new(FurnitureKinds.AirlockGate, 214, 158, 84),
             new(FurnitureKinds.Shelf, 128, 120, 148),
@@ -27,43 +26,62 @@ namespace Novent.Gameplay.StationViews
             new(FurnitureKinds.Console, 92, 176, 170),
             new(FurnitureKinds.ShopCounter, 170, 146, 152),
             new(FurnitureKinds.AnchorReel, 222, 122, 72),
-            new(FurnitureKinds.Bollard, 200, 192, 206),
+            new(FurnitureKinds.Pulley, 200, 150, 96),
             new(FurnitureKinds.Engine, 176, 164, 182),
-            new(FurnitureKinds.FuelCell, 74, 84, 142),
             new(FurnitureKinds.Fabricator, 188, 168, 176),
             new(FurnitureKinds.CoolingUnit, 98, 172, 196),
             new(FurnitureKinds.DockGate, 116, 106, 136),
-            new(FurnitureKinds.Lamp, 255, 206, 120),
+            new(FurnitureKinds.Desk, 156, 140, 160),
+            new(FurnitureKinds.Server, 112, 118, 152),
+            new(FurnitureKinds.DroneBay, 140, 146, 176),
+            new(FurnitureKinds.HoloTable, 96, 150, 190),
+            new(FurnitureKinds.Stool, 176, 132, 104),
+            new(FurnitureKinds.Furnace, 206, 112, 76),
             new(FurnitureKinds.Debris, 112, 102, 124)
         };
-
-        [Tooltip("Multiplied over every block of a broken room: its lights are off.")]
-        public Color BrokenLight = new(0.5f, 0.5f, 0.68f);
-
-        [Tooltip("Glow on the floor of a working room; alpha is its strength.")]
-        public Color LampGlow = new(1f, 0.74f, 0.4f, 0.16f);
-
-        [Tooltip("Radius of that glow as a share of the room's shorter side.")]
-        [Range(0f, 0.5f)] public float LampGlowShare = 0.4f;
 
         public Color Tape = new(0.96f, 0.56f, 0.2f, 0.9f);
 
         [Tooltip("Width in u of the warning tape across a broken room's door.")]
         public float TapeWidth = 0.16f;
 
-        public Color Spark = new(1f, 0.92f, 0.6f, 0.95f);
+        [Tooltip("Steam of a leaking pipe.")]
+        public Color Steam = new(0.86f, 0.94f, 1f, 0.34f);
 
-        [Tooltip("Largest spark radius in u.")]
-        public float SparkRadius = 0.22f;
+        [Tooltip("Size of a puff at the pipe and where it is gone, u, and how high it rises.")]
+        public Vector3 SteamPuff = new(0.12f, 0.42f, 0.95f);
 
-        [Tooltip("Spark bursts per second.")]
-        public float SparkRate = 1.6f;
+        [Tooltip("How fast light runs from a repaired machine to the walls, u/s.")]
+        [Min(0.1f)] public float RepairWaveSpeed = 5f;
 
-        [Tooltip("Share of a burst during which the spark shows.")]
-        [Range(0f, 1f)] public float SparkShare = 0.22f;
+        [Header("Rooms next door")]
+        [Tooltip("Seconds in which one room gives way to the next.")]
+        [Min(0f)] public float FadeSeconds = 0.3f;
 
-        [Tooltip("Height in u of a room sign over the floor.")]
-        public float SignHeight = 3.1f;
+        [Tooltip("Height in u of the roof of a room behind the one the walker is in, and of one before it.")]
+        public Vector2 RoofHeights = new(2f, 0.35f);
+
+        [Tooltip("A room counts as behind when its middle is not further than this towards the camera, u along x + z.")]
+        public float RoofSlack = 0.7f;
+
+        public Color Roof = new Color32(38, 34, 58, 255);
+
+        public Color RoofSide = new Color32(28, 25, 44, 255);
+
+        public Color RoofEdge = new Color32(74, 66, 100, 255);
+
+        [Tooltip("What lies around the station.")]
+        public Color Outside = new Color32(25, 22, 40, 255);
+
+        [Tooltip("Line around the room to go to: width, dash and gap, u.")]
+        public Vector3 HintLine = new(0.073f, 0.29f, 0.18f);
+
+        [Header("Light")]
+        public LightSettings Light = new();
+
+        [Header("Signs")]
+        [Tooltip("Height in u of a sign over the roof, or over the back wall of the room one is in.")]
+        public float SignHeight = 0.7f;
 
         [Tooltip("Letter height in u of a room's name.")]
         public float SignSize = 0.42f;
@@ -74,10 +92,18 @@ namespace Novent.Gameplay.StationViews
         [Tooltip("Gap in u between the name and the state line.")]
         public float NoteGap = 0.5f;
 
-        public Color SignColor = new(0.93f, 0.9f, 1f);
+        [Tooltip("A name keeps this far from the sides of the screen, u.")]
+        public float SignMargin = 1.8f;
 
-        [Tooltip("Sign of a room the walker is not in.")]
-        public Color FarSignColor = new(0.72f, 0.68f, 0.84f, 0.8f);
+        [Tooltip("Share of the upper half of the screen under the bar at the top.")]
+        [Range(0f, 1f)] public float HudShare = 0.23f;
+
+        [Tooltip("The card of the goal hangs from this share of the right half on, down to CardShare of the upper half.")]
+        [Range(0f, 1f)] public float CardStart = 0.4f;
+
+        [Range(0f, 1f)] public float CardShare = 0.42f;
+
+        public Color SignColor = new(0.93f, 0.9f, 1f);
 
         public Color HintColor = new(1f, 0.72f, 0.3f);
 
@@ -107,16 +133,18 @@ namespace Novent.Gameplay.StationViews
 
         public Color CharacterAccent = new(1f, 0.6f, 0.24f);
 
+        [Header("Camera")]
         [Tooltip("Half the height of the view in u.")]
-        public float CameraSize = 6.5f;
+        public float CameraSize = 5.7f;
 
-        public PhaseTint[] PhaseTints =
-        {
-            new(DayPhase.Morning, 1f, 0.95f, 0.85f, 0f),
-            new(DayPhase.Afternoon, 1f, 0.7f, 0.35f, 0.06f),
-            new(DayPhase.Evening, 0.16f, 0.12f, 0.42f, 0.18f),
-            new(DayPhase.Sleep, 0.06f, 0.05f, 0.25f, 0.34f)
-        };
+        [Tooltip("Half of the picture of the station the view stays in, u on screen from the world origin.")]
+        public Vector2 PictureHalf = new(17.4545f, 9.8182f);
+
+        [Tooltip("The view may leave the picture at the top by this share of its height: the buttons lie there.")]
+        [Range(0f, 0.3f)] public float TopShare = 0.0926f;
+
+        [Tooltip("Things this far outside the view are still drawn, u.")]
+        public float WindowMargin = 1.5f;
 
         public BlockStyle StyleOf(string kind)
         {
@@ -128,18 +156,6 @@ namespace Novent.Gameplay.StationViews
                 }
             }
             return null;
-        }
-
-        public Color TintOf(DayPhase phase)
-        {
-            foreach (var tint in PhaseTints)
-            {
-                if (tint.Phase == phase)
-                {
-                    return tint.Tint;
-                }
-            }
-            return Color.clear;
         }
     }
 }

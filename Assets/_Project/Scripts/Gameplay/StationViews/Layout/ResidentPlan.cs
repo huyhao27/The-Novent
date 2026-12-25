@@ -14,6 +14,7 @@ namespace Novent.Gameplay.StationViews
 
         public string RoomId;
 
+        [Tooltip("On the play plane, u.")]
         public Vector2 Position;
 
         [Tooltip("Name shown over the head.")]

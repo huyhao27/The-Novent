@@ -5,17 +5,14 @@ namespace Novent.Gameplay.StationViews
     /// <summary>An E spot in plane coordinates.</summary>
     public readonly struct StationSpot
     {
-        public StationSpot(string roomId, Vector2 position, Vector2 sparkPosition)
+        public StationSpot(string roomId, Vector2 position)
         {
             RoomId = roomId;
             Position = position;
-            SparkPosition = sparkPosition;
         }
 
         public string RoomId { get; }
 
         public Vector2 Position { get; }
-
-        public Vector2 SparkPosition { get; }
     }
 }

@@ -25,6 +25,18 @@ namespace Novent.Editor.Scenes
             }
         }
 
+        /// <summary>
+        /// Puts the code's defaults back into the layout and look assets. Needed after the defaults moved:
+        /// the assets keep the numbers they were made with. Discards changes made in the Inspector.
+        /// </summary>
+        [MenuItem("Novent/Scenes/Reset Station Layout and Look")]
+        public static void ResetConfigs()
+        {
+            PlaySceneParts.ResetToDefaults<StationLayout>(LayoutPath);
+            PlaySceneParts.ResetToDefaults<StationViewsConfig>(ConfigPath);
+            AssetDatabase.SaveAssets();
+        }
+
         /// <summary>For scripts and batch mode: discards unsaved changes of the open scenes.</summary>
         public static void Rebuild()
         {
@@ -37,6 +49,7 @@ namespace Novent.Editor.Scenes
             var stage = new GameObject("StationStage").AddComponent<StationStage>();
             PlaySceneParts.SetReference(stage, "_layout", PlaySceneParts.LoadOrCreate<StationLayout>(LayoutPath));
             PlaySceneParts.SetReference(stage, "_config", PlaySceneParts.LoadOrCreate<StationViewsConfig>(ConfigPath));
+            PlaySceneParts.SetShapeShader(stage);
             new GameObject("StationFlow").AddComponent<StationFlow>();
             new GameObject("DevStart").AddComponent<StationDevStart>();
 

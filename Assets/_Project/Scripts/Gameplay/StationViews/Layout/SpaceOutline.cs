@@ -6,19 +6,26 @@ namespace Novent.Gameplay.StationViews
     /// <summary>The convex edge of a space on the play plane, counter-clockwise.</summary>
     public sealed class SpaceOutline
     {
-        private readonly Vector2 _center;
-        private readonly float _cos;
-        private readonly float _sin;
+        public SpaceOutline(Vector2[] points)
+        {
+            Points = points;
+        }
 
         public SpaceOutline(SpacePlan plan)
+            : this(plan.Corners != null && plan.Corners.Length > 2
+                ? plan.Corners
+                : BoxOf(plan.Center, plan.Size, plan.Chamfer, plan.RotationDegrees))
         {
-            _center = plan.Center;
-            RotationDegrees = plan.RotationDegrees;
-            _cos = Mathf.Cos(plan.RotationDegrees * Mathf.Deg2Rad);
-            _sin = Mathf.Sin(plan.RotationDegrees * Mathf.Deg2Rad);
-            var x = plan.Size.x * 0.5f;
-            var z = plan.Size.y * 0.5f;
-            var cut = plan.Chamfer;
+        }
+
+        public Vector2[] Points { get; }
+
+        public static Vector2[] BoxOf(Vector2 center, Vector2 size, float cut, float rotationDegrees)
+        {
+            var cos = Mathf.Cos(rotationDegrees * Mathf.Deg2Rad);
+            var sin = Mathf.Sin(rotationDegrees * Mathf.Deg2Rad);
+            var x = size.x * 0.5f;
+            var z = size.y * 0.5f;
             var local = cut > 0f
                 ? new[]
                 {
@@ -26,21 +33,7 @@ namespace Novent.Gameplay.StationViews
                     new Vector2(x - cut, z), new Vector2(-x + cut, z), new Vector2(-x, z - cut), new Vector2(-x, -z + cut)
                 }
                 : new[] { new Vector2(-x, -z), new Vector2(x, -z), new Vector2(x, z), new Vector2(-x, z) };
-            Points = Array.ConvertAll(local, ToPlane);
-        }
-
-        public Vector2[] Points { get; }
-
-        public float RotationDegrees { get; }
-
-        public Vector2 ToPlane(Vector2 local)
-        {
-            return _center + TurnToPlane(local);
-        }
-
-        public Vector2 TurnToPlane(Vector2 local)
-        {
-            return new Vector2(local.x * _cos - local.y * _sin, local.x * _sin + local.y * _cos);
+            return Array.ConvertAll(local, p => center + new Vector2(p.x * cos - p.y * sin, p.x * sin + p.y * cos));
         }
 
         public bool Contains(Vector2 point)

@@ -13,554 +13,696 @@ MonoBehaviour:
   m_Name: StationLayout
   m_EditorClassIdentifier: Novent.Gameplay.StationViews::Novent.Gameplay.StationViews.StationLayout
   _settings:
-    WallHeight: 2.5
+    WallHeight: 2.4
     LowWallHeight: 0.5
     WallThickness: 0.4
-    InteractRange: 1
+    CornerShare: 0.29
+    RimWidth: 0.55
+    RimScale: 1.1375
+    InteractRange: 1.509
     Spaces:
     - Id: hub
-      Center: {x: 0, y: 0}
-      Size: {x: 14, y: 14}
-      Chamfer: 3
+      Center: {x: -3.3999999, y: 2.1999998}
+      Size: {x: 9.5, y: 9.5}
+      Chamfer: 2.7549999
       RotationDegrees: 0
+      Corners: []
       Prefab: {fileID: 0}
     - Id: KH01
-      Center: {x: -4.7, y: 13.75}
-      Size: {x: 8, y: 7.5}
-      Chamfer: 2
+      Center: {x: -5.75, y: 9.75}
+      Size: {x: 3.8999999, y: 4.1000004}
+      Chamfer: 1.1309999
       RotationDegrees: 0
+      Corners: []
       Prefab: {fileID: 0}
     - Id: KH05
-      Center: {x: 4.7, y: 13.75}
-      Size: {x: 8, y: 7.5}
-      Chamfer: 2
+      Center: {x: -0.97499996, y: 9.9}
+      Size: {x: 3.75, y: 4.1}
+      Chamfer: 1.0875
       RotationDegrees: 0
+      Corners: []
       Prefab: {fileID: 0}
     - Id: KH02
-      Center: {x: 13.75, y: 4.7}
-      Size: {x: 7.5, y: 8}
-      Chamfer: 2
+      Center: {x: 4.6, y: 4}
+      Size: {x: 3.5, y: 2.8999999}
+      Chamfer: 0.84099996
       RotationDegrees: 0
+      Corners: []
       Prefab: {fileID: 0}
     - Id: KH03
-      Center: {x: 13.75, y: -4.7}
-      Size: {x: 7.5, y: 8}
-      Chamfer: 2
+      Center: {x: 4.5249996, y: 0}
+      Size: {x: 3.35, y: 3}
+      Chamfer: 0.87
       RotationDegrees: 0
+      Corners: []
       Prefab: {fileID: 0}
     - Id: KH06
-      Center: {x: 4.7, y: -13.75}
-      Size: {x: 8, y: 7.5}
-      Chamfer: 2
+      Center: {x: -0.8249999, y: -5.575}
+      Size: {x: 4.05, y: 4.25}
+      Chamfer: 1.1745
       RotationDegrees: 0
+      Corners: []
       Prefab: {fileID: 0}
     - Id: KH04
-      Center: {x: -4.7, y: -13.75}
-      Size: {x: 8, y: 7.5}
-      Chamfer: 2
+      Center: {x: -5.825, y: -5.975}
+      Size: {x: 4.05, y: 3.75}
+      Chamfer: 1.0875
       RotationDegrees: 0
+      Corners: []
       Prefab: {fileID: 0}
     - Id: ENG1
-      Center: {x: -14.25, y: 0}
-      Size: {x: 8.5, y: 10}
-      Chamfer: 2
+      Center: {x: -12, y: 0.75}
+      Size: {x: 5, y: 5.1}
+      Chamfer: 1.4499999
       RotationDegrees: 0
+      Corners: []
       Prefab: {fileID: 0}
     - Id: KH07
-      Center: {x: 14.85, y: -14.85}
-      Size: {x: 10, y: 8}
-      Chamfer: 2
-      RotationDegrees: -45
+      Center: {x: 7.05875, y: -7.3084993}
+      Size: {x: 0, y: 0}
+      Chamfer: 0
+      RotationDegrees: 0
+      Corners:
+      - {x: 2.509, y: -4.691}
+      - {x: 1.837, y: -7.291}
+      - {x: 7.301, y: -12.755}
+      - {x: 8.944, y: -12.398}
+      - {x: 11.944, y: -9.398}
+      - {x: 12.327, y: -7.6}
+      - {x: 6.735, y: -2.008}
+      - {x: 4.873, y: -2.327}
       Prefab: {fileID: 0}
     - Id: way-KH01
-      Center: {x: -2.7, y: 8.5}
-      Size: {x: 2.2, y: 4}
+      Center: {x: -5.6000004, y: 7}
+      Size: {x: 1.4000001, y: 2.2000003}
       Chamfer: 0
       RotationDegrees: 0
+      Corners: []
       Prefab: {fileID: 0}
     - Id: way-KH05
-      Center: {x: 2.7, y: 8.5}
-      Size: {x: 2.2, y: 4}
+      Center: {x: -0.84999996, y: 6.8500004}
+      Size: {x: 1.4, y: 2.5000005}
       Chamfer: 0
       RotationDegrees: 0
+      Corners: []
       Prefab: {fileID: 0}
     - Id: way-KH02
-      Center: {x: 8.5, y: 2.7}
-      Size: {x: 4, y: 2.2}
+      Center: {x: 2, y: 3.9}
+      Size: {x: 2.4, y: 1.3999999}
       Chamfer: 0
       RotationDegrees: 0
+      Corners: []
       Prefab: {fileID: 0}
     - Id: way-KH03
-      Center: {x: 8.5, y: -2.7}
-      Size: {x: 4, y: 2.2}
+      Center: {x: 1.75, y: 0.15}
+      Size: {x: 2.6999998, y: 1.4000001}
       Chamfer: 0
       RotationDegrees: 0
+      Corners: []
       Prefab: {fileID: 0}
     - Id: way-KH06
-      Center: {x: 2.7, y: -8.5}
-      Size: {x: 2.2, y: 4}
+      Center: {x: -1.3499999, y: -2.8999999}
+      Size: {x: 1.4, y: 2.6}
       Chamfer: 0
       RotationDegrees: 0
+      Corners: []
       Prefab: {fileID: 0}
     - Id: way-KH04
-      Center: {x: -2.7, y: -8.5}
-      Size: {x: 2.2, y: 4}
+      Center: {x: -5.5, y: -3.1}
+      Size: {x: 1.3999996, y: 3}
       Chamfer: 0
       RotationDegrees: 0
+      Corners: []
       Prefab: {fileID: 0}
     - Id: way-ENG1
-      Center: {x: -8.5, y: 0}
-      Size: {x: 4, y: 2.2}
+      Center: {x: -8.85, y: 0.8}
+      Size: {x: 2.0999994, y: 1.4}
       Chamfer: 0
       RotationDegrees: 0
+      Corners: []
       Prefab: {fileID: 0}
     - Id: way-KH07
-      Center: {x: 8.4, y: -8.4}
-      Size: {x: 9.4, y: 2.2}
+      Center: {x: 1.64, y: -2.73}
+      Size: {x: 4.55, y: 1.5}
       Chamfer: 0
       RotationDegrees: -45
+      Corners: []
       Prefab: {fileID: 0}
     Furniture:
-    - Id: pod-1
-      SpaceId: KH01
-      Kind: Station/CryoPod
-      Position: {x: -2, y: 2.7}
-      Size: {x: 0.65, y: 1.4}
+    - Id: desk
+      SpaceId: hub
+      Kind: Station/Desk
+      Position: {x: -3.37, y: -2.095}
+      Size: {x: 2.6000001, y: 0.75}
+      RotationDegrees: 0
+      Height: 0.9
+      IsRound: 0
+      IsPassable: 0
+      Show: 0
+    - Id: server
+      SpaceId: hub
+      Kind: Station/Server
+      Position: {x: -7.835, y: 2.6399999}
+      Size: {x: 0.9500003, y: 2.2}
+      RotationDegrees: 0
+      Height: 1
+      IsRound: 0
+      IsPassable: 0
+      Show: 0
+    - Id: drone-bay
+      SpaceId: hub
+      Kind: Station/DroneBay
+      Position: {x: -7.28, y: 4.19}
+      Size: {x: 1, y: 1.3000002}
+      RotationDegrees: 0
+      Height: 1.5
+      IsRound: 0
+      IsPassable: 0
+      Show: 0
+    - Id: holo-table
+      SpaceId: hub
+      Kind: Station/HoloTable
+      Position: {x: -3.3999999, y: 2.295}
+      Size: {x: 2.1, y: 1.35}
+      RotationDegrees: 0
       Height: 0.55
       IsRound: 0
+      IsPassable: 0
+      Show: 0
+    - Id: stool-1
+      SpaceId: hub
+      Kind: Station/Stool
+      Position: {x: -5.01, y: 2.65}
+      Size: {x: 0.36, y: 0.36}
+      RotationDegrees: 0
+      Height: 0.5
+      IsRound: 0
+      IsPassable: 1
+      Show: 0
+    - Id: stool-2
+      SpaceId: hub
+      Kind: Station/Stool
+      Position: {x: -3.01, y: 0.87}
+      Size: {x: 0.36, y: 0.36}
+      RotationDegrees: 0
+      Height: 0.5
+      IsRound: 0
+      IsPassable: 1
+      Show: 0
+    - Id: stool-3
+      SpaceId: hub
+      Kind: Station/Stool
+      Position: {x: -3.84, y: 3.46}
+      Size: {x: 0.36, y: 0.36}
+      RotationDegrees: 0
+      Height: 0.5
+      IsRound: 0
+      IsPassable: 1
+      Show: 2
+    - Id: stool-4
+      SpaceId: hub
+      Kind: Station/Stool
+      Position: {x: -1.77, y: 1.83}
+      Size: {x: 0.36, y: 0.36}
+      RotationDegrees: 0
+      Height: 0.5
+      IsRound: 0
+      IsPassable: 1
+      Show: 2
+    - Id: pod-1
+      SpaceId: KH01
+      Kind: Station/CryoPodOpen
+      Position: {x: -7.25, y: 10.225}
+      Size: {x: 0.65999985, y: 1.5500002}
+      RotationDegrees: 0
+      Height: 0.4
+      IsRound: 0
+      IsPassable: 0
       Show: 0
     - Id: pod-2
       SpaceId: KH01
       Kind: Station/CryoPod
-      Position: {x: -0.8, y: 2.7}
-      Size: {x: 0.65, y: 1.4}
+      Position: {x: -6.3, y: 10.225}
+      Size: {x: 0.6600003, y: 1.5500002}
+      RotationDegrees: 0
       Height: 0.55
       IsRound: 0
+      IsPassable: 0
       Show: 0
     - Id: pod-3
       SpaceId: KH01
-      Kind: Station/CryoPodOpen
-      Position: {x: 0.4, y: 2.7}
-      Size: {x: 0.65, y: 1.4}
-      Height: 0.4
+      Kind: Station/CryoPod
+      Position: {x: -5.35, y: 10.225}
+      Size: {x: 0.65999985, y: 1.5500002}
+      RotationDegrees: 0
+      Height: 0.55
       IsRound: 0
+      IsPassable: 0
       Show: 0
     - Id: pod-4
       SpaceId: KH01
       Kind: Station/CryoPod
-      Position: {x: 1.6, y: 2.7}
-      Size: {x: 0.65, y: 1.4}
+      Position: {x: -4.4, y: 10.225}
+      Size: {x: 0.65999985, y: 1.5500002}
+      RotationDegrees: 0
       Height: 0.55
       IsRound: 0
+      IsPassable: 0
       Show: 0
-    - Id: locker
-      SpaceId: KH01
-      Kind: Station/Locker
-      Position: {x: 3.7, y: 0.6}
-      Size: {x: 0.5, y: 1}
+    - Id: furnace
+      SpaceId: KH05
+      Kind: Station/Furnace
+      Position: {x: -2.3, y: 11.25}
+      Size: {x: 0.8000001, y: 0.8999996}
+      RotationDegrees: 0
       Height: 1.2
       IsRound: 0
-      Show: 0
-    - Id: bench
-      SpaceId: KH01
-      Kind: Station/Bench
-      Position: {x: -3.6, y: 0}
-      Size: {x: 0.5, y: 1.8}
-      Height: 0.4
-      IsRound: 0
-      Show: 0
-    - Id: lamp
-      SpaceId: KH01
-      Kind: Station/Lamp
-      Position: {x: 3.9, y: -0.6}
-      Size: {x: 0.12, y: 0.7}
-      Height: 1.7
-      IsRound: 0
+      IsPassable: 0
       Show: 0
     - Id: workbench
       SpaceId: KH05
       Kind: Station/Workbench
-      Position: {x: 0, y: 3.2}
-      Size: {x: 2.8, y: 0.9}
+      Position: {x: -0.84999996, y: 11.3}
+      Size: {x: 1.9, y: 1}
+      RotationDegrees: 0
       Height: 0.55
       IsRound: 0
+      IsPassable: 0
       Show: 0
-    - Id: bottle
+    - Id: printer
       SpaceId: KH05
-      Kind: Station/GasBottle
-      Position: {x: -1.8, y: 3.2}
-      Size: {x: 0.5, y: 0.5}
-      Height: 0.8
-      IsRound: 1
+      Kind: Station/Fabricator
+      Position: {x: 0.5, y: 10}
+      Size: {x: 0.70000005, y: 1}
+      RotationDegrees: 0
+      Height: 0.9
+      IsRound: 0
+      IsPassable: 0
       Show: 0
-    - Id: cabinet
+    - Id: shelf
       SpaceId: KH05
-      Kind: Station/Locker
-      Position: {x: 3.6, y: 0.7}
-      Size: {x: 0.7, y: 1.4}
+      Kind: Station/Shelf
+      Position: {x: 0.65, y: 8.950001}
+      Size: {x: 0.49999997, y: 0.6999998}
+      RotationDegrees: 0
       Height: 1.2
       IsRound: 0
-      Show: 0
-    - Id: toolbox
-      SpaceId: KH05
-      Kind: Station/Toolbox
-      Position: {x: -3.6, y: 0.6}
-      Size: {x: 0.5, y: 0.8}
-      Height: 0.4
-      IsRound: 0
+      IsPassable: 0
       Show: 0
     - Id: debris-1
       SpaceId: KH05
       Kind: Station/Debris
-      Position: {x: 1.8, y: 0.2}
-      Size: {x: 0.9, y: 0.5}
+      Position: {x: -2.1, y: 9.5}
+      Size: {x: 0.7, y: 0.5}
+      RotationDegrees: 0
       Height: 0.08
       IsRound: 0
+      IsPassable: 0
       Show: 1
     - Id: debris-2
       SpaceId: KH05
       Kind: Station/Debris
-      Position: {x: -1.4, y: -0.8}
-      Size: {x: 0.5, y: 0.7}
+      Position: {x: -0.4, y: 10.1}
+      Size: {x: 0.5, y: 0.6}
+      RotationDegrees: 0
       Height: 0.08
       IsRound: 0
+      IsPassable: 0
       Show: 1
     - Id: gate
       SpaceId: KH02
       Kind: Station/AirlockGate
-      Position: {x: 3.5, y: 0}
-      Size: {x: 0.5, y: 2.2}
+      Position: {x: 6.2, y: 4}
+      Size: {x: 0.4000001, y: 1.8000002}
+      RotationDegrees: 0
       Height: 1.5
       IsRound: 0
-      Show: 0
-    - Id: bench
-      SpaceId: KH02
-      Kind: Station/Bench
-      Position: {x: 0, y: 3.7}
-      Size: {x: 1.8, y: 0.5}
-      Height: 0.4
-      IsRound: 0
+      IsPassable: 0
       Show: 0
     - Id: suits
       SpaceId: KH02
-      Kind: Station/Locker
-      Position: {x: 1.5, y: 3.65}
-      Size: {x: 0.8, y: 0.6}
-      Height: 1.2
+      Kind: Station/Bench
+      Position: {x: 4.15, y: 5.1499996}
+      Size: {x: 1.7, y: 0.5999999}
+      RotationDegrees: 0
+      Height: 0.55
       IsRound: 0
+      IsPassable: 0
       Show: 0
-    - Id: lamp
+    - Id: console
       SpaceId: KH02
-      Kind: Station/Lamp
-      Position: {x: -1.3, y: 3.9}
-      Size: {x: 0.7, y: 0.12}
-      Height: 1.7
+      Kind: Station/Console
+      Position: {x: 5.3, y: 5.15}
+      Size: {x: 0.5999999, y: 0.5}
+      RotationDegrees: 0
+      Height: 1
       IsRound: 0
+      IsPassable: 0
+      Show: 0
+    - Id: hose
+      SpaceId: KH02
+      Kind: Station/Crate
+      Position: {x: 3.4, y: 2.53}
+      Size: {x: 0.39999986, y: 0.4000001}
+      RotationDegrees: 0
+      Height: 0.8
+      IsRound: 0
+      IsPassable: 0
+      Show: 0
+    - Id: bottles
+      SpaceId: KH02
+      Kind: Station/GasBottle
+      Position: {x: 4.1800003, y: 2.3899999}
+      Size: {x: 0.5999999, y: 0.29999995}
+      RotationDegrees: 0
+      Height: 0.9
+      IsRound: 0
+      IsPassable: 0
+      Show: 0
+    - Id: machine
+      SpaceId: KH02
+      Kind: Station/Server
+      Position: {x: 5.2200003, y: 2.38}
+      Size: {x: 0.7999997, y: 0.5}
+      RotationDegrees: 0
+      Height: 0.6
+      IsRound: 0
+      IsPassable: 0
       Show: 0
     - Id: shelf
       SpaceId: KH03
       Kind: Station/Shelf
-      Position: {x: 3.35, y: 0}
-      Size: {x: 0.7, y: 3}
+      Position: {x: 5.8500004, y: 0}
+      Size: {x: 0.5999999, y: 2}
+      RotationDegrees: 0
       Height: 1.2
       IsRound: 0
+      IsPassable: 0
       Show: 0
-    - Id: crate-1
+    - Id: conveyor
       SpaceId: KH03
-      Kind: Station/Crate
-      Position: {x: 0.2, y: 3.4}
-      Size: {x: 0.8, y: 0.7}
-      Height: 0.5
+      Kind: Station/Workbench
+      Position: {x: 3.94, y: -1.78}
+      Size: {x: 2, y: 0.5999999}
+      RotationDegrees: 0
+      Height: 1.1
       IsRound: 0
-      Show: 0
-    - Id: crate-2
-      SpaceId: KH03
-      Kind: Station/Crate
-      Position: {x: 1.2, y: 3.4}
-      Size: {x: 0.8, y: 0.7}
-      Height: 0.75
-      IsRound: 0
-      Show: 0
-    - Id: crate-3
-      SpaceId: KH03
-      Kind: Station/Crate
-      Position: {x: 0.4, y: -3.4}
-      Size: {x: 1.1, y: 0.7}
-      Height: 0.5
-      IsRound: 0
-      Show: 0
-    - Id: lamp
-      SpaceId: KH03
-      Kind: Station/Lamp
-      Position: {x: -1.3, y: 3.9}
-      Size: {x: 0.7, y: 0.12}
-      Height: 1.7
-      IsRound: 0
+      IsPassable: 0
       Show: 0
     - Id: console
       SpaceId: KH06
       Kind: Station/Console
-      Position: {x: 3.4, y: 0}
-      Size: {x: 0.8, y: 2.4}
+      Position: {x: 0.85, y: -5.6499996}
+      Size: {x: 0.70000005, y: 1.9000001}
+      RotationDegrees: 0
+      Height: 0.9
+      IsRound: 0
+      IsPassable: 0
+      Show: 0
+    - Id: cabinet
+      SpaceId: KH06
+      Kind: Station/Server
+      Position: {x: -0.88, y: -7.88}
+      Size: {x: 1.8, y: 0.7999997}
+      RotationDegrees: 0
       Height: 1.1
       IsRound: 0
+      IsPassable: 0
       Show: 0
     - Id: counter
       SpaceId: KH06
       Kind: Station/ShopCounter
-      Position: {x: 0, y: -0.9}
-      Size: {x: 2.4, y: 0.7}
-      Height: 0.55
+      Position: {x: -2.18, y: -5.95}
+      Size: {x: 2.44, y: 0.7000003}
+      RotationDegrees: 0
+      Height: 1.5
       IsRound: 0
-      Show: 0
-    - Id: crate
-      SpaceId: KH06
-      Kind: Station/Crate
-      Position: {x: 1.3, y: 3.3}
-      Size: {x: 0.8, y: 0.7}
-      Height: 0.5
-      IsRound: 0
+      IsPassable: 0
       Show: 0
     - Id: debris-1
       SpaceId: KH06
       Kind: Station/Debris
-      Position: {x: 1.6, y: 1.3}
+      Position: {x: 0, y: -4.4}
       Size: {x: 0.7, y: 0.5}
+      RotationDegrees: 0
       Height: 0.08
       IsRound: 0
+      IsPassable: 0
       Show: 1
-    - Id: debris-2
-      SpaceId: KH06
-      Kind: Station/Debris
-      Position: {x: -2.6, y: -1}
-      Size: {x: 0.5, y: 0.8}
-      Height: 0.08
-      IsRound: 0
-      Show: 1
-    - Id: reel
+    - Id: winch
       SpaceId: KH04
       Kind: Station/AnchorReel
-      Position: {x: 0, y: -0.4}
-      Size: {x: 1.8, y: 1.3}
-      Height: 0.9
+      Position: {x: -6.23, y: -6.23}
+      Size: {x: 1.6999998, y: 1.5}
+      RotationDegrees: 0
+      Height: 1.7
       IsRound: 0
+      IsPassable: 0
       Show: 0
-    - Id: bollard
+    - Id: pulley
       SpaceId: KH04
-      Kind: Station/Bollard
-      Position: {x: 2.2, y: -2}
-      Size: {x: 0.6, y: 0.6}
-      Height: 0.6
-      IsRound: 1
-      Show: 0
-    - Id: crate
-      SpaceId: KH04
-      Kind: Station/Crate
-      Position: {x: 3.5, y: 0.4}
-      Size: {x: 0.7, y: 0.9}
-      Height: 0.5
+      Kind: Station/Pulley
+      Position: {x: -6.0299997, y: -7.82}
+      Size: {x: 0.7999997, y: 0.8000002}
+      RotationDegrees: 0
+      Height: 1.2
       IsRound: 0
+      IsPassable: 0
+      Show: 0
+    - Id: cabinet
+      SpaceId: KH04
+      Kind: Station/Locker
+      Position: {x: -4, y: -5.7}
+      Size: {x: 0.39999986, y: 1.4000001}
+      RotationDegrees: 0
+      Height: 1.2
+      IsRound: 0
+      IsPassable: 0
       Show: 0
     - Id: debris-1
       SpaceId: KH04
       Kind: Station/Debris
-      Position: {x: -2.2, y: 1.2}
-      Size: {x: 0.9, y: 0.5}
+      Position: {x: -4.9, y: -6.6}
+      Size: {x: 0.6, y: 0.5}
+      RotationDegrees: 0
       Height: 0.08
       IsRound: 0
-      Show: 1
-    - Id: debris-2
-      SpaceId: KH04
-      Kind: Station/Debris
-      Position: {x: 1.6, y: 1.9}
-      Size: {x: 0.5, y: 0.5}
-      Height: 0.08
-      IsRound: 0
+      IsPassable: 0
       Show: 1
     - Id: engine-1
       SpaceId: ENG1
       Kind: Station/Engine
-      Position: {x: -2.7, y: -2.5}
-      Size: {x: 2.2, y: 1.6}
+      Position: {x: -14.254999, y: -1.275}
+      Size: {x: 1.29, y: 1.47}
+      RotationDegrees: 0
       Height: 1.2
       IsRound: 0
+      IsPassable: 0
       Show: 0
     - Id: engine-2
       SpaceId: ENG1
       Kind: Station/Engine
-      Position: {x: -2.7, y: 0}
-      Size: {x: 2.2, y: 1.6}
+      Position: {x: -14.344999, y: 0.099999994}
+      Size: {x: 1.1099997, y: 1.28}
+      RotationDegrees: 0
       Height: 1.2
       IsRound: 0
+      IsPassable: 0
       Show: 0
     - Id: engine-3
       SpaceId: ENG1
       Kind: Station/Engine
-      Position: {x: -2.7, y: 2.5}
-      Size: {x: 2.2, y: 1.6}
+      Position: {x: -14.32, y: 1.49}
+      Size: {x: 1.1599998, y: 1.5}
+      RotationDegrees: 0
       Height: 1.2
       IsRound: 0
+      IsPassable: 0
       Show: 0
-    - Id: cell-1
+    - Id: cooler-1
       SpaceId: ENG1
-      Kind: Station/FuelCell
-      Position: {x: 0.4, y: 4.55}
-      Size: {x: 0.6, y: 0.5}
-      Height: 0.9
+      Kind: Station/CoolingUnit
+      Position: {x: -11.63, y: -1.78}
+      Size: {x: 0.6000004, y: 0.5999999}
+      RotationDegrees: 0
+      Height: 1.1
       IsRound: 0
+      IsPassable: 0
       Show: 0
-    - Id: cell-2
+    - Id: cooler-2
       SpaceId: ENG1
-      Kind: Station/FuelCell
-      Position: {x: 1.4, y: 4.55}
-      Size: {x: 0.6, y: 0.5}
-      Height: 0.9
+      Kind: Station/CoolingUnit
+      Position: {x: -11.54, y: -0.71999997}
+      Size: {x: 0.6000004, y: 0.6}
+      RotationDegrees: 0
+      Height: 1.1
       IsRound: 0
+      IsPassable: 0
       Show: 0
-    - Id: cell-3
+    - Id: cooler-3
       SpaceId: ENG1
-      Kind: Station/FuelCell
-      Position: {x: 3.9, y: 2.4}
-      Size: {x: 0.5, y: 0.6}
-      Height: 0.9
+      Kind: Station/CoolingUnit
+      Position: {x: -11.6, y: 0.17}
+      Size: {x: 0.5999994, y: 0.6}
+      RotationDegrees: 0
+      Height: 1.1
       IsRound: 0
+      IsPassable: 0
+      Show: 0
+    - Id: cooler-4
+      SpaceId: ENG1
+      Kind: Station/CoolingUnit
+      Position: {x: -11.54, y: 1.0699999}
+      Size: {x: 0.6000004, y: 0.6}
+      RotationDegrees: 0
+      Height: 1.1
+      IsRound: 0
+      IsPassable: 0
+      Show: 0
+    - Id: cooler-5
+      SpaceId: ENG1
+      Kind: Station/CoolingUnit
+      Position: {x: -11.54, y: 1.72}
+      Size: {x: 0.6000004, y: 0.29999995}
+      RotationDegrees: 0
+      Height: 1.1
+      IsRound: 0
+      IsPassable: 0
+      Show: 0
+    - Id: chair
+      SpaceId: ENG1
+      Kind: Station/Stool
+      Position: {x: -12.21, y: 2.24}
+      Size: {x: 0.5, y: 0.5}
+      RotationDegrees: 0
+      Height: 0.5
+      IsRound: 0
+      IsPassable: 1
       Show: 0
     - Id: debris-1
       SpaceId: ENG1
       Kind: Station/Debris
-      Position: {x: 0.6, y: 2.4}
-      Size: {x: 0.9, y: 0.6}
+      Position: {x: -10.4, y: 2.1}
+      Size: {x: 0.6, y: 0.5}
+      RotationDegrees: 0
       Height: 0.08
       IsRound: 0
+      IsPassable: 0
       Show: 1
-    - Id: debris-2
-      SpaceId: ENG1
-      Kind: Station/Debris
-      Position: {x: 1.4, y: -2.2}
-      Size: {x: 0.5, y: 0.8}
-      Height: 0.08
-      IsRound: 0
-      Show: 1
-    - Id: fabricator
+    - Id: sorter
       SpaceId: KH07
       Kind: Station/Fabricator
-      Position: {x: -1.6, y: 0}
-      Size: {x: 1.4, y: 1.4}
-      Height: 1.3
+      Position: {x: 4.3199997, y: -6.91}
+      Size: {x: 2.2999997, y: 2.6}
+      RotationDegrees: 0
+      Height: 2
       IsRound: 0
+      IsPassable: 0
       Show: 0
-    - Id: counter
+    - Id: order-board
       SpaceId: KH07
-      Kind: Station/ShopCounter
-      Position: {x: 0.2, y: 0}
-      Size: {x: 0.6, y: 2.8}
-      Height: 0.55
+      Kind: Station/Console
+      Position: {x: 5.37, y: -8.08}
+      Size: {x: 0.8000002, y: 2}
+      RotationDegrees: 0
+      Height: 1.1
       IsRound: 0
-      Show: 0
-    - Id: cooling
-      SpaceId: KH07
-      Kind: Station/CoolingUnit
-      Position: {x: -1.6, y: 3.2}
-      Size: {x: 0.9, y: 0.9}
-      Height: 0.9
-      IsRound: 1
-      Show: 0
-    - Id: waste
-      SpaceId: KH07
-      Kind: Station/Crate
-      Position: {x: -1.6, y: -3.2}
-      Size: {x: 0.9, y: 0.9}
-      Height: 0.4
-      IsRound: 0
+      IsPassable: 0
       Show: 0
     - Id: gate-1
       SpaceId: KH07
       Kind: Station/DockGate
-      Position: {x: 4.8, y: 0}
-      Size: {x: 0.4, y: 2.2}
+      Position: {x: 9.35, y: -5}
+      Size: {x: 2.2, y: 0.4}
+      RotationDegrees: -45
       Height: 1.4
       IsRound: 0
+      IsPassable: 0
       Show: 0
     - Id: gate-2
       SpaceId: KH07
       Kind: Station/DockGate
-      Position: {x: 1.8, y: 3.8}
-      Size: {x: 2, y: 0.4}
+      Position: {x: 10.2, y: -10.7}
+      Size: {x: 2.2, y: 0.4}
+      RotationDegrees: 45
       Height: 1.4
       IsRound: 0
+      IsPassable: 0
       Show: 0
     - Id: gate-3
       SpaceId: KH07
       Kind: Station/DockGate
-      Position: {x: 1.8, y: -3.8}
-      Size: {x: 2, y: 0.4}
-      Height: 0.4
+      Position: {x: 5.75, y: -10.75}
+      Size: {x: 2.2, y: 0.4}
+      RotationDegrees: -45
+      Height: 1.4
       IsRound: 0
+      IsPassable: 0
       Show: 0
     - Id: debris-1
       SpaceId: KH07
       Kind: Station/Debris
-      Position: {x: 2.4, y: 1.4}
+      Position: {x: 7.6, y: -7.2}
       Size: {x: 0.9, y: 0.6}
+      RotationDegrees: 0
       Height: 0.08
       IsRound: 0
+      IsPassable: 0
       Show: 1
     - Id: debris-2
       SpaceId: KH07
       Kind: Station/Debris
-      Position: {x: 2.8, y: -1.6}
+      Position: {x: 8.2, y: -9.6}
       Size: {x: 0.6, y: 0.6}
+      RotationDegrees: 0
       Height: 0.08
       IsRound: 0
+      IsPassable: 0
       Show: 1
     Spots:
     - RoomId: KH01
-      Position: {x: 0.4, y: 2}
-      SparkPosition: {x: 0, y: 0}
+      Position: {x: -6.4, y: 9.67}
     - RoomId: KH02
-      Position: {x: 3.25, y: 0}
-      SparkPosition: {x: 0, y: 0}
+      Position: {x: 5.86, y: 4.32}
     - RoomId: KH03
-      Position: {x: 3, y: 0}
-      SparkPosition: {x: 0, y: 0}
+      Position: {x: 5.56, y: -0.1}
     - RoomId: KH04
-      Position: {x: 0, y: 0.25}
-      SparkPosition: {x: 3, y: 1.6}
+      Position: {x: -5.94, y: -6.06}
     - RoomId: KH05
-      Position: {x: 0, y: 2.75}
-      SparkPosition: {x: 3.4, y: -0.6}
+      Position: {x: -1.2, y: 11.02}
     - RoomId: KH06
-      Position: {x: 0, y: -0.55}
-      SparkPosition: {x: 3, y: 1.3}
+      Position: {x: 0.81, y: -5.36}
     - RoomId: KH07
-      Position: {x: -2.3, y: 0}
-      SparkPosition: {x: 3.4, y: 2}
+      Position: {x: 2.68, y: -3.23}
     - RoomId: ENG1
-      Position: {x: -1.6, y: 0}
-      SparkPosition: {x: 2.8, y: 3}
+      Position: {x: -11.83, y: 1.28}
+    Steam:
+    - SpaceId: hub
+      Position: {x: -1.45, y: 6.65}
+      Seconds: 2
+    - SpaceId: ENG1
+      Position: {x: -10.7, y: 3.57}
+      Seconds: 3
     Spawns:
     - Spawn: 0
-      RoomId: KH01
-      Position: {x: 0.4, y: 1.3}
-      Facing: {x: 0, y: -1}
+      Position: {x: -6.4, y: 8.9}
+      Facing: {x: 1, y: -1}
     - Spawn: 1
-      RoomId: KH02
-      Position: {x: 2.4, y: 0}
-      Facing: {x: -1, y: 0}
+      Position: {x: 5.5, y: 4.1}
+      Facing: {x: 1, y: -1}
     - Spawn: 2
-      RoomId: KH07
-      Position: {x: -3, y: 0}
-      Facing: {x: -1, y: 0}
+      Position: {x: 2.5, y: -3.45}
+      Facing: {x: 1, y: -1}
     Residents:
     - VisualId: Ingrid
       MilestoneId: C1.4
       RoomId: KH05
-      Position: {x: 2, y: 1.9}
+      Position: {x: -0.59, y: 8.66}
       NameKey: stationviews.npc.ingrid
       IsFacingLeft: 1
     - VisualId: Linh
       MilestoneId: C1.6
       RoomId: KH06
-      Position: {x: 0, y: -1.8}
+      Position: {x: -0.42, y: -6.78}
       NameKey: stationviews.npc.linh
       IsFacingLeft: 0

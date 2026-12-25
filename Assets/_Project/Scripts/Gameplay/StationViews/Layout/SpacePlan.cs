@@ -24,6 +24,9 @@ namespace Novent.Gameplay.StationViews
         [Tooltip("Turn in degrees, x towards z.")]
         public float RotationDegrees;
 
+        [Tooltip("Corners on the play plane, counter-clockwise, for a floor that is no box. Used instead of Size, Chamfer and turn.")]
+        public Vector2[] Corners;
+
         [Tooltip("Replaces this space's gray-box, furniture included. Its pivot goes to Center. An IVisualStateReceiver on it hears 'broken' and 'repaired'. Walking still follows this layout.")]
         public GameObject Prefab;
 
@@ -38,6 +41,23 @@ namespace Novent.Gameplay.StationViews
             Size = new Vector2(width, depth);
             Chamfer = chamfer;
             RotationDegrees = rotationDegrees;
+        }
+
+        /// <param name="cornerShare">Part of the shorter side cut off each corner.</param>
+        public static SpacePlan Between(string id, float minX, float minZ, float maxX, float maxZ, float cornerShare = 0f)
+        {
+            var size = new Vector2(maxX - minX, maxZ - minZ);
+            return new SpacePlan(id, (minX + maxX) * 0.5f, (minZ + maxZ) * 0.5f, size.x, size.y, Mathf.Min(size.x, size.y) * cornerShare);
+        }
+
+        public static SpacePlan Of(string id, params Vector2[] corners)
+        {
+            var middle = Vector2.zero;
+            foreach (var corner in corners)
+            {
+                middle += corner / corners.Length;
+            }
+            return new SpacePlan(id, middle.x, middle.y, 0f, 0f) { Corners = corners };
         }
     }
 }

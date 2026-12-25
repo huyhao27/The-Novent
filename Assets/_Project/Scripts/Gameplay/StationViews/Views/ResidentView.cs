@@ -20,25 +20,26 @@ namespace Novent.Gameplay.StationViews
         private readonly ISpriteView _body;
         private readonly IWorldLabel _name;
 
-        public ResidentView(ResidentPlan plan, StationPlan station, IVisualFactory factory, IWorldMarkers markers, IGameText text,
+        public ResidentView(ResidentPlan plan, IVisualFactory factory, IWorldMarkers markers, IGameText text,
             StationViewsSettings settings, Transform parent)
         {
             _plan = plan;
-            var position = station.Space(plan.RoomId).Outline.ToPlane(plan.Position);
             _body = factory.CreateSprite(parent);
             _body.SetFallbackSize(s_fallbackFootprint, 1f);
             _body.SetFlip(plan.IsFacingLeft);
             _body.Show(plan.VisualId, IdleState);
-            _body.SetPosition(position);
+            ActorLayer.Lift(_body.Root);
+            _body.SetPosition(plan.Position);
             _name = markers.CreateLabel(parent, settings.NoteSize);
             _name.SetText(text.Get(plan.NameKey));
             _name.SetColor(settings.SignColor);
-            _name.SetPosition(position, NameHeight);
+            _name.SetPosition(plan.Position, NameHeight);
         }
 
-        public void Refresh(IStory story)
+        /// <param name="current">The room the walker is in: people behind closed doors are not seen.</param>
+        public void Refresh(IStory story, string current)
         {
-            var isHere = story.HasReached(_plan.MilestoneId);
+            var isHere = _plan.RoomId == current && story.HasReached(_plan.MilestoneId);
             _body.SetVisible(isHere);
             _name.SetVisible(isHere);
         }

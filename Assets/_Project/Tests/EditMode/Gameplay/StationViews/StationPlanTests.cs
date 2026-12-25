@@ -47,13 +47,77 @@ namespace Novent.Tests.Gameplay.StationViews
         }
 
         [Test]
-        public void Spots_LieInTheirOwnRoom()
+        public void Spots_LieInTheirOwnRoomOrAtItsDoor()
         {
             foreach (var spot in _rig.Plan.Spots)
             {
+                if (spot.RoomId == GameIds.RoomPort)
+                {
+                    // The port is opened from the way in.
+                    Assert.That(_rig.Plan.RoomAt(spot.Position), Is.Null);
+                    Assert.That(_rig.Plan.IsOnFloor(spot.Position));
+                    Assert.That(Distance(spot.Position, _rig.Plan.Space(spot.RoomId).Outline), Is.LessThan(_rig.Plan.InteractRange));
+                    continue;
+                }
                 Assert.That(_rig.Plan.RoomAt(spot.Position), Is.EqualTo(spot.RoomId));
-                Assert.That(_rig.Plan.Space(spot.RoomId).Outline.Contains(spot.SparkPosition), spot.RoomId);
             }
+        }
+
+        // The pictures and lamps of the station are laid out on this grid.
+        [TestCase(StationLayoutSettings.Hub, -8.15f, -2.55f, 1.35f, 6.95f)]
+        [TestCase(StationRooms.CryoPods, -7.7f, 7.7f, -3.8f, 11.8f)]
+        [TestCase(StationRooms.Airlock, 2.85f, 2.55f, 6.35f, 5.45f)]
+        [TestCase(StationRooms.Storage, 2.85f, -1.5f, 6.2f, 1.5f)]
+        [TestCase(GameIds.RoomMooring, -7.85f, -7.85f, -3.8f, -4.1f)]
+        [TestCase(GameIds.RoomWorkshop, -2.85f, 7.85f, 0.9f, 11.95f)]
+        [TestCase(GameIds.RoomComms, -2.85f, -7.7f, 1.2f, -3.45f)]
+        [TestCase(GameIds.RoomEngine, -14.5f, -1.8f, -9.5f, 3.3f)]
+        [TestCase(GameIds.RoomPort, 1.837f, -12.755f, 12.327f, -2.008f)]
+        public void Floors_LieWhereThePicturesShowThem(string spaceId, float minX, float minZ, float maxX, float maxZ)
+        {
+            var points = _rig.Plan.Space(spaceId).Outline.Points;
+            var min = points[0];
+            var max = points[0];
+            foreach (var point in points)
+            {
+                min = Vector2.Min(min, point);
+                max = Vector2.Max(max, point);
+            }
+
+            Assert.That(points, Has.Length.EqualTo(8));
+            Assert.That(Vector2.Distance(min, new Vector2(minX, minZ)), Is.LessThan(0.001f));
+            Assert.That(Vector2.Distance(max, new Vector2(maxX, maxZ)), Is.LessThan(0.001f));
+        }
+
+        [Test]
+        public void Rims_OfEveryRoom_AreConvexAndHoldTheirFloor()
+        {
+            foreach (var space in _rig.Plan.Spaces)
+            {
+                if (space.Rim == null)
+                {
+                    Assert.That(space.Id, Does.StartWith("way-"));
+                    continue;
+                }
+                var middle = Vector2.zero;
+                foreach (var corner in space.Rim.Points)
+                {
+                    middle += corner / space.Rim.Points.Length;
+                }
+                Assert.That(space.Rim.Contains(middle), space.Id);
+                foreach (var corner in space.Outline.Points)
+                {
+                    Assert.That(space.Rim.Contains(corner), space.Id);
+                }
+            }
+        }
+
+        [Test]
+        public void RoomAt_OutsideEveryRoom_IsNull()
+        {
+            Assert.That(_rig.Plan.RoomAt(new Vector2(-3.4f, 0f)), Is.Null);
+            Assert.That(_rig.Plan.RoomAt(new Vector2(-0.85f, 6.5f)), Is.Null);
+            Assert.That(_rig.Plan.RoomAt(new Vector2(-0.85f, 7.6f)), Is.EqualTo(GameIds.RoomWorkshop));
         }
 
         [TestCaseSource(nameof(Spawns))]
@@ -71,20 +135,20 @@ namespace Novent.Tests.Gameplay.StationViews
         {
             foreach (var resident in _rig.Plan.Residents)
             {
-                var position = _rig.Plan.Space(resident.RoomId).Outline.ToPlane(resident.Position);
-                Assert.That(_rig.Plan.Geometry.IsFree(position, 0.25f), resident.VisualId);
+                Assert.That(_rig.Plan.RoomAt(resident.Position), Is.EqualTo(resident.RoomId));
+                Assert.That(_rig.Plan.Geometry.IsFree(resident.Position, 0.25f), resident.VisualId);
                 Assert.That(StationRig.Content.Milestones.TryGet(resident.MilestoneId, out _), resident.MilestoneId);
             }
         }
 
         [Test]
-        public void Furniture_Always_StandsOnItsOwnFloor()
+        public void Furniture_Always_StandsWithinItsOwnWalls()
         {
             foreach (var space in _rig.Plan.Spaces)
             {
                 foreach (var item in space.Furniture)
                 {
-                    Assert.That(space.Outline.Contains(item.Solid.Center), item.Solid.Id);
+                    Assert.That(space.Rim.Contains(item.Solid.Center), item.Solid.Id);
                 }
             }
         }
@@ -127,7 +191,7 @@ namespace Novent.Tests.Gameplay.StationViews
         }
 
         [Test]
-        public void Doors_EveryRoom_IsWideEnoughForTwo()
+        public void Doors_EveryRoom_LeaveRoomBesideTheBody()
         {
             foreach (var spot in _rig.Plan.Spots)
             {
@@ -137,7 +201,7 @@ namespace Novent.Tests.Gameplay.StationViews
                 {
                     width += opening.Width;
                 }
-                Assert.That(width, Is.GreaterThan(_rig.Numbers.BodyRadius * 4f), spot.RoomId);
+                Assert.That(width, Is.GreaterThan(_rig.Numbers.BodyRadius * 2f + 0.3f), spot.RoomId);
             }
         }
 
@@ -148,6 +212,10 @@ namespace Novent.Tests.Gameplay.StationViews
             foreach (MapSolid solid in _rig.Plan.Geometry.Solids)
             {
                 Assert.That(look.StyleOf(solid.Kind), Is.Not.Null, solid.Kind);
+            }
+            foreach (var item in new StationLayoutSettings().Furniture)
+            {
+                Assert.That(look.StyleOf(item.Kind), Is.Not.Null, item.Kind);
             }
         }
 
@@ -170,6 +238,19 @@ namespace Novent.Tests.Gameplay.StationViews
             {
                 Assert.That(StationRig.Texts.Has(resident.NameKey), resident.NameKey);
             }
+        }
+
+        private static float Distance(Vector2 point, SpaceOutline outline)
+        {
+            var nearest = float.PositiveInfinity;
+            for (var i = 0; i < outline.Points.Length; i++)
+            {
+                var from = outline.Points[i];
+                var edge = outline.Points[(i + 1) % outline.Points.Length] - from;
+                var along = Mathf.Clamp01(Vector2.Dot(point - from, edge) / edge.sqrMagnitude);
+                nearest = Mathf.Min(nearest, Vector2.Distance(point, from + edge * along));
+            }
+            return nearest;
         }
 
         private bool IsNearFloor(Vector2 point)

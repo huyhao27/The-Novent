@@ -23,14 +23,14 @@ namespace Novent.Gameplay.TradeViews
             for (var i = 0; i < _goods.Length; i++)
             {
                 var spot = layout.Counter(i);
-                var slot = kit.CreateSprite(new Vector2(0.8f, 0.8f), settings.CounterHeight);
+                var slot = kit.CreateScenery(new Vector2(0.8f, 0.8f), settings.CounterHeight);
                 slot.Show(CounterId, VisualStates.Default);
                 slot.SetPosition(spot);
                 _goods[i] = new GoodsView(kit);
                 PortPlacement.Place(_goods[i].Sprite, spot, settings.CounterHeight, OnTop);
             }
 
-            var stash = kit.CreateSprite(new Vector2(1f, 0.8f), settings.CounterHeight);
+            var stash = kit.CreateScenery(new Vector2(1f, 0.8f), settings.CounterHeight);
             stash.Show(StashId, VisualStates.Default);
             stash.SetPosition(layout.Stash);
             _stash = new NumberLabel(kit.CreateLabel(layout.Stash, settings.SmallMachineTextHeight), kit.Texts);

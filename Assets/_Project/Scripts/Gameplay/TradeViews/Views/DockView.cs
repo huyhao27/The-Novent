@@ -37,6 +37,7 @@ namespace Novent.Gameplay.TradeViews
         private readonly IShapeDecal _cross;
         private readonly NumberLabel _state;
         private string _shownType;
+        private Vector2 _shipPlace;
 
         /// <param name="speech">Line of a trader leaving after the tutorial order.</param>
         public DockView(PortKit kit, IPortLayout layout, int index, string speech)
@@ -67,6 +68,12 @@ namespace Novent.Gameplay.TradeViews
             var textSide = _side.IsNear ? IsoView.PlaneAway : -IsoView.PlaneAway;
             _state = new NumberLabel(kit.CreateLabel(_spot + textSide * settings.DockTextShift, 0f), kit.Texts);
         }
+
+        /// <summary>Out of the room.</summary>
+        public Vector2 Outward => _side.Outward;
+
+        /// <summary>Where the ship was drawn last.</summary>
+        public Vector2 ShipPlace => _shipPlace;
 
         /// <summary>Where a docked ship lies.</summary>
         public static Vector2 BerthOf(IPortLayout layout, int index, PortViewsSettings settings)
@@ -121,7 +128,7 @@ namespace Novent.Gameplay.TradeViews
         private void AddFrame(string state, float nearer)
         {
             // Without art there is nothing sensible to draw in front of a ship.
-            var frame = _kit.CreateSprite(new Vector2(0.1f, 0.1f), 0.1f);
+            var frame = _kit.CreateScenery(new Vector2(0.1f, 0.1f), 0.1f);
             frame.Show(FrameId, state);
             PortPlacement.Place(frame, _berth, 0f, nearer);
         }
@@ -146,7 +153,8 @@ namespace Novent.Gameplay.TradeViews
                 _shownType = ship.TypeId;
                 _ship.Show(ShipIdPrefix + ship.TypeId, _side.IsShipTurned ? TurnedState : VisualStates.Default);
             }
-            PortPlacement.Place(_ship, _berth + _side.Outward * (_kit.Settings.ShipSlide * _motion.Read(ship)), 0f, ShipLift);
+            _shipPlace = _berth + _side.Outward * (_kit.Settings.ShipSlide * _motion.Read(ship));
+            PortPlacement.Place(_ship, _shipPlace, 0f, ShipLift);
         }
     }
 }

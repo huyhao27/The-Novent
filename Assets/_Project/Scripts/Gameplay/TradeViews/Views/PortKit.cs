@@ -27,8 +27,16 @@ namespace Novent.Gameplay.TradeViews
 
         public Transform Root { get; }
 
-        /// <summary>A picture that never moves, with the size of the box shown when it has no art.</summary>
+        /// <summary>A ship, product or card: keeps its own colours whatever the light. With the size of the box shown when it has no art.</summary>
         public ISpriteView CreateSprite(Vector2 fallbackFootprint, float fallbackHeight)
+        {
+            var sprite = new BrightSprite(Factory.CreateSprite(Root));
+            sprite.SetFallbackSize(fallbackFootprint, fallbackHeight);
+            return sprite;
+        }
+
+        /// <summary>A machine or another part of the room, which the light falls on.</summary>
+        public ISpriteView CreateScenery(Vector2 fallbackFootprint, float fallbackHeight)
         {
             var sprite = Factory.CreateSprite(Root);
             sprite.SetFallbackSize(fallbackFootprint, fallbackHeight);

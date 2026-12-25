@@ -14,7 +14,6 @@ namespace Novent.Gameplay.StationViews
         public const string Locker = "Station/Locker";
         public const string Bench = "Station/Bench";
         public const string Workbench = "Station/Workbench";
-        public const string Toolbox = "Station/Toolbox";
         public const string GasBottle = "Station/GasBottle";
         public const string AirlockGate = "Station/AirlockGate";
         public const string Shelf = "Station/Shelf";
@@ -22,13 +21,17 @@ namespace Novent.Gameplay.StationViews
         public const string Console = "Station/Console";
         public const string ShopCounter = "Station/ShopCounter";
         public const string AnchorReel = "Station/AnchorReel";
-        public const string Bollard = "Station/Bollard";
+        public const string Pulley = "Station/Pulley";
         public const string Engine = "Station/Engine";
-        public const string FuelCell = "Station/FuelCell";
         public const string Fabricator = "Station/Fabricator";
         public const string CoolingUnit = "Station/CoolingUnit";
         public const string DockGate = "Station/DockGate";
-        public const string Lamp = "Station/Lamp";
+        public const string Desk = "Station/Desk";
+        public const string Server = "Station/Server";
+        public const string DroneBay = "Station/DroneBay";
+        public const string HoloTable = "Station/HoloTable";
+        public const string Stool = "Station/Stool";
+        public const string Furnace = "Station/Furnace";
         public const string Debris = "Station/Debris";
     }
 }

@@ -35,6 +35,7 @@ namespace Novent.Editor.Scenes
 
             var stage = new GameObject("PortStage").AddComponent<PortStage>();
             PlaySceneParts.SetReference(stage, "_config", PlaySceneParts.LoadOrCreate<PortViewsConfig>(ConfigPath));
+            PlaySceneParts.SetShapeShader(stage);
             new GameObject("PortFlow").AddComponent<PortFlow>();
             new GameObject("DevStart").AddComponent<PortDevStart>();
 

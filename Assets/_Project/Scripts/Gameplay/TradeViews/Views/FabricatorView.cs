@@ -24,7 +24,7 @@ namespace Novent.Gameplay.TradeViews
             _kit = kit;
             var settings = kit.Settings;
             var spot = layout.Fabricator;
-            _body = kit.CreateSprite(new Vector2(1.2f, 1.2f), 1.2f);
+            _body = kit.CreateScenery(new Vector2(1.2f, 1.2f), 1.2f);
             _body.SetPosition(spot);
             _state = kit.CreateLabel(spot, settings.MachineTextHeight);
             _job = new GoodsView(kit);

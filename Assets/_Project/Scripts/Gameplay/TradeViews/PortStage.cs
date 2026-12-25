@@ -7,6 +7,7 @@ using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.Interaction;
 using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Simulation;
+using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.Shared.StationViews;
 using Novent.Gameplay.Shared.Story;
 using Novent.Gameplay.Shared.Trade;
@@ -26,6 +27,9 @@ namespace Novent.Gameplay.TradeViews
         [Tooltip("Empty = the built-in look.")]
         [SerializeField] private PortViewsConfig _config;
 
+        [Tooltip("Novent/Shape Decal: sky, light, shadows and effects.")]
+        [SerializeField] private Shader _shapeShader;
+
         private PortViewsSettings _settings;
         private ITrade _trade;
         private INetSession _net;
@@ -38,7 +42,19 @@ namespace Novent.Gameplay.TradeViews
         private QueueView _queue;
         private DockView[] _docks;
         private GoodsView _hand;
-        private IShapeDecal _ring;
+        private DockWatch[] _watches;
+        private ICameraRig _camera;
+        private PortCanvas _canvas;
+        private PortLight _light;
+
+        private void Awake()
+        {
+            if (_shapeShader == null)
+            {
+                Debug.LogError($"{name}: PortStage needs the shader Novent/Shape Decal. Run Novent > Scenes > Rebuild Port.", this);
+                enabled = false;
+            }
+        }
 
         private void Start()
         {
@@ -49,16 +65,25 @@ namespace Novent.Gameplay.TradeViews
             _interactions = Services.Get<IInteractions>();
             BuildViews();
 
-            var camera = Services.Get<ICameraRig>();
-            camera.SetSize(_settings.CameraSize);
-            camera.Follow(new FixedTarget(_trade.Layout.Floor.center + _settings.CameraShift));
-            camera.Snap();
+            _camera = Services.Get<ICameraRig>();
+            _camera.SetSize(_settings.CameraSize);
+            _camera.Follow(new FixedTarget(_trade.Layout.Floor.center + _settings.CameraShift));
+            _camera.Snap();
+        }
+
+        private void OnDisable()
+        {
+            RimLight.Clear();
+        }
+
+        private void OnDestroy()
+        {
+            _canvas?.Dispose();
         }
 
         private void Update()
         {
             _walker.Refresh();
-            ShowRing();
             var session = _trade.Session;
             if (session == null)
             {
@@ -71,9 +96,23 @@ namespace Novent.Gameplay.TradeViews
             _queue.Refresh(session);
             for (var i = 0; i < _docks.Length && i < session.Docks.Count; i++)
             {
+                var ship = session.Docks[i].Ship;
                 _docks[i].Refresh(session, session.Docks[i]);
+                DockEffects.Emit(_canvas.Vfx, _watches[i].Read(ship, Time.time), _docks[i].ShipPlace, _docks[i].Outward);
             }
             ShowHand(session);
+        }
+
+        // After the camera has moved, so the light sheet covers just what is on screen.
+        private void LateUpdate()
+        {
+            var time = Time.time;
+            var window = new ViewWindow(_camera.Focus, _camera.HalfView, _settings.WindowMargin);
+            _canvas.Begin(Time.deltaTime);
+            PortSky.Draw(_canvas.Back, window, _canvas.Comfort.IsMotionReduced ? 0f : time, _settings);
+            _light.Draw(_canvas, window, time, Time.deltaTime, _walker.Position, _body.IsActive);
+            DrawRing(time);
+            _canvas.End(_camera);
         }
 
         private void BuildViews()
@@ -90,15 +129,19 @@ namespace Novent.Gameplay.TradeViews
             _counter = new CounterView(kit, layout);
             _queue = new QueueView(kit, layout);
             _docks = new DockView[layout.DockCount];
+            _watches = new DockWatch[layout.DockCount];
             var goodbye = Goodbye(content.Dialogue, texts);
             for (var i = 0; i < _docks.Length; i++)
             {
                 _docks[i] = new DockView(kit, layout, i, goodbye);
+                _watches[i] = new DockWatch(_settings.RetroSeconds);
             }
-            _walker = new WalkerView(_body, Services.Get<ISimulation>(),
-                factory.CreateCharacter(transform, CharacterId(), _settings.CharacterAccent));
+            var body = factory.CreateCharacter(transform, CharacterId(), _settings.CharacterAccent);
+            BrightSprite.Lift(body.Root);
+            _walker = new WalkerView(_body, Services.Get<ISimulation>(), body);
             _hand = new GoodsView(kit);
-            _ring = factory.CreateDecal(transform);
+            _canvas = new PortCanvas(transform, _shapeShader, content);
+            _light = new PortLight(layout, content, _settings, _canvas.Vfx);
         }
 
         private string CharacterId()
@@ -124,16 +167,15 @@ namespace Novent.Gameplay.TradeViews
             _hand.Sprite.SetPosition(_walker.Position + _walker.Facing * _settings.HandOffset.x, _settings.HandOffset.y);
         }
 
-        private void ShowRing()
+        private void DrawRing(float time)
         {
             var prompts = _interactions.Prompts;
             if (!_body.IsActive || prompts.Count == 0)
             {
-                _ring.Hide();
                 return;
             }
-            var radius = _settings.PromptRingRadius + _settings.PromptPulse.x * Mathf.Sin(Time.time * _settings.PromptPulse.y);
-            _ring.ShowRing(prompts[0].Position, radius, _settings.PromptRingWidth, _settings.Prompt);
+            var pulse = _canvas.Comfort.IsMotionReduced ? 0f : _settings.PromptPulse.x * Mathf.Sin(time * _settings.PromptPulse.y);
+            _canvas.Top.AddGroundRing(prompts[0].Position, _settings.PromptRingRadius + pulse, _settings.PromptRingWidth, _settings.Prompt);
         }
     }
 }

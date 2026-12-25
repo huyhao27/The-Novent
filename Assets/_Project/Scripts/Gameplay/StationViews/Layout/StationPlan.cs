@@ -31,7 +31,7 @@ namespace Novent.Gameplay.StationViews
             _settings = settings ?? throw new ArgumentNullException(nameof(settings));
             foreach (var plan in settings.Spaces)
             {
-                var space = new StationSpace(plan, new SpaceOutline(plan));
+                var space = new StationSpace(plan, new SpaceOutline(plan), IsRoom(plan.Id) ? RoomRim.Of(plan, settings) : null);
                 _spaces.Add(space);
                 _byId.Add(plan.Id, space);
             }
@@ -48,8 +48,7 @@ namespace Novent.Gameplay.StationViews
             }
             foreach (var spot in settings.Spots)
             {
-                var outline = Space(spot.RoomId).Outline;
-                _spots.Add(new StationSpot(spot.RoomId, outline.ToPlane(spot.Position), outline.ToPlane(spot.SparkPosition)));
+                _spots.Add(new StationSpot(Space(spot.RoomId).Id, spot.Position));
             }
             Geometry = new MapGeometry(solids, Bounds());
         }
@@ -60,9 +59,13 @@ namespace Novent.Gameplay.StationViews
 
         public IMapGeometry Geometry { get; }
 
+        public float WallHeight => _settings.WallHeight;
+
         public float InteractRange => _settings.InteractRange;
 
         public IReadOnlyList<ResidentPlan> Residents => _settings.Residents;
+
+        public IReadOnlyList<SteamPlan> Steam => _settings.Steam;
 
         /// <summary>Throws naming the id when the layout refers to a space it does not have.</summary>
         public StationSpace Space(string id)
@@ -78,19 +81,18 @@ namespace Novent.Gameplay.StationViews
             {
                 if (plan.Spawn == spawn)
                 {
-                    var outline = Space(plan.RoomId).Outline;
-                    return new StationPose(outline.ToPlane(plan.Position), outline.TurnToPlane(plan.Facing));
+                    return new StationPose(plan.Position, plan.Facing.normalized);
                 }
             }
             throw new ArgumentException($"The station layout has no spawn '{spawn}'.", nameof(spawn));
         }
 
-        /// <summary>The room at a position, or null in the hub, a corridor or outside.</summary>
+        /// <summary>The room whose walls a position is within, or null in the hub, a corridor or outside.</summary>
         public string RoomAt(Vector2 position)
         {
             foreach (var spot in _spots)
             {
-                if (_byId[spot.RoomId].Outline.Contains(position))
+                if (_byId[spot.RoomId].Rim.Contains(position))
                 {
                     return spot.RoomId;
                 }
@@ -108,6 +110,12 @@ namespace Novent.Gameplay.StationViews
                 }
             }
             return false;
+        }
+
+        // Corridors are only ways: no roof, no light and no state of their own.
+        private bool IsRoom(string spaceId)
+        {
+            return spaceId == StationLayoutSettings.Hub || Array.Exists(_settings.Spots, spot => spot.RoomId == spaceId);
         }
 
         private void BuildWalls(StationSpace space)
@@ -203,11 +211,10 @@ namespace Novent.Gameplay.StationViews
         private void AddFurniture(FurniturePlan item, List<MapSolid> solids)
         {
             var space = Space(item.SpaceId);
-            var center = space.Outline.ToPlane(item.Position);
             var id = $"{item.SpaceId}:{item.Id}";
             var solid = item.IsRound
-                ? MapSolid.Circle(id, item.Kind, center, item.Size.x * 0.5f, item.Height)
-                : MapSolid.Box(id, item.Kind, center, item.Size, space.Outline.RotationDegrees, item.Height);
+                ? MapSolid.Circle(id, item.Kind, item.Position, item.Size.x * 0.5f, item.Height)
+                : MapSolid.Box(id, item.Kind, item.Position, item.Size, item.RotationDegrees, item.Height);
             space.Furniture.Add(new StationFurniture(solid, item.Show));
             if (item.IsBlocking)
             {

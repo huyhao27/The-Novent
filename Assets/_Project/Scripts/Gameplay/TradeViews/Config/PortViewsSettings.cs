@@ -1,4 +1,5 @@
 using System;
+using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 
@@ -78,6 +79,20 @@ namespace Novent.Gameplay.TradeViews
         public float PromptRingWidth = 0.07f;
         [Tooltip("How far in u the prompt ring breathes, and how fast in radians per second.")]
         public Vector2 PromptPulse = new(0.05f, 8f);
+
+        [Header("Light and effects")]
+        public LightSettings Light = new();
+        [Tooltip("Heights in u of the machines, for their shadows: fabricator, cooling unit, waste bin.")]
+        public Vector3 MachineHeights = new(1.2f, 0.9f, 0.3f);
+        [Tooltip("Seconds between two puffs of a ship slowing down.")]
+        [Min(0.02f)] public float RetroSeconds = 0.12f;
+        public Color Sky = new Color32(18, 18, 54, 255);
+        public Color SkyLow = new Color32(12, 12, 34, 255);
+        public Color Star = new(0.82f, 0.86f, 1f, 0.7f);
+        [Tooltip("Largest star, u, and how fast all of them drift, u/s.")]
+        public Vector2 StarLook = new(0.055f, 0.03f);
+        [Tooltip("Things this far outside the view are still drawn, u.")]
+        public float WindowMargin = 1.5f;
 
         [Header("Text and colours")]
         [Tooltip("Letter height in u.")]
