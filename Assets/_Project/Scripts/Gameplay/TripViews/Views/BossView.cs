@@ -29,6 +29,7 @@ namespace Novent.Gameplay.TripViews
         private readonly List<(MapMark Mark, string CreatureId)> _anchors = new();
         private readonly MarkerSet _anchorPictures;
         private readonly AttackPainter _attacks;
+        private readonly BodyShader _bodyShader = new();
         private ISpriteView _body;
         private string _hitPart;
         private float _flashLeft;
@@ -149,6 +150,8 @@ namespace Novent.Gameplay.TripViews
                     Vector2.one * settings.HitLightRadius, 0f,
                     new Color(1f, 1f, 1f, settings.HitLightAlpha * (1f - _sinceHit / settings.HitLightSeconds)));
             }
+
+            _bodyShader.Apply(_body, Vector3.zero, 0f, settings.HitRim * Mathf.Clamp01(1f - _sinceHit / settings.HitLightSeconds));
         }
 
         private void DrawRoomCore(IBoss boss, in TripFrame frame)

@@ -9,7 +9,6 @@ namespace Novent.Gameplay.TripViews
     /// <summary>Blinking lamps at the open side rooms, and the floor and roof of the hollow inside The Keel.</summary>
     public sealed class PocketView : TripView
     {
-        private const string ShapeMap = "BeltShape";
         private const string OpenPocket = "PocketOpen";
 
         // Just under the play plane, and just under the tops of the hull walls.
@@ -26,11 +25,12 @@ namespace Novent.Gameplay.TripViews
         private GameObject _roof;
         private MeshRenderer[] _roofParts;
         private float _roofShare = 1f;
+        private bool _hasPaintedFloor;
 
         public PocketView(TripViewKit kit)
             : base(kit)
         {
-            _table = new PocketTable(kit.Game.Files.Map(ShapeMap));
+            _table = kit.Pockets;
             _lamps = new MarkerSet(kit);
         }
 
@@ -69,9 +69,10 @@ namespace Novent.Gameplay.TripViews
                 _floor = BuildPlate(_table.KeelFloor, FloorTop);
                 _roof = BuildPlate(_table.KeelRoof, _table.RoofHeight - RoofSink);
                 _roofParts = _roof.GetComponentsInChildren<MeshRenderer>();
+                _hasPaintedFloor = Kit.Paintings.Load(PaintedIds.Keel) != null;
             }
 
-            _floor.SetActive(true);
+            _floor.SetActive(!_hasPaintedFloor);
             SetRoof(IsUnderRoof() ? 0f : 1f);
         }
 

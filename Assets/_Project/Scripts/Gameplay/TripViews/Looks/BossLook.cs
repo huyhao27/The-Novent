@@ -32,6 +32,12 @@ namespace Novent.Gameplay.TripViews
             return mood == CreatureMood.Calm ? "Transition" : "Phase2";
         }
 
+        /// <summary>The energy core of the room, by the blast it is winding up.</summary>
+        public static string RoomCoreState(AttackView? blast)
+        {
+            return blast is { } running ? running.IsActive ? "fire" : "charge" : VisualStates.Default;
+        }
+
         public static string AnchorState(float hp, float maxHp)
         {
             return hp <= 0f ? VisualStates.Broken

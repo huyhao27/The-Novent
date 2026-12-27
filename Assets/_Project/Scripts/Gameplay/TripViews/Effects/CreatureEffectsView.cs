@@ -21,6 +21,7 @@ namespace Novent.Gameplay.TripViews
         {
             _states = new LiveViews<string, State>(_ => new State { Attack = new AttackEffects(kit) }, _ => { });
             EventBus<CreatureDiedEvent>.Subscribe(HandleDied);
+            EventBus<CreatureBumpedEvent>.Subscribe(HandleBumped);
         }
 
         /// <summary>0 = fine, 1 = wounded, 2 = bleeding.</summary>
@@ -50,6 +51,7 @@ namespace Novent.Gameplay.TripViews
         public override void Dispose()
         {
             EventBus<CreatureDiedEvent>.Unsubscribe(HandleDied);
+            EventBus<CreatureBumpedEvent>.Unsubscribe(HandleBumped);
         }
 
         protected override void OnLeave()
@@ -93,6 +95,16 @@ namespace Novent.Gameplay.TripViews
             if (!Kit.Effects.TryPlay(effects.CreatureDied, place, Vector2.zero, effects.Seconds))
             {
                 Kit.Vfx.Emit(VfxEvents.CreatureDied, e.Remains.SpeciesId, null, place);
+            }
+        }
+
+        // The rows throw their chips back along the way from the first point to the second.
+        private void HandleBumped(CreatureBumpedEvent e)
+        {
+            if (Scene != null)
+            {
+                var place = e.Position.ToWorld(Kit.Settings.Motion.CreatureHeight);
+                Kit.Vfx.Emit(VfxEvents.CreatureBump, e.SpeciesId, null, place - e.Direction.ToWorld(), place, VfxArgs.Default);
             }
         }
 

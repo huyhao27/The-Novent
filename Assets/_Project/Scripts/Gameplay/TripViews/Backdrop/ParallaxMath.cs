@@ -33,6 +33,12 @@ namespace Novent.Gameplay.TripViews
             return IsoView.PushBack(new Vector3(under.x, height, under.y), pushBack);
         }
 
+        /// <summary>World place at a spot of the screen, u from its middle, on a sheet lying this far behind the play plane.</summary>
+        public static Vector3 OnSheet(Vector2 focus, Vector2 screen, float depth)
+        {
+            return IsoView.PushBack(new Vector3(focus.x, 0f, focus.y), depth) + IsoView.Right * screen.x + IsoView.Up * screen.y;
+        }
+
         /// <summary>A little nearer than anything of a layer on screen: where its haze hangs.</summary>
         /// <param name="topHeight">Highest place in the layer, u, below 0.</param>
         public static float FrontOf(float pushBack, float topHeight, float halfHeight)

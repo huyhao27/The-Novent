@@ -51,6 +51,17 @@ namespace Novent.Gameplay.TripViews
         [Tooltip("The colours of two neighbouring zones blend over this distance, u.")]
         [Min(0.1f)] public float ZoneBorder = 40f;
 
+        [Header("Loose wreckage")]
+        [Tooltip("Pictures drifting over the nearest layer; the furthest third of the belt has the second list too.")]
+        public string[] Debris =
+        {
+            "DEBRIS_StripedHull", "DEBRIS_Beam", "DEBRIS_Pipe", "DEBRIS_Hatch", "DEBRIS_Window", "DEBRIS_SolarPanel",
+            "DEBRIS_Rib", "DEBRIS_Cable", "DEBRIS_Fan", "DEBRIS_Crate", "DEBRIS_Railing", "DEBRIS_FloorPlate"
+        };
+        public string[] FarDebris = { "DEBRIS_Rock_1", "DEBRIS_Rock_2", "DEBRIS_Ice_1", "DEBRIS_Ice_2" };
+        [Tooltip("Shadows fall on this share of a piece's width around its middle.")]
+        [Range(0f, 1f)] public float DebrisReach = 0.45f;
+
         [Header("Dust")]
         [Tooltip("Front dust never hides an attack: it stays below this share.")]
         [Range(0f, 1f)] public float MaxFrontDust = 0.08f;

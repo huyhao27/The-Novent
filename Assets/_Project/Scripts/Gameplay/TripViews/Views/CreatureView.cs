@@ -24,7 +24,11 @@ namespace Novent.Gameplay.TripViews
             : base(kit)
         {
             _attacks = new AttackPainter(kit);
-            _animals = new LiveViews<string, Animal>(Create, animal => kit.Sprites.Return(animal.Sprite));
+            _animals = new LiveViews<string, Animal>(Create, animal =>
+            {
+                animal.Shader.Apply(animal.Sprite, Vector3.zero, 0f, 0f);
+                kit.Sprites.Return(animal.Sprite);
+            });
             EventBus<CreatureHitEvent>.Subscribe(HandleHit);
             EventBus<ToolFiredEvent>.Subscribe(HandleFired);
         }
@@ -113,9 +117,13 @@ namespace Novent.Gameplay.TripViews
             sprite.Show(creature.SpeciesId, state);
             posture.ApplyStretch(sprite, scale);
             sprite.SetTilt(tilt);
-            sprite.SetTint(animal.FlashLeft > 0f
-                ? Color.Lerp(animal.Tint, motion.HitFlash, animal.FlashLeft / motion.HitFlashSeconds)
-                : animal.Tint);
+            sprite.SetTint(animal.Tint);
+            var flourish = Kit.Settings.Flourish;
+            var flash = Mathf.Clamp01(animal.FlashLeft / motion.HitFlashSeconds);
+            var wave = isFrozen || Kit.Comfort.IsMotionReduced
+                ? Vector3.zero
+                : CreatureFlourish.Wave(creature.SpeciesId, animal.Beat, flourish);
+            animal.Shader.Apply(sprite, wave, flourish.HitWhite * flash, flourish.HitRim * flash);
             sprite.SetPosition(posture.MovePlane(position), posture.MoveHeight(motion.CreatureHeight + pose.Height));
             if (Kit.IsNight)
             {
@@ -215,6 +223,7 @@ namespace Novent.Gameplay.TripViews
 
         private sealed class Animal
         {
+            public readonly BodyShader Shader = new();
             public ISpriteView Sprite;
             public SwimStyle Style;
             public Color Tint;

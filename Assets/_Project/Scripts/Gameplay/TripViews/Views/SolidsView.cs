@@ -18,6 +18,7 @@ namespace Novent.Gameplay.TripViews
         private const float FloorTop = -0.02f;
 
         private static readonly int s_color = Shader.PropertyToID("_Color");
+        private static readonly int s_hasHole = Shader.PropertyToID("_HasHole");
 
         private readonly Dictionary<MapScene, GameObject> _built = new();
         private GameObject _shown;
@@ -95,7 +96,7 @@ namespace Novent.Gameplay.TripViews
         }
 
         // The sheets of the night and of far space lie over solids but under every picture, so pictures of
-        // rocks are tinted here.
+        // rocks are tinted here. They open round a hidden player as the hulls do.
         private void DarkenPictures(GameObject root)
         {
             var block = new MaterialPropertyBlock();
@@ -104,6 +105,7 @@ namespace Novent.Gameplay.TripViews
                 if (renderer.sharedMaterial.renderQueue >= (int)RenderQueue.AlphaTest)
                 {
                     block.SetColor(s_color, Kit.SceneryTint(Scene.Id, renderer.bounds.center.ToPlane()));
+                    block.SetFloat(s_hasHole, 1f);
                     renderer.SetPropertyBlock(block);
                 }
             }

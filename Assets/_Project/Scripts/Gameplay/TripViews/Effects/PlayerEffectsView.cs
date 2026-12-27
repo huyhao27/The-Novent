@@ -20,7 +20,6 @@ namespace Novent.Gameplay.TripViews
         // Oxygen a single hit takes from which on it shakes the screen.
         private const float HeavyDamage = 15f;
         private const float LeakSeconds = 1.2f;
-        private const float GhostSeconds = 0.09f;
         private const float ChestHeight = 0.7f;
         private const float VisorHeight = 1.03f;
         private const float NozzleHeight = 0.5f;
@@ -127,23 +126,6 @@ namespace Novent.Gameplay.TripViews
             {
                 Kit.Vfx.Sustain(VfxEvents.Leak, null, null, (place - suit.HitWay * 0.2f).ToWorld(ChestHeight),
                     (place - suit.HitWay).ToWorld(ChestHeight + 0.1f), deltaTime, VfxArgs.Default);
-            }
-
-            if (suit.GhostLeft > 0f)
-            {
-                suit.GhostLeft -= deltaTime;
-                if (suit.GhostLeft <= 0f && isDashing)
-                {
-                    LeaveGhost(place);
-                }
-            }
-        }
-
-        private void LeaveGhost(Vector2 place)
-        {
-            if (!Kit.Comfort.IsMotionReduced)
-            {
-                Kit.Vfx.Emit(VfxEvents.DashGhost, null, null, place.ToWorld(NozzleHeight));
             }
         }
 
@@ -290,11 +272,6 @@ namespace Novent.Gameplay.TripViews
             {
                 Kit.Vfx.Emit(VfxEvents.Dash, null, null, (place + e.Direction * 0.2f).ToWorld(NozzleHeight),
                     (place - e.Direction * 0.3f).ToWorld(NozzleHeight), VfxArgs.Default);
-                LeaveGhost(place);
-                if (_suits.TryGet(e.Player, out var suit))
-                {
-                    suit.GhostLeft = GhostSeconds;
-                }
             }
         }
 
@@ -329,7 +306,6 @@ namespace Novent.Gameplay.TripViews
             public readonly JetFlame Jet = new();
             public Vector2 HitWay;
             public float LeakLeft;
-            public float GhostLeft;
         }
 
         private sealed class Memo

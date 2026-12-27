@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Looks;
 using Novent.Gameplay.Shared.Map;
@@ -12,9 +13,12 @@ namespace Novent.Gameplay.TripViews
     public sealed class TripViewKit : IDisposable
     {
         private const string BeltMap = "BeltAndCinder";
+        private const string ShapeMap = "BeltShape";
 
         private readonly ShapeBatch[] _batches;
         private readonly ShapeBatchRenderer[] _renderers;
+        private BeltGaps _gaps;
+        private PocketTable _pockets;
 
         public TripViewKit(TripContracts game, TripViewSettings settings, Transform root, Shader shapeShader, bool isNight)
         {
@@ -120,6 +124,23 @@ namespace Novent.Gameplay.TripViews
         /// <summary>Effects made as prefabs.</summary>
         public EffectSpawner Effects { get; }
 
+        /// <summary>Loose wreckage below the belt this frame.</summary>
+        public List<DriftingPiece> Drifting { get; } = new();
+
+        /// <summary>Holes in the painted belt.</summary>
+        public BeltGaps Gaps => _gaps ??= new BeltGaps();
+
+        /// <summary>Side rooms of the belt and the hollow inside The Keel.</summary>
+        public PocketTable Pockets => _pockets ??= new PocketTable(Game.Files.Map(ShapeMap));
+
+        /// <summary>
+        /// Pictures of the background this frame, which a flash behind them outlines. Collected only while one
+        /// shines.
+        /// </summary>
+        public List<DeepShape> DeepShapes { get; } = new();
+
+        public bool WantsDeepShapes => Lighting.FarFlashes.Count > 0;
+
         /// <summary>Where the local player is drawn; the last place when there is no player.</summary>
         public Vector2 LocalPosition { get; set; }
 
@@ -164,6 +185,7 @@ namespace Novent.Gameplay.TripViews
             Comfort = ViewComfort.Current;
             Floats.IsCalm = Comfort.IsMotionReduced;
             Vfx.Step(deltaTime, Comfort);
+            DeepShapes.Clear();
             foreach (var batch in _batches)
             {
                 batch.Clear();

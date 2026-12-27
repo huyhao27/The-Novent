@@ -7,8 +7,8 @@ using UnityEngine;
 namespace Novent.Gameplay.TripViews
 {
     /// <summary>
-    /// Shadows of the crew on the wreckage below the belt, with a dashed line down to the local player's: it tells
-    /// how far the player floats above it.
+    /// Shadows of the crew on the scattered wreckage of a belt without paintings, with a line down to the local
+    /// player's. BeltShadowView does it for a painted belt.
     /// </summary>
     public sealed class DropShadowView : TripView
     {
@@ -17,11 +17,9 @@ namespace Novent.Gameplay.TripViews
         // A painted wreck covers about this share of its picture's half size.
         private const float PieceShare = 0.8f;
         private const float PieceReach = 6f;
-        private const float ChevronHalfWidth = 0.065f;
-        private const float ChevronHeight = 0.074f;
 
         private readonly List<BackdropLayer> _layers = new();
-        private readonly Vector3[] _line = new Vector3[2];
+        private bool _isPainted;
 
         public DropShadowView(TripViewKit kit)
             : base(kit)
@@ -34,7 +32,7 @@ namespace Novent.Gameplay.TripViews
 
         public override void Refresh(in TripFrame frame)
         {
-            if (Scene.Id != SceneIds.Belt || !Kit.Comfort.HasLights)
+            if (_isPainted || Scene.Id != SceneIds.Belt || !Kit.Comfort.HasLights)
             {
                 return;
             }
@@ -58,9 +56,14 @@ namespace Novent.Gameplay.TripViews
 
                 if (flyers[i] == Kit.Game.Flyers.Local)
                 {
-                    DrawLine(place, isFound, spot, depth, i);
+                    DropLine.Add(Kit, place, isFound, spot, depth, i);
                 }
             }
+        }
+
+        protected override void OnEnter()
+        {
+            _isPainted = Scene.Id == SceneIds.Belt && Kit.Paintings.Load(PaintedIds.Channels) != null;
         }
 
         private bool TryFindBelow(Vector2 place, in TripFrame frame, float time, out float depth, out float pushBack)
@@ -129,24 +132,6 @@ namespace Novent.Gameplay.TripViews
             // In front of the layer it falls on and of the haze over it.
             var center = IsoView.PushBack(spot.ToWorld(-depth), pushBack / 2f);
             Kit.Fog.AddSoftEllipse(center, new Vector2(half, half * IsoView.Squash), 0f, new Color(0f, 0f, 0f, numbers.AlphaAt(depth)));
-        }
-
-        private void DrawLine(Vector2 place, bool isFound, Vector2 spot, float depth, int seat)
-        {
-            var settings = Kit.Settings.Ambient;
-            var accents = Kit.Settings.Colors.Players;
-            var color = accents.Length > 0 ? accents[seat % accents.Length] : Color.white;
-            color.a = settings.DropLineAlpha;
-            _line[0] = place.ToWorld();
-            _line[1] = isFound ? spot.ToWorld(-depth) : _line[0] - IsoView.Up * settings.AbyssLine;
-            DashedLine.Add(Kit.Shapes, _line, 2, false, settings.DropLineDash, settings.DropLineWidth, color);
-            if (!isFound)
-            {
-                var tip = _line[1];
-                var up = tip + IsoView.Up * ChevronHeight;
-                Kit.Shapes.AddTopLine(up - IsoView.Right * ChevronHalfWidth, tip, settings.DropLineWidth, color);
-                Kit.Shapes.AddTopLine(up + IsoView.Right * ChevronHalfWidth, tip, settings.DropLineWidth, color);
-            }
         }
     }
 }

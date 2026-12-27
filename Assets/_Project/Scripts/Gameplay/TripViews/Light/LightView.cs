@@ -24,7 +24,8 @@ namespace Novent.Gameplay.TripViews
         {
             kit.Lights.TryGet(Mooring, out _mooring);
             kit.Lighting.LayerParallax = layerId => kit.Layers.Of(layerId).Parallax;
-            kit.Lighting.FollowLevel = (lamp, time, isSteady) => BossLamps.Level(lamp.Follow, kit.Game.Creatures, time, isSteady);
+            kit.Lighting.FollowLevel = (lamp, time, isSteady) =>
+                BossLamps.Level(lamp, kit.Game.Creatures, kit.Lighting.Limit, time, isSteady);
         }
 
         public override void Refresh(in TripFrame frame)
@@ -115,7 +116,9 @@ namespace Novent.Gameplay.TripViews
                     ? 0f
                     : 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(fade.x, fade.y, (here - Kit.Space.Home).magnitude));
                 Kit.Lighting.Aim(_mooring, atHome);
-                Kit.Lighting.Aim(Kit.Space.Zones.LightAt(here), 1f - atHome);
+                var inBelly = BellyLight.ShareAt(here, Kit.Pockets.Hollow, Kit.Pockets.KeelFloor);
+                Kit.Lighting.Aim(Kit.Space.Zones.LightAt(here), (1f - atHome) * (1f - inBelly));
+                Kit.Lighting.Aim(PaintedIds.Keel, inBelly);
                 return;
             }
 

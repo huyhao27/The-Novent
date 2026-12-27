@@ -10,9 +10,6 @@ namespace Novent.Gameplay.TripViews
     /// <summary>The painted belt: the mooring at Ember and the wreckage below, area by area.</summary>
     public sealed class BeltPaintingView : TripView
     {
-        // Behind the haze of its own layer, before that of the next.
-        private const float BehindHaze = 1f;
-
         private readonly List<PaintedView> _views = new();
         private readonly HashSet<string> _waiting = new();
         private readonly Dictionary<PaintedLayer, BackdropLayer> _layers = new();
@@ -47,6 +44,10 @@ namespace Novent.Gameplay.TripViews
                 view.Tint = tint;
                 view.Refresh(frame.Window, frame.Time, PaintedArea.ShareAt(view.Place, here), Kit.Comfort.HasLights,
                     Kit.Comfort.IsMotionReduced, Kit.Comfort.IsFlickerReduced, _depths, chest);
+                if (Kit.WantsDeepShapes)
+                {
+                    view.CollectDeep(Kit.DeepShapes);
+                }
             }
         }
 
@@ -111,8 +112,7 @@ namespace Novent.Gameplay.TripViews
                 return new PaintedDepth(Kit.Layers.Of(layer == PaintedLayer.Front ? "L0" : layer.ToString()).Parallax, 0f);
             }
 
-            return new PaintedDepth(numbers.Numbers.Parallax,
-                ParallaxMath.FrontOf(numbers.PushBack, numbers.Numbers.MaxHeight, _halfHeight) + BehindHaze);
+            return new PaintedDepth(numbers.Numbers.Parallax, numbers.PaintingDepth(_halfHeight));
         }
     }
 }

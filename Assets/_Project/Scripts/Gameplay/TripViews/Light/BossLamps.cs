@@ -1,5 +1,7 @@
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Creatures;
+using Novent.Gameplay.Shared.Looks;
+using Novent.Gameplay.Shared.Stage;
 using UnityEngine;
 
 namespace Novent.Gameplay.TripViews
@@ -13,11 +15,17 @@ namespace Novent.Gameplay.TripViews
         private const float CrackedShare = 0.67f;
         private const float CrackedLevel = 0.55f;
         private const float DipLevel = 0.5f;
+        private const float DipPeriod = 0.4f;
+        private const float DipSeconds = 0.12f;
+        private const float DipChance = 0.5f;
+        private const int DipSalt = 40;
 
-        /// <param name="follow">The part a lamp belongs to, see LightSourceDef.Follow.</param>
+        /// <param name="lamp">One that follows a part, see LightSourceDef.Follow.</param>
+        /// <param name="limit">Asked before a lamp dips.</param>
         /// <returns>Times the lamp's own strength.</returns>
-        public static float Level(string follow, ICreatures creatures, float time, bool isSteady)
+        public static float Level(LightSourceDef lamp, ICreatures creatures, FlickerLimit limit, float time, bool isSteady)
         {
+            var follow = lamp.Follow;
             var boss = creatures.Boss;
             if (follow == Core)
             {
@@ -34,13 +42,20 @@ namespace Novent.Gameplay.TripViews
             {
                 if (IsPart(parts[i].Id, follow))
                 {
-                    var isCracked = parts[i].Hp < parts[i].MaxHp * CrackedShare;
-                    var dips = !isSteady && Mathf.Sin(time * 23f) * Mathf.Sin(time * 7.1f) <= -0.5f;
-                    return !isCracked ? 1f : dips ? CrackedLevel * DipLevel : CrackedLevel;
+                    return parts[i].Hp >= parts[i].MaxHp * CrackedShare ? 1f
+                        : !isSteady && Dips(lamp, limit, time) ? CrackedLevel * DipLevel
+                        : CrackedLevel;
                 }
             }
 
             return 0f;
+        }
+
+        private static bool Dips(LightSourceDef lamp, FlickerLimit limit, float time)
+        {
+            var beat = Mathf.FloorToInt(time / DipPeriod);
+            return time - beat * DipPeriod < DipSeconds && StableHash.Share(lamp.Seed, beat, DipSalt) < DipChance &&
+                limit.Allows(lamp, LampChange.Damage, beat, 0, time);
         }
 
         // "BS-1:NEO-N", compared without building the text.

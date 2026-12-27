@@ -61,7 +61,7 @@ namespace Novent.Gameplay.TripViews
             for (var ring = 0; ring <= FadeRings + 1; ring++)
             {
                 var radius = ring > FadeRings ? Outside : Mathf.Lerp(night.LightRadius, night.LightReach, ring / (float)FadeRings);
-                var color = night.Color;
+                var color = night.ThingColor;
                 color.a = NightLook.DarknessAt(radius, night);
                 AddRing(ring, radius, color, vertices, colors, triangles);
             }

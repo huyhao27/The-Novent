@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using Novent.Core;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Equipment;
 using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
@@ -14,8 +16,8 @@ namespace Novent.Gameplay.TripViews
         private const float RingWidth = 0.05f;
         private const float RingAlpha = 0.7f;
 
-        // The aim pose stays this long after a shot, so single shots do not flicker between poses.
-        private const float AimSeconds = 0.4f;
+        // The tool stays up this long after a shot, so single shots do not make it nod.
+        private const float AimSeconds = 0.2f;
 
         private const int StunPoints = 24;
         private const float StunRadius = 1.2f;
@@ -25,8 +27,8 @@ namespace Novent.Gameplay.TripViews
 
         private readonly Vector3[] _stunRing = new Vector3[StunPoints];
         private readonly LiveViews<PlayerId, ICharacterVisual> _bodies;
+        private readonly Dictionary<PlayerId, DashTrail> _trails = new();
         private float _aimLeft;
-        private string _toolId;
 
         public PlayerView(TripViewKit kit)
             : base(kit)
@@ -48,7 +50,7 @@ namespace Novent.Gameplay.TripViews
         protected override void OnLeave()
         {
             _bodies.Clear();
-            _toolId = null;
+            _trails.Clear();
         }
 
         private void Draw(IFlyer flyer, int seat, in TripFrame frame)
@@ -68,10 +70,12 @@ namespace Novent.Gameplay.TripViews
 
             body.SetPosition(position);
             body.SetFacing(flyer.Facing);
-            body.SetAim(aim);
-            body.SetPose(PlayerLook.PoseOf(flyer.State, speed, isLocal && _aimLeft > 0f, Kit.Settings.Motion.IdleSpeed));
-            Hold(body, belt?.ActiveToolId);
+            body.SetAim(aim, isLocal && _aimLeft > 0f);
+            body.SetPose(PlayerLook.PoseOf(flyer.State, speed));
+            body.SetHeldTool(belt?.ActiveToolId, LevelOf(belt?.ActiveToolId));
+            LeaveGhosts(flyer, body, seat, frame.DeltaTime);
             body.SetVisible(PlayerLook.IsShown(flyer.IsInvulnerable && !Kit.Comfort.IsFlickerReduced, frame.Time));
+            body.SetAlpha(flyer.IsInvulnerable && Kit.Comfort.IsFlickerReduced ? PlayerLook.SafeAlpha : 1f);
 
             var ring = AccentOf(seat);
             ring.a = RingAlpha;
@@ -83,7 +87,7 @@ namespace Novent.Gameplay.TripViews
 
             if (isLocal)
             {
-                Kit.Muzzle = body.ToolSocket.position + aim.ToWorld() * Kit.Settings.Combat.ToolLength;
+                Kit.Muzzle = body.ToolTip;
             }
         }
 
@@ -98,15 +102,20 @@ namespace Novent.Gameplay.TripViews
             DashedLine.Add(Kit.Shapes, _stunRing, StunPoints, true, s_stunDash, StunWidth, Kit.Settings.Colors.Cable);
         }
 
-        // Only the local player's tool is known, so one id is enough to notice a new one.
-        private void Hold(ICharacterVisual body, string toolId)
+        // One where the dash starts and one a moment later.
+        private void LeaveGhosts(IFlyer flyer, ICharacterVisual body, int seat, float deltaTime)
         {
-            body.SetHeldTool(toolId);
-            if (toolId != null && toolId != _toolId)
+            _trails.TryGetValue(flyer.Owner, out var trail);
+            if (trail.Step(flyer.State == FlyerState.Dashing, deltaTime) && !Kit.Comfort.IsMotionReduced)
             {
-                _toolId = toolId;
-                BrightSprite.Lift(body.Root);
+                body.LeaveGhost(AccentOf(seat));
             }
+            _trails[flyer.Owner] = trail;
+        }
+
+        private static int LevelOf(string toolId)
+        {
+            return toolId != null && Services.TryGet<IEquipment>(out var equipment) ? equipment.LevelOf(toolId) : 0;
         }
 
         private ICharacterVisual Create(PlayerId player)

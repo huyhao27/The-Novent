@@ -60,18 +60,47 @@ namespace Novent.Gameplay.TripViews
         public float RoofMargin = 1.5f;
         [Min(0.01f)] public float RoofSeconds = 0.25f;
 
-        [Header("Deep swimmers")]
-        [Min(1f)] public float SchoolCell = 22f;
-        public string[] SchoolSpecies = { "DL-G01", "DL-G04", "DL-G02" };
-        public Vector2 SchoolSpeed = new Vector2(0.5f, 0.9f);
-        [Tooltip("Height and animal width on the first and on the second background layer, u.")]
-        public Vector2 SchoolHeights = new Vector2(-1.5f, -3f);
-        public Vector2 SchoolWidths = new Vector2(0.6f, 0.45f);
-        [Tooltip("Width of the animal pictures at scale 1, u.")]
-        [Min(0.1f)] public float SchoolArtWidth = 1.4f;
+        [Header("Schools behind the belt")]
+        [Tooltip("The first kind is the near one: loud things scatter it.")]
+        public DeepSwimmer[] DeepSwimmers =
+        {
+            new DeepSwimmer
+            {
+                LayerId = "L2", SpeciesId = "DL-G01", Pause = new Vector2(5f, 9f), FirstAfter = 2f, MostSchools = 2,
+                Counts = new[] { new Vector2Int(5, 6), new Vector2Int(6, 8), new Vector2Int(7, 9) },
+                Speed = 1.3f, Size = 0.9f, Parallax = 0.85f, Color = new Color32(108, 95, 158, 230)
+            },
+            new DeepSwimmer
+            {
+                LayerId = "L3", SpeciesId = "DL-G02", Pause = new Vector2(15f, 25f), FirstAfter = 3f, MostSchools = 1,
+                Speed = 0.42f, Size = 3f, Parallax = 0.65f, Color = new Color32(85, 74, 130, 230)
+            },
+            new DeepSwimmer
+            {
+                LayerId = "", SpeciesId = "DL-G02", Pause = new Vector2(20f, 35f), FirstAfter = 12f, MostSchools = 1,
+                Speed = 5f, Size = 2.4f, Parallax = 1.1f, Color = new Color(0f, 0f, 0f, 0.35f)
+            }
+        };
+        [Tooltip("A dash or a shot bursts near schools apart within this distance, u.")]
+        public float DeepScatterRange = 3.5f;
+        [Tooltip("No new school while an attack is this close to the player, u.")]
+        public float DeepQuietRange = 8f;
+        [Tooltip("They are gone this close to a real animal and clear 1 u further out.")]
+        public float DeepHideRange = 4f;
+        [Tooltip("Scrapmaw passes once when the player comes this close to its portal, u.")]
+        public float DeepBossRange = 14f;
+        [Tooltip("Number in the list above whose layer it uses.")]
+        public int DeepBossKind = 1;
+        public float DeepBossSize = 5f;
+        public float DeepBossSpeed = 0.8f;
 
-        [Header("Shadow of the player on the wreckage below")]
+        [Header("Shadows on the belt and what lies below it")]
         public float ShadowWidth = 0.8f;
+        [Tooltip("Things lying around: width of the shadow, u.")]
+        public float ThingShadowWidth = 0.8f;
+        [Tooltip("Strength of all shadows but the crew's, on the floor and on anything deeper.")]
+        [Range(0f, 1f)] public float ThingShadowOnFloor = 0.29f;
+        [Range(0f, 1f)] public float ThingShadowBelow = 0.45f;
         [Tooltip("How far the line points down where there is nothing below, u on screen.")]
         public float AbyssLine = 0.65f;
         [Range(0f, 1f)] public float DropLineAlpha = 0.7f;

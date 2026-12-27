@@ -8,6 +8,8 @@ namespace Novent.Gameplay.TripViews
     {
         // Full cells everywhere would show the grid.
         private const float FullestCell = 0.7f;
+        // Behind the haze of its own layer, before that of the next.
+        private const float BehindHaze = 1f;
         // Radians a second of the slow circle every piece drifts on.
         private const float DriftRate = 0.25f;
 
@@ -63,6 +65,17 @@ namespace Novent.Gameplay.TripViews
             var tint = Look.Tint * (Numbers.Brightness * gain * (isMooring ? _settings.MooringBrightness : _settings.AreaBrightness[area]));
             tint.a = 1f;
             return tint;
+        }
+
+        /// <summary>Where a painting of this layer hangs, u behind the play plane.</summary>
+        public float PaintingDepth(float halfHeight)
+        {
+            return HazeDepth(halfHeight) + BehindHaze;
+        }
+
+        public float HazeDepth(float halfHeight)
+        {
+            return ParallaxMath.FrontOf(PushBack, Numbers.MaxHeight, halfHeight);
         }
 
         /// <summary>How far a piece has drifted from its place.</summary>

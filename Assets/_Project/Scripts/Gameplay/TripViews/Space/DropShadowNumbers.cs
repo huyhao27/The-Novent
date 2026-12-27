@@ -13,6 +13,9 @@ namespace Novent.Gameplay.TripViews
         public float AlphaDivisor;
         public float Strength;
 
+        /// <summary>A shadow moves from one thing below to the next within this time.</summary>
+        public float BlendSeconds;
+
         /// <summary>u the shadow moves sideways for every u of depth.</summary>
         public Vector2 OffsetPerDepth;
 

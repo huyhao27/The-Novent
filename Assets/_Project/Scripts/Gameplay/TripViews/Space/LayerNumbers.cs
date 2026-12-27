@@ -13,5 +13,11 @@ namespace Novent.Gameplay.TripViews
 
         /// <summary>u/s.</summary>
         public float MaxDriftSpeed;
+
+        /// <summary>One loose piece drifts in every square of this size at most, u; 0 = none.</summary>
+        public float FloatCell;
+
+        /// <summary>Chance of a square to have one, by depth column from Ember.</summary>
+        public float[] FloatChance;
     }
 }

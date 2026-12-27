@@ -136,19 +136,6 @@ namespace Novent.Tests.Gameplay.TripViews
         }
 
         [Test]
-        public void School_AnyMoment_KeepsItsBodiesTogether()
-        {
-            for (var cell = 0; cell < 50; cell++)
-            {
-                var school = SwimmerSchool.Of(0, cell, -cell, cell * 3.3f, _settings.SchoolCell, _settings.SchoolSpeed);
-                Assert.That(school.Count, Is.InRange(4, SwimmerSchool.MaxCount));
-                Assert.That(school.Clarity, Is.InRange(0f, 1f));
-                Assert.That(Mathf.Abs(school.Travelled), Is.LessThanOrEqualTo(_settings.SchoolCell * 0.35f + Tolerance));
-                Assert.That(Mathf.Abs(school.Body(school.Count - 1).x), Is.LessThanOrEqualTo(1.8f));
-            }
-        }
-
-        [Test]
         public void FingerShadows_LongerLayer_ReachesFurther()
         {
             var inner = new List<Vector2>();

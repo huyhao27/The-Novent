@@ -11,6 +11,9 @@ namespace Novent.Gameplay.TripViews
         private const string MooringArea = "ember_mooring";
         private const string AreaPrefix = "outer_belt_";
         private const float Percent = 0.01f;
+        private const string FloatLayer = "L2";
+        private const float DefaultFloatCell = 8f;
+        private static readonly float[] s_defaultFloatChance = { 0.65f, 0.85f, 1f };
 
         private readonly Dictionary<string, LayerNumbers> _layers = new();
         private readonly Dictionary<string, JToken> _coverage = new();
@@ -30,7 +33,9 @@ namespace Novent.Gameplay.TripViews
                         Parallax = (float)row["Parallax"],
                         Brightness = Number(row, "BrightnessCap") * Percent,
                         Saturation = Number(row, "Saturation") * Percent,
-                        MaxDriftSpeed = Number(row, "MaxDriftSpeed")
+                        MaxDriftSpeed = Number(row, "MaxDriftSpeed"),
+                        FloatCell = FloatCell(row),
+                        FloatChance = row["FloatChance"] is JArray chances ? chances.ToObject<float[]>() : s_defaultFloatChance
                     };
                 }
             }
@@ -104,6 +109,7 @@ namespace Novent.Gameplay.TripViews
                 AlphaBase = Number(row, "OpacityBase"),
                 AlphaDivisor = Number(row, "OpacityDistanceDivisor"),
                 Strength = Number(row, "StrengthMultiplier"),
+                BlendSeconds = Number(row, "ReceiverTransition"),
                 OffsetPerDepth = new Vector2((float)offset[0], (float)offset[1]) * Number(row, "OffsetPerHeight")
             };
         }
@@ -111,6 +117,13 @@ namespace Novent.Gameplay.TripViews
         private static IEnumerable<JToken> Rows(JToken parent, string name)
         {
             return parent?[name] as JArray ?? throw new InvalidOperationException($"Map file: '{name}' is missing.");
+        }
+
+        private static float FloatCell(JToken row)
+        {
+            return row["FloatCell"] != null ? Number(row, "FloatCell")
+                : (string)row["LayerID"] == FloatLayer ? DefaultFloatCell
+                : 0f;
         }
 
         private static float Number(JToken row, string name)

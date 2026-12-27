@@ -11,9 +11,11 @@ namespace Novent.Gameplay.TripViews
         public static void AddTo(List<ITripView> views, TripViewKit kit)
         {
             views.Add(new BackdropView(kit));
-            views.Add(new SwimmersView(kit));
+            views.Add(new DeepSwimmersView(kit));
             views.Add(new SightView(kit));
+            views.Add(new DriftingView(kit));
             views.Add(new DropShadowView(kit));
+            views.Add(new BeltShadowView(kit));
             views.Add(new RimStreakView(kit));
             views.Add(new SolidsView(kit));
             views.Add(new NightView(kit));
@@ -35,6 +37,7 @@ namespace Novent.Gameplay.TripViews
             // Tells the kit where the local player's tool tip is, which the tools need.
             views.Add(new PlayerView(kit));
             views.Add(new CoverView(kit));
+            views.Add(new CaptureCameraView(kit));
             views.Add(new ToolView(kit));
             views.Add(new NodeBreakView(kit));
             views.Add(new SceneEffectsView(kit));
@@ -44,8 +47,9 @@ namespace Novent.Gameplay.TripViews
             views.Add(new IdlePuffView(kit));
             views.Add(new ToolEffectsView(kit));
             views.Add(new FingerShadowView(kit));
-            // Last: collects the light of everything that glows this frame.
+            // Collects the light of everything that glows this frame, and decides which lamps flash.
             views.Add(new LightView(kit));
+            views.Add(new FarFlashView(kit));
         }
     }
 }

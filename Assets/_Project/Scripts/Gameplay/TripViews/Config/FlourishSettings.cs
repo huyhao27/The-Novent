@@ -35,7 +35,19 @@ namespace Novent.Gameplay.TripViews
         public Color NarrowCue = new Color32(255, 176, 32, 255);
         public Color WideCue = new Color32(255, 59, 48, 255);
 
+        [Header("Bending body")]
+        [Tooltip("The animal that swims by bending like a ribbon.")]
+        public string WaveSpeciesId = "DL-G05";
+        [Tooltip("u on screen.")]
+        public float WaveHeight = 0.05f;
+        [Tooltip("Radians a second, and radians over the length of the body.")]
+        public float WaveRate = 5f;
+        public float WaveTurns = 6f;
+
         [Header("Hit")]
+        [Tooltip("White over the body and white round it, fading over HitFlashSeconds; parts of the boss use HitLightSeconds.")]
+        [Range(0f, 1f)] public float HitWhite = 0.5f;
+        [Range(0f, 1f)] public float HitRim = 0.7f;
         [Min(0.01f)] public float RecoilSeconds = 0.2f;
         public Vector2 RecoilStretch = new Vector2(-0.18f, 0.12f);
         public float RecoilShake = 0.05f;

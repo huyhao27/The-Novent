@@ -19,6 +19,7 @@ namespace Novent.Gameplay.TripViews
         private readonly List<ISpriteView> _pictures = new();
         private readonly List<Lamp> _lamps = new();
         private ISpriteView _roomCore;
+        private string _roomCoreState;
 
         public SceneryView(TripViewKit kit)
             : base(kit)
@@ -29,6 +30,7 @@ namespace Novent.Gameplay.TripViews
         {
             // The picture of the chained boss holds the pillar it is wound around.
             _roomCore?.SetVisible(!(Kit.Game.Creatures.Boss is { Phase: 1 } && Kit.Game.Creatures.TryGet(GameIds.Boss, out _)));
+            ShowRoomCore();
             var settings = Kit.Settings.Ambient;
             for (var i = 0; i < _lamps.Count; i++)
             {
@@ -91,12 +93,23 @@ namespace Novent.Gameplay.TripViews
         {
             _roomCore?.SetVisible(true);
             _roomCore = null;
+            _roomCoreState = null;
             foreach (var picture in _pictures)
             {
                 Kit.Scenery.Return(picture);
             }
             _pictures.Clear();
             _lamps.Clear();
+        }
+
+        private void ShowRoomCore()
+        {
+            var state = BossLook.RoomCoreState(Kit.Game.Creatures.Boss?.RoomCoreAttack);
+            if (_roomCore != null && state != _roomCoreState)
+            {
+                _roomCoreState = state;
+                _roomCore.Show(RoomCoreArtId, Kit.HasStateArt(RoomCoreArtId, state) ? state : VisualStates.Default);
+            }
         }
 
         // The painting of a room holds its floor and furniture; a second picture would cut what stands on it.

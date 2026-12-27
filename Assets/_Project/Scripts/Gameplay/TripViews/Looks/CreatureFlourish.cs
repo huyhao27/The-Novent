@@ -46,6 +46,14 @@ namespace Novent.Gameplay.TripViews
             }
         }
 
+        /// <summary>Height, phase and turns of the wave through a body; zero = stiff.</summary>
+        public static Vector3 Wave(string speciesId, float beat, FlourishSettings settings)
+        {
+            return string.Equals(speciesId, settings.WaveSpeciesId, StringComparison.Ordinal)
+                ? new Vector3(settings.WaveHeight, Mathf.Repeat(settings.WaveRate * beat, Mathf.PI * 2f), settings.WaveTurns)
+                : Vector3.zero;
+        }
+
         public static void Recoil(ref Posture posture, float sinceHit, float time, FlourishSettings settings)
         {
             if (sinceHit < 0f || sinceHit >= settings.RecoilSeconds)

@@ -15,7 +15,10 @@ namespace Novent.Gameplay.TripViews
         /// <summary>The hull around the rooms of Cinder.</summary>
         public const string CinderHull = "CINDER-OUTSIDE";
 
-        public static readonly string[] Areas = { "VG1", "VG2", "VG3", "VG4", "VG5", "VG6", "VG7", "VG8" };
+        /// <summary>The hollow inside The Keel: its floor and its light.</summary>
+        public const string Keel = "KEEL";
+
+        public static readonly string[] Areas = { Keel, "VG1", "VG2", "VG3", "VG4", "VG5", "VG6", "VG7", "VG8" };
 
         // What lies behind each door of Cinder.
         private static readonly Dictionary<string, string[]> s_behind = new()

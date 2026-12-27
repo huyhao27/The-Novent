@@ -95,7 +95,7 @@ namespace Novent.Gameplay.TripViews
             for (var i = _layers.Count - 1; i >= 0; i--)
             {
                 var layer = _layers[i];
-                Begin(Kit.Fog, frame, ParallaxMath.FrontOf(layer.PushBack, layer.Numbers.MaxHeight, frame.Window.HalfView.y));
+                Begin(Kit.Fog, frame, layer.HazeDepth(frame.Window.HalfView.y));
                 _painter.Sheet(mood.SkyTop, mood.SkyBottom, layer.HazeOf(i == 0 ? mood.FogL2 : i == 1 ? mood.FogL3 : mood.FogL4));
                 if (i < _layers.Count - 1)
                 {

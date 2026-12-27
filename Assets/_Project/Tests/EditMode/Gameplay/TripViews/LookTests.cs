@@ -67,14 +67,28 @@ namespace Novent.Tests.Gameplay.TripViews
             Assert.That(BossLook.AnchorState(hp, 100f), Is.EqualTo(expected));
         }
 
-        [TestCase(FlyerState.Stunned, 5f, true, CharacterPose.Stunned)]
-        [TestCase(FlyerState.Dashing, 5f, true, CharacterPose.Dash)]
-        [TestCase(FlyerState.Flying, 5f, true, CharacterPose.Aim)]
-        [TestCase(FlyerState.Flying, 5f, false, CharacterPose.Fly)]
-        [TestCase(FlyerState.Flying, 0.1f, false, CharacterPose.Idle)]
-        public void PoseOf_StrongerReason_Wins(FlyerState state, float speed, bool isUsingTool, CharacterPose expected)
+        [TestCase(FlyerState.Stunned, 5f, CharacterPose.Stunned)]
+        [TestCase(FlyerState.Dashing, 5f, CharacterPose.Dash)]
+        [TestCase(FlyerState.Flying, 5f, CharacterPose.Fly)]
+        [TestCase(FlyerState.Flying, 1.1f, CharacterPose.Idle)]
+        public void PoseOf_StrongerReason_Wins(FlyerState state, float speed, CharacterPose expected)
         {
-            Assert.That(PlayerLook.PoseOf(state, speed, isUsingTool, 0.6f), Is.EqualTo(expected));
+            Assert.That(PlayerLook.PoseOf(state, speed), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void DashTrail_OneDash_LeavesTwoPictures()
+        {
+            var trail = new DashTrail();
+            var pictures = 0;
+            for (var i = 0; i < 20; i++)
+            {
+                pictures += trail.Step(true, 0.02f) ? 1 : 0;
+            }
+
+            Assert.That(pictures, Is.EqualTo(2));
+            Assert.That(trail.Step(false, 0.02f), Is.False);
+            Assert.That(trail.Step(true, 0.02f), Is.True);
         }
 
         [Test]
