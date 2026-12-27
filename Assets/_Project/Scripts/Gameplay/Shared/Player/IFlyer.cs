@@ -11,6 +11,11 @@ namespace Novent.Gameplay.Shared.Player
 
         Vector2 Velocity { get; }
 
+        /// <summary>The part of Velocity that comes from its own thrusters, without vents, pushes and the rim.</summary>
+        Vector2 OwnVelocity => Velocity;
+
+        bool IsBraking => false;
+
         /// <summary>Collision radius, u.</summary>
         float Radius { get; }
 

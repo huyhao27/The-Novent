@@ -20,6 +20,9 @@ namespace Novent.Gameplay.Shared.Looks
             BurstGap = row.Float("BurstGap");
             OnSeconds = row.Float("OnSeconds");
             FadeSeconds = row.Float("FadeSeconds");
+            MaxOnScreen = row.Int("MaxOnScreen");
+            MinSpacing = row.Float("MinSpacing");
+            Jitter = row.Float("Jitter");
         }
 
         private LightFlickerDef()
@@ -48,5 +51,17 @@ namespace Novent.Gameplay.Shared.Looks
         public float OnSeconds { get; }
 
         public float FadeSeconds { get; }
+
+        /// <summary>Lamps of this kind that may move at once in one picture; 0 = all.</summary>
+        public int MaxOnScreen { get; }
+
+        /// <summary>Seconds between the bursts of two different lamps.</summary>
+        public float MinSpacing { get; }
+
+        /// <summary>Share of the light that trembles all the time.</summary>
+        public float Jitter { get; }
+
+        /// <summary>Dark until it flashes.</summary>
+        public bool IsFlash => Kind == LightFlickerKind.Flash || Kind == LightFlickerKind.FarFlash;
     }
 }

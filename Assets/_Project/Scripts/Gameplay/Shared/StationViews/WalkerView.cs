@@ -1,4 +1,8 @@
+using Novent.Core;
+using Novent.Core.Events;
 using Novent.Gameplay.Shared.Cameras;
+using Novent.Gameplay.Shared.Content;
+using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Simulation;
 using Novent.Gameplay.Shared.Visuals;
@@ -11,13 +15,35 @@ namespace Novent.Gameplay.Shared.StationViews
     {
         private readonly IWalker _walker;
         private readonly ISimulation _simulation;
+        private const string Movement = "StationMovement";
+        private const string Row = "c1";
+
+        // Long legs step slower than short ones.
+        private const float VietCadence = 0.905f;
+        private const float NiamhCadence = 1.03f;
+
+        private const float WalkSpeed = 1.4f;
+        private const float JogSpeed = 2.3f;
+
         private readonly ICharacterVisual _body;
+        private readonly StepCounter _steps = new();
+        private readonly float _cadence;
+        private readonly float _jogFrom;
 
         public WalkerView(IWalker walker, ISimulation simulation, ICharacterVisual body)
         {
             _walker = walker;
             _simulation = simulation;
             _body = body;
+            _body.SetSuit(CharacterSuit.Station);
+            _cadence = Services.TryGet<ICharacterChoice>(out var choice) && choice.LocalCharacterId == VisualIds.CharacterNiamh
+                ? NiamhCadence
+                : VietCadence;
+            _jogFrom = (WalkSpeed + JogSpeed) * 0.5f;
+            if (Services.TryGet<IContentDatabase>(out var content))
+            {
+                _jogFrom = (content.Number(Movement, Row, "WalkSpeed") + content.Number(Movement, Row, "MoveSpeed")) * 0.5f;
+            }
         }
 
         /// <summary>Where the body was drawn last, between two simulation steps.</summary>
@@ -37,8 +63,16 @@ namespace Novent.Gameplay.Shared.StationViews
             Position = Vector2.Lerp(_walker.PreviousPosition, _walker.Position, _simulation.InterpolationAlpha);
             _body.SetPosition(Position);
             _body.SetFacing(_walker.Facing);
-            _body.SetStepRate(_walker.StepRate);
-            _body.SetPose(_walker.Velocity == Vector2.zero ? CharacterPose.Idle : CharacterPose.Walk);
+
+            // A held simulation keeps the last velocity; without this the body runs on the spot behind a dialogue.
+            var speed = _simulation.IsPaused ? 0f : _walker.Velocity.magnitude;
+            var isJogging = speed > _jogFrom;
+            if (_steps.Step(speed, _walker.StepRate * _cadence, Time.deltaTime))
+            {
+                EventBus<FootstepEvent>.Publish(new FootstepEvent(isJogging));
+            }
+            _body.SetStride(_steps.Phase);
+            _body.SetPose(!StepCounter.IsWalking(speed) ? CharacterPose.Idle : isJogging ? CharacterPose.Jog : CharacterPose.Walk);
         }
     }
 }

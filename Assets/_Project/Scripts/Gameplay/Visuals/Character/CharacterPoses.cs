@@ -37,6 +37,7 @@ namespace Novent.Gameplay.Visuals
                     joints.RightLeg = -shake * 20f;
                     break;
                 case CharacterPose.Walk:
+                case CharacterPose.Jog:
                     var swing = Mathf.Sin(stride * 2f * Mathf.PI);
                     joints.ArmSpread = 8f;
                     joints.LeftLeg = swing * 35f;

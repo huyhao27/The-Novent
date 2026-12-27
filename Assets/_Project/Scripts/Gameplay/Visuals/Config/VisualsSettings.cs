@@ -35,6 +35,8 @@ namespace Novent.Gameplay.Visuals
             new KindColor("CinderProp", 200, 135, 60)
         };
 
+        public CharacterSettings Characters = new();
+
         public Color32 ColorOfKind(string kind)
         {
             for (var i = 0; i < KindColors.Length; i++)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -8,16 +9,22 @@ namespace Novent.Gameplay.Visuals
     /// <summary>Materials and meshes shared by all views; destroyed with the module.</summary>
     public sealed class VisualAssets : IDisposable
     {
+        // Shipped with the painted places, which hold materials of it.
+        private const string BlendShader = "Novent/Painting";
+
         private static readonly int s_mainTex = Shader.PropertyToID("_MainTex");
 
         private readonly Dictionary<Texture, Material> _cutouts = new();
         private readonly Dictionary<Texture, Material> _solids = new();
         private readonly Dictionary<(Sprite, bool, bool), Mesh> _billboards = new();
+        private readonly Dictionary<(Sprite, int, bool), Mesh> _cells = new();
+        private readonly Dictionary<Texture, Material> _blends = new();
         private readonly List<Object> _owned = new();
         private readonly Shader _cutoutShader;
         private readonly Shader _solidShader;
         private readonly Shader _toonShader;
         private readonly Shader _decalShader;
+        private Shader _blendShader;
         private Material _toon;
         private Material _decal;
 
@@ -66,6 +73,34 @@ namespace Novent.Gameplay.Visuals
             return mesh;
         }
 
+        /// <summary>For art that lets the background through. Falls back to the hard edge when the shader is not there.</summary>
+        public Material Blend(Texture texture)
+        {
+            _blendShader = _blendShader != null ? _blendShader : Shader.Find(BlendShader);
+            return _blendShader != null ? Cached(_blends, _blendShader, texture) : Cutout(texture);
+        }
+
+        /// <summary>One cell of a sheet. A sheet is always cut by the same grid.</summary>
+        public Mesh Cell(Sprite sheet, SheetGrid grid, int column, int row, bool isFlipped)
+        {
+            var key = (sheet, row * grid.Columns + column, isFlipped);
+            if (_cells.TryGetValue(key, out var mesh))
+            {
+                return mesh;
+            }
+
+            var texture = sheet.texture;
+            var area = grid.AreaOf(sheet.rect, column, row);
+            var uv = new Rect(area.x / texture.width, area.y / texture.height,
+                area.width / texture.width, area.height / texture.height);
+            var data = new MeshData();
+            BillboardMeshMath.Build(data, grid.CellSize, Vector2.Scale(grid.CellSize, grid.Pivot), 1f, uv, false, isFlipped);
+            mesh = Own(new Mesh { name = sheet.name });
+            data.CopyTo(mesh);
+            _cells[key] = mesh;
+            return mesh;
+        }
+
         public T Own<T>(T asset) where T : Object
         {
             _owned.Add(asset);
@@ -82,6 +117,8 @@ namespace Novent.Gameplay.Visuals
             _cutouts.Clear();
             _solids.Clear();
             _billboards.Clear();
+            _cells.Clear();
+            _blends.Clear();
             _toon = null;
             _decal = null;
         }

@@ -18,6 +18,7 @@ namespace Novent.Tests.Gameplay.Input
             public Vector2 Move { get; set; }
             public Vector2 PointerPosition { get; set; }
             public float Scroll { get; set; }
+            public int DigitPressed { get; set; }
 
             public void SetBaseContext(InputContext context) => Context = context;
             public void PushUI() => Context = InputContext.UI;
@@ -49,6 +50,7 @@ namespace Novent.Tests.Gameplay.Input
             _input.Context = InputContext.Flight;
             _input.Move = Vector2.zero;
             _input.Scroll = 0f;
+            _input.DigitPressed = 0;
         }
 
         private PlayerCommand SampleAndStep()
@@ -74,6 +76,41 @@ namespace Novent.Tests.Gameplay.Input
             _commands.Step(0.02f);
             Assert.That(_commands.Current.DashPressed, Is.False);
             Assert.That(_commands.Current.Slot, Is.Zero);
+        }
+
+        [Test]
+        public void Step_DigitBetweenSteps_DeliveredExactlyOnce()
+        {
+            _input.Context = InputContext.Walk;
+            _input.DigitPressed = 5;
+            _commands.Sample(_input, null);
+            _input.DigitPressed = 0;
+            _commands.Sample(_input, null);
+
+            _commands.Step(0.02f);
+            Assert.That(_commands.Current.Digit, Is.EqualTo(5));
+
+            _commands.Step(0.02f);
+            Assert.That(_commands.Current.Digit, Is.Zero);
+        }
+
+        [Test]
+        public void Sample_MapOpen_KeepsWheelAndClickButStillFlies()
+        {
+            _input.Move = Vector2.up;
+            _input.Scroll = 1f;
+            _input.Held.Add(InputCommand.Attack);
+            _input.Pressed.Add(InputCommand.Attack);
+
+            _commands.Sample(_input, null, true);
+            _commands.Step(0.02f);
+            Assert.That(_commands.Current.SlotStep, Is.Zero);
+            Assert.That(_commands.Current.FireHeld || _commands.Current.FirePressed, Is.False);
+            Assert.That(_commands.Current.Move, Is.EqualTo(Vector2.up));
+
+            _commands.Sample(_input, null, true, true);
+            _commands.Step(0.02f);
+            Assert.That(_commands.Current.Move, Is.EqualTo(Vector2.zero));
         }
 
         [Test]

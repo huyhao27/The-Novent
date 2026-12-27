@@ -11,6 +11,7 @@ namespace Novent.Gameplay.Visuals
     {
         private const float TurnDegreesPerSecond = 720f;
         private const float PoseBlendPerSecond = 12f;
+        private const float ToolLength = 0.35f;
 
         private Transform _body;
         private Transform _torso;
@@ -21,15 +22,16 @@ namespace Novent.Gameplay.Visuals
         private ISpriteView _tool;
         private string _toolId;
         private CharacterPose _pose;
-        private float _stepRate = 2f;
         private float _stride;
         private CharacterJoints _joints;
         private Vector2 _facing = new Vector2(-1f, -1f);
         private Vector2 _aim = Vector2.right;
+        private bool _isToolInUse;
+        private Transform _hand;
 
         public Transform Root => transform;
 
-        public Transform ToolSocket { get; private set; }
+        public Vector3 ToolTip => _hand.position + new Vector3(_aim.x, 0f, _aim.y).normalized * ToolLength;
 
         public void Build(VisualAssets assets, ISpriteView tool, Color accent)
         {
@@ -43,7 +45,7 @@ namespace Novent.Gameplay.Visuals
             _rightArm = parts.BuildArm(_torso, 1f);
             _leftLeg = parts.BuildLeg(_body, -1f);
             _rightLeg = parts.BuildLeg(_body, 1f);
-            ToolSocket = parts.Joint("ToolSocket", _rightArm, AstronautBuilder.HandOffset);
+            _hand = parts.Joint("ToolSocket", _rightArm, AstronautBuilder.HandOffset);
             _body.rotation = Facing();
         }
 
@@ -57,9 +59,14 @@ namespace Novent.Gameplay.Visuals
             _pose = pose;
         }
 
-        public void SetStepRate(float stepsPerSecond)
+        // One built body, one suit.
+        public void SetSuit(CharacterSuit suit)
         {
-            _stepRate = stepsPerSecond;
+        }
+
+        public void SetStride(float phase)
+        {
+            _stride = phase;
         }
 
         public void SetFacing(Vector2 direction)
@@ -70,15 +77,16 @@ namespace Novent.Gameplay.Visuals
             }
         }
 
-        public void SetAim(Vector2 direction)
+        public void SetAim(Vector2 direction, bool isInUse)
         {
+            _isToolInUse = isInUse;
             if (direction.sqrMagnitude > 0f)
             {
                 _aim = direction;
             }
         }
 
-        public void SetHeldTool(string toolId)
+        public void SetHeldTool(string toolId, int level)
         {
             if (_toolId == toolId)
             {
@@ -92,6 +100,19 @@ namespace Novent.Gameplay.Visuals
             }
         }
 
+        // The other looks of a body belong to its pictures; without them the stand-in goes without.
+        public void SetSeenThrough(bool isSeenThrough)
+        {
+        }
+
+        public void SetAlpha(float alpha)
+        {
+        }
+
+        public void LeaveGhost(Color color)
+        {
+        }
+
         public void SetVisible(bool isVisible)
         {
             gameObject.SetActive(isVisible);
@@ -102,22 +123,24 @@ namespace Novent.Gameplay.Visuals
             VisualAssets.Destroy(gameObject);
         }
 
+        private CharacterPose PoseNow =>
+            _isToolInUse && _pose is (CharacterPose.Idle or CharacterPose.Fly) ? CharacterPose.Aim : _pose;
+
         private void LateUpdate()
         {
             var delta = Time.deltaTime;
             _body.rotation = Quaternion.RotateTowards(_body.rotation, Facing(), TurnDegreesPerSecond * delta);
-            _stride = Mathf.Repeat(_stride + _stepRate * delta, 1f);
-            Apply(CharacterPoses.Evaluate(_pose, Time.time, _stride), Mathf.Clamp01(PoseBlendPerSecond * delta));
+            Apply(CharacterPoses.Evaluate(PoseNow, Time.time, _stride), Mathf.Clamp01(PoseBlendPerSecond * delta));
             if (_toolId != null)
             {
-                _tool.Root.position = ToolSocket.position;
+                _tool.Root.position = _hand.position;
                 _tool.SetFlip(IsoProjection.PointsLeft(_aim));
             }
         }
 
         private Quaternion Facing()
         {
-            var direction = _pose == CharacterPose.Aim ? _aim : _facing;
+            var direction = PoseNow == CharacterPose.Aim ? _aim : _facing;
             return Quaternion.LookRotation(new Vector3(direction.x, 0f, direction.y));
         }
 

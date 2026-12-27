@@ -21,10 +21,22 @@ namespace Novent.Gameplay.Visuals
 
         public VisualAssets Assets { get; }
 
+        public bool HasPicture(string id)
+        {
+            return _catalog.TryGet(id, VisualStates.Default, out var entry) && entry.Sprite != null;
+        }
+
         public ISpriteView CreateSprite(Transform parent)
         {
             var view = Create<SpriteStateView>("Sprite", parent);
             view.Bind(_catalog, Assets);
+            return view;
+        }
+
+        public ISheetView CreateSheet(Transform parent)
+        {
+            var view = Create<SheetView>("Sheet", parent);
+            view.Setup(_catalog, Assets);
             return view;
         }
 
@@ -47,6 +59,11 @@ namespace Novent.Gameplay.Visuals
                 Debug.LogError($"Prefab override of '{characterId}' has no ICharacterVisual component.", entry.Prefab);
                 VisualAssets.Destroy(instance);
             }
+            if (CharacterSheets.TryCreate(this, parent, characterId, out var figure))
+            {
+                return figure;
+            }
+
             var rig = Create<CharacterRig>("Character", parent);
             var tool = CreateSprite(rig.transform);
             rig.Build(Assets, tool, accent);

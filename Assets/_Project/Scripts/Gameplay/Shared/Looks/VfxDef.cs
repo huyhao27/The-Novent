@@ -33,6 +33,7 @@ namespace Novent.Gameplay.Shared.Looks
             SizeEnd = row.Float("SizeEnd", Size);
             Ramp = HexColor.Ramp(row.List("ColorRamp"), RampSteps);
             IsPlainBlend = row.Text("Blend", "Normal") == "Normal";
+            IsAdded = row.Text("Blend") == "Add";
             LightRadius = row.Float("LightRadius");
             IsUnder = row.Text("Layer") == "Under";
         }
@@ -78,6 +79,9 @@ namespace Novent.Gameplay.Shared.Looks
         public Color[] Ramp { get; }
 
         public bool IsPlainBlend { get; }
+
+        /// <summary>Drawn as light: without the ink outline of the other shapes.</summary>
+        public bool IsAdded { get; }
 
         public float LightRadius { get; }
 

@@ -9,6 +9,8 @@ namespace Novent.Gameplay.Shared.Visuals
     {
         ISpriteView CreateSprite(Transform parent);
 
+        ISheetView CreateSheet(Transform parent);
+
         IShapeDecal CreateDecal(Transform parent);
 
         /// <param name="characterId">A VisualIds character id; its prefab override wins over the built-in body.</param>

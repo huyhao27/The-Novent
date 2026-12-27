@@ -8,6 +8,7 @@ namespace Novent.Gameplay.Shared.Visuals
         Dash = 2,
         Stunned = 3,
         Walk = 4,
-        Aim = 5
+        Aim = 5,
+        Jog = 6
     }
 }

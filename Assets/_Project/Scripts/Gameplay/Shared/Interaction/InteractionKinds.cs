@@ -17,5 +17,6 @@ namespace Novent.Gameplay.Shared.Interaction
         public const string Loose = "loose";
         public const string Drop = "drop";
         public const string Room = "room";
+        public const string Talk = "talk";
     }
 }
