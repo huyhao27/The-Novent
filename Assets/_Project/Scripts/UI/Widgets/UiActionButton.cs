@@ -55,6 +55,7 @@ namespace Novent.UI.Widgets
             }
             _label.Set(action.Text);
             Button.interactable = action.IsEnabled;
+            UiSounds.MarkShortOfTally(Button, action.IsShortOfTally);
             if (_skin != null)
             {
                 _skin.SetFamily(action.IsDangerous ? "ButtonWarning" : _family, action.IsDangerous ? ColorRole.Danger : _color);

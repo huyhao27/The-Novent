@@ -19,6 +19,9 @@ namespace Novent.UI.Theme
         [Tooltip("Colour of the flat button while hovered or focused, when the family has no art.")]
         [SerializeField] private ColorRole _hoverColor = ColorRole.Border;
 
+        /// <summary>Which kind of button it looks like.</summary>
+        public string Family => _family;
+
         private void Awake()
         {
             Apply();

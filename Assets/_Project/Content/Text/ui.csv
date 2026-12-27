@@ -31,10 +31,16 @@ ui.key.Notebook,J
 ui.key.PreviousPage,Q
 ui.key.NextPage,E
 ui.key.Reset,R
+ui.key.Wheel,Lăn chuột
+ui.key.Plus,+
+ui.key.Minus,-
+ui.key.HoldLeft,Giữ chuột trái
+ui.key.Zero,0
 ui.key.Adjust,"Trái, Phải"
 ui.prompt.portal,Đi qua
 ui.prompt.share,Chia Oxy
 ui.prompt.room,Vào khoang
+ui.prompt.talk,Nói chuyện
 ui.station.name,Station Ember
 ui.station.notebook,Sổ tay
 ui.station.storage,Kho
@@ -54,6 +60,9 @@ ui.storage.uses,Dùng cho
 ui.storage.no-uses,Chưa có công thức nào dùng
 ui.storage.use-repair,Sửa {0}
 ui.storage.use-upgrade,Nâng cấp
+ui.workshop.tier-1,Bậc 1
+ui.workshop.tier-2,Bậc 2
+ui.workshop.tier-arrow,→
 ui.workshop.title,Xưởng
 ui.workshop.empty,Chưa có gì để làm ở đây
 ui.workshop.tab.refine,Tinh chế
@@ -204,6 +213,7 @@ ui.trade-report.rank,"Hạng {0}, cao nhất {1}"
 ui.trade-report.rank-kept,Quyền đã mở không bị thu hồi
 ui.settings.title,Cài đặt
 ui.settings.page.picture,Hình ảnh
+ui.settings.page.sound,Âm thanh
 ui.settings.page.controls,Điều khiển
 ui.settings.page.support,Hỗ trợ
 ui.settings.full-screen,Toàn màn hình
@@ -214,8 +224,16 @@ ui.settings.quality,Chất lượng hình
 ui.settings.quality.about,Đặt nhanh bụi và đèn theo sức máy.
 ui.settings.scale,Cỡ HUD
 ui.settings.scale.about,Phóng to hoặc thu nhỏ thông tin hiện trên màn lúc chơi. Cỡ các menu giữ nguyên.
-ui.settings.volume,Âm lượng
-ui.settings.volume.about,Độ to của mọi âm thanh trong game.
+ui.settings.volume,Âm lượng tổng
+ui.settings.volume.about,Chỉnh mọi âm trong game.
+ui.settings.music,Nhạc nền
+ui.settings.music.about,Nhạc trong trạm và khi bay ở vành đai.
+ui.settings.effects,Hiệu ứng
+ui.settings.effects.about,"Tiếng dụng cụ, va chạm và sinh vật."
+ui.settings.warnings,Cảnh báo
+ui.settings.warnings.about,Bíp Oxy thấp và các tiếng báo nguy.
+ui.settings.voice,Giọng nói
+ui.settings.voice.about,Lời thoại của nhân vật và tiếng báo của trạm.
 ui.settings.hold,"Khi khoan, bắt, mở"
 ui.settings.hold.about,"Đổi sang Bấm phím: bấm một lần để làm, bấm lần nữa để dừng."
 ui.settings.by-hand,Giữ phím
@@ -347,6 +365,9 @@ ui.map.home,Station Ember
 ui.map.exit,Lối ra
 ui.map.entrance,Lối vào Cinder
 ui.map.legend,Chú thích
+ui.map.zoom,Phóng
+ui.map.drag,Kéo
+ui.map.whole,Trọn bản đồ
 ui.map.legend.You,Bạn
 ui.map.legend.Home,Station Ember
 ui.map.legend.Entrance,"Lối vào, lối ra"
@@ -360,6 +381,10 @@ ui.toast.crafted,Đã chế {0} x{1}
 ui.toast.repaired,Đã sửa {0}
 ui.toast.beacon,Đã tìm thấy Beacon
 ui.day-card.day,Ngày {0}
+ui.day-card.saved,Đã lưu
+ui.day-card.not-saved,Chưa lưu được
+ui.day-card.go-on,Bấm phím bất kỳ để chơi tiếp
+ui.phase-banner,{0} → {1}
 ui.port.time,Còn {0}
 ui.port.closed,Ngừng nhận tàu
 ui.port.gain,+{0} Tally
@@ -390,8 +415,21 @@ ui.port.dock.undocking,Dock {0}: đang rời
 ui.port.ship.TA01,Loose Bolt
 ui.port.ship.TA02,Tàu vội
 ui.port.ship.unknown,Tàu lạ
-ui.port.service.offered,Tàu nhờ sửa. Được mời
-ui.port.service.accepted,Tàu nhờ sửa. Đã nhận
+ui.port.service.recharge,Nạp năng lượng
+ui.port.service.hull,Vá vỏ
+ui.port.service.diagnosis,Chẩn đoán
+ui.port.service.offered,Được mời
+ui.port.service.accepted,Đã nhận
+ui.port.service.leaks,{1} điểm hở
+ui.port.service.sealed,Đã vá {0}/{1}
+ui.port.service.missed,"Trượt, thử lại"
+ui.port.service.wrong,"Chưa đúng, thử lại"
+ui.port.board.title,Module nào có tín hiệu lạ?
+ui.port.board.keys,Bấm 1 đến 6 hoặc bấm chuột. Esc để thôi
+ui.port.board.wrong,"Chưa đúng, thử lại"
+ui.port.advice.recharge,"Giữ E, thả khi thanh vào vùng sáng"
+ui.port.advice.hull,"Đến từng điểm hở sát tàu, giữ E để vá"
+ui.port.advice.diagnosis,"Chọn module sóng đứt, nhấp lệch nhịp"
 ui.port.advice.overheated,"Máy quá nhiệt: tới chỗ Làm mát, giữ E"
 ui.port.advice.waste,"Khay chất thải đầy: tới khay, giữ E để nén"
 ui.port.advice.counter,Quầy đầy: lấy bớt hàng đi giao hoặc cất vào ô cất

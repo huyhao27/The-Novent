@@ -28,6 +28,11 @@ namespace Novent.UI.Screens
         [Header("Detail")]
         [SerializeField] private Image _picture;
         [SerializeField] private Image _detailIcon;
+
+        [Tooltip("Two pictures with an arrow, for upgrades that change the look. Stands in for the icon.")]
+        [SerializeField] private GameObject _detailPair;
+        [SerializeField] private Image _detailBefore;
+        [SerializeField] private Image _detailAfter;
         [SerializeField] private ThemedText _detailTitle;
         [SerializeField] private ThemedText _detailBody;
         [SerializeField] private ThemedText _linesTitle;
@@ -79,6 +84,7 @@ namespace Novent.UI.Screens
             if (_close != null)
             {
                 _close.onClick.AddListener(host.Close);
+                UiSounds.MarkBack(_close);
             }
             Connect(_tabs, _presenter.SelectTab, null);
             Connect(_items, HandleItemClicked, HandleItemFocused);
@@ -108,7 +114,14 @@ namespace Novent.UI.Screens
             Set(_emptyText, model.Items.Count == 0 ? model.EmptyText : null);
 
             Set(_picture, model.PictureId);
-            Set(_detailIcon, model.DetailIconId);
+            var isPair = _detailPair != null && model.DetailNextIconId != null;
+            Set(_detailIcon, isPair ? null : model.DetailIconId);
+            if (_detailPair != null)
+            {
+                _detailPair.SetActive(isPair);
+                Set(_detailBefore, isPair ? model.DetailIconId : null);
+                Set(_detailAfter, isPair ? model.DetailNextIconId : null);
+            }
             Set(_detailTitle, model.DetailTitle);
             Set(_detailBody, model.DetailBody);
             Set(_linesTitle, model.LinesTitle);

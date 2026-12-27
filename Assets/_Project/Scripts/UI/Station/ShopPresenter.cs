@@ -95,6 +95,7 @@ namespace Novent.UI.Station
                 Text = Text.Get("ui.shop.buy"),
                 IsEnabled = verdict.IsOk,
                 Reason = Text.Reason(verdict),
+                IsShortOfTally = !verdict.IsOk && left < 0,
                 Pressed = () => Buy(entry)
             };
         }

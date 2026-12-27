@@ -4,14 +4,15 @@ using Novent.UI.Screens;
 
 namespace Novent.UI.Menu
 {
-    /// <summary>Three pages of preferences. Every change applies and is saved at once.</summary>
+    /// <summary>Four pages of preferences. Every change applies and is saved at once.</summary>
     public sealed class SettingsPresenter : ScreenPresenter
     {
         private const string Picture = "picture";
+        private const string Sound = "sound";
         private const string Controls = "controls";
         private const string Support = "support";
 
-        private static readonly string[] s_pages = { Picture, Controls, Support };
+        private static readonly string[] s_pages = { Picture, Sound, Controls, Support };
         private static readonly bool[] s_offOn = { false, true };
         private static readonly PictureQuality[] s_qualities =
         {
@@ -36,13 +37,19 @@ namespace Novent.UI.Menu
                 {
                     Switch("full-screen", isFullScreen, setFullScreen, true),
                     Range("brightness", () => _settings.BrightnessPercent, v => _settings.BrightnessPercent = v,
-                        UiSettings.BrightnessStep, 1, defaults.BrightnessPercent),
+                        UiSettings.BrightnessStep, defaults.BrightnessPercent),
                     Choice("quality", s_qualities, () => _settings.Quality, v => _settings.Quality = v,
                         v => Text.Get("ui.quality." + v), defaults.Quality),
                     Choice("scale", UiSettings.Scales, () => _settings.ScalePercent, v => _settings.ScalePercent = v,
-                        v => Text.Get("ui.percent", v), defaults.ScalePercent),
-                    Range("volume", () => _settings.Volume, v => _settings.Volume = v,
-                        1, 100 / UiSettings.MaxVolume, defaults.Volume)
+                        v => Text.Get("ui.percent", v), defaults.ScalePercent)
+                },
+                [Sound] = new[]
+                {
+                    Volume("volume", () => _settings.MasterVolume, v => _settings.MasterVolume = v, defaults.MasterVolume),
+                    Volume("music", () => _settings.MusicVolume, v => _settings.MusicVolume = v, defaults.MusicVolume),
+                    Volume("effects", () => _settings.EffectsVolume, v => _settings.EffectsVolume = v, defaults.EffectsVolume),
+                    Volume("warnings", () => _settings.WarningsVolume, v => _settings.WarningsVolume = v, defaults.WarningsVolume),
+                    Volume("voice", () => _settings.VoiceVolume, v => _settings.VoiceVolume = v, defaults.VoiceVolume)
                 },
                 [Controls] = new[]
                 {
@@ -162,14 +169,19 @@ namespace Novent.UI.Menu
             };
         }
 
+        private SettingRow Volume(string id, Func<int> get, Action<int> set, int initial)
+        {
+            return Range(id, get, set, UiSettings.VolumeStep, initial);
+        }
+
         // The setting itself stops at its ends.
-        private SettingRow Range(string id, Func<int> get, Action<int> set, int step, int percentPerUnit, int initial)
+        private SettingRow Range(string id, Func<int> get, Action<int> set, int step, int initial)
         {
             return new SettingRow
             {
                 Id = id,
                 IsRange = true,
-                Value = () => Text.Get("ui.percent", get() * percentPerUnit),
+                Value = () => Text.Get("ui.percent", get()),
                 Step = delta => set(get() + delta * step),
                 Reset = () => set(initial)
             };

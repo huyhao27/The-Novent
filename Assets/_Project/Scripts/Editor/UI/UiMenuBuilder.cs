@@ -15,6 +15,7 @@ namespace Novent.Editor.UI
     {
         private const float MenuWidth = 520f;
         private const float FormTop = 220f;
+        private const float DialogueDark = 0.3f;
         private const string LogoPath = UiAssets.BrandingFolder + "/Logo_TheNovent.png";
 
         public static void Build(UiKit kit)
@@ -130,7 +131,8 @@ namespace Novent.Editor.UI
             draft.Save();
         }
 
-        private static void KeyHint(UiKit kit, RectTransform row, string textKey, params string[] keyNames)
+        /// <summary>Key caps and what they do, for a row at the foot of a screen.</summary>
+        public static void KeyHint(UiKit kit, RectTransform row, string textKey, params string[] keyNames)
         {
             foreach (var keyName in keyNames)
             {
@@ -210,8 +212,16 @@ namespace Novent.Editor.UI
             var anywhere = backdrop.gameObject.AddComponent<Button>();
             anywhere.transition = Selectable.Transition.None;
             anywhere.navigation = new Navigation { mode = Navigation.Mode.None };
-            var picture = kit.Picture(UiNodes.At(draft.Frame, "Picture", UiNodes.Top, 0f, 120f, 900f, 600f));
-            var portrait = kit.Picture(UiNodes.At(draft.Frame, "Portrait", UiNodes.BottomLeft, 40f, 0f, 460f, 520f));
+            // The station stays in sight behind the speakers; only a little darker.
+            backdrop.GetComponent<ThemedImage>().SetColor(ColorRole.Background);
+            backdrop.gameObject.AddComponent<CanvasGroup>().alpha = DialogueDark;
+            var picture = kit.Picture(UiNodes.Fill(draft.Root, "Picture"));
+            picture.transform.SetSiblingIndex(draft.Frame.GetSiblingIndex());
+            var cover = picture.gameObject.AddComponent<AspectRatioFitter>();
+            cover.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            cover.aspectRatio = UiPanelDraft.FrameWidth / UiPanelDraft.FrameHeight;
+            // The portraits end in a soft edge that must stay below the screen.
+            var portrait = kit.Picture(UiNodes.At(draft.Frame, "Portrait", UiNodes.BottomLeft, 40f, -48f, 460f, 520f));
             var box = draft.Box("Box", 0f, 0f, 1380f, 250f, true);
             UiNodes.Place(box, UiNodes.BottomLeft, 440f, 48f);
             // Clicks on the box go on as well, so it must not swallow them.
@@ -227,6 +237,9 @@ namespace Novent.Editor.UI
             var skip = kit.AddButton(row, UiWidgetBuilder.KeyButton, "Skip", "ui.dialogue.skip");
             UiFields.Set(skip.transform.Find(UiWidgetBuilder.KeyText).gameObject.AddComponent<LocalizedText>(), "_key", "ui.key.Cancel");
             var next = kit.Add<Button>(row, UiWidgetBuilder.Primary, "Next");
+            var cap = UiNodes.At(next.transform, "KeyCap", UiNodes.Left, 14f, 0f, 36f, 38f);
+            kit.Paint(cap, "KeyCap_Short", ColorRole.Cream);
+            kit.WriteKey(UiNodes.Fill(cap, "Text", bottom: 4f), "ui.key.NextPage", TextStyle.Key, ColorRole.Ink, TextAnchor.MiddleCenter, false);
             UiPanelDraft.Compact((RectTransform)next.transform);
             UiFields.Set(draft.Root.GetComponent<DialoguePanel>(),
                 "_theme", kit.Theme, "_picture", picture, "_portrait", portrait, "_speaker", speaker, "_line", line,

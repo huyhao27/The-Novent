@@ -15,34 +15,43 @@ namespace Novent.UI.Hud
         [SerializeField] private ThemedText _ammo;
         [SerializeField] private UiGauge _cooldown;
 
+        [Tooltip("Level of an upgraded tool; hidden for a plain one.")]
+        [SerializeField] private ThemedText _level;
+
         [Tooltip("Size of the slot in use compared to the others.")]
         [SerializeField] private float _activeScale = 1.16f;
 
         private Shown<string> _toolId;
         private Shown<bool> _isActive;
+        private Shown<int> _shownLevel;
         private Shown<int> _ammoLeft;
 
         public void Forget(int index)
         {
             _toolId.Forget();
             _isActive.Forget();
+            _shownLevel.Forget();
             _ammoLeft.Forget();
             _key.Set((index + 1).ToString());
         }
 
-        public void Show(string toolId, bool isActive)
+        public void Show(string toolId, bool isActive, int level)
         {
-            // Not short-circuited: both values must be remembered.
-            if (!(_toolId.Changes(toolId) | _isActive.Changes(isActive)))
+            // Not short-circuited: every value must be remembered.
+            if (!(_toolId.Changes(toolId) | _isActive.Changes(isActive) | _shownLevel.Changes(level)))
             {
                 return;
             }
             var isEmpty = string.IsNullOrEmpty(toolId);
-            var sprite = UiIcons.Find(_theme, toolId);
+            var sprite = UiIcons.FindTool(_theme, toolId, level);
             _icon.sprite = sprite;
             _icon.enabled = sprite != null;
             _frame.SetSprite(isEmpty ? "SlotTool_Empty" : isActive ? "SlotTool_Held" : "SlotTool_Normal");
             _frame.SetColor(isActive ? ColorRole.Accent : isEmpty ? ColorRole.Background : ColorRole.Cell);
+            if (_level != null)
+            {
+                _level.SetOrHide(!isEmpty && level >= 2 ? level.ToString() : null);
+            }
             transform.localScale = Vector3.one * (isActive ? _activeScale : 1f);
         }
 

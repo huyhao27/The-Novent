@@ -22,6 +22,13 @@ namespace Novent.UI.Story
             }
         }
 
+        /// <summary>A single line that belongs to no scene; its speaker's id is also the calm portrait.</summary>
+        public DialogueScript(string speakerId, string lineId)
+        {
+            _lines.Add(new DialogueLineDef(null, lineId, speakerId, speakerId));
+        }
+
+        /// <summary>Null for small talk, which the story does not wait for.</summary>
         public string SceneId { get; }
 
         /// <summary>Null once every line was read, or when the scene has none.</summary>

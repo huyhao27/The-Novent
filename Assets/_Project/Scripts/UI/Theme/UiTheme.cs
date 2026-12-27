@@ -164,7 +164,7 @@ namespace Novent.UI.Theme
                 new("evening/trade", "ILL_EveningTrade"),
                 new("evening/night", "ILL_EveningNightRun"),
                 new("evening/sleep", "ILL_EveningSleep"),
-                new("scene/UI-05", "KH01/broken"),
+                new("scene/UI-05", "ILL_Hibernation"),
                 new("map/You", "UI_Map_Self_Viet"),
                 new("map/Home", "UI_Map_Home"),
                 new("map/Entrance", "UI_Map_Entrance"),

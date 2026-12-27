@@ -29,7 +29,6 @@ namespace Novent.UI.Hud
         public float ObjectiveSeconds = 6f;
         public float BeltIdleSeconds = 4f;
         public float ToastSeconds = 3f;
-        public float DayCardSeconds = 2.5f;
         public float TallyGainSeconds = 1.5f;
 
         [Tooltip("A port session shows its last seconds in the danger colour.")]

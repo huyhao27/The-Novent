@@ -18,6 +18,15 @@ namespace Novent.UI.Menu
         public bool hasReducedFlicker;
         public bool showsHints = true;
         public bool isNiamh;
-        public int volume = UiSettings.MaxVolume;
+
+        /// <summary>Older files only: one volume from 0 to 10. Replaced by the five below.</summary>
+        public int volume = UiSettings.OldMaxVolume;
+
+        /// <summary>Percent; below 0 = never saved.</summary>
+        public int masterVolume = -1;
+        public int musicVolume = UiSettings.DefaultMusicVolume;
+        public int effectsVolume = UiSettings.DefaultEffectsVolume;
+        public int warningsVolume = UiSettings.DefaultWarningsVolume;
+        public int voiceVolume = UiSettings.DefaultVoiceVolume;
     }
 }

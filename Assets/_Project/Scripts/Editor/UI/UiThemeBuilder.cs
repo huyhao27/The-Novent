@@ -26,9 +26,24 @@ namespace Novent.Editor.UI
             using var serialized = new SerializedObject(theme);
             WriteFonts(serialized.FindProperty("_textStyles"));
             WriteSprites(serialized.FindProperty("_sprites"), CollectSprites());
+            GiveTheWakeUpItsPicture(serialized.FindProperty("_iconAliases"));
             serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(theme);
             return theme;
+        }
+
+        // A theme saved before the hibernation picture existed still shows the broken room; any other choice is kept.
+        private static void GiveTheWakeUpItsPicture(SerializedProperty aliases)
+        {
+            for (var i = 0; i < aliases.arraySize; i++)
+            {
+                var alias = aliases.GetArrayElementAtIndex(i);
+                var artId = alias.FindPropertyRelative("ArtId");
+                if (alias.FindPropertyRelative("Id").stringValue == "scene/UI-05" && artId.stringValue == "KH01/broken")
+                {
+                    artId.stringValue = "ILL_Hibernation";
+                }
+            }
         }
 
         private static void WriteFonts(SerializedProperty styles)

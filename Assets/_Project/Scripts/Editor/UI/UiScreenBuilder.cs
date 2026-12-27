@@ -58,7 +58,7 @@ namespace Novent.Editor.UI
             var list = draft.Box("Items", 58f, UiPanelDraft.Top + 58f, 542f, BodyHeight - 58f, false);
             draft.Show("_items", draft.ScrollList(list, UiItemBuilder.Row));
             draft.Show("_emptyText", draft.EmptyText(list));
-            Detail(kit, draft, 624f, 796f, BodyHeight, UiItemBuilder.LineOnCream);
+            Detail(kit, draft, 624f, 796f, BodyHeight, UiItemBuilder.LineOnCream, true);
             var side = draft.Box("Actions", 1444f, UiPanelDraft.Top, 418f, BodyHeight, false);
             UiNodes.Column(side, 24f, (int)Padding, stretches: false);
             draft.Show("_stepper", kit.Add<Novent.UI.Widgets.UiStepper>(side, UiWidgetBuilder.Stepper, "Stepper"));
@@ -305,12 +305,35 @@ namespace Novent.Editor.UI
             return content;
         }
 
-        private static void Detail(UiKit kit, UiPanelDraft draft, float x, float width, float height, string lineWidget)
+        /// <summary>Before → after of an upgrade that changes how the tool looks.</summary>
+        private static void UpgradePair(UiKit kit, UiPanelDraft draft, RectTransform content)
+        {
+            var pair = UiNodes.Item(content, "Pair", height: 200f);
+            UiNodes.Row(pair, 24f, 0, TextAnchor.MiddleCenter);
+            draft.Show("_detailPair", pair.gameObject);
+            draft.Show("_detailBefore", Tier(kit, pair, "Before", "ui.workshop.tier-1"));
+            kit.WriteKey(UiNodes.Item(pair, "Arrow", 60f, 60f), "ui.workshop.tier-arrow", TextStyle.Title, ColorRole.Ink, TextAnchor.MiddleCenter, false);
+            draft.Show("_detailAfter", Tier(kit, pair, "After", "ui.workshop.tier-2"));
+        }
+
+        private static Image Tier(UiKit kit, RectTransform pair, string name, string textKey)
+        {
+            var column = UiNodes.Item(pair, name, 260f, 200f);
+            var picture = kit.Picture(UiNodes.Fill(column, "Picture", bottom: 38f));
+            kit.WriteKey(UiNodes.At(column, "Tier", UiNodes.Bottom, 0f, 0f, 260f, 34f), textKey, TextStyle.Small, ColorRole.InkSecondary, TextAnchor.MiddleCenter, false);
+            return picture;
+        }
+
+        private static void Detail(UiKit kit, UiPanelDraft draft, float x, float width, float height, string lineWidget, bool hasPair = false)
         {
             var box = draft.Box("Detail", x, UiPanelDraft.Top, width, height, true);
             kit.Scroll(UiNodes.Fill(box, "Scroll", Padding, Padding, 14f, Padding), out var content);
             UiNodes.Column(content, 12f);
             draft.Show("_detailIcon", kit.Picture(UiNodes.Item(content, "Icon", height: 160f)));
+            if (hasPair)
+            {
+                UpgradePair(kit, draft, content);
+            }
             draft.Show("_detailTitle", kit.Write(UiNodes.Item(content, "Title"), TextStyle.Heading, ColorRole.Ink));
             draft.Show("_detailBody", kit.Write(UiNodes.Item(content, "Body"), TextStyle.Body, ColorRole.Ink));
             draft.Show("_linesTitle", kit.Write(UiNodes.Item(content, "LinesTitle"), TextStyle.Strong, ColorRole.InkSecondary));

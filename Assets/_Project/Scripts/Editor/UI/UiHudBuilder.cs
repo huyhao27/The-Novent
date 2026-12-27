@@ -24,6 +24,7 @@ namespace Novent.Editor.UI
             Hints(kit);
             Toasts(kit);
             DayCard(kit);
+            PhaseBanner(kit);
         }
 
         /// <summary>A HUD part on its own object that covers the screen, so its elements can sit anywhere.</summary>
@@ -364,6 +365,11 @@ namespace Novent.Editor.UI
             var corner = UiNodes.At(draft.Frame, "HeaderRight", UiNodes.TopRight, UiPanelDraft.Margin, 28f, 700f, 56f);
             UiNodes.Row(corner, 0f, 0, TextAnchor.MiddleRight);
             var close = draft.CloseButton(corner, "ui.map.close", "ui.key.Map");
+            var keys = UiNodes.At(draft.Frame, "Keys", UiNodes.BottomLeft, UiPanelDraft.Margin, 10f, 1464f, 40f);
+            UiNodes.Row(keys, 10f, 0, TextAnchor.MiddleLeft);
+            UiMenuBuilder.KeyHint(kit, keys, "ui.map.zoom", "ui.key.Wheel", "ui.key.Plus", "ui.key.Minus");
+            UiMenuBuilder.KeyHint(kit, keys, "ui.map.drag", "ui.key.HoldLeft");
+            UiMenuBuilder.KeyHint(kit, keys, "ui.map.whole", "ui.key.Zero");
             var side = draft.Box("Legend", 1540f, UiPanelDraft.Top, 322f, 910f, false);
             UiNodes.Column(side, 10f, 20);
             kit.WriteKey(UiNodes.Item(side, "Title"), "ui.map.legend", TextStyle.Heading, ColorRole.Text);
@@ -404,14 +410,34 @@ namespace Novent.Editor.UI
 
         private static void DayCard(UiKit kit)
         {
-            var draft = UiPanelDraft.StartOverlay<DayCardPanel>(kit, PanelLayer.Overlay);
-            var card = UiNodes.At(draft.Root, "Card", UiNodes.Center, 0f, 120f, 620f, 190f);
-            kit.Paint(card, "PanelSub", ColorRole.Panel);
-            UiNodes.Column(card, 6f, 30, TextAnchor.MiddleCenter);
-            var day = kit.Write(UiNodes.Item(card, "Day"), TextStyle.Number, ColorRole.Text, TextAnchor.MiddleCenter);
-            var phase = kit.Write(UiNodes.Item(card, "Phase"), TextStyle.Heading, ColorRole.TextSecondary, TextAnchor.MiddleCenter);
+            var draft = UiPanelDraft.Start<DayCardPanel>(kit, ColorRole.Clear, closesOnBack: false);
+            var night = UiNodes.Fill(draft.Root, "Night");
+            kit.Paint(night, null, ColorRole.Background, takesClicks: true);
+            var anywhere = night.gameObject.AddComponent<Button>();
+            anywhere.transition = Selectable.Transition.None;
+            anywhere.navigation = new Navigation { mode = Navigation.Mode.None };
+            // Bigger than any text style; scaled from outside, because the number itself is squeezed while it turns.
+            var number = UiNodes.At(night, "Number", UiNodes.Center, 0f, 60f, 700f, 80f);
+            number.localScale = Vector3.one * 1.7f;
+            var day = kit.Write(UiNodes.Fill(number, "Day"), TextStyle.Number, ColorRole.Text, TextAnchor.MiddleCenter, false);
+            var saved = kit.Write(UiNodes.At(night, "Saved", UiNodes.Center, 0f, -50f, 1200f, 44f), TextStyle.Heading, ColorRole.Text, TextAnchor.MiddleCenter, false);
+            var goOn = kit.Write(UiNodes.At(night, "GoOn", UiNodes.Center, 0f, -100f, 1200f, 40f), TextStyle.Body, ColorRole.TextSecondary, TextAnchor.MiddleCenter, false);
             UiFields.Set(draft.Root.GetComponent<DayCardPanel>(),
-                "_config", kit.Hud, "_card", card.gameObject.AddComponent<CanvasGroup>(), "_day", day, "_phase", phase);
+                "_night", night.gameObject.AddComponent<CanvasGroup>(), "_day", day, "_saved", saved, "_goOn", goOn,
+                "_anywhere", anywhere, "_firstSelected", anywhere);
+            draft.Save();
+        }
+
+        private static void PhaseBanner(UiKit kit)
+        {
+            var draft = UiPanelDraft.Start<PhaseBannerPanel>(kit, ColorRole.Clear, closesOnBack: false);
+            var band = UiNodes.Fill(draft.Root, "Band");
+            band.anchorMin = new Vector2(0f, 0.5f);
+            band.anchorMax = new Vector2(1f, 0.5f);
+            band.sizeDelta = new Vector2(0f, 104f);
+            kit.Paint(band, null, ColorRole.Background);
+            var line = kit.Write(UiNodes.Fill(band, "Line"), TextStyle.Title, ColorRole.Text, TextAnchor.MiddleCenter, false);
+            UiFields.Set(draft.Root.GetComponent<PhaseBannerPanel>(), "_line", line);
             draft.Save();
         }
     }

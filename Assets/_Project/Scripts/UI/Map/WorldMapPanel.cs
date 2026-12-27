@@ -1,9 +1,11 @@
 using System.Collections.Generic;
 using Novent.Core;
 using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
 using Novent.UI.Hud;
+using Novent.UI.Menu;
 using Novent.UI.Screens;
 using Novent.UI.Widgets;
 using UnityEngine;
@@ -12,8 +14,8 @@ using UnityEngine.UI;
 namespace Novent.UI.Map
 {
     /// <summary>
-    /// The whole map with a legend of what is on it. Has no controls and takes no input: the player
-    /// keeps flying, and time keeps running.
+    /// The whole map with a legend of what is on it. Takes no input: the player keeps flying, and time
+    /// keeps running. Only the wheel, the arrows and the left button work the map while it is open.
     /// </summary>
     public sealed class WorldMapPanel : Panel
     {
@@ -31,6 +33,13 @@ namespace Novent.UI.Map
         private ITripMap _map;
         private IFlyers _flyers;
         private UiText _text;
+        // Each place keeps its own zoom, also after closing the map.
+        private readonly Dictionary<string, MapZoom> _zooms = new();
+        private IGameInput _input;
+        private IMapKeys _keys;
+        private UiSettings _settings;
+        private Vector2? _dragFrom;
+        private bool _isDragBlocked;
         private float _untilRefresh;
 
         private void Awake()
@@ -50,6 +59,7 @@ namespace Novent.UI.Map
                 return;
             }
             _untilRefresh -= Time.unscaledDeltaTime;
+            Zoom();
             if (_untilRefresh > 0f)
             {
                 _view.FollowPlayers(_flyers);
@@ -65,8 +75,92 @@ namespace Novent.UI.Map
             _map = Services.Get<ITripMap>();
             _flyers = Services.Get<IFlyers>();
             _text ??= new UiText(Services.Get<IGameText>());
+            Services.TryGet(out _input);
+            Services.TryGet(out _settings);
+            if (Services.TryGet(out _keys))
+            {
+                _keys.SetMapOpen(true);
+            }
+            _dragFrom = null;
             _view.Begin();
             _untilRefresh = 0f;
+        }
+
+        protected override void OnClosed()
+        {
+            _keys?.SetMapOpen(false);
+        }
+
+        private void OnDestroy()
+        {
+            // The scene went away under an open map; the keys outlive it.
+            _keys?.SetMapOpen(false);
+        }
+
+        private void Zoom()
+        {
+            var time = Time.unscaledTime;
+            if (!_zooms.TryGetValue(_map.Current.Id, out var zoom))
+            {
+                _zooms.Add(_map.Current.Id, zoom = new MapZoom());
+            }
+            if (_input != null && _keys != null)
+            {
+                ReadKeys(zoom, time, _settings != null && _settings.IsMotionReduced);
+            }
+            _view.SetFrame(zoom.At(time));
+        }
+
+        private void ReadKeys(MapZoom zoom, float time, bool isInstant)
+        {
+            var size = _view.WindowSize;
+            var isOver = _view.TryGetPoint(_input.PointerPosition, out var pointer);
+            // Touchpads send many small steps and some wheels a big one; a notch is never more than one.
+            var wheel = Mathf.Clamp(_input.Scroll, -1f, 1f);
+            if (wheel != 0f && isOver)
+            {
+                zoom.Zoom(size, wheel, pointer, time, isInstant);
+            }
+            if (_keys.ZoomSteps != 0)
+            {
+                zoom.Zoom(size, _keys.ZoomSteps, Vector2.zero, time, isInstant);
+            }
+            if (_keys.IsWholePressed)
+            {
+                zoom.ShowWhole(time, isInstant);
+            }
+            if (_keys.LandmarkSteps != 0)
+            {
+                var place = _view.ChooseNext(_keys.LandmarkSteps);
+                if (place.HasValue && zoom.Target.Zoom > 1f)
+                {
+                    zoom.CenterOn(size, place.Value, time, isInstant);
+                }
+            }
+            Drag(zoom, size, isOver, pointer, time);
+        }
+
+        // Starts on the map only, but goes on when the pointer leaves it.
+        private void Drag(MapZoom zoom, Vector2 size, bool isOver, Vector2 pointer, float time)
+        {
+            if (!_keys.IsDragHeld)
+            {
+                _dragFrom = null;
+                _isDragBlocked = false;
+                return;
+            }
+            if (!_dragFrom.HasValue)
+            {
+                _isDragBlocked |= !isOver;
+            }
+            else if (pointer != _dragFrom.Value)
+            {
+                zoom.Drag(size, pointer - _dragFrom.Value, time);
+            }
+            if (!_isDragBlocked)
+            {
+                _dragFrom = pointer;
+            }
         }
 
         // Only what is on the map now: an entry for something unseen would give it away.

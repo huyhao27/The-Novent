@@ -10,6 +10,18 @@ namespace Novent.UI.Theme
     /// </summary>
     public static class UiIcons
     {
+        /// <summary>The icon of a tool, or its upgraded look when there is one.</summary>
+        public static Sprite FindTool(UiTheme theme, string toolId, int level)
+        {
+            return Find(theme, OfTool(toolId, level));
+        }
+
+        /// <summary>Picture id of a tool at a level.</summary>
+        public static string OfTool(string toolId, int level)
+        {
+            return HeldToolArt.UpgradedOf(toolId, level) ?? toolId;
+        }
+
         public static Sprite Find(UiTheme theme, string id)
         {
             if (string.IsNullOrEmpty(id) || !Services.TryGet(out IVisualCatalog catalog))

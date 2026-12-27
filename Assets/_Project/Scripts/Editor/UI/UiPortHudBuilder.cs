@@ -5,6 +5,7 @@ using Novent.UI.Port;
 using Novent.UI.Theme;
 using Novent.UI.Widgets;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Novent.Editor.UI
 {
@@ -27,6 +28,7 @@ namespace Novent.Editor.UI
             Menu(kit, UiHudBuilder.Part<PortMenuPart>(kit, draft, parts, "Menu"));
             Fabricator(kit, UiHudBuilder.Part<FabricatorPart>(kit, draft, parts, "Fabricator"));
             Hand(kit, UiHudBuilder.Part<PortHandPart>(kit, draft, parts, "Hand"));
+            Board(kit, UiHudBuilder.Part<PortBoardPart>(kit, draft, parts, "Board"));
             UiHudBuilder.Finish(draft, parts);
         }
 
@@ -83,10 +85,12 @@ namespace Novent.Editor.UI
             UiNodes.Row(line, 10f);
             var title = kit.Write(UiNodes.Item(line, "Title", grows: true), TextStyle.Small, ColorRole.Text, TextAnchor.MiddleLeft, false);
             var pay = kit.Write(UiNodes.Item(line, "Pay"), TextStyle.Small, ColorRole.Good, TextAnchor.MiddleRight, false);
+            var status = kit.Write(UiNodes.Item(service, "Status"), TextStyle.Small, ColorRole.TextSecondary, TextAnchor.MiddleLeft, false);
             var progress = UiHudBuilder.SlimBar(kit, UiNodes.Item(service, "Progress", height: 14f), ColorRole.Accent);
             UiFields.Set(root.gameObject.AddComponent<DockCard>(),
                 "_theme", kit.Theme, "_dock", dock, "_icon", icon, "_product", product, "_patience", patience,
-                "_service", service, "_serviceTitle", title, "_servicePay", pay, "_serviceProgress", progress);
+                "_service", service, "_serviceTitle", title, "_servicePay", pay, "_serviceStatus", status,
+                "_serviceProgress", progress);
             return root;
         }
 
@@ -144,6 +148,42 @@ namespace Novent.Editor.UI
             UiNodes.Size((RectTransform)gauge.transform, 48f, 150f);
             kit.Paint(UiNodes.At(gauge.transform, "Icon", UiNodes.Top, 0f, -2f, 30f, 30f), icon, ColorRole.Clear);
             return gauge;
+        }
+
+        private static void Board(UiKit kit, RectTransform part)
+        {
+            const int modules = 6;
+            var box = UiNodes.At(part, "Box", UiNodes.Center, 0f, 0f, 640f, 330f);
+            kit.Paint(box, "PanelSub_Small", ColorRole.HudBack, takesClicks: true);
+            UiNodes.Column(box, 14f, 24);
+            var head = UiNodes.Item(box, "Head");
+            UiNodes.Row(head, 12f);
+            kit.WriteKey(UiNodes.Item(head, "Title", grows: true), "ui.port.board.title", TextStyle.Strong, ColorRole.Text, TextAnchor.MiddleLeft, false);
+            var clock = kit.Write(UiNodes.Item(head, "Clock"), TextStyle.Strong, ColorRole.Warning, TextAnchor.MiddleRight, false);
+            var grid = UiNodes.Item(box, "Modules", height: 188f);
+            UiNodes.Grid(grid, new Vector2(188f, 88f), new Vector2(14f, 12f));
+            var buttons = new List<Object>();
+            for (var i = 1; i <= modules; i++)
+            {
+                buttons.Add(Module(kit, grid, i));
+            }
+            var footer = kit.Write(UiNodes.Item(box, "Footer"), TextStyle.Small, ColorRole.TextSecondary, TextAnchor.MiddleCenter);
+            UiHudBuilder.Fill(part, "_board", box, "_clock", clock, "_footer", footer, "_modules", buttons);
+            box.gameObject.SetActive(false);
+        }
+
+        private static ModuleButton Module(UiKit kit, Transform parent, int number)
+        {
+            var root = UiNodes.At(parent, "Module" + number, UiNodes.TopLeft, 0f, 0f, 188f, 88f);
+            var frame = kit.Paint(root, null, ColorRole.Background, takesClicks: true);
+            var button = root.gameObject.AddComponent<Button>();
+            button.targetGraphic = frame.GetComponent<Image>();
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            var key = kit.Write(UiNodes.At(root, "Key", UiNodes.TopLeft, 10f, 6f, 40f, 30f), TextStyle.Strong, ColorRole.Text);
+            key.Set(number.ToString());
+            var wave = UiNodes.At(root, "Wave", UiNodes.Center, 0f, -4f, 144f, 54f).gameObject.AddComponent<SignalWave>();
+            wave.raycastTarget = false;
+            return UiFields.Set(root.gameObject.AddComponent<ModuleButton>(), "_theme", kit.Theme, "_wave", wave, "_number", number);
         }
 
         private static void Hand(UiKit kit, RectTransform part)

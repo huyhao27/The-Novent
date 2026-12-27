@@ -23,6 +23,6 @@ namespace Novent.Tests.UI.Fakes
 
         public ITradeOrder Order => null;
 
-        public ITradeService Service => null;
+        public ITradeService Service { get; set; }
     }
 }

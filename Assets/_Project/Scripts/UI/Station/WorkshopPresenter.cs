@@ -5,8 +5,10 @@ using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.Equipment;
 using Novent.Gameplay.Shared.Storage;
+using Novent.Gameplay.Shared.Visuals;
 using Novent.Gameplay.Shared.Workshop;
 using Novent.UI.Screens;
+using Novent.UI.Theme;
 
 namespace Novent.UI.Station
 {
@@ -124,7 +126,7 @@ namespace Novent.UI.Station
 
         private ItemModel RecipeRow(RecipeDef recipe)
         {
-            var row = new ItemModel { Id = recipe.Id, IconId = recipe.OutputId, Title = Text.Name(recipe.OutputId) };
+            var row = new ItemModel { Id = recipe.Id, IconId = IconOf(recipe.OutputId), Title = Text.Name(recipe.OutputId) };
             if (_equipment.Owns(recipe.OutputId))
             {
                 row.Value = Text.Get("ui.workshop.owned");
@@ -162,7 +164,7 @@ namespace Novent.UI.Station
             var max = isTool ? 1 : Math.Max(1, _workshop.MaxCraftable(recipe.Id, true));
             _count = Math.Clamp(_count, 1, max);
 
-            model.DetailIconId = recipe.OutputId;
+            model.DetailIconId = IconOf(recipe.OutputId);
             model.DetailTitle = Text.Name(recipe.OutputId);
             model.DetailBody = isTool ? null : Text.Get("ui.storage.have", _storage.Count(recipe.OutputId));
             if (isTool && _equipment.Owns(recipe.OutputId))
@@ -245,7 +247,7 @@ namespace Novent.UI.Station
 
         private ItemModel UpgradeRow(string targetId)
         {
-            var row = new ItemModel { Id = targetId, IconId = targetId, Title = TargetName(targetId) };
+            var row = new ItemModel { Id = targetId, IconId = IconOf(targetId), Title = TargetName(targetId) };
             if (!IsAvailable(targetId))
             {
                 row.Value = Text.Get("ui.workshop.not-owned");
@@ -267,7 +269,7 @@ namespace Novent.UI.Station
 
         private void DescribeUpgrade(ScreenModel model, string targetId)
         {
-            model.DetailIconId = targetId;
+            model.DetailIconId = IconOf(targetId);
             model.DetailTitle = TargetName(targetId);
             var next = NextUpgrade(targetId);
             if (next == null || !IsAvailable(targetId))
@@ -276,6 +278,7 @@ namespace Novent.UI.Station
                 return;
             }
             model.DetailBody = next.Effect;
+            model.DetailNextIconId = HeldToolArt.UpgradedOf(targetId, next.ToLevel);
             model.LinesTitle = Text.Get("ui.materials");
             MaterialLines.Add(model.Lines, Text, _storage, _content.Recipes.Get(next.CostRecipeId).Inputs, 1, false);
             model.Lines.Add(new ItemModel
@@ -291,6 +294,7 @@ namespace Novent.UI.Station
                 Text = Text.Get("ui.workshop.upgrade"),
                 IsEnabled = verdict.IsOk,
                 Reason = Text.Reason(verdict),
+                IsShortOfTally = !verdict.IsOk && _storage.Tally < next.Price,
                 Pressed = () => Upgrade(next)
             };
         }
@@ -315,6 +319,11 @@ namespace Novent.UI.Station
                 }
             }
             return null;
+        }
+
+        private string IconOf(string id)
+        {
+            return UiIcons.OfTool(id, _equipment.LevelOf(id));
         }
 
         // Suit parts are always there; only tools can be missing.

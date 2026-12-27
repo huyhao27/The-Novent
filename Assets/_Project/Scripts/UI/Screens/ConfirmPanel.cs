@@ -22,6 +22,7 @@ namespace Novent.UI.Screens
         {
             _accept.onClick.AddListener(HandleAccepted);
             _cancel.onClick.AddListener(HandleCancelled);
+            UiSounds.MarkBack(_cancel);
         }
 
         public void Ask(ConfirmModel question)

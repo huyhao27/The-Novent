@@ -211,9 +211,10 @@ namespace Novent.Editor.UI
             kit.Paint(cap, "KeyCap_Short", ColorRole.Cream);
             var key = kit.Write(UiNodes.Fill(cap, "Text", bottom: 4f), TextStyle.Key, ColorRole.Ink, TextAnchor.MiddleCenter, false);
             var ammo = kit.Write(UiNodes.At(root, "Ammo", UiNodes.Bottom, 0f, -28f, 96f, 26f), TextStyle.Small, ColorRole.Text, TextAnchor.MiddleCenter, false);
+            var level = kit.Write(UiNodes.At(root, "Level", UiNodes.TopRight, 8f, 4f, 30f, 28f), TextStyle.Strong, ColorRole.Accent, TextAnchor.MiddleRight, false);
             UiNodes.Size(root, 96f, 96f);
             UiFields.Set(root.gameObject.AddComponent<BeltSlot>(),
-                "_theme", kit.Theme, "_frame", frame, "_icon", icon, "_key", key, "_ammo", ammo, "_cooldown", gauge);
+                "_theme", kit.Theme, "_frame", frame, "_icon", icon, "_key", key, "_ammo", ammo, "_cooldown", gauge, "_level", level);
             return root;
         }
 

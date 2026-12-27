@@ -68,6 +68,7 @@ namespace Novent.UI.Widgets
         private UiItem Create()
         {
             var item = Instantiate(_prefab, _content);
+            UiSounds.Attach(item.gameObject);
             item.Clicked += clicked => Clicked?.Invoke(clicked);
             item.Focused += HandleFocused;
             item.Unfocused += () => Unfocused?.Invoke();

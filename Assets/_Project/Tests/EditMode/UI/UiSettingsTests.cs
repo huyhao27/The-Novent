@@ -35,13 +35,31 @@ namespace Novent.Tests.UI
         {
             var settings = Open(new UiSettingsData
             {
-                scalePercent = 300, brightnessPercent = 7, quality = (PictureQuality)9, volume = 99
+                scalePercent = 300, brightnessPercent = 7, quality = (PictureQuality)9, masterVolume = 990, voiceVolume = -5
             });
 
             Assert.That(settings.ScalePercent, Is.EqualTo(125));
             Assert.That(settings.BrightnessPercent, Is.EqualTo(UiSettings.MinBrightness));
             Assert.That(settings.Quality, Is.EqualTo(PictureQuality.Best));
-            Assert.That(settings.Volume, Is.EqualTo(UiSettings.MaxVolume));
+            Assert.That(settings.MasterVolume, Is.EqualTo(UiSettings.MaxVolume));
+            Assert.That(settings.VoiceVolume, Is.Zero);
+        }
+
+        [TestCase(10, 80)]
+        [TestCase(4, 40)]
+        [TestCase(0, 0)]
+        public void Load_FileWithTheOldVolume_KeepsWhatThePlayerChose(int old, int percent)
+        {
+            Assert.That(Open(new UiSettingsData { volume = old }).MasterVolume, Is.EqualTo(percent));
+        }
+
+        [Test]
+        public void MasterVolume_ChangedAfterAnOldFile_IsNotOverruledByTheOldField()
+        {
+            var data = new UiSettingsData { volume = 4 };
+            Open(data).MasterVolume = 100;
+
+            Assert.That(Open(data).MasterVolume, Is.EqualTo(100));
         }
 
         [Test]
@@ -89,6 +107,7 @@ namespace Novent.Tests.UI
             settings.BrightnessPercent = 80;
             settings.Quality = PictureQuality.Best;
             settings.IsTapToHold = true;
+            settings.MusicVolume = 20;
 
             var again = new UiSettings(OpenSlot(store));
 
@@ -96,6 +115,7 @@ namespace Novent.Tests.UI
             Assert.That(again.BrightnessPercent, Is.EqualTo(80));
             Assert.That(again.Quality, Is.EqualTo(PictureQuality.Best));
             Assert.That(again.IsTapToHold, Is.True);
+            Assert.That(again.MusicVolume, Is.EqualTo(20));
         }
 
         private static SaveService OpenSlot(ISaveStore store)

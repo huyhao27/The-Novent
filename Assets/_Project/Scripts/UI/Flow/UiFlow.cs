@@ -61,17 +61,24 @@ namespace Novent.UI.Flow
             _door = new RoomDoor(Services.Get<IStation>(), _trade);
             _panels.Open<HintPanel>();
             _inbox.RepeatOpeningNotices();
+            if (PlaceFade.IsNeeded(_inbox.LastPlace, _flow.Current))
+            {
+                PlaceFade.Play();
+            }
+            _inbox.MarkPlace(_flow.Current);
         }
 
         private void OnEnable()
         {
             EventBus<RoomOpenedEvent>.Subscribe(HandleRoomOpened);
+            EventBus<ResidentTalkedEvent>.Subscribe(HandleResidentTalked);
             Application.focusChanged += HandleFocusChanged;
         }
 
         private void OnDisable()
         {
             EventBus<RoomOpenedEvent>.Unsubscribe(HandleRoomOpened);
+            EventBus<ResidentTalkedEvent>.Unsubscribe(HandleResidentTalked);
             Application.focusChanged -= HandleFocusChanged;
         }
 
@@ -117,6 +124,11 @@ namespace Novent.UI.Flow
         private void ShowWhatHappened()
         {
             MarkRead();
+            if (_panels.IsOpen<DayCardPanel>())
+            {
+                // This night is on screen already.
+                _inbox.MarkDayShown();
+            }
             if (_panels.Top != null)
             {
                 return;
@@ -194,7 +206,11 @@ namespace Novent.UI.Flow
             {
                 return;
             }
-            if (input.WasPressed(InputCommand.Pause))
+            if (input.WasPressed(InputCommand.Pause) && Services.TryGet(out ITradeBoard board) && board.IsOpen)
+            {
+                board.Close();
+            }
+            else if (input.WasPressed(InputCommand.Pause))
             {
                 _panels.Open<PausePanel>();
             }
@@ -234,6 +250,19 @@ namespace Novent.UI.Flow
             if (FocusPause.ShouldPause(_expedition != null, _panels?.Top != null))
             {
                 _panels.Open<PausePanel>();
+            }
+        }
+
+        private void HandleResidentTalked(ResidentTalkedEvent e)
+        {
+            if (_story == null || _panels.Top != null || !Services.TryGet(out ISmallTalk talk))
+            {
+                return;
+            }
+            var lineId = talk.NextLine(e.SpeakerId);
+            if (lineId != null)
+            {
+                _panels.Open<DialoguePanel>(panel => panel.Say(e.SpeakerId, lineId));
             }
         }
 

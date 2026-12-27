@@ -16,6 +16,7 @@ namespace Novent.UI
         private readonly Dictionary<Type, Panel> _instances = new();
         private readonly List<Panel> _stack = new();
         private readonly PanelGate _gate = new();
+        private readonly PanelSounds _sounds = new();
 
         public PanelService(PanelRegistry registry, Transform parent)
         {
@@ -107,6 +108,7 @@ namespace Novent.UI
         {
             PruneDestroyed();
             ApplyStack();
+            _sounds.Follow(_stack.Count > 0 ? _stack[^1].GetType() : null);
         }
 
         /// <summary>Gives back input and pause. The panels themselves go with their scene.</summary>
@@ -191,6 +193,7 @@ namespace Novent.UI
             var instance = Object.Instantiate(prefab, _parent);
             instance.Attach(this);
             instance.HideImmediate();
+            UiSounds.Attach(instance.gameObject);
             _instances[typeof(T)] = instance;
             return instance;
         }

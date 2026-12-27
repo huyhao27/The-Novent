@@ -11,6 +11,9 @@ namespace Novent.UI.Screens
         /// <summary>Why it is disabled; shown next to the button.</summary>
         public string Reason;
 
+        /// <summary>Disabled because there is not enough Tally.</summary>
+        public bool IsShortOfTally;
+
         /// <summary>Loses something for good: drawn as the warning button.</summary>
         public bool IsDangerous;
         public Action Pressed;

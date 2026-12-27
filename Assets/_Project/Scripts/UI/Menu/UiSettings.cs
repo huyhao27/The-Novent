@@ -1,16 +1,24 @@
 using System;
 using System.Collections.Generic;
 using Novent.Core.Save;
+using Novent.Gameplay.Shared.Audio;
 using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Visuals;
 
 namespace Novent.UI.Menu
 {
     /// <summary>This machine's preferences, saved on every change. Kept apart from the world save.</summary>
-    public sealed class UiSettings : ICharacterChoice, IViewComfort, IHoldMode
+    public sealed class UiSettings : ICharacterChoice, IViewComfort, IHoldMode, IAudioLevels
     {
         public const string SectionKey = "ui";
-        public const int MaxVolume = 10;
+        public const int MaxVolume = 100;
+        public const int VolumeStep = 10;
+        public const int DefaultMasterVolume = 80;
+        public const int DefaultMusicVolume = 70;
+        public const int DefaultEffectsVolume = 80;
+        public const int DefaultWarningsVolume = 90;
+        public const int DefaultVoiceVolume = 100;
+        public const int OldMaxVolume = 10;
         public const int MinBrightness = 40;
         public const int MaxBrightness = 100;
         public const int BrightnessStep = 10;
@@ -66,11 +74,35 @@ namespace Novent.UI.Menu
             set => Change(ref _data.quality, value);
         }
 
-        /// <summary>0–10.</summary>
-        public int Volume
+        /// <summary>0–100 in steps of 10, like the four below. Everything goes through this one.</summary>
+        public int MasterVolume
         {
-            get => _data.volume;
-            set => Change(ref _data.volume, Math.Clamp(value, 0, MaxVolume));
+            get => _data.masterVolume;
+            set => Change(ref _data.masterVolume, ToVolume(value));
+        }
+
+        public int MusicVolume
+        {
+            get => _data.musicVolume;
+            set => Change(ref _data.musicVolume, ToVolume(value));
+        }
+
+        public int EffectsVolume
+        {
+            get => _data.effectsVolume;
+            set => Change(ref _data.effectsVolume, ToVolume(value));
+        }
+
+        public int WarningsVolume
+        {
+            get => _data.warningsVolume;
+            set => Change(ref _data.warningsVolume, ToVolume(value));
+        }
+
+        public int VoiceVolume
+        {
+            get => _data.voiceVolume;
+            set => Change(ref _data.voiceVolume, ToVolume(value));
         }
 
         public bool IsTapToHold
@@ -139,12 +171,26 @@ namespace Novent.UI.Menu
             data.scalePercent = Nearest(s_scales, data.scalePercent);
             data.brightnessPercent = ToBrightness(data.brightnessPercent);
             data.quality = (PictureQuality)Math.Clamp((int)data.quality, 0, s_dustShares.Length - 1);
-            data.volume = Math.Clamp(data.volume, 0, MaxVolume);
+            if (data.masterVolume < 0)
+            {
+                // Full volume was the old default, so it says nothing about what the player wants.
+                data.masterVolume = data.volume >= OldMaxVolume ? DefaultMasterVolume : data.volume * VolumeStep;
+            }
+            data.masterVolume = ToVolume(data.masterVolume);
+            data.musicVolume = ToVolume(data.musicVolume);
+            data.effectsVolume = ToVolume(data.effectsVolume);
+            data.warningsVolume = ToVolume(data.warningsVolume);
+            data.voiceVolume = ToVolume(data.voiceVolume);
         }
 
         private static int ToBrightness(int value)
         {
             return Math.Clamp(value, MinBrightness, MaxBrightness) / BrightnessStep * BrightnessStep;
+        }
+
+        private static int ToVolume(int value)
+        {
+            return Math.Clamp(value, 0, MaxVolume) / VolumeStep * VolumeStep;
         }
 
         private static int Nearest(int[] values, int value)

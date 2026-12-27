@@ -84,15 +84,15 @@ namespace Novent.Tests.UI
         public void AdviceOf_TutorialOrder_LeadsFromMachineToDock()
         {
             _port.Stage = TradeStage.Tutorial;
-            Assert.That(PortReader.AdviceOf(_port, null).Key, Is.EqualTo("ui.port.advice.tikko"));
+            Assert.That(PortReader.AdviceOf(_port, null, _port, Vector2.zero).Key, Is.EqualTo("ui.port.advice.tikko"));
 
             _port.DockList.Add(new FakeDock { HasShip = true });
             _port.OrderList.Add(new FakeOrder(Scrap));
-            Assert.That(PortReader.AdviceOf(_port, null).Key, Is.EqualTo("ui.port.advice.making"));
+            Assert.That(PortReader.AdviceOf(_port, null, _port, Vector2.zero).Key, Is.EqualTo("ui.port.advice.making"));
 
             _port.CounterList[1] = Scrap;
-            Assert.That(PortReader.AdviceOf(_port, null).Key, Is.EqualTo("ui.port.advice.take"));
-            Assert.That(PortReader.AdviceOf(_port, Scrap).Key, Is.EqualTo("ui.port.advice.deliver"));
+            Assert.That(PortReader.AdviceOf(_port, null, _port, Vector2.zero).Key, Is.EqualTo("ui.port.advice.take"));
+            Assert.That(PortReader.AdviceOf(_port, Scrap, _port, Vector2.zero).Key, Is.EqualTo("ui.port.advice.deliver"));
         }
 
         [Test]
@@ -103,10 +103,65 @@ namespace Novent.Tests.UI
             _port.DockList.Add(new FakeDock { Index = 1, NeedsReset = true });
             _port.Waiting.Add(ship);
 
-            var advice = PortReader.AdviceOf(_port, null);
+            var advice = PortReader.AdviceOf(_port, null, _port, Vector2.zero);
 
             Assert.That(advice.Key, Is.EqualTo("ui.port.advice.reset"));
             Assert.That(advice.Args[0], Is.EqualTo(2));
+        }
+
+        [Test]
+        public void AdviceOf_NewService_ComesBeforeTheMachineUntilTheKindIsKnown()
+        {
+            _port.Block = TradeBlock.Overheated;
+            var service = new FakeService { Kind = ServiceKind.Hull, State = ServiceState.Offered, IsNew = true };
+            _port.DockList.Add(new FakeDock { HasShip = true });
+            _port.DockList.Add(new FakeDock { Index = 1, HasShip = true, Service = service });
+            Assert.That(PortReader.AdviceOf(_port, null, _port, Vector2.zero).Key, Is.EqualTo("ui.port.advice.overheated"));
+            Assert.That(PortReader.AdviceOf(_port, null, _port, _port.Dock(1)).Key, Is.EqualTo("ui.port.advice.hull"));
+
+            service.State = ServiceState.Accepted;
+            Assert.That(PortReader.AdviceOf(_port, null, _port, Vector2.zero).Key, Is.EqualTo("ui.port.advice.hull"));
+
+            service.IsNew = false;
+            Assert.That(PortReader.AdviceOf(_port, null, _port, Vector2.zero).Key, Is.EqualTo("ui.port.advice.overheated"));
+        }
+
+        [Test]
+        public void AdviceOf_TwoNewServices_IsAboutTheNearest()
+        {
+            _port.DockList.Add(new FakeDock
+            {
+                HasShip = true, Service = new FakeService { Kind = ServiceKind.Recharge, State = ServiceState.Accepted, IsNew = true }
+            });
+            _port.DockList.Add(new FakeDock
+            {
+                Index = 1, HasShip = true,
+                Service = new FakeService { Kind = ServiceKind.Diagnosis, State = ServiceState.Accepted, IsNew = true }
+            });
+
+            Assert.That(PortReader.AdviceOf(_port, null, _port, _port.Dock(1)).Key, Is.EqualTo("ui.port.advice.diagnosis"));
+            Assert.That(PortReader.AdviceOf(_port, null, _port, _port.Dock(0)).Key, Is.EqualTo("ui.port.advice.recharge"));
+        }
+
+        [Test]
+        public void Signal_OfTheFaultyModule_IsFlatInTheMiddleOnly()
+        {
+            Assert.That(SignalPattern.HeightAt(2, 60f, true), Is.Zero);
+            Assert.That(SignalPattern.HeightAt(2, 60f, false), Is.Not.Zero);
+            Assert.That(SignalPattern.HeightAt(2, 40f, true), Is.EqualTo(SignalPattern.HeightAt(2, 40f, false)));
+        }
+
+        [Test]
+        public void Signal_SoundModules_BlinkEveryOtherBeat_TheFaultyOneDoesNot()
+        {
+            for (var beat = 0; beat < 12; beat++)
+            {
+                var time = beat * 0.5f + 0.1f;
+                Assert.That(SignalPattern.IsLit(1, time, false, false), Is.EqualTo(beat % 2 == 1));
+                Assert.That(SignalPattern.IsLit(1, time, true, true));
+            }
+            Assert.That(SignalPattern.IsLit(0, 0.6f, true, false), Is.False);
+            Assert.That(SignalPattern.IsLit(0, 1.1f, true, false), Is.False);
         }
 
         [Test]

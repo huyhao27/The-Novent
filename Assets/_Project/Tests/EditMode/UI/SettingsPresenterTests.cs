@@ -8,7 +8,7 @@ namespace Novent.Tests.UI
 {
     public class SettingsPresenterTests
     {
-        private const int PageCount = 3;
+        private const int PageCount = 4;
 
         private UiSettings _settings;
         private SettingsPresenter _screen;
@@ -45,7 +45,7 @@ namespace Novent.Tests.UI
         [Test]
         public void TurnPage_GoesAroundAndSelectsTheFirstRow()
         {
-            _screen.Select("volume");
+            _screen.Select("scale");
 
             _screen.TurnPage(-1);
 
@@ -99,9 +99,9 @@ namespace Novent.Tests.UI
         [Test]
         public void Activate_ScaleOfValues_ChangesNothingButASwitchFlips()
         {
-            _screen.Select("volume");
-            _screen.Activate("volume");
-            Assert.That(_settings.Volume, Is.EqualTo(UiSettings.MaxVolume));
+            _screen.Select("brightness");
+            _screen.Activate("brightness");
+            Assert.That(_settings.BrightnessPercent, Is.EqualTo(UiSettings.NormalBrightness));
 
             _screen.Select("full-screen");
             _screen.Activate("full-screen");
@@ -113,13 +113,30 @@ namespace Novent.Tests.UI
         public void ResetSelected_OnlyThatRowGoesBack()
         {
             _settings.BrightnessPercent = 90;
-            _settings.Volume = 3;
+            _settings.MasterVolume = 30;
             _screen.Select("brightness");
 
             _screen.ResetSelected();
 
             Assert.That(_settings.BrightnessPercent, Is.EqualTo(UiSettings.NormalBrightness));
-            Assert.That(_settings.Volume, Is.EqualTo(3));
+            Assert.That(_settings.MasterVolume, Is.EqualTo(30));
+        }
+
+        [Test]
+        public void Step_VolumeRows_EachMovesItsOwnVolumeByTen()
+        {
+            _screen.SelectTab("sound");
+            foreach (var id in new[] { "volume", "music", "effects", "warnings", "voice" })
+            {
+                _screen.Select(id);
+                _screen.Step(-1);
+            }
+
+            Assert.That(_settings.MasterVolume, Is.EqualTo(70));
+            Assert.That(_settings.MusicVolume, Is.EqualTo(60));
+            Assert.That(_settings.EffectsVolume, Is.EqualTo(70));
+            Assert.That(_settings.WarningsVolume, Is.EqualTo(80));
+            Assert.That(_settings.VoiceVolume, Is.EqualTo(90));
         }
 
         [Test]

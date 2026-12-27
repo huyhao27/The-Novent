@@ -4,6 +4,7 @@ using Novent.Core;
 using Novent.Core.Modules;
 using Novent.Core.Save;
 using Novent.Core.Session;
+using Novent.Gameplay.Shared.Audio;
 using Novent.Gameplay.Shared.Flow;
 using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Visuals;
@@ -11,7 +12,6 @@ using Novent.Gameplay.Shared.Worlds;
 using Novent.UI.Hints;
 using Novent.UI.Map;
 using Novent.UI.Menu;
-using UnityEngine;
 
 namespace Novent.UI.Flow
 {
@@ -24,19 +24,16 @@ namespace Novent.UI.Flow
             typeof(LocalSaves), typeof(ISaveStore), typeof(SaveService), typeof(IWorldLibrary), typeof(ISessionLauncher), typeof(ISceneFlow)
         };
 
-        [NonSerialized] private UiSettings _settings;
-
         public IReadOnlyList<Type> RequiredServices => s_required;
 
         public void Install()
         {
-            _settings = new UiSettings(Services.Get<LocalSaves>().Settings);
-            _settings.Changed += ApplyVolume;
-            ApplyVolume();
-            Services.Register(_settings);
-            Services.Register<ICharacterChoice>(_settings);
-            Services.Register<IViewComfort>(_settings);
-            Services.Register<IHoldMode>(_settings);
+            var settings = new UiSettings(Services.Get<LocalSaves>().Settings);
+            Services.Register(settings);
+            Services.Register<ICharacterChoice>(settings);
+            Services.Register<IViewComfort>(settings);
+            Services.Register<IHoldMode>(settings);
+            Services.Register<IAudioLevels>(settings);
             Services.Register(new WorldSummaries(Services.Get<ISaveStore>(), Services.Get<SaveService>()));
             Services.Register(new UiInbox());
             Services.Register(new MapMemory());
@@ -47,11 +44,6 @@ namespace Novent.UI.Flow
 
         public void Uninstall()
         {
-            if (_settings != null)
-            {
-                _settings.Changed -= ApplyVolume;
-                _settings = null;
-            }
             if (Services.TryGet(out UiInbox inbox))
             {
                 inbox.Dispose();
@@ -69,6 +61,7 @@ namespace Novent.UI.Flow
                 summaries.Dispose();
             }
             Services.Unregister<WorldSummaries>();
+            Services.Unregister<IAudioLevels>();
             Services.Unregister<IHoldMode>();
             Services.Unregister<IViewComfort>();
             Services.Unregister<ICharacterChoice>();
@@ -77,11 +70,6 @@ namespace Novent.UI.Flow
             Services.Unregister<MapMemory>();
             Services.Unregister<HintMemory>();
             Services.Unregister<WorldStarter>();
-        }
-
-        private void ApplyVolume()
-        {
-            AudioListener.volume = _settings.Volume / (float)UiSettings.MaxVolume;
         }
     }
 }

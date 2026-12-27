@@ -1,5 +1,6 @@
 using System;
 using Novent.Core;
+using Novent.Gameplay.Shared.Equipment;
 using Novent.Gameplay.Shared.Gear;
 using Novent.UI.Theme;
 using UnityEngine;
@@ -14,6 +15,7 @@ namespace Novent.UI.Hud
         [SerializeField] private CanvasGroup _group;
 
         private IGear _gear;
+        private IEquipment _equipment;
         private Shown<int> _active;
         private float _nameLeft;
         private float _idle;
@@ -21,6 +23,7 @@ namespace Novent.UI.Hud
         protected override void OnBegin()
         {
             _gear = Services.Get<IGear>();
+            Services.TryGet(out _equipment);
             _active.Forget();
             for (var i = 0; i < _slots.Length; i++)
             {
@@ -44,7 +47,7 @@ namespace Novent.UI.Hud
             for (var i = 0; i < _slots.Length && i < belt.Slots.Count; i++)
             {
                 var isActive = i == belt.ActiveIndex;
-                _slots[i].Show(belt.Slots[i], isActive);
+                _slots[i].Show(belt.Slots[i], isActive, _equipment != null ? _equipment.LevelOf(belt.Slots[i]) : 0);
                 _slots[i].ShowUse(isActive ? belt.CooldownRatio : 0f, isActive ? belt.Ammo : -1, belt.AmmoCapacity);
             }
             _idle = belt.IsBeamActive || belt.CooldownRatio > 0f ? 0f : _idle + deltaTime;

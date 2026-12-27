@@ -20,6 +20,10 @@ namespace Novent.UI.Screens
 
         public string PictureId;
         public string DetailIconId;
+
+        /// <summary>What the thing looks like after the upgrade; shown beside the icon with an arrow between.</summary>
+        public string DetailNextIconId;
+
         public string DetailTitle;
         public string DetailBody;
 

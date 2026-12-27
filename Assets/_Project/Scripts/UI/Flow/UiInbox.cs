@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Novent.Core.Events;
 using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Flow;
 using UnityEngine;
 
 namespace Novent.UI.Flow
@@ -32,6 +33,14 @@ namespace Novent.UI.Flow
 
         /// <summary>Day to announce; 0 = nothing.</summary>
         public int NewDay { get; private set; }
+
+        /// <summary>The place whose HUD was last on screen; null when a world has just been opened.</summary>
+        public GameScene? LastPlace { get; private set; }
+
+        public void MarkPlace(GameScene? place)
+        {
+            LastPlace = place;
+        }
 
         public void MarkTripRead()
         {
@@ -99,6 +108,7 @@ namespace Novent.UI.Flow
             HasTripReport = false;
             HasTradeReport = false;
             NewDay = 0;
+            LastPlace = null;
             // Notices of this frame, before or after this call, belong to the world: its scene is not there yet.
             _openedFrame = Time.frameCount;
         }

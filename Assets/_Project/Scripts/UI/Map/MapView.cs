@@ -42,13 +42,50 @@ namespace Novent.UI.Map
         private UiText _text;
         private UiSettings _settings;
         private int _openDoors;
+        private MapFrame _frame = MapFrame.Whole;
+        private Vector2 _center;
+        private Vector2? _chosen;
 
         /// <summary>Marks on the map now, for a legend.</summary>
         public IReadOnlyList<MapSignModel> Signs => _signs;
 
+        /// <summary>Pixels of the window.</summary>
+        public Vector2 WindowSize => _window.rect.size;
+
+        /// <summary>Pointer in pixels from the middle of the window; false outside it.</summary>
+        public bool TryGetPoint(Vector2 pointer, out Vector2 point)
+        {
+            // Overlay canvases take no camera here.
+            var isOver = RectTransformUtility.ScreenPointToLocalPointInRectangle(_window, pointer, null, out point)
+                && _window.rect.Contains(point);
+            point -= _window.rect.center;
+            return isOver;
+        }
+
+        /// <summary>Marks the next named place; returns where it lies on the whole map, or null when none is known.</summary>
+        public Vector2? ChooseNext(int step)
+        {
+            _chosen = MapLandmarks.Next(_signs, _projection, _chosen, step);
+            ShowSigns();
+            return _chosen.HasValue ? _projection.ToMap(_chosen.Value) - _center : null;
+        }
+
+        /// <summary>Only for a view of the whole map.</summary>
+        public void SetFrame(MapFrame frame)
+        {
+            if (frame.Zoom == _frame.Zoom && frame.Offset == _frame.Offset)
+            {
+                return;
+            }
+            _frame = frame;
+            ApplyFrame();
+            ShowSigns();
+        }
+
         public void Begin()
         {
             _scene = null;
+            _chosen = null;
             _text ??= new UiText(Services.Get<IGameText>());
             _memory ??= Services.Get<MapMemory>();
             Services.TryGet(out _settings);
@@ -65,11 +102,7 @@ namespace Novent.UI.Map
                 Rebuild();
             }
             MapSigns.Collect(scene, _memory, _text, _signs);
-            for (var i = 0; i < _signs.Count; i++)
-            {
-                At(_markers, i, _markerPrefab).Show(_signs[i], _projection.ToMap(_signs[i].Position));
-            }
-            HideFrom(_markers, _signs.Count);
+            ShowSigns();
             FollowPlayers(flyers);
         }
 
@@ -88,7 +121,7 @@ namespace Novent.UI.Map
                 At(_players, i, _playerPrefab).ShowPlayer(
                     isNiamh ? "Map_Self_Niamh" : "Map_Self_Viet",
                     isNiamh ? ColorRole.PlayerNiamh : ColorRole.PlayerViet,
-                    _projection.ToMap(flyer.Position),
+                    _projection.ToMap(flyer.Position) * _frame.Zoom,
                     _projection.AngleOf(flyer.Facing) + ArrowOffset);
             }
             HideFrom(_players, flyers.All.Count);
@@ -96,6 +129,23 @@ namespace Novent.UI.Map
             {
                 _content.localPosition = -_projection.ToMap(local.Position);
             }
+        }
+
+        // Marks move apart with the zoom but keep their size, or they would cover what one zooms in to see.
+        private void ShowSigns()
+        {
+            for (var i = 0; i < _signs.Count; i++)
+            {
+                At(_markers, i, _markerPrefab).Show(
+                    _signs[i], _projection.ToMap(_signs[i].Position) * _frame.Zoom, _signs[i].Position == _chosen);
+            }
+            HideFrom(_markers, _signs.Count);
+        }
+
+        private void ApplyFrame()
+        {
+            _content.localPosition = _frame.Offset - _center * _frame.Zoom;
+            _ground.transform.localScale = new Vector3(_frame.Zoom, _frame.Zoom, 1f);
         }
 
         private void Rebuild()
@@ -107,8 +157,8 @@ namespace Novent.UI.Map
             }
             else
             {
-                _projection = MapProjection.Fit(_scene, size, out var center);
-                _content.localPosition = -center;
+                _projection = MapProjection.Fit(_scene, size, out _center);
+                ApplyFrame();
             }
             _shapes.Build(_scene, _projection, _theme);
             _ground.Show(_shapes);

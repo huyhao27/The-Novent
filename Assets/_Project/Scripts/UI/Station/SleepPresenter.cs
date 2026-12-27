@@ -1,4 +1,4 @@
-using Novent.Core.Requests;
+using System;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Trade;
 using Novent.UI.Screens;
@@ -9,14 +9,18 @@ namespace Novent.UI.Station
     {
         private readonly IDayCycle _day;
         private readonly ITrade _trade;
-        private readonly IRequestChannel _requests;
+        private readonly Action _slept;
+        private readonly Action _skipped;
 
-        public SleepPresenter(UiText text, IScreenHost host, IDayCycle day, ITrade trade, IRequestChannel requests)
+        /// <param name="slept">Goes to bed. Runs after the screen has closed, so it cannot be pressed twice.</param>
+        /// <param name="skipped">Skips the rest of this phase, likewise.</param>
+        public SleepPresenter(UiText text, IScreenHost host, IDayCycle day, ITrade trade, Action slept, Action skipped)
             : base(text, host)
         {
             _day = day;
             _trade = trade;
-            _requests = requests;
+            _slept = slept;
+            _skipped = skipped;
         }
 
         public override ScreenModel Build()
@@ -36,23 +40,23 @@ namespace Novent.UI.Station
                     Text = Text.Get("ui.sleep.sleep"),
                     IsEnabled = sleep.IsOk,
                     Reason = Text.Reason(sleep),
-                    Pressed = () => SendAndClose(new SleepRequest())
+                    Pressed = () => CloseAnd(_slept)
                 }
             };
             if (!sleep.IsOk && skip.IsOk)
             {
                 model.Secondary = new ActionModel
                 {
-                    Text = Text.Get("ui.sleep.skip"), Pressed = () => SendAndClose(new SkipPhaseRequest())
+                    Text = Text.Get("ui.sleep.skip"), Pressed = () => CloseAnd(_skipped)
                 };
             }
             return model;
         }
 
-        private void SendAndClose<T>(T request) where T : struct
+        private void CloseAnd(Action chosen)
         {
-            _requests.Send(request);
             Host.Close();
+            chosen();
         }
     }
 }

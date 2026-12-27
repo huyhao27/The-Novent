@@ -1,4 +1,5 @@
 using Novent.Core;
+using Novent.Gameplay.Shared.Audio;
 using Novent.UI.Hud;
 using Novent.UI.Menu;
 using Novent.UI.Theme;
@@ -29,6 +30,7 @@ namespace Novent.UI.Hints
         private UiSettings _settings;
         private Shown<string> _shownText;
         private Shown<bool> _isUrgent;
+        private Shown<string> _heardStep;
         private float _height;
 
         protected override void OnBegin()
@@ -41,6 +43,7 @@ namespace Novent.UI.Hints
             _reader.TripStarted += _director.StartTrip;
             _shownText.Forget();
             _isUrgent.Forget();
+            _heardStep.Forget();
         }
 
         protected override void OnEnd()
@@ -59,6 +62,10 @@ namespace Novent.UI.Hints
             {
                 SetActive(_ring, false);
                 return;
+            }
+            if (_heardStep.Changes(step.Id))
+            {
+                UiSounds.Cue(UiCue.HintShown);
             }
             _card.anchoredPosition = new Vector2(0f, _panels.Top != null && _panels.Top.TakesInput ? _heightUnderScreen : _height);
             if (_isUrgent.Changes(step.IsUrgent))
