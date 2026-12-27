@@ -153,10 +153,17 @@ namespace Novent.Gameplay.StationViews
             new(StationSpawn.Port, 2.5f, -3.45f, 1f, -1f)
         };
 
+        [Tooltip("Of the solid at the feet of a person, u. The walker's middle stays this and its own radius away.")]
+        public float ResidentRadius = 0.05f;
+
         public ResidentPlan[] Residents =
         {
-            new("Ingrid", GameIds.MilestoneIngrid, GameIds.RoomWorkshop, -0.59f, 8.66f, "stationviews.npc.ingrid", true),
-            new("Linh", GameIds.MilestoneLinh, GameIds.RoomComms, -0.42f, -6.78f, "stationviews.npc.linh", false)
+            // In the bunk a step further from the bed than painted, so getting up offers the bed and not a talk.
+            new("ingrid", "CHR_Ingrid_Station_Sheet", GameIds.MilestoneIngrid, GameIds.RoomWorkshop,
+                new Vector2(-1.21f, 9.45f), new Vector2(-6.45f, 8.15f), "stationviews.npc.ingrid", true),
+            // A step further from the door than she is painted, or the walker would not fit past her.
+            new("linh", "CHR_Linh_Station_Sheet", GameIds.MilestoneLinh, GameIds.RoomComms,
+                new Vector2(-0.7f, -6.35f), new Vector2(-4.6f, 8.55f), "stationviews.npc.linh", false)
         };
     }
 }

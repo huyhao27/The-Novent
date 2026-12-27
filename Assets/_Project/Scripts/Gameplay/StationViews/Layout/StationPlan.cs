@@ -24,6 +24,7 @@ namespace Novent.Gameplay.StationViews
         private readonly List<StationSpace> _spaces = new();
         private readonly Dictionary<string, StationSpace> _byId = new();
         private readonly List<StationSpot> _spots = new();
+        private readonly List<StationResident> _residents = new();
         private readonly List<Vector2> _covered = new();
 
         public StationPlan(StationLayoutSettings settings)
@@ -50,6 +51,13 @@ namespace Novent.Gameplay.StationViews
             {
                 _spots.Add(new StationSpot(Space(spot.RoomId).Id, spot.Position));
             }
+            foreach (var resident in settings.Residents)
+            {
+                var person = new StationResident(resident, settings.ResidentRadius);
+                _residents.Add(person);
+                solids.Add(person.PostBlock);
+                solids.Add(person.BunkBlock);
+            }
             Geometry = new MapGeometry(solids, Bounds());
         }
 
@@ -63,7 +71,7 @@ namespace Novent.Gameplay.StationViews
 
         public float InteractRange => _settings.InteractRange;
 
-        public IReadOnlyList<ResidentPlan> Residents => _settings.Residents;
+        public IReadOnlyList<StationResident> Residents => _residents;
 
         public IReadOnlyList<SteamPlan> Steam => _settings.Steam;
 

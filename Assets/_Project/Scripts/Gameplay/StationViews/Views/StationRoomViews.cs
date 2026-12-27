@@ -153,6 +153,12 @@ namespace Novent.Gameplay.StationViews
             return _roofs.HeightOf(roomId, Current);
         }
 
+        /// <summary>Something painted stands between the camera and this person.</summary>
+        public bool Hides(Vector2 person)
+        {
+            return Cover.Hides(_paintings.Shown, person);
+        }
+
         public void AddCasters(PlaceLighting lighting)
         {
             if (!IsPainted)

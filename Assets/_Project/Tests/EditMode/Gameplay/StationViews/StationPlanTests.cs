@@ -131,13 +131,16 @@ namespace Novent.Tests.Gameplay.StationViews
         }
 
         [Test]
-        public void Residents_StandInTheirRoomClearOfFurniture()
+        public void Residents_BothPlaces_AreInTheirRoomClearOfFurniture()
         {
             foreach (var resident in _rig.Plan.Residents)
             {
-                Assert.That(_rig.Plan.RoomAt(resident.Position), Is.EqualTo(resident.RoomId));
-                Assert.That(_rig.Plan.Geometry.IsFree(resident.Position, 0.25f), resident.VisualId);
-                Assert.That(StationRig.Content.Milestones.TryGet(resident.MilestoneId, out _), resident.MilestoneId);
+                var plan = resident.Plan;
+                Assert.That(_rig.Plan.RoomAt(plan.Post), Is.EqualTo(plan.RoomId));
+                Assert.That(_rig.Plan.RoomAt(plan.Bunk), Is.EqualTo(StationRooms.CryoPods));
+                Assert.That(_rig.Plan.Geometry.IsFree(plan.Post, 0.25f), plan.Id);
+                Assert.That(_rig.Plan.Geometry.IsFree(plan.Bunk, 0.25f), plan.Id);
+                Assert.That(StationRig.Content.Milestones.TryGet(plan.MilestoneId, out _), plan.MilestoneId);
             }
         }
 
@@ -234,9 +237,10 @@ namespace Novent.Tests.Gameplay.StationViews
                 Assert.That(StationRig.Texts.Has("stationviews.use." + spot.RoomId), spot.RoomId);
                 Assert.That(StationRig.Texts.Has("stationviews.repair." + spot.RoomId), spot.RoomId);
             }
+            Assert.That(StationRig.Texts.Has("stationviews.talk"));
             foreach (var resident in _rig.Plan.Residents)
             {
-                Assert.That(StationRig.Texts.Has(resident.NameKey), resident.NameKey);
+                Assert.That(StationRig.Texts.Has(resident.Plan.NameKey), resident.Plan.NameKey);
             }
         }
 

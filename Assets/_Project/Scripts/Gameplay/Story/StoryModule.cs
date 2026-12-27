@@ -51,10 +51,12 @@ namespace Novent.Gameplay.Story
             Services.Register<IStory>(_story);
             Services.Register<IStoryAuthority>(_story);
             Services.Register<IStationGuide>(_story);
+            Services.Register<ISmallTalk>(new SmallTalk(_story, facts));
         }
 
         public void Uninstall()
         {
+            Services.Unregister<ISmallTalk>();
             Services.Unregister<IStationGuide>();
             Services.Unregister<IStoryAuthority>();
             Services.Unregister<IStory>();

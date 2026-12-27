@@ -693,16 +693,21 @@ MonoBehaviour:
     - Spawn: 2
       Position: {x: 2.5, y: -3.45}
       Facing: {x: 1, y: -1}
+    ResidentRadius: 0.05
     Residents:
-    - VisualId: Ingrid
+    - Id: ingrid
+      SheetId: CHR_Ingrid_Station_Sheet
       MilestoneId: C1.4
       RoomId: KH05
-      Position: {x: -0.59, y: 8.66}
+      Post: {x: -1.21, y: 9.45}
+      Bunk: {x: -6.45, y: 8.15}
       NameKey: stationviews.npc.ingrid
-      IsFacingLeft: 1
-    - VisualId: Linh
+      IsPostFlipped: 1
+    - Id: linh
+      SheetId: CHR_Linh_Station_Sheet
       MilestoneId: C1.6
       RoomId: KH06
-      Position: {x: -0.42, y: -6.78}
+      Post: {x: -0.7, y: -6.35}
+      Bunk: {x: -4.6, y: 8.55}
       NameKey: stationviews.npc.linh
-      IsFacingLeft: 0
+      IsPostFlipped: 0

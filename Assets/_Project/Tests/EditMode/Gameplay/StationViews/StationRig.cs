@@ -73,7 +73,8 @@ namespace Novent.Tests.Gameplay.StationViews
                 {
                     return seconds;
                 }
-                Step(ways.TryGetDirection(Walker.Position, out var direction) ? direction : Vector2.zero);
+                // The last bit straight on: somebody beside the spot may be nearer until then.
+                Step(ways.TryGetDirection(Walker.Position, out var direction) ? direction : (spot.Position - Walker.Position).normalized);
             }
             return float.PositiveInfinity;
         }

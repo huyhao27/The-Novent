@@ -1,7 +1,6 @@
 using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.Looks;
 using Novent.Gameplay.Shared.Stage;
-using Novent.Gameplay.Shared.Story;
 using UnityEngine;
 
 namespace Novent.Gameplay.StationViews
@@ -32,7 +31,7 @@ namespace Novent.Gameplay.StationViews
         }
 
         public void Draw(StationCanvas canvas, StationRoomViews rooms, in ViewWindow window, float time, float deltaTime,
-            Vector2 walker, bool isWalkerHere, IStory story)
+            Vector2 walker, bool isWalkerHere)
         {
             var current = rooms.Current;
             // The gray-box is darker than the paintings the table was made for.
@@ -45,7 +44,7 @@ namespace Novent.Gameplay.StationViews
             }
             foreach (var resident in _plan.Residents)
             {
-                if (resident.RoomId == current && story.HasReached(resident.MilestoneId))
+                if (resident.IsIn(current))
                 {
                     _lighting.AddCaster(ShadowCaster.Person(resident.Position));
                 }

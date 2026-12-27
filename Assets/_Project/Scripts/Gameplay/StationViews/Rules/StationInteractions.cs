@@ -9,7 +9,10 @@ using UnityEngine;
 
 namespace Novent.Gameplay.StationViews
 {
-    /// <summary>E at a room's spot opens that room. What the panel then allows is up to the room's own rules.</summary>
+    /// <summary>
+    /// E at a room's spot opens that room, E at somebody talks to them. What a panel then allows is up to the
+    /// room's own rules.
+    /// </summary>
     public sealed class StationInteractions : IInteractionProvider
     {
         // Below every trip interaction; with several rooms in reach the nearest spot wins.
@@ -17,6 +20,8 @@ namespace Novent.Gameplay.StationViews
 
         private readonly StationPlan _plan;
         private readonly IStation _station;
+
+        private static readonly TextRef s_talk = new("stationviews.talk");
 
         // One label per spot and state, so collecting never allocates.
         private readonly TextRef[] _useLabels;
@@ -48,6 +53,16 @@ namespace Novent.Gameplay.StationViews
                 options.Add(new InteractionOption(InteractionKinds.Room, spot.RoomId, spot.Position, Priority,
                     interrupts: InteractionInterrupts.None, label: isWorking ? _useLabels[i] : _repairLabels[i]));
             }
+
+            var room = _plan.RoomAt(actor.Position);
+            foreach (var resident in _plan.Residents)
+            {
+                if (resident.IsIn(room) && IsInReach(actor, resident.Position))
+                {
+                    options.Add(new InteractionOption(InteractionKinds.Talk, resident.Plan.Id, resident.Position, Priority,
+                        interrupts: InteractionInterrupts.None, label: s_talk));
+                }
+            }
         }
 
         public bool CanContinue(IInteractionActor actor, in InteractionOption option)
@@ -57,6 +72,12 @@ namespace Novent.Gameplay.StationViews
 
         public void Complete(IInteractionActor actor, in InteractionOption option)
         {
+            if (option.Kind == InteractionKinds.Talk)
+            {
+                EventBus<ResidentTalkedEvent>.Publish(new ResidentTalkedEvent(option.TargetId));
+                return;
+            }
+
             EventBus<RoomOpenedEvent>.Publish(new RoomOpenedEvent(option.TargetId));
         }
 

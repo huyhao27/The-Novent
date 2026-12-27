@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Novent.Core.Events;
 using Novent.Gameplay.Shared.Events;
 
@@ -20,6 +21,9 @@ namespace Novent.Gameplay.StationViews
 
         public StationSpawn Next { get; private set; } = StationSpawn.Bed;
 
+        /// <summary>People who have walked in once in this world; from then on they are simply there.</summary>
+        public HashSet<string> SettledResidents { get; } = new();
+
         public void Dispose()
         {
             EventBus<WorldOpenedEvent>.Unsubscribe(HandleWorldOpened);
@@ -30,6 +34,7 @@ namespace Novent.Gameplay.StationViews
 
         private void HandleWorldOpened(WorldOpenedEvent e)
         {
+            SettledResidents.Clear();
             Next = StationSpawn.Bed;
         }
 

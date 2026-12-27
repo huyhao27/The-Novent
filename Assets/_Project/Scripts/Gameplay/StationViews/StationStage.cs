@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Novent.Core;
 using Novent.Core.Events;
@@ -44,12 +45,14 @@ namespace Novent.Gameplay.StationViews
         private IContentDatabase _content;
         private IInteractions _interactions;
         private ICameraRig _camera;
+        private ICharacterVisual _body;
         private WalkerView _walker;
         private StationCameraTarget _view;
         private StationRoomViews _rooms;
         private StationCanvas _canvas;
         private StationLight _light;
         private bool _isStale;
+        private string _enteredRoom;
         private float _cameraSize;
         private float _roomCameraSize;
         private float _roomCameraSeconds;
@@ -94,6 +97,7 @@ namespace Novent.Gameplay.StationViews
             EventBus<StorageChangedEvent>.Subscribe(HandleStorageChanged);
             EventBus<MilestoneReachedEvent>.Subscribe(HandleMilestoneReached);
             EventBus<StoryChangedEvent>.Subscribe(HandleStoryChanged);
+            EventBus<DialogueLineShownEvent>.Subscribe(HandleLineShown);
         }
 
         private void OnDisable()
@@ -107,7 +111,8 @@ namespace Novent.Gameplay.StationViews
             EventBus<StorageChangedEvent>.Unsubscribe(HandleStorageChanged);
             EventBus<MilestoneReachedEvent>.Unsubscribe(HandleMilestoneReached);
             EventBus<StoryChangedEvent>.Unsubscribe(HandleStoryChanged);
-            _presence?.Leave();
+            EventBus<DialogueLineShownEvent>.Unsubscribe(HandleLineShown);
+            LeaveStation();
             RimLight.Clear();
         }
 
@@ -139,7 +144,8 @@ namespace Novent.Gameplay.StationViews
             var window = new ViewWindow(_camera.Focus, _camera.HalfView, _settings.WindowMargin);
             _canvas.Begin(window, Time.deltaTime, _settings.Outside);
             _rooms.Draw(_canvas, window, time, Time.deltaTime);
-            _light.Draw(_canvas, _rooms, window, time, Time.deltaTime, _walker.Position, _presence.IsInside, _story);
+            _light.Draw(_canvas, _rooms, window, time, Time.deltaTime, _walker.Position, _presence.IsInside);
+            DrawPeople(time);
             DrawSigns(window, time);
             DrawRing(time);
             _canvas.End(_camera);
@@ -157,13 +163,14 @@ namespace Novent.Gameplay.StationViews
             {
                 _signs.Add(new RoomSign(_plan.Space(spot.RoomId), spot, _plan.WallHeight, markers, text, factory, _settings, transform));
             }
+            var settled = Services.Get<StationArrival>().SettledResidents;
             foreach (var resident in _plan.Residents)
             {
-                _residents.Add(new ResidentView(resident, factory, markers, text, _settings, transform));
+                _residents.Add(new ResidentView(resident, settled, factory, markers, text, _settings, transform));
             }
-            var body = factory.CreateCharacter(transform, CharacterId(), _settings.CharacterAccent);
-            ActorLayer.Lift(body.Root);
-            _walker = new WalkerView(walker, Services.Get<ISimulation>(), body);
+            _body = factory.CreateCharacter(transform, CharacterId(), _settings.CharacterAccent);
+            ActorLayer.Lift(_body.Root);
+            _walker = new WalkerView(walker, Services.Get<ISimulation>(), _body);
             _view = new StationCameraTarget(_walker, _camera, _settings);
             _canvas = new StationCanvas(transform, _shapeShader, _content);
             _light = new StationLight(_plan, _content, _settings.Light, _canvas.Vfx);
@@ -187,9 +194,25 @@ namespace Novent.Gameplay.StationViews
         /// <param name="room">Null = the hub.</param>
         private void Show(string room, float deltaTime)
         {
+            TellRoom(room);
             var space = room ?? StationLayoutSettings.Hub;
             _isStale |= space != _rooms.Current;
             _rooms.Step(space, deltaTime, ViewComfort.Current.IsMotionReduced);
+        }
+
+        private void TellRoom(string room)
+        {
+            if (_enteredRoom != room)
+            {
+                _enteredRoom = room;
+                EventBus<StationRoomEnteredEvent>.Publish(new StationRoomEnteredEvent(room));
+            }
+        }
+
+        private void LeaveStation()
+        {
+            _presence?.Leave();
+            TellRoom(null);
         }
 
         // Closer inside a small room; the hub and the port hall keep the wide view.
@@ -214,9 +237,24 @@ namespace Novent.Gameplay.StationViews
                 var roomId = _plan.Spots[i].RoomId;
                 _signs[i].SetStatus(RoomStatus.Read(roomId, _station, _story, _content), roomId == hintedRoom);
             }
+            foreach (var resident in _plan.Residents)
+            {
+                resident.Refresh(_station, _story);
+            }
             foreach (var resident in _residents)
             {
-                resident.Refresh(_story, _rooms.Current);
+                resident.Refresh(_rooms.Current);
+            }
+        }
+
+        private void DrawPeople(float time)
+        {
+            _body.SetSeenThrough(_presence.IsInside && _rooms.Hides(_walker.Position));
+            var prompts = _interactions.Prompts;
+            var talkingTo = prompts.Count > 0 && prompts[0].Kind == InteractionKinds.Talk ? prompts[0].TargetId : null;
+            foreach (var resident in _residents)
+            {
+                resident.Draw(_walker.Position, time, Time.deltaTime, _canvas.Comfort.IsMotionReduced, talkingTo);
             }
         }
 
@@ -257,7 +295,7 @@ namespace Novent.Gameplay.StationViews
         private void DrawRing(float time)
         {
             var prompts = _interactions.Prompts;
-            if (!_presence.IsInside || prompts.Count == 0)
+            if (!_presence.IsInside || prompts.Count == 0 || prompts[0].Kind == InteractionKinds.Talk)
             {
                 return;
             }
@@ -285,6 +323,20 @@ namespace Novent.Gameplay.StationViews
             }
         }
 
+        // People who are not in this room, or not in the station at all, speak over the radio.
+        private void HandleLineShown(DialogueLineShownEvent e)
+        {
+            Vector2? speaker = null;
+            foreach (var resident in _plan != null ? _plan.Residents : Array.Empty<StationResident>())
+            {
+                if (resident.Plan.Id == e.SpeakerId && _rooms != null && resident.IsIn(_rooms.Current))
+                {
+                    speaker = resident.Position;
+                }
+            }
+            _view?.Listen(speaker, true);
+        }
+
         private void HandlePhaseChanged(DayPhaseChangedEvent e)
         {
             _isStale = _presence != null;
@@ -293,12 +345,12 @@ namespace Novent.Gameplay.StationViews
         // The trade and trip rules move the walker on themselves; the station only has to let go first.
         private void HandleTradeStarted(TradeStartedEvent e)
         {
-            _presence?.Leave();
+            LeaveStation();
         }
 
         private void HandleTripStarted(TripStartedEvent e)
         {
-            _presence?.Leave();
+            LeaveStation();
         }
 
         private void HandleWorldOpened(WorldOpenedEvent e)

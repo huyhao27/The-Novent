@@ -3,38 +3,51 @@ using UnityEngine;
 
 namespace Novent.Gameplay.StationViews
 {
-    /// <summary>A rescued person at their post, there once the milestone is reached.</summary>
+    /// <summary>
+    /// A rescued person. From the milestone on they sit by the cryo pods; once the room of their work is
+    /// repaired they stand there.
+    /// </summary>
     [Serializable]
     public sealed class ResidentPlan
     {
-        [Tooltip("Visual catalog id, e.g. Ingrid.")]
-        public string VisualId;
+        [Tooltip("Speaker id of Dialogue.csv, e.g. ingrid.")]
+        public string Id;
+
+        [Tooltip("Picture sheet in the visual catalog.")]
+        public string SheetId;
 
         public string MilestoneId;
 
+        [Tooltip("Where they work.")]
         public string RoomId;
 
-        [Tooltip("On the play plane, u.")]
-        public Vector2 Position;
+        [Tooltip("At work, on the play plane, u.")]
+        public Vector2 Post;
+
+        [Tooltip("Until the room is repaired: beside the cryo pods, u.")]
+        public Vector2 Bunk;
 
         [Tooltip("Name shown over the head.")]
         public string NameKey;
 
-        [Tooltip("The pictures face screen right.")]
-        public bool IsFacingLeft;
+        [Tooltip("The pictures face screen left; at work this person looks the other way.")]
+        public bool IsPostFlipped;
 
         public ResidentPlan()
         {
         }
 
-        public ResidentPlan(string visualId, string milestoneId, string roomId, float x, float z, string nameKey, bool isFacingLeft)
+        public ResidentPlan(string id, string sheetId, string milestoneId, string roomId, Vector2 post, Vector2 bunk, string nameKey,
+            bool isPostFlipped)
         {
-            VisualId = visualId;
+            Id = id;
+            SheetId = sheetId;
             MilestoneId = milestoneId;
             RoomId = roomId;
-            Position = new Vector2(x, z);
+            Post = post;
+            Bunk = bunk;
             NameKey = nameKey;
-            IsFacingLeft = isFacingLeft;
+            IsPostFlipped = isPostFlipped;
         }
     }
 }
