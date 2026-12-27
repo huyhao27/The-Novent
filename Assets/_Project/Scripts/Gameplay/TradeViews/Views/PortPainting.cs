@@ -19,11 +19,19 @@ namespace Novent.Gameplay.TradeViews
         private const float LeftShade = 0.82f;
         private const float RightShade = 0.66f;
 
+        // Towards the camera, so the ground never hides the fade; the sorting order keeps it under the walls.
+        private const float FadeLift = 20f;
+
+        // The sky changes from top to bottom, so a side fades in short steps of its colour.
+        private const int FadeSteps = 8;
+
         private readonly PortViewsSettings _settings;
         private readonly IPortLayout _layout;
         private readonly PaintedView _view;
         private readonly Dictionary<PaintedPiece, int> _dockLamps = new();
         private readonly List<ShadowCaster> _casters = new();
+        // The widest piece outside the walls, null when the painting has none.
+        private readonly PaintedPiece _surroundings;
         private ITradeSession _session;
 
         private PortPainting(PaintedPlace place, IPortLayout layout, PortViewsSettings settings, Transform parent)
@@ -33,6 +41,10 @@ namespace Novent.Gameplay.TradeViews
             _view = new PaintedView(place, parent, 0) { Filter = IsShown };
             foreach (var piece in place.Pieces)
             {
+                if (piece.Layer == PaintedLayer.Outside && (_surroundings == null || piece.Size.x > _surroundings.Size.x))
+                {
+                    _surroundings = piece;
+                }
                 if (piece.Layer == PaintedLayer.Glow)
                 {
                     var dock = DockLamps.DockAt(piece.Middle, layout, settings);
@@ -63,6 +75,7 @@ namespace Novent.Gameplay.TradeViews
             _session = session ?? _session;
             var comfort = canvas.Comfort;
             _view.Refresh(window, time, 1f, comfort.HasLights, comfort.IsMotionReduced, comfort.IsFlickerReduced, null, Vector2.zero);
+            DrawEdges(canvas.Floor, window);
             if (_session == null)
             {
                 return;
@@ -83,6 +96,53 @@ namespace Novent.Gameplay.TradeViews
         public void Dispose()
         {
             _view.Dispose();
+        }
+
+        /// <summary>
+        /// The picture ends inside the view, and a straight cut against the sky looks like a mistake: its
+        /// surroundings go over into the sky.
+        /// </summary>
+        private void DrawEdges(ShapeBatch batch, in ViewWindow window)
+        {
+            if (_surroundings == null)
+            {
+                return;
+            }
+            var min = new Vector2(_surroundings.Corner.x, _surroundings.Corner.y - _surroundings.Size.y);
+            var max = new Vector2(_surroundings.Corner.x + _surroundings.Size.x, _surroundings.Corner.y);
+            for (var i = 0; i < FadeSteps; i++)
+            {
+                var low = Mathf.Lerp(min.y, max.y, (float)i / FadeSteps);
+                var high = Mathf.Lerp(min.y, max.y, (i + 1f) / FadeSteps);
+                AddFade(batch, new Vector2(min.x, low), new Vector2(min.x, high), Vector2.right, window);
+                AddFade(batch, new Vector2(max.x, low), new Vector2(max.x, high), Vector2.left, window);
+            }
+            AddFade(batch, min, new Vector2(max.x, min.y), Vector2.up, window);
+            AddFade(batch, new Vector2(min.x, max.y), max, Vector2.down, window);
+        }
+
+        private void AddFade(ShapeBatch batch, Vector2 from, Vector2 to, Vector2 inward, in ViewWindow window)
+        {
+            var width = inward * _settings.EdgeFade;
+            var fromSky = PortSky.ColorAt(from.y, window, _settings);
+            var toSky = PortSky.ColorAt(to.y, window, _settings);
+            var first = batch.AddPoint(OnScreen(from), fromSky);
+            batch.AddPoint(OnScreen(to), toSky);
+            batch.AddPoint(OnScreen(to + width), Clear(toSky));
+            batch.AddPoint(OnScreen(from + width), Clear(fromSky));
+            batch.AddTriangle(first, first + 1, first + 2);
+            batch.AddTriangle(first, first + 2, first + 3);
+        }
+
+        private static Vector3 OnScreen(Vector2 point)
+        {
+            return IsoView.PushBack(IsoView.Right * point.x + IsoView.Up * point.y, -FadeLift);
+        }
+
+        private static Color Clear(Color color)
+        {
+            color.a = 0f;
+            return color;
         }
 
         private bool IsShown(PaintedPiece piece)

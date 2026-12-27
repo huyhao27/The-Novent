@@ -121,6 +121,8 @@ namespace Novent.Gameplay.TradeViews
         [Min(0.02f)] public float RetroSeconds = 0.12f;
         public Color Sky = new Color32(18, 18, 54, 255);
         public Color SkyLow = new Color32(12, 12, 34, 255);
+        [Tooltip("How far the surroundings of the painted port fade into the sky at their edges, u.")]
+        [Min(0f)] public float EdgeFade = 2.5f;
         public Color Star = new(0.82f, 0.86f, 1f, 0.7f);
         [Tooltip("Largest star, u, and how fast all of them drift, u/s.")]
         public Vector2 StarLook = new(0.055f, 0.03f);
