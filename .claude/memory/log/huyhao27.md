@@ -1,5 +1,12 @@
 # Session log — huyhao27 (mới nhất trên cùng, giữ ≤ 15 mục)
 
+## 2026-12-27 — theo bản demo HTML 27/12 (nhánh `feat/graybox-chapter1`, đã push, chưa PR)
+- **Đã làm**: đưa thay đổi của demo mới vào game: bản đồ + vị trí Driftlife, Driftlife tìm đường, 3 việc dịch vụ ở Cảng, tranh Cảng/KEEL/Cinder, Ingrid + Linh trong trạm,
+  thẻ qua ngày, chớp xa + mảnh trôi, E/Space bấm nút, toàn bộ âm thanh. Repo asset `main` có thêm `Audio/`, đã bump.
+- **Verify**: EditMode 1345 đạt, 0 trượt, 7 bỏ qua; bot chơi hết chương 6/6 seed (ngoài Unity); xem trong Play Mode: trạm, nói chuyện, ngủ, vành đai ngày/đêm, KEEL, Cinder, boss 2 pha, Cảng; bản build Windows mở được tới menu, log sạch.
+- **Tiếp theo**: nghe thử âm thanh, chơi tay 3 việc dịch vụ ở Cảng; PR vào `dev` khi sẵn sàng.
+- **Vướng**: chưa thử 2 máy.
+
 ## 2026-12-25 — tranh và hiệu ứng của demo (nhánh `feat/graybox-chapter1`, đã push, chưa PR)
 - **Đã làm**: 33 nơi có tranh (trạm, vành đai, Cinder), ánh sáng, bóng đổ, đèn mũ, bụi sáng, lỗ nhìn xuyên, cửa trượt; phần vẽ dùng chung ở `Gameplay/Shared/Stage`.
   Repo asset `main` có thêm `Paintings/` (173 MB, LFS), đã bump.
