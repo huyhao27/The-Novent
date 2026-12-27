@@ -40,7 +40,7 @@ namespace Novent.Gameplay.Creatures
             var definition = creature.Species.Definition;
             var threat = creature.Awareness.Target;
             var away = threat != null ? body.Position - threat.Position : body.Facing;
-            creature.Motor.Move(away, definition.Movement.FleeSpeed, context.Geometry, deltaTime);
+            creature.Motor.Move(away, definition.Movement.FleeSpeed, context.Navigation, deltaTime);
             if (creature.ModeSeconds > 0f)
             {
                 return;

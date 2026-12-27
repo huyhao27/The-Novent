@@ -4,6 +4,7 @@ using Novent.Core.Session;
 using Novent.Gameplay.Creatures;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Creatures;
+using Novent.Gameplay.Shared.Map;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -103,6 +104,45 @@ namespace Novent.Tests.Gameplay.Creatures
             Assert.That(_world.Animal(0), Is.SameAs(eel));
             Assert.That(eel.Hp, Is.EqualTo(eel.MaxHp - 10f));
             Assert.That(eel.Position, Is.EqualTo(position));
+        }
+
+        [Test]
+        public void EnterScene_SolidsNearTheSite_KeepsClearOfThem()
+        {
+            var rock = MapSolid.Circle("R", "Asteroid", new Vector2(11f, 10f), 1f, 1f);
+            var scene = CreatureTestWorld.Belt(new[] { rock }, CreatureTestWorld.Site("DL-G01", 10f, 10f, 1));
+            for (uint seed = 1; seed <= 30; seed++)
+            {
+                _world.StartTrip(scene, seed);
+
+                var moth = _world.Animal(0);
+                Assert.That(scene.Geometry.IsFree(moth.Position, moth.Body.Radius), Is.True, $"seed {seed}");
+            }
+        }
+
+        [Test]
+        public void EnterScene_RoomForIt_KeepsOneUnitOfOpenWater()
+        {
+            var wall = MapSolid.Box("W", "Wall", new Vector2(10f, 11.5f), new Vector2(10f, 1f), 0f, 1f);
+            var scene = CreatureTestWorld.Belt(new[] { wall }, CreatureTestWorld.Site("DL-G01", 10f, 9f, 12));
+            _world.StartTrip(scene);
+
+            foreach (Creature moth in _world.System.Active)
+            {
+                Assert.That(scene.Geometry.IsFree(moth.Position, moth.Body.Radius + 1f), Is.True, moth.Id);
+            }
+        }
+
+        [Test]
+        public void EnterScene_BigGroup_ScattersWiderThanASmallOne()
+        {
+            _world.StartTrip(CreatureTestWorld.Belt(CreatureTestWorld.Site("DL-G01", 20f, 20f, 3)));
+            var small = _world.System.Active.Max(c => Vector2.Distance(c.Position, new Vector2(20f, 20f)));
+            _world.StartTrip(CreatureTestWorld.Belt(CreatureTestWorld.Site("DL-G01", 20f, 20f, 25)));
+            var big = _world.System.Active.Max(c => Vector2.Distance(c.Position, new Vector2(20f, 20f)));
+
+            Assert.That(small, Is.LessThanOrEqualTo(1.5f));
+            Assert.That(big, Is.InRange(2f, 3f));
         }
 
         [Test]

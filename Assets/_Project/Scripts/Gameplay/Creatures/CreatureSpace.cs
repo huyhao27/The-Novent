@@ -17,7 +17,7 @@ namespace Novent.Gameplay.Creatures
         {
             SceneId = sceneId;
             Geometry = geometry;
-            _context = new CreatureContext(geometry, _groups, targets, attacks, settings);
+            _context = new CreatureContext(new CreatureNavigation(geometry, settings.Navigation), _groups, targets, attacks, settings);
         }
 
         public string SceneId { get; }
@@ -34,6 +34,7 @@ namespace Novent.Gameplay.Creatures
         public void Add(CreatureGroup group)
         {
             _groups.Add(group);
+            _context.Navigation.Finder.Prepare(group.Species.Definition.Stats.CollisionRadius);
             _creatures.AddRange(group.Members);
         }
 
@@ -93,14 +94,21 @@ namespace Novent.Gameplay.Creatures
 
         public void Step(float deltaTime)
         {
+            for (var i = 0; i < _creatures.Count; i++)
+            {
+                _creatures[i].Body.BeginStep();
+                _creatures[i].UpdateSleep(_context);
+            }
             for (var i = 0; i < _groups.Count; i++)
             {
                 _groups[i].UpdateFormation();
             }
             for (var i = 0; i < _creatures.Count; i++)
             {
-                _creatures[i].Body.BeginStep();
-                _creatures[i].Step(_context, deltaTime);
+                if (!_creatures[i].IsAsleep)
+                {
+                    _creatures[i].Step(_context, deltaTime);
+                }
             }
         }
 

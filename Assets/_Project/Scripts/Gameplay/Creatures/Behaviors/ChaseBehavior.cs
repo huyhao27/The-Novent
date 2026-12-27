@@ -30,7 +30,7 @@ namespace Novent.Gameplay.Creatures
             }
             else
             {
-                creature.Motor.MoveTo(prey, creature.Species.Definition.Movement.ChaseSpeed, context.Geometry, deltaTime);
+                creature.Motor.MoveTo(prey, creature.Species.Definition.Movement.ChaseSpeed, context.Navigation, deltaTime);
             }
             return true;
         }
@@ -97,7 +97,8 @@ namespace Novent.Gameplay.Creatures
             awareness.FarSeconds = isFar ? awareness.FarSeconds + deltaTime : 0f;
             awareness.UnseenSeconds = isHidden ? awareness.UnseenSeconds + deltaTime : 0f;
             if ((isFar && StepTimer.HasReached(awareness.FarSeconds, ai.DisengageDelay))
-                || awareness.UnseenSeconds > ai.MemorySeconds + StepTimer.Tolerance)
+                || awareness.UnseenSeconds > ai.MemorySeconds + StepTimer.Tolerance
+                || creature.Motor.IsGivingUp)
             {
                 creature.SetMode(CreatureMode.Returning);
                 return true;

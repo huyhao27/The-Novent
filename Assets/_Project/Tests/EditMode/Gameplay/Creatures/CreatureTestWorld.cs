@@ -27,6 +27,7 @@ namespace Novent.Tests.Gameplay.Creatures
             if (isExact)
             {
                 typeof(CreaturesSettings).GetProperty(nameof(CreaturesSettings.ScatterRadius)).SetValue(settings, 0f);
+                typeof(CreaturesSettings).GetProperty(nameof(CreaturesSettings.ScatterPerAnimal)).SetValue(settings, 0f);
             }
             System = new CreatureSystem(
                 new CreatureTables(isExact), Flyers, Story, () => Session, settings, BehaviorRegistry.CreateDefault());

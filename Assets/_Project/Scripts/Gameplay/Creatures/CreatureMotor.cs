@@ -5,30 +5,42 @@ using UnityEngine;
 namespace Novent.Gameplay.Creatures
 {
     /// <summary>
-    /// How one animal swims: speeding up and slowing down, how much its state slows it, and slipping
-    /// around what blocks it.
+    /// How one animal swims: speeding up and slowing down, how much its state slows it, and its way around
+    /// what blocks it.
     /// </summary>
     public sealed class CreatureMotor
     {
         private readonly CreatureBody _body;
         private readonly CreatureMovementDef _movement;
         private readonly CreaturesSettings _settings;
+        private readonly CreaturePath _path = new();
+        private readonly StuckWatch _stuck;
         private float _previousSlow = 1f;
-        private float _detourSeconds;
+        private float _lookSeconds;
+        private float _turn;
+        private float _avoidSide;
+        private bool _isWayBlocked;
 
         public CreatureMotor(CreatureBody body, CreatureMovementDef movement, CreaturesSettings settings, bool startsLeft)
         {
             _body = body;
             _movement = movement;
             _settings = settings;
+            _stuck = new StuckWatch(movement.StuckRepathSeconds, settings.Navigation.BlockedShare);
             Side = startsLeft ? -1f : 1f;
         }
 
         /// <summary>Speed factor of this step from hits, wounds and the beam; 1 = unhurt. Dashes ignore it.</summary>
         public float Slow { get; private set; } = 1f;
 
-        /// <summary>Which way it slips around obstacles and circles its prey: 1 or -1.</summary>
+        /// <summary>Which way it circles its prey: 1 or -1.</summary>
         public float Side { get; private set; }
+
+        /// <summary>How long it has been getting nowhere; 0 while it moves on.</summary>
+        public float StuckSeconds => _stuck.Seconds;
+
+        /// <summary>It has been stuck long enough for its species to drop what it is after.</summary>
+        public bool IsGivingUp => _stuck.Seconds > 0f && StepTimer.HasReached(_stuck.Seconds, _movement.StuckGiveUpSeconds);
 
         public void SetSlow(float factor)
         {
@@ -36,12 +48,70 @@ namespace Novent.Gameplay.Creatures
             Slow = factor;
         }
 
-        public void MoveTo(Vector2 point, float topSpeed, IMapGeometry geometry, float deltaTime)
+        /// <summary>It is up to something else now: the old way does not matter any more.</summary>
+        public void Restart()
         {
-            Move(point - _body.Position, topSpeed, geometry, deltaTime);
+            _stuck.Restart();
+            _path.Clear();
+            _lookSeconds = 0f;
         }
 
-        public void Move(Vector2 direction, float topSpeed, IMapGeometry geometry, float deltaTime)
+        /// <summary>It picked another place to go: give that one its full time.</summary>
+        public void ForgiveStuck()
+        {
+            _stuck.Forgive();
+        }
+
+        /// <summary>Swims to a point, around whatever is in between.</summary>
+        public void MoveTo(Vector2 point, float topSpeed, CreatureNavigation navigation, float deltaTime)
+        {
+            if (IsTimeToLook(navigation, deltaTime))
+            {
+                _path.Update(navigation, _body.Position, point, _body.Radius, _isWayBlocked);
+                _isWayBlocked = false;
+            }
+            var next = _path.Next(_body.Position, point, navigation.Settings.PointArrival);
+            Advance(next - _body.Position, topSpeed, navigation, deltaTime);
+        }
+
+        /// <summary>Swims in a direction, turning aside from what is right ahead.</summary>
+        public void Move(Vector2 direction, float topSpeed, CreatureNavigation navigation, float deltaTime)
+        {
+            if (direction != Vector2.zero && IsTimeToLook(navigation, deltaTime))
+            {
+                var distance = _body.Radius + navigation.Settings.LookAhead;
+                _turn = navigation.Water.TurnToClear(_body.Position, direction.normalized, distance, _body.Radius, _avoidSide);
+                _avoidSide = _turn == 0f ? 0f : Mathf.Sign(_turn);
+            }
+            Advance(_turn == 0f ? direction : OpenWater.Rotate(direction, _turn), topSpeed, navigation, deltaTime);
+        }
+
+        /// <summary>Slides around a point it is facing, waiting for its next attack; turns round where it cannot go on.</summary>
+        public void Circle(Vector2 centre, IMapGeometry geometry, float deltaTime)
+        {
+            var from = _body.Position;
+            var towards = (centre - from).normalized;
+            _body.TurnTowards(towards, deltaTime);
+            var wanted = Slow * _settings.CirclingSpeed * deltaTime;
+            _body.Slide(geometry, new Vector2(-towards.y, towards.x) * (Side * wanted), deltaTime);
+            if (Vector2.Distance(from, _body.Position) < wanted * _settings.Navigation.BlockedShare)
+            {
+                Side = -Side;
+            }
+        }
+
+        private bool IsTimeToLook(CreatureNavigation navigation, float deltaTime)
+        {
+            _lookSeconds = StepTimer.CountDown(_lookSeconds, deltaTime);
+            if (_lookSeconds > 0f)
+            {
+                return false;
+            }
+            _lookSeconds = navigation.Settings.LookSeconds;
+            return true;
+        }
+
+        private void Advance(Vector2 direction, float topSpeed, CreatureNavigation navigation, float deltaTime)
         {
             var length = direction.magnitude;
             if (length <= 0f || topSpeed <= 0f)
@@ -52,30 +122,20 @@ namespace Novent.Gameplay.Creatures
             // The factor is applied last, on top of the acceleration, so a hit bites on the same step.
             var speed = Slow * Accelerate(_body.Velocity.magnitude / _previousSlow, topSpeed, deltaTime);
             direction /= length;
-            if (_detourSeconds > 0f)
-            {
-                _detourSeconds -= deltaTime;
-                direction = new Vector2(-direction.y, direction.x) * Side;
-            }
-
             var from = _body.Position;
-            var wanted = speed * deltaTime;
-            _body.Slide(geometry, direction * wanted, deltaTime);
-            if (_detourSeconds <= 0f && Vector2.Distance(from, _body.Position) < wanted * _settings.BlockedShare)
+            _body.Slide(navigation.Geometry, direction * (speed * deltaTime), deltaTime);
+            if (_stuck.Add(from, _body.Position, speed * deltaTime, deltaTime))
             {
-                _detourSeconds = _settings.DetourSeconds;
-                Side = -Side;
+                TryAnotherWay();
             }
             _body.TurnTowards(direction, deltaTime);
         }
 
-        /// <summary>Slides around a point it is facing, waiting for its next attack.</summary>
-        public void Circle(Vector2 centre, IMapGeometry geometry, float deltaTime)
+        private void TryAnotherWay()
         {
-            var towards = (centre - _body.Position).normalized;
-            _body.TurnTowards(towards, deltaTime);
-            var sideways = new Vector2(-towards.y, towards.x) * (Side * Slow * _settings.CirclingSpeed * deltaTime);
-            _body.Slide(geometry, sideways, deltaTime);
+            _isWayBlocked = true;
+            _avoidSide = -(_avoidSide != 0f ? _avoidSide : Side);
+            _lookSeconds = 0f;
         }
 
         private float Accelerate(float speed, float topSpeed, float deltaTime)

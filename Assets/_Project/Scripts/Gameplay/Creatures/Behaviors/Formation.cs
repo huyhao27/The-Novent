@@ -32,7 +32,7 @@ namespace Novent.Gameplay.Creatures
             var direction = pull * pullWeight + heading * headingWeight + toGoal * ownWeight;
             var pace = Mathf.Clamp(
                 1f + schooling.CatchUpPerUnit * (isLost ? distance : behind), schooling.MinPace, schooling.MaxPace);
-            creature.Motor.Move(direction, definition.Movement.DriftSpeed * pace, context.Geometry, deltaTime);
+            creature.Motor.Move(direction, definition.Movement.DriftSpeed * pace, context.Navigation, deltaTime);
         }
 
         private static Vector2 PlaceBehindLeader(Creature creature, SchoolingSettings schooling)

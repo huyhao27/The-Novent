@@ -7,6 +7,9 @@ namespace Novent.Gameplay.Creatures
     /// <summary>Plays an attack from its table row: warning, active part, recovery. Same rules for species and boss.</summary>
     public sealed class AttackRunner
     {
+        // Gets on less than this share of a step = it hit something, more = it only grazes along it.
+        private const float BlockedShare = 0.5f;
+
         private readonly FlyerStriker _striker;
 
         public AttackRunner(FlyerStriker striker)
@@ -60,7 +63,9 @@ namespace Novent.Gameplay.Creatures
         {
             var distance = Mathf.Min(run.Definition.MoveSpeed * deltaTime, run.Definition.Length - run.Travelled);
             run.Travelled += distance;
+            var from = body.Position;
             body.Slide(geometry, run.Direction * distance, deltaTime);
+            run.IsBlocked = Vector2.Dot(body.Position - from, run.Direction) < distance * BlockedShare;
         }
     }
 }

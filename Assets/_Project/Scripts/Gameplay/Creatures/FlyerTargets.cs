@@ -63,6 +63,20 @@ namespace Novent.Gameplay.Creatures
             return false;
         }
 
+        /// <summary>Any flyer at all within a distance, out of Oxy or not; true as well when there is none to measure from.</summary>
+        public bool IsAnyoneNear(Vector2 position, float distance)
+        {
+            var all = _flyers.All;
+            for (var i = 0; i < all.Count; i++)
+            {
+                if ((all[i].Position - position).sqrMagnitude < distance * distance)
+                {
+                    return true;
+                }
+            }
+            return all.Count == 0;
+        }
+
         public int Count => _flyers.All.Count;
 
         /// <summary>The player's flyer, or null.</summary>

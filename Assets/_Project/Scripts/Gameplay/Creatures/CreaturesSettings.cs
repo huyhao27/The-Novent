@@ -14,10 +14,19 @@ namespace Novent.Gameplay.Creatures
         [field: Tooltip("A group is scattered this far around its site, u.")]
         [field: SerializeField, Min(0f)] public float ScatterRadius { get; private set; } = 1.5f;
 
-        [field: Tooltip("Tries to find a free spot before an animal starts on the site itself.")]
+        [field: Tooltip("Bigger groups scatter farther: this times their SeparationDistance times the square root of their number.")]
+        [field: SerializeField, Min(0f)] public float ScatterPerAnimal { get; private set; } = 0.6f;
+
+        [field: Tooltip("Looks first for spots with this much open water around the body, u.")]
+        [field: SerializeField, Min(0f)] public float ScatterClearance { get; private set; } = 1f;
+
+        [field: Tooltip("Tries to find such a spot, then as many for one it just fits in, before an animal starts on the site itself.")]
         [field: SerializeField, Min(1)] public int ScatterTries { get; private set; } = 12;
 
         [field: Header("Swimming")]
+        [field: Tooltip("Calm animals farther than this from every player stand still and cost nothing, u.")]
+        [field: SerializeField, Min(0f)] public float SleepDistance { get; private set; } = 40f;
+
         [field: Tooltip("Shortest time before a calm animal picks another place to drift to, s.")]
         [field: SerializeField, Min(0f)] public float WanderMinSeconds { get; private set; } = 2f;
 
@@ -27,17 +36,16 @@ namespace Novent.Gameplay.Creatures
         [field: Tooltip("Close enough to a place to have reached it while drifting, u.")]
         [field: SerializeField, Min(0f)] public float WanderArrival { get; private set; } = 0.2f;
 
+        [field: Tooltip("Places other species try, to find one they can swim straight to.")]
+        [field: SerializeField, Min(1)] public int WanderChoices { get; private set; } = 2;
+
         [field: Tooltip("Places a schooling species compares; it takes the one needing the smallest turn, so the school curves instead of snapping back.")]
         [field: SerializeField, Min(1)] public int SchoolWanderChoices { get; private set; } = 4;
 
         [field: Tooltip("Close enough to its anchor to be home, u.")]
         [field: SerializeField, Min(0f)] public float HomeArrival { get; private set; } = 0.5f;
 
-        [field: Tooltip("Swims sideways this long after running into something, s.")]
-        [field: SerializeField, Min(0f)] public float DetourSeconds { get; private set; } = 0.5f;
-
-        [field: Tooltip("Moved less than this share of the wanted distance = blocked.")]
-        [field: SerializeField, Range(0f, 1f)] public float BlockedShare { get; private set; } = 0.3f;
+        [field: SerializeField] public NavigationSettings Navigation { get; private set; } = new();
 
         [field: Header("Fighting")]
         [field: Tooltip("Stops closing in and circles at this distance while its attacks recharge, u.")]

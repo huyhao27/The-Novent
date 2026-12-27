@@ -29,6 +29,9 @@ namespace Novent.Gameplay.Creatures
         /// <summary>Table value unless the attacker is left open for longer (a missed boss lunge).</summary>
         public float RecoverySeconds { get; set; }
 
+        /// <summary>The last step of a dash ran into something instead of getting on.</summary>
+        public bool IsBlocked { get; set; }
+
         /// <summary>Solids do not protect from it.</summary>
         public bool IgnoresSight { get; private set; }
 
@@ -54,6 +57,7 @@ namespace Novent.Gameplay.Creatures
             RecoverySeconds = definition.RecoverySeconds;
             IgnoresSight = ignoresSight;
             Travelled = 0f;
+            IsBlocked = false;
             _struck.Clear();
             EnterPhase(AttackPhase.Telegraph);
         }

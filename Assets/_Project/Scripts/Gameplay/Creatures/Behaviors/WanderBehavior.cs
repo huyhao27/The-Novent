@@ -33,9 +33,10 @@ namespace Novent.Gameplay.Creatures
             roaming.GoalSeconds = StepTimer.CountDown(roaming.GoalSeconds, deltaTime);
             var hasArrived = roaming.Goal.HasValue
                 && Vector2.Distance(roaming.Goal.Value, creature.Body.Position) < context.Settings.WanderArrival;
-            if (!roaming.Goal.HasValue || roaming.GoalSeconds <= 0f || hasArrived)
+            if (!roaming.Goal.HasValue || roaming.GoalSeconds <= 0f || hasArrived || creature.Motor.StuckSeconds > 0f)
             {
-                roaming.Goal = PickGoal(creature, context.Settings);
+                creature.Motor.ForgiveStuck();
+                roaming.Goal = PickGoal(creature, context);
                 roaming.GoalSeconds = creature.Random.Range(context.Settings.WanderMinSeconds, context.Settings.WanderMaxSeconds);
             }
 
@@ -45,24 +46,30 @@ namespace Novent.Gameplay.Creatures
                 Formation.Follow(creature, context, deltaTime);
                 return;
             }
-            creature.Motor.MoveTo(roaming.Goal.Value, creature.Species.Definition.Movement.DriftSpeed, context.Geometry, deltaTime);
+            creature.Motor.MoveTo(roaming.Goal.Value, creature.Species.Definition.Movement.DriftSpeed, context.Navigation, deltaTime);
         }
 
-        private static Vector2 PickGoal(Creature creature, CreaturesSettings settings)
+        // Best is a place it can swim straight to; among those a school takes the one farthest ahead, others the first.
+        private static Vector2 PickGoal(Creature creature, CreatureContext context)
         {
             var definition = creature.Species.Definition;
-            var choices = definition.Population.AlignmentWeight > 0f ? settings.SchoolWanderChoices : 1;
+            var body = creature.Body;
+            var isSchooling = definition.Population.AlignmentWeight > 0f;
+            var choices = isSchooling ? context.Settings.SchoolWanderChoices : context.Settings.WanderChoices;
             var best = creature.Roaming.Home;
             var bestAhead = float.NegativeInfinity;
+            var isBestClear = false;
             for (var i = 0; i < choices; i++)
             {
                 var angle = creature.Random.Range(0f, Mathf.PI * 2f);
                 var distance = creature.Random.Value01() * definition.Ai.PatrolRadius;
                 var point = creature.Roaming.Home + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * distance;
-                var ahead = Vector2.Dot(point - creature.Body.Position, creature.Body.Facing);
-                if (ahead > bestAhead)
+                var ahead = isSchooling ? Vector2.Dot(point - body.Position, body.Facing) : 0f;
+                var isClear = context.Navigation.Water.IsClear(body.Position, point, body.Radius);
+                if (isClear == isBestClear ? ahead > bestAhead : isClear)
                 {
                     bestAhead = ahead;
+                    isBestClear = isClear;
                     best = point;
                 }
             }

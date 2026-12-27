@@ -6,16 +6,18 @@ namespace Novent.Gameplay.Creatures
     /// <summary>What an animal can perceive and use in its space.</summary>
     public sealed class CreatureContext
     {
-        public CreatureContext(IMapGeometry geometry, IReadOnlyList<CreatureGroup> groups, FlyerTargets targets, AttackRunner attacks, CreaturesSettings settings)
+        public CreatureContext(CreatureNavigation navigation, IReadOnlyList<CreatureGroup> groups, FlyerTargets targets, AttackRunner attacks, CreaturesSettings settings)
         {
-            Geometry = geometry;
+            Navigation = navigation;
             Groups = groups;
             Targets = targets;
             Attacks = attacks;
             Settings = settings;
         }
 
-        public IMapGeometry Geometry { get; }
+        public CreatureNavigation Navigation { get; }
+
+        public IMapGeometry Geometry => Navigation.Geometry;
 
         public IReadOnlyList<CreatureGroup> Groups { get; }
 

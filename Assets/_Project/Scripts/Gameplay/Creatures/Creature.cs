@@ -1,6 +1,8 @@
+using Novent.Core.Events;
 using Novent.Core.Rng;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Creatures;
+using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Player;
 using UnityEngine;
 
@@ -90,6 +92,11 @@ namespace Novent.Gameplay.Creatures
         /// <summary>Able to act on its own.</summary>
         public bool IsFree => !IsGone && !IsStunned && !Holder.HasValue;
 
+        /// <summary>Calm and far from every player: it is not stepped until someone comes near or it is disturbed.</summary>
+        public bool IsAsleep { get; private set; }
+
+        public bool CanBePushed => !IsAsleep && !IsStunned && !Attacks.Run.IsRunning;
+
         /// <summary>Swimming in formation behind this one; null = on its own.</summary>
         public Creature Leader { get; private set; }
 
@@ -125,6 +132,10 @@ namespace Novent.Gameplay.Creatures
 
         public void SetMode(CreatureMode mode, float seconds = 0f)
         {
+            if (Mode != mode)
+            {
+                Motor.Restart();
+            }
             Mode = mode;
             ModeSeconds = seconds;
         }
@@ -179,6 +190,12 @@ namespace Novent.Gameplay.Creatures
             IsGone = true;
         }
 
+        public void UpdateSleep(CreatureContext context)
+        {
+            IsAsleep = Mode == CreatureMode.Calm && IsFree && !Attacks.Run.IsRunning
+                && !context.Targets.IsAnyoneNear(Body.Position, context.Settings.SleepDistance);
+        }
+
         public void Step(CreatureContext context, float deltaTime)
         {
             _hitSeconds = StepTimer.CountDown(_hitSeconds, deltaTime);
@@ -196,10 +213,7 @@ namespace Novent.Gameplay.Creatures
             }
             else if (Attacks.Run.IsRunning)
             {
-                if (!context.Attacks.Step(Attacks.Run, Body, context.Geometry, Awareness.Target, Id, deltaTime))
-                {
-                    Attacks.End();
-                }
+                StepAttack(context, deltaTime);
             }
             else if (Holder.HasValue)
             {
@@ -215,6 +229,27 @@ namespace Novent.Gameplay.Creatures
             {
                 Body.ClampInside(Group.Confinement.Value);
             }
+        }
+
+        private void StepAttack(CreatureContext context, float deltaTime)
+        {
+            var run = Attacks.Run;
+            var wasRushing = run.Phase == AttackPhase.Active;
+            if (!context.Attacks.Step(run, Body, context.Geometry, Awareness.Target, Id, deltaTime))
+            {
+                Attacks.End();
+                return;
+            }
+            var stun = Species.Definition.Movement.WallStunSeconds;
+            if (!wasRushing || !run.IsBlocked || stun <= 0f)
+            {
+                return;
+            }
+            Body.Stop();
+            run.EnterPhase(AttackPhase.Recovery);
+            run.RecoverySeconds += stun;
+            EventBus<CreatureBumpedEvent>.Publish(
+                new CreatureBumpedEvent(Id, SpeciesId, Position + run.Direction * Body.Radius, run.Direction));
         }
 
         private void Struggle(CreatureContext context, float deltaTime)

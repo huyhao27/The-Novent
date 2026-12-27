@@ -45,7 +45,7 @@ namespace Novent.Gameplay.Creatures
             for (var i = 0; i < _members.Count; i++)
             {
                 var member = _members[i];
-                var isSwimming = member.Mode == CreatureMode.Calm && member.IsFree && !member.Attacks.Run.IsRunning;
+                var isSwimming = !member.IsAsleep && member.Mode == CreatureMode.Calm && member.IsFree && !member.Attacks.Run.IsRunning;
                 if (!isSwimming || leader == null)
                 {
                     member.Follow(null, 0);
@@ -56,7 +56,7 @@ namespace Novent.Gameplay.Creatures
             }
         }
 
-        /// <summary>Pushes overlapping members apart, except stunned and attacking ones.</summary>
+        /// <summary>Pushes overlapping members apart, except stunned, attacking and sleeping ones.</summary>
         public void KeepApart(IMapGeometry geometry)
         {
             var spacing = Species.Definition.Population.SeparationDistance;
@@ -66,7 +66,7 @@ namespace Novent.Gameplay.Creatures
                 {
                     var a = _members[i];
                     var b = _members[j];
-                    if (a.IsStunned || b.IsStunned || a.Attacks.Run.IsRunning || b.Attacks.Run.IsRunning)
+                    if (!a.CanBePushed || !b.CanBePushed)
                     {
                         continue;
                     }
