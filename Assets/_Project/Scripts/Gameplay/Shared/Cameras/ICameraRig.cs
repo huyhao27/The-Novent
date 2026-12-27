@@ -32,5 +32,11 @@ namespace Novent.Gameplay.Shared.Cameras
 
         /// <summary>One push along the play plane that springs back, for recoil and hits.</summary>
         void Kick(Vector2 offset, float seconds);
+
+        /// <summary>Closes in on a creature being captured. Call every frame while the beam holds it.</summary>
+        void Hold(in CaptureShot shot);
+
+        /// <summary>The beam holds nothing any more; safe to call every frame.</summary>
+        void LetGo(bool isCaught);
     }
 }

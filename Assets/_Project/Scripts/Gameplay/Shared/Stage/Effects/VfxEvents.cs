@@ -40,6 +40,7 @@ namespace Novent.Gameplay.Shared.Stage
         public const string Wound = "creature:wound";
         public const string Bleed = "creature:bleed";
         public const string CreatureDied = "creature:died";
+        public const string CreatureBump = "creature:bump";
         public const string CreatureStruck = "creature:struck";
 
         public const string BossHurt = "boss:hurt";

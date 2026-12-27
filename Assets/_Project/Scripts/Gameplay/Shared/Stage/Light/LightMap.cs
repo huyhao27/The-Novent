@@ -12,6 +12,7 @@ namespace Novent.Gameplay.Shared.Stage
     {
         private const float HaloRadius = 0.55f;
         private const float HaloStrength = 0.7f;
+        private const float HangingHaloRadius = 0.8f;
 
         private readonly LightSettings _settings;
 
@@ -51,11 +52,11 @@ namespace Novent.Gameplay.Shared.Stage
             {
                 var lamp = Lights[i];
                 var offset = plane - lamp.Position;
-                var share = Falloff(offset.sqrMagnitude / (lamp.Radius * lamp.Radius));
+                var share = lamp.IsHanging ? 0f : Falloff(offset.sqrMagnitude / (lamp.Radius * lamp.Radius));
                 if (!lamp.IsFloorOnly)
                 {
-                    var halo = lamp.Radius * HaloRadius;
-                    share += HaloStrength * Falloff(IsoView.ToScreen(offset, -lamp.Height).sqrMagnitude / (halo * halo));
+                    var halo = lamp.Radius * (lamp.IsHanging ? HangingHaloRadius : HaloRadius);
+                    share += (lamp.IsHanging ? 1f : HaloStrength) * Falloff(IsoView.ToScreen(offset, -lamp.Height).sqrMagnitude / (halo * halo));
                 }
 
                 // Most lamps are too far away; asking for the room last saves the most time.

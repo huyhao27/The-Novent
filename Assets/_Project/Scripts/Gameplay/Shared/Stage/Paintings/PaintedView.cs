@@ -19,6 +19,7 @@ namespace Novent.Gameplay.Shared.Stage
 
         private static readonly int s_texture = Shader.PropertyToID("_MainTex");
         private static readonly int s_color = Shader.PropertyToID("_Color");
+        private static readonly Quaternion s_facing = Quaternion.LookRotation(IsoView.Forward, IsoView.Up);
 
         private readonly PaintedPlace _place;
         private readonly GameObject _root;
@@ -26,11 +27,14 @@ namespace Novent.Gameplay.Shared.Stage
         private readonly List<Entry> _entries = new();
         private readonly List<int> _items = new();
         private readonly List<float> _distances = new();
+        private readonly int[][] _holders;
+        private Mesh _square;
 
         /// <param name="index">Among the places drawn together, keeps their pieces apart.</param>
         public PaintedView(PaintedPlace place, Transform parent, int index)
         {
             _place = place;
+            _holders = PaintedLamps.HoldersOf(place.Pieces);
             _root = new GameObject(place.name);
             _root.transform.SetParent(parent, false);
             _materials = new[]
@@ -74,15 +78,18 @@ namespace Novent.Gameplay.Shared.Stage
 
             var focus = IsoView.ToScreen(window.Focus);
             Measure(window, focus);
-            foreach (var entry in _entries)
+            for (var i = 0; i < _entries.Count; i++)
             {
+                var entry = _entries[i];
                 var piece = entry.Piece;
                 var share = alpha;
-                var isShown = (hasGlow || piece.Layer != PaintedLayer.Glow) && (Filter == null || Filter(piece));
+                var isShown = (hasGlow || piece.Layer != PaintedLayer.Glow) && (Filter == null || Filter(piece))
+                    && PaintedLamps.IsLit(_holders[i], _place.Pieces, Filter);
                 if (isShown && piece.IsMoving)
                 {
                     var moves = !isCalm && PaintedMotion.IsAmongNearest(_distances, _items.IndexOf(piece.Item));
                     isShown = PaintedMotion.IsShown(piece, time, moves, !isSteady);
+                    entry.Tear?.Refresh(time, moves && !isSteady);
                 }
 
                 entry.Renderer.enabled = isShown;
@@ -105,6 +112,42 @@ namespace Novent.Gameplay.Shared.Stage
                 }
 
                 entry.Paint(share, Tint);
+            }
+        }
+
+        /// <summary>Adds what it shows of the background and of the floor, as drawn by the last Refresh.</summary>
+        public void CollectDeep(List<DeepShape> into)
+        {
+            if (!_root.activeSelf)
+            {
+                return;
+            }
+
+            foreach (var entry in _entries)
+            {
+                var piece = entry.Piece;
+                if (!entry.Renderer.enabled || piece.Texture == null)
+                {
+                    continue;
+                }
+
+                if (piece.Layer >= PaintedLayer.L2)
+                {
+                    into.Add(new DeepShape
+                    {
+                        Mesh = entry.Mesh, Texture = piece.Texture, Position = entry.Renderer.transform.position,
+                        Rotation = Quaternion.identity, Scale = Vector3.one, Layer = piece.Layer
+                    });
+                }
+                else if (piece.Layer <= PaintedLayer.Floor)
+                {
+                    into.Add(new DeepShape
+                    {
+                        Mesh = UprightSquare(), Texture = piece.Texture,
+                        Position = IsoView.Right * piece.Corner.x + IsoView.Up * piece.Corner.y,
+                        Rotation = s_facing, Scale = new Vector3(piece.Size.x, piece.Size.y, 1f), Layer = piece.Layer
+                    });
+                }
             }
         }
 
@@ -132,12 +175,30 @@ namespace Novent.Gameplay.Shared.Stage
                 Object.Destroy(entry.Mesh);
             }
 
+            Object.Destroy(_square);
             foreach (var material in _materials)
             {
                 Object.Destroy(material);
             }
 
             Object.Destroy(_root);
+        }
+
+        // Pictures of the floor lie down; their outlines hang on a sheet facing the camera.
+        private Mesh UprightSquare()
+        {
+            if (_square == null)
+            {
+                _square = new Mesh
+                {
+                    name = "Square",
+                    vertices = new[] { Vector3.zero, Vector3.right, Vector3.down, new Vector3(1f, -1f, 0f) },
+                    uv = new[] { Vector2.up, Vector2.one, Vector2.zero, Vector2.right },
+                    triangles = new[] { 0, 1, 2, 2, 1, 3 }
+                };
+            }
+
+            return _square;
         }
 
         // How far every moving item is from the middle of the screen.
@@ -192,7 +253,7 @@ namespace Novent.Gameplay.Shared.Stage
             var renderer = PaintedRenderer.Create(piece.Texture != null ? piece.Texture.name : "Missing", _root.transform, mesh);
             renderer.sharedMaterial = _materials[MaterialOf(piece.Layer)];
             renderer.sortingOrder = OrderOf(piece, order, index);
-            return new Entry(piece, renderer, mesh, isDeep);
+            return new Entry(piece, renderer, mesh, isDeep, piece.IsTornScreen ? new TornScreen(mesh, corners, piece.BlinkSeconds) : null);
         }
 
         private static int MaterialOf(PaintedLayer layer)
@@ -227,7 +288,7 @@ namespace Novent.Gameplay.Shared.Stage
                 case PaintedLayer.Front:
                     return DrawOrder.Front.SortingOrder;
                 default:
-                    return DrawOrder.Deep + (PaintedLayer.L4 - piece.Layer) * DrawOrder.DeepRange + Mathf.Min(order, DrawOrder.DeepRange - 1);
+                    return DrawOrder.Deep + (PaintedLayer.L4 - piece.Layer) * DrawOrder.DeepRange + Mathf.Min(order, DrawOrder.DeepRange - 2);
             }
         }
 
@@ -255,12 +316,13 @@ namespace Novent.Gameplay.Shared.Stage
             private float _alpha = -1f;
             private Color _tint;
 
-            public Entry(PaintedPiece piece, MeshRenderer renderer, Mesh mesh, bool isDeep)
+            public Entry(PaintedPiece piece, MeshRenderer renderer, Mesh mesh, bool isDeep, TornScreen tear)
             {
                 Piece = piece;
                 Renderer = renderer;
                 Mesh = mesh;
                 IsDeep = isDeep;
+                Tear = tear;
                 Order = renderer.sortingOrder;
                 if (piece.Texture != null)
                 {
@@ -275,6 +337,9 @@ namespace Novent.Gameplay.Shared.Stage
             public Mesh Mesh { get; }
 
             public bool IsDeep { get; }
+
+            /// <summary>Null for everything that is no broken monitor.</summary>
+            public TornScreen Tear { get; }
 
             public int Order { get; }
 

@@ -7,6 +7,9 @@ namespace Novent.Gameplay.Shared.Stage
     [Serializable]
     public sealed class PaintedPiece
     {
+        [Tooltip("Shared by a lamp and the piece it hangs on, see PaintedLamps.")]
+        public string Key;
+
         public Texture2D Texture;
         public PaintedLayer Layer;
 
@@ -41,6 +44,9 @@ namespace Novent.Gameplay.Shared.Stage
 
         [Tooltip("Goes dark once in this many seconds; 0 = steady.")]
         public float BlinkSeconds;
+
+        [Tooltip("A broken monitor: its picture tears before it goes dark.")]
+        public bool IsTornScreen;
 
         public bool IsMoving => FrameCount > 1 || BlinkSeconds > 0f;
 

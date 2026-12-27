@@ -245,7 +245,7 @@ namespace Novent.Gameplay.Shared.Stage
 
         private static bool CanDraw(VfxDef def)
         {
-            return def.IsPlainBlend && def.Shape != VfxShape.Unknown;
+            return (def.IsPlainBlend || def.IsAdded) && def.Shape != VfxShape.Unknown;
         }
 
         private void MoveScreen(VfxDef def)
@@ -334,6 +334,7 @@ namespace Novent.Gameplay.Shared.Stage
             }
 
             _pen.Begin(BatchOf(def), place, alpha);
+            _pen.HasInk = !def.IsAdded;
             _bits.Draw(def.Shape, new VfxBit
             {
                 Place = screen,
@@ -365,6 +366,7 @@ namespace Novent.Gameplay.Shared.Stage
             }
 
             _pen.Begin(BatchOf(def), (from + to) / 2f, alpha);
+            _pen.HasInk = !def.IsAdded;
             _paths.Draw(
                 new VfxPath
                 {

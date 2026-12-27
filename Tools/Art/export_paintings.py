@@ -2,11 +2,10 @@
 plus one paintings.json per place, ready for Novent > Art > Rebuild Painted Places.
 
 usage: python export_paintings.py <unpacked demo> <output folder>
-The demo folder must hold chu/anh/bang-anh.json, chu/anh/canh/*.json and chu/du-lieu/greybox-map.json.
+The demo folder must hold chu/anh/bang-anh.json, chu/du-lieu/greybox-map.json and the pictures in hinh/anh/canh.
+Pictures already in the output folder that are no longer used are listed, not deleted.
 """
-import base64
 import glob
-import io
 import json
 import os
 import sys
@@ -55,8 +54,8 @@ def bake(image, profile, px_per_u):
 
 def convert(job):
     """Returns where the picture's top left corner moved to, its size and its scale."""
-    data, px_per_u, profile, path = job
-    image = Image.open(io.BytesIO(base64.b64decode(data.split(',')[1]))).convert('RGBA')
+    source, px_per_u, profile, path = job
+    image = Image.open(source).convert('RGBA')
     scale = min(1, TARGET_PX_PER_U / px_per_u)
     offset = [0.0, 0.0]
     if scale < 1:
@@ -81,9 +80,6 @@ def main(demo, out):
     table = json.load(open(f'{demo}/chu/anh/bang-anh.json', encoding='utf-8'))
     maps = json.load(open(f'{demo}/chu/du-lieu/greybox-map.json', encoding='utf-8'))
     profiles = {row['LayerID']: row for row in maps['LayerVisualProfile']}
-    library = {}
-    for path in glob.glob(f'{demo}/chu/anh/canh/*.json'):
-        library.update(json.load(open(path, encoding='utf-8')))
 
     rooms = [(key, entry) for key, entry in table['images'].items() if entry.get('type') == 'room']
     jobs = {}
@@ -93,7 +89,7 @@ def main(demo, out):
         folder = 'Shared' if '/mon/' in entry['file'] else place_name(entry['room'])
         name = f"{folder}/{stem}{'-' + layer.lower() if layer in DEEP else ''}.png"
         entry['out'] = name
-        jobs[name] = (library[os.path.basename(entry['file'])], entry['pxPerU'], profiles[layer] if layer in DEEP else None, f'{out}/{name}')
+        jobs[name] = (f"{demo}/hinh/anh/{entry['file']}", entry['pxPerU'], profiles[layer] if layer in DEEP else None, f'{out}/{name}')
     # Threads, not processes: decoded pictures are large and Pillow works outside the interpreter lock.
     with ThreadPoolExecutor(3) as pool:
         done = dict(zip(jobs, pool.map(convert, jobs.values())))
@@ -129,6 +125,9 @@ def main(demo, out):
         with open(f'{out}/{name}/paintings.json', 'w', encoding='utf-8', newline='\n') as f:
             json.dump(place, f, ensure_ascii=False, indent=1)
     files = [f'{out}/{name}' for name, value in done.items() if value]
+    unused = {os.path.relpath(f, out).replace(os.sep, '/') for f in glob.glob(f'{out}/*/*.png')} - {n for n, v in done.items() if v}
+    for name in sorted(unused):
+        print('unused', name)
     print(len(files), 'pictures,', round(sum(os.path.getsize(f) for f in files) / 1e6), 'MB,',
           round(sum(value[1][0] * value[1][1] for value in done.values() if value) / 1e6), 'Mpx, largest side',
           max(max(value[1]) for value in done.values() if value))

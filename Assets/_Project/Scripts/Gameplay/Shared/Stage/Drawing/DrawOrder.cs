@@ -15,6 +15,14 @@ namespace Novent.Gameplay.Shared.Stage
 
         public const int DeepRange = 900;
 
+        /// <summary>Animals passing behind the belt, over the nearest and over the middle layer.</summary>
+        public const int NearSwimmers = Deep + 3 * DeepRange;
+
+        public const int FarSwimmers = Deep + 2 * DeepRange - 1;
+
+        /// <summary>First sorting order of wreckage drifting over the nearest layer; up to the fog each piece has its own.</summary>
+        public const int Drifting = NearSwimmers + 1;
+
         /// <summary>First sorting order of painted floors.</summary>
         public const int Floor = 3001;
 
@@ -37,6 +45,12 @@ namespace Novent.Gameplay.Shared.Stage
 
         /// <summary>Haze between the layers and drifting dust: tested against the depth of the pictures.</summary>
         public static readonly DrawSlot Fog = new DrawSlot(3000, Pictures + 10);
+
+        /// <summary>Flashes behind a background layer: later than its haze, hidden by the depth of nearer layers.</summary>
+        public static readonly DrawSlot FarFlash = new DrawSlot(3000, Pictures + 11);
+
+        /// <summary>The lit edge such a flash gives to what is in front of it.</summary>
+        public static readonly DrawSlot FarRim = new DrawSlot(3000, Pictures + 12);
 
         /// <summary>On the floor, under what stands on it: shadows, marks.</summary>
         public static readonly DrawSlot Haze = new DrawSlot(4000, Pictures + 10);

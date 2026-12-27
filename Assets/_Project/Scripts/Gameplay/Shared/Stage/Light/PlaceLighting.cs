@@ -16,7 +16,6 @@ namespace Novent.Gameplay.Shared.Stage
     {
         // Between the camera and the tallest solid.
         private const float NearSheet = -40f;
-        private const int MaxFlickering = 2;
         private const int ShadowSteps = 10;
         private const int ShadowsPerThing = 2;
         private const float MinPersonShadow = 0.25f;
@@ -24,6 +23,10 @@ namespace Novent.Gameplay.Shared.Stage
         private const float SwitchOnSeconds = 1.2f;
         private const float SwitchOnBlink = 0.3f;
         private const string BrokenMark = "-hong";
+        // It shows the way through the door, so it lights both sides.
+        private const string WayOutMark = "-loi-ra";
+        // A place fading in or out has no sparks.
+        private const float SparkShare = 0.5f;
         private const string RepairedMark = "-da-sua";
         private static readonly Color s_emberRed = new Color32(168, 82, 44, 255);
 
@@ -36,7 +39,8 @@ namespace Novent.Gameplay.Shared.Stage
         private readonly DustBeams _beams;
         private readonly PlaceBlend _places = new();
         private readonly Dictionary<string, FloorOutline> _floors = new();
-        private readonly Dictionary<LightSourceDef, int> _bursts = new();
+        private readonly LampFlicker _flicker = new();
+        private readonly List<FarFlash> _farFlashes = new();
         private readonly List<ShadowCaster> _casters = new();
         private readonly List<PointLight> _extra = new();
         private readonly List<Vector2> _foot = new();
@@ -70,6 +74,12 @@ namespace Novent.Gameplay.Shared.Stage
         public float RoomGain { get; set; } = 1f;
 
         public PlaceBlend Places => _places;
+
+        /// <summary>Asked by everything that makes a lamp blink.</summary>
+        public FlickerLimit Limit => _flicker.Limit;
+
+        /// <summary>Flashes behind the background, for the stage to draw there. Known after Draw.</summary>
+        public IReadOnlyList<FarFlash> FarFlashes => _farFlashes;
 
         public void SetFloor(string placeId, FloorOutline floor)
         {
@@ -139,6 +149,7 @@ namespace Novent.Gameplay.Shared.Stage
         {
             _map.Rooms.Clear();
             _map.Lights.Clear();
+            _farFlashes.Clear();
             _map.Base = Color.white;
             if (comfort.HasLights)
             {
@@ -180,7 +191,7 @@ namespace Novent.Gameplay.Shared.Stage
                 {
                     var offset = lamp.Position - position;
                     var reach = offset.magnitude / lamp.Radius;
-                    var shine = Mathf.Min(1f, 1.3f * (1f - reach * reach)) * share;
+                    var shine = Mathf.Min(1f, 1.3f * (1f - reach * reach)) * Mathf.Min(1f, _flicker.LevelOf(lamp)) * share;
                     if (lamp.ShadowStrength > 0f && reach < 1f && shine > strength)
                     {
                         toLamp = offset.normalized;
@@ -197,7 +208,8 @@ namespace Novent.Gameplay.Shared.Stage
         {
             _places.Clear();
             _floors.Clear();
-            _bursts.Clear();
+            _flicker.Clear();
+            _farFlashes.Clear();
             _casters.Clear();
             _extra.Clear();
             _switchedOn = null;
@@ -223,6 +235,7 @@ namespace Novent.Gameplay.Shared.Stage
                 _switchedOnAt = time;
             }
 
+            MeasureLamps(window, time, isNight ? 1f : 0f, comfort.IsFlickerReduced);
             var around = Color.black;
             for (var i = 0; i < _places.Count; i++)
             {
@@ -251,7 +264,7 @@ namespace Novent.Gameplay.Shared.Stage
                     });
                 }
 
-                AddLamps(place, share * (1f + _settings.NightLampGain * night), floor, window, time, comfort);
+                AddLamps(place, share, 1f + _settings.NightLampGain * night, floor, window, time, comfort.IsFlickerReduced);
             }
 
             _map.Base = _places.Count > 0 ? around : Color.white;
@@ -267,48 +280,99 @@ namespace Novent.Gameplay.Shared.Stage
             }
         }
 
-        private void AddLamps(SceneLightDef place, float share, FloorOutline room, in ViewWindow window, float time, IViewComfort comfort)
+        // All places at once, before any light is added: they share the limits.
+        private void MeasureLamps(in ViewWindow window, float time, float night, bool isCalm)
         {
-            var flickering = 0;
+            _flicker.Begin();
+            for (var i = 0; i < _places.Count; i++)
+            {
+                var place = _places.Get(i, out _);
+                foreach (var lamp in place.Sources)
+                {
+                    _flicker.Add(lamp, PlaceOf(place, lamp, window.Focus), window.Focus);
+                }
+            }
+
+            _flicker.Run(time, night, isCalm);
+        }
+
+        /// <summary>Where the lamp shows. One painted on a background layer slides with that layer.</summary>
+        private Vector2 PlaceOf(SceneLightDef place, LightSourceDef lamp, Vector2 focus)
+        {
+            return lamp.LayerId != null && place.HasAnchor && LayerParallax != null
+                ? lamp.Position + (focus - place.Anchor) * (1f - LayerParallax(lamp.LayerId))
+                : lamp.Position;
+        }
+
+        private void AddLamps(SceneLightDef place, float share, float gain, FloorOutline room, in ViewWindow window, float time, bool isCalm)
+        {
             for (var i = 0; i < place.Sources.Count; i++)
             {
                 var lamp = place.Sources[i];
-                var position = lamp.Position;
-                if (lamp.LayerId != null && place.HasAnchor && LayerParallax != null)
-                {
-                    // Painted on a background layer, so it slides with that layer.
-                    position += (window.Focus - place.Anchor) * (1f - LayerParallax(lamp.LayerId));
-                }
-
+                var position = PlaceOf(place, lamp, window.Focus);
                 if (!window.Contains(position, lamp.Radius))
                 {
                     continue;
                 }
 
-                // Many lamps failing at once only confuse the eye.
-                var isSteady = comfort.IsFlickerReduced ||
-                    (lamp.Flicker.Kind == LightFlickerKind.Flicker && ++flickering > MaxFlickering);
-                var level = isSteady ? FlickerMath.Steady(lamp.Flicker) : LevelOf(lamp, position, time);
+                var level = _flicker.LevelOf(lamp);
                 var color = lamp.Color;
                 if (lamp.Flicker.Kind == LightFlickerKind.Dying && color.r > color.b)
                 {
                     color = Color.Lerp(color, s_emberRed, (1f - level) * 0.4f);
                 }
 
-                level *= SwitchOnLevel(place, i, time, comfort.IsFlickerReduced);
-                if (lamp.Follow != null && FollowLevel != null)
+                if (share > SparkShare && _flicker.Bursting.Contains(lamp))
                 {
-                    level *= FollowLevel(lamp, time, isSteady);
+                    Spark(lamp, position);
                 }
 
-                if (level > 0f)
+                level *= SwitchOnLevel(place, i, time, isCalm);
+                if (lamp.Follow != null && FollowLevel != null)
                 {
-                    _map.Lights.Add(new PointLight
-                    {
-                        Position = position, Height = lamp.Height, Radius = lamp.Radius, Color = color,
-                        Strength = lamp.Strength * level * share, Room = room
-                    });
+                    level *= FollowLevel(lamp, time, isCalm);
                 }
+
+                if (level <= 0f)
+                {
+                    continue;
+                }
+
+                if (lamp.Flicker.Kind == LightFlickerKind.FarFlash)
+                {
+                    _farFlashes.Add(new FarFlash
+                    {
+                        LayerId = lamp.LayerId, Position = position, Radius = lamp.Radius, Color = color,
+                        Strength = Mathf.Min(1f, lamp.Strength * share * level)
+                    });
+                    continue;
+                }
+
+                _map.Lights.Add(new PointLight
+                {
+                    Position = position, Height = lamp.Height, Radius = lamp.Radius, Color = color,
+                    Strength = lamp.Strength * level * share * gain,
+                    Room = lamp.Id.EndsWith(WayOutMark, System.StringComparison.Ordinal) ? null : room,
+                    IsHanging = lamp.Flicker.Kind == LightFlickerKind.Flash && lamp.ShadowStrength <= 0f
+                });
+            }
+        }
+
+        private void Spark(LightSourceDef lamp, Vector2 position)
+        {
+            const float FallSpeed = -1.8f;
+            const int FlashSparks = 3;
+            if (lamp.Flicker.Kind == LightFlickerKind.FarFlash)
+            {
+                return;
+            }
+
+            var fall = VfxArgs.Default;
+            fall.Rise = FallSpeed;
+            var bulb = position.ToWorld(lamp.Height);
+            for (var i = lamp.Flicker.IsFlash ? FlashSparks : 1; i > 0; i--)
+            {
+                _vfx.Emit(VfxEvents.LightSpark, null, null, bulb, bulb, fall);
             }
         }
 
@@ -321,23 +385,19 @@ namespace Novent.Gameplay.Shared.Stage
             }
 
             var age = time - _switchedOnAt - index * SwitchOnSeconds / place.Sources.Count;
-            return age >= SwitchOnBlink ? 1f : age <= 0f ? 0f : isCalm ? age / SwitchOnBlink : age < 0.1f ? 0.7f : age < 0.16f ? 0.2f : 1f;
-        }
-
-        private float LevelOf(LightSourceDef lamp, Vector2 position, float time)
-        {
-            var level = FlickerMath.Level(lamp.Flicker, lamp.Seed, lamp.IsMain, time, out var burst);
-            if (burst != FlickerMath.NoBurst && (!_bursts.TryGetValue(lamp, out var last) || last != burst))
+            if (age <= 0f || age >= SwitchOnBlink)
             {
-                const float FallSpeed = -1.8f;
-                _bursts[lamp] = burst;
-                var fall = VfxArgs.Default;
-                fall.Rise = FallSpeed;
-                var bulb = position.ToWorld(lamp.Height);
-                _vfx.Emit(VfxEvents.LightSpark, null, null, bulb, bulb, fall);
+                return age <= 0f ? 0f : 1f;
             }
 
-            return level;
+            if (isCalm)
+            {
+                return age / SwitchOnBlink;
+            }
+
+            return age < 0.1f ? 0.7f
+                : age < 0.16f && Limit.Allows(place.Sources[index], LampChange.SwitchOn, 0, 0, time) ? 0.2f
+                : 1f;
         }
 
         // Only where there is a floor to fall on: rooms and the landing at Ember.
@@ -414,7 +474,9 @@ namespace Novent.Gameplay.Shared.Stage
 
                 foreach (var lamp in place.Sources)
                 {
-                    if (lamp.ShadowStrength > 0f && ShadowMath.TryByLamp(caster, lamp.Position, lamp.Radius, lamp.ShadowStrength,
+                    // Weaker with its lamp, so a flash throws shadows only while it lasts.
+                    var strength = lamp.ShadowStrength * Mathf.Min(1f, _flicker.LevelOf(lamp));
+                    if (strength > 0f && ShadowMath.TryByLamp(caster, lamp.Position, lamp.Radius, strength,
                         place.ShadowPerHeight, out var way, out var dark))
                     {
                         Offer(caster, place, way, dark, share);
@@ -456,10 +518,7 @@ namespace Novent.Gameplay.Shared.Stage
                     {
                         if (lamp.ShadowStrength > 0f && window.Contains(lamp.Position, lamp.Radius))
                         {
-                            var level = comfort.IsFlickerReduced
-                                ? FlickerMath.Steady(lamp.Flicker)
-                                : FlickerMath.Level(lamp.Flicker, lamp.Seed, lamp.IsMain, time, out _);
-                            _beams.Lamp(glow, lamp, floor.Middle, Mathf.Min(1f, level), place.DustBeam * share, clock);
+                            _beams.Lamp(glow, lamp, floor.Middle, Mathf.Min(1f, _flicker.LevelOf(lamp)), place.DustBeam * share, clock);
                             break;
                         }
                     }

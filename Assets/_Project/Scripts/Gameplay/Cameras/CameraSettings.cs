@@ -27,5 +27,7 @@ namespace Novent.Gameplay.Cameras
 
         [Tooltip("Multiplies every shake and kick; 0 turns them off.")]
         [Range(0f, 1f)] public float ShakeScale = 1f;
+
+        public CapturePullSettings Capture = new();
     }
 }

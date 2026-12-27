@@ -26,12 +26,14 @@ namespace Novent.Gameplay.Cameras
         private CameraFollow _follow;
         private CameraShake _shake;
         private CameraZoom _zoom;
+        private CapturePull _pull;
+        private Vector2 _focus;
         private Camera _camera;
         private ICameraTarget _target;
         private float _screenAspect;
         private bool _isRegistered;
 
-        public Vector2 Focus => _follow.Focus;
+        public Vector2 Focus => _focus;
 
         public Vector2 HalfView => CameraFraming.HalfView(_camera.orthographicSize, _screenAspect, _settings.MaxAspect);
 
@@ -40,10 +42,12 @@ namespace Novent.Gameplay.Cameras
         public void Follow(ICameraTarget target)
         {
             _target = target;
+            _pull.Reset();
         }
 
         public void Snap()
         {
+            _pull.Reset();
             _follow.Snap(_target?.Position ?? _follow.Focus);
             Place();
         }
@@ -57,7 +61,7 @@ namespace Novent.Gameplay.Cameras
         {
             var isInstant = ViewComfort.Current.IsMotionReduced;
             _zoom.MoveTo(size > 0f ? size : _settings.Size, isInstant ? 0f : seconds);
-            _camera.orthographicSize = _zoom.Size;
+            Place();
         }
 
         public void Shake(float distance, float seconds)
@@ -68,6 +72,16 @@ namespace Novent.Gameplay.Cameras
         public void Kick(Vector2 offset, float seconds)
         {
             _shake.Kick(offset * ShakeScale, seconds);
+        }
+
+        public void Hold(in CaptureShot shot)
+        {
+            _pull.Hold(shot);
+        }
+
+        public void LetGo(bool isCaught)
+        {
+            _pull.LetGo(isCaught);
         }
 
         public bool TryGetPointerOnPlane(Vector2 screenPoint, out Vector2 planePoint)
@@ -83,6 +97,7 @@ namespace Novent.Gameplay.Cameras
             _settings = _config != null ? _config.Settings : new CameraSettings();
             _follow = new CameraFollow(_settings);
             _shake = new CameraShake();
+            _pull = new CapturePull(_settings.Capture);
             _camera = GetComponent<Camera>();
             _camera.orthographic = true;
             _zoom = new CameraZoom(_settings.Size);
@@ -114,7 +129,7 @@ namespace Novent.Gameplay.Cameras
             }
             _shake.Step(Time.deltaTime);
             _zoom.Step(Time.deltaTime);
-            _camera.orthographicSize = _zoom.Size;
+            _pull.Step(Time.deltaTime);
             Place();
         }
 
@@ -129,14 +144,19 @@ namespace Novent.Gameplay.Cameras
 
         private void Place()
         {
-            var tremble = _shake.ScreenOffset;
-            var look = (_follow.Focus + _shake.PlaneOffset).ToWorld() + IsoView.Right * tremble.x + IsoView.Up * tremble.y;
+            _focus = _pull.Focus(_follow.Focus, _follow.Bounds);
+            var player = _target?.Position ?? _focus;
+            var halfView = CameraFraming.HalfView(_zoom.Size, _screenAspect, _settings.MaxAspect);
+            _camera.orthographicSize = _zoom.Size / (1f + _pull.SafeZoom(_focus, player, halfView, ViewComfort.Current.IsMotionReduced));
+            var tremble = _shake.ScreenOffset + _pull.ScreenOffset * ShakeScale;
+            var look = (_focus + _shake.PlaneOffset).ToWorld() + IsoView.Right * tremble.x + IsoView.Up * tremble.y;
             if (!float.IsFinite(look.x + look.y + look.z))
             {
                 // Seen once and not traced: say which part broke, and go on from the last good picture.
-                Debug.LogError($"Camera has no valid place: focus {_follow.Focus}, target {_target?.Position}, " +
+                Debug.LogError($"Camera has no valid place: focus {_focus}, target {_target?.Position}, " +
                     $"look ahead {_target?.LookAhead}, tremble {tremble}, push {_shake.PlaneOffset}, step {Time.deltaTime}.", this);
                 CameraFraming.TryHitPlane(transform.position, IsoView.Forward, out var last);
+                _pull.Reset();
                 _follow.Snap(last);
                 return;
             }

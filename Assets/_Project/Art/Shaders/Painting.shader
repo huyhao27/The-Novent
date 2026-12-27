@@ -9,6 +9,8 @@ Shader "Novent/Painting"
         [Enum(UnityEngine.Rendering.BlendMode)] _SourceBlend ("Source Blend", Float) = 5
         [Enum(UnityEngine.Rendering.BlendMode)] _TargetBlend ("Target Blend", Float) = 10
         [Toggle] _IsGlow ("Glow", Float) = 0
+        [Toggle] _IsFlat ("Only the outline of the art, filled with the tint", Float) = 0
+        _FadeCircle ("Fades out from a world place to a radius, u; 0 = nowhere", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -27,6 +29,8 @@ Shader "Novent/Painting"
             float _SourceBlend;
             float _TargetBlend;
             float _IsGlow;
+            float _IsFlat;
+            float4 _FadeCircle;
         CBUFFER_END
 
         // The see-through hole round a hidden player, set by the trip; all zero = no hole.
@@ -58,17 +62,18 @@ Shader "Novent/Painting"
             return output;
         }
 
+        // Axes of the fixed view, as in IsoView.
+        static const float3 ViewRight = float3(0.70710678, 0, -0.70710678);
+        static const float3 ViewUp = float3(0.5, 0.70710678, 0.5);
+
         // Share of the picture that is missing here; the same as in Novent/Solid Block.
         float Gap(float3 positionWS)
         {
-            // Axes of the fixed view, as in IsoView.
-            const float3 right = float3(0.70710678, 0, -0.70710678);
-            const float3 up = float3(0.5, 0.70710678, 0.5);
             const float floorHeight = 0.05;
             float3 offset = positionWS - _NoventHoleCenter.xyz;
             bool isInFront = offset.x + offset.z < 0 && positionWS.y > floorHeight;
             float2 shape = max(_NoventHoleShape.xy, 0.001);
-            float2 onScreen = float2(dot(offset, right), dot(offset, up));
+            float2 onScreen = float2(dot(offset, ViewRight), dot(offset, ViewUp));
             float depth = (1 - length(onScreen / shape)) * shape.y;
             return isInFront ? saturate(depth / max(_NoventHoleShape.z, 0.001)) * _NoventHoleCenter.w : 0;
         }
@@ -76,6 +81,13 @@ Shader "Novent/Painting"
         half4 Shade(Varyings input)
         {
             half4 color = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv) * _Color;
+            color.rgb = _IsFlat > 0.5 ? _Color.rgb : color.rgb;
+            if (_FadeCircle.w > 0)
+            {
+                float3 away = input.positionWS - _FadeCircle.xyz;
+                color.a *= saturate(1 - length(float2(dot(away, ViewRight), dot(away, ViewUp))) / _FadeCircle.w);
+            }
+
             // The leaf of a sliding door reaches past its picture.
             float2 inside = step(0, input.uv) * step(input.uv, 1);
             color.a *= inside.x * inside.y * (1 - Gap(input.positionWS));

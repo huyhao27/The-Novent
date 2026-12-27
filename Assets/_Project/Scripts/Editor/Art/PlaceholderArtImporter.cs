@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 using Novent.Gameplay.Visuals.Art;
 using UnityEditor;
@@ -12,6 +13,10 @@ namespace Novent.Editor.Art
     public sealed class PlaceholderArtImporter : AssetPostprocessor
     {
         private const int MaxSize = 2048;
+
+        // Sheets hold many frames; scaling one down blurs every frame and breaks its cell size.
+        private const int MaxSheetSize = 4096;
+        private const string SheetSuffix = "_Sheet";
         private const float AlphaCutoff = 0.5f;
 
         // Raise to reimport the folder after changing these settings.
@@ -36,7 +41,7 @@ namespace Novent.Editor.Art
                 return;
             }
 
-            importer.maxTextureSize = MaxSize;
+            importer.maxTextureSize = row.Stem.EndsWith(SheetSuffix, StringComparison.Ordinal) ? MaxSheetSize : MaxSize;
             importer.alphaSource = TextureImporterAlphaSource.FromInput;
             importer.alphaIsTransparency = true;
             importer.sRGBTexture = true;

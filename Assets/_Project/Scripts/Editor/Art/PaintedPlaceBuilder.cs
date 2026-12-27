@@ -13,6 +13,10 @@ namespace Novent.Editor.Art
     {
         private const string Table = "paintings.json";
         private const string Output = "Assets/_Project/Resources/Painted/";
+        // How the painter calls the picture of a broken monitor.
+        private const string ScreenName = "Màn ";
+        private const string NoiseName = "nhiễu";
+
         private const string ShaderName = "Novent/Painting";
 
         [MenuItem("Novent/Art/Rebuild Painted Places")]
@@ -59,6 +63,7 @@ namespace Novent.Editor.Art
 
             return new PaintedPiece
             {
+                Key = PaintedLamps.KeyOf(data.name),
                 Texture = texture,
                 Layer = Parse<PaintedLayer>(data.layer),
                 Corner = IsoView.ToScreen(Point(data.at, 0)) + new Vector2(data.corner[0], -data.corner[1]),
@@ -73,7 +78,8 @@ namespace Novent.Editor.Art
                 Frame = data.frame,
                 FrameCount = data.frames,
                 FrameSeconds = data.frameSeconds,
-                BlinkSeconds = data.blinkSeconds
+                BlinkSeconds = data.blinkSeconds,
+                IsTornScreen = data.blinkSeconds > 0f && data.name.StartsWith(ScreenName, StringComparison.Ordinal) && data.name.Contains(NoiseName)
             };
         }
 
@@ -117,6 +123,7 @@ namespace Novent.Editor.Art
         [Serializable]
         private sealed class PieceData
         {
+            public string name;
             public string file;
             public string layer;
             public float[] at;

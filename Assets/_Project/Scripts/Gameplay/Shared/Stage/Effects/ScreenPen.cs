@@ -25,6 +25,9 @@ namespace Novent.Gameplay.Shared.Stage
         /// <summary>Opacity of everything drawn next, 0–1.</summary>
         public float Alpha { get; set; }
 
+        /// <summary>False leaves the outlines out: light has none.</summary>
+        public bool HasInk { get; set; } = true;
+
         public static Vector2 ToScreen(Vector3 world)
         {
             return new Vector2(Vector3.Dot(world, IsoView.Right), Vector3.Dot(world, IsoView.Up));
@@ -221,7 +224,7 @@ namespace Novent.Gameplay.Shared.Stage
 
         private int Point(Vector2 place, Color color)
         {
-            color.a *= Alpha;
+            color.a *= !HasInk && color == Ink ? 0f : Alpha;
             return _batch.AddPoint(IsoView.Right * place.x + IsoView.Up * place.y + IsoView.Forward * _depth, color);
         }
     }
