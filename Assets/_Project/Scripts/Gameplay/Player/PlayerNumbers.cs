@@ -41,8 +41,8 @@ namespace Novent.Gameplay.Player
         public float DockRadius = 3f;
 
         // StationMovement: u/s, seconds, degrees per second
-        public float WalkSpeed = 1.8f;
-        public float JogSpeed = 3f;
+        public float WalkSpeed = 1.4f;
+        public float JogSpeed = 2.3f;
         /// <summary>A direction held this long turns the walk into a jog.</summary>
         public float JogDelaySeconds = 1f;
         public float JogBlendSeconds = 0.5f;
@@ -52,7 +52,7 @@ namespace Novent.Gameplay.Player
         public float WalkDeceleration = 25f;
         public float WalkTurnSpeed = 540f;
         /// <summary>Double steps per second at WalkSpeed, and from JogSpeed up.</summary>
-        public float WalkCadence = 1.9f;
-        public float StrideCadence = 2.2f;
+        public float WalkCadence = 1.6f;
+        public float StrideCadence = 2f;
     }
 }

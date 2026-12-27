@@ -163,6 +163,7 @@ namespace Novent.Gameplay.Shop
                 Total = bought.Total + 1
             };
             _storage.Add(entry.ItemId, entry.Quantity);
+            EventBus<ItemBoughtEvent>.Publish(new ItemBoughtEvent(entry.Id));
             EventBus<CheckpointReachedEvent>.Publish(new CheckpointReachedEvent());
         }
 

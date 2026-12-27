@@ -78,6 +78,7 @@ namespace Novent.Gameplay.Gear.Tools
             if (_steps >= _intervalSteps)
             {
                 _steps = 0;
+                _context.PublishBite(Id, node);
                 _context.Requests.Send(new DamageNodeRequest { NodeId = node.Id, Amount = _stats.Damage });
             }
         }

@@ -34,7 +34,10 @@ namespace Novent.Gameplay.Player
 
         public Vector2 PreviousPosition { get; private set; }
 
-        public Vector2 Velocity => (IsDashing ? _dash : _own) + Capped(_flow, _push) + _rim;
+        /// <summary>What the thrusters do, without anything that pushes from outside.</summary>
+        public Vector2 OwnVelocity => IsDashing ? _dash : _own;
+
+        public Vector2 Velocity => OwnVelocity + Capped(_flow, _push) + _rim;
 
         public bool IsDashing => _dashSteps > 0;
 

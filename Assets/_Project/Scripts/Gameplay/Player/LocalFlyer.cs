@@ -59,6 +59,10 @@ namespace Novent.Gameplay.Player
 
         public Vector2 Velocity => _motor.Velocity;
 
+        public Vector2 OwnVelocity => _motor.OwnVelocity;
+
+        public bool IsBraking { get; private set; }
+
         public float Radius => _numbers.BodyRadius;
 
         public Vector2 Facing => _facing.Direction;
@@ -194,11 +198,12 @@ namespace Novent.Gameplay.Player
 
             // Once per step and before RimInputFactor: the map tracks the current from these calls.
             var rim = _world.Map.RimPush(Position);
+            IsBraking = hasControl && command.BrakeHeld;
             _motor.Step(
                 new FlightControl
                 {
                     Steer = steer * _world.Map.RimInputFactor,
-                    IsBraking = hasControl && command.BrakeHeld,
+                    IsBraking = IsBraking,
                     MaxSpeed = maxSpeed,
                     Flow = _world.Hazards.FlowAt(Position, Radius),
                     Rim = rim

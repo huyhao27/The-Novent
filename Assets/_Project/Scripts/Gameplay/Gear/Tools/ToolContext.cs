@@ -159,6 +159,12 @@ namespace Novent.Gameplay.Gear.Tools
             EventBus<ToolFiredEvent>.Publish(new ToolFiredEvent(Owner, toolId, Origin, Aim, hit?.Id));
         }
 
+        /// <summary>Before the request: the node may be gone after it.</summary>
+        public void PublishBite(string toolId, MapNode node)
+        {
+            EventBus<NodeDamagedEvent>.Publish(new NodeDamagedEvent(Owner, node.Id, toolId));
+        }
+
         public void PublishResisted(string toolId, ICreature creature)
         {
             EventBus<CreatureResistedEvent>.Publish(

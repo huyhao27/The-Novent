@@ -31,12 +31,12 @@ namespace Novent.Tests.Gameplay.Player
             Enter(Vector2.zero);
 
             Walk(Vector2.one, 45);
-            Assert.That(_walker.Velocity.magnitude, Is.EqualTo(1.8f).Within(Close));
-            Assert.That(_walker.StepRate, Is.EqualTo(1.9f).Within(Close));
+            Assert.That(_walker.Velocity.magnitude, Is.EqualTo(1.4f).Within(Close));
+            Assert.That(_walker.StepRate, Is.EqualTo(1.6f).Within(Close));
 
             Walk(Vector2.one, 40);
-            Assert.That(_walker.Velocity.magnitude, Is.EqualTo(3f).Within(Close));
-            Assert.That(_walker.StepRate, Is.EqualTo(2.2f).Within(Close));
+            Assert.That(_walker.Velocity.magnitude, Is.EqualTo(2.3f).Within(Close));
+            Assert.That(_walker.StepRate, Is.EqualTo(2f).Within(Close));
             Assert.That(_walker.Facing.x, Is.EqualTo(_walker.Facing.y).Within(Close));
         }
 
@@ -48,7 +48,7 @@ namespace Novent.Tests.Gameplay.Player
 
             Walk(Vector2.left, 25);
 
-            Assert.That(_walker.Velocity.x, Is.EqualTo(-1.8f).Within(Close));
+            Assert.That(_walker.Velocity.x, Is.EqualTo(-1.4f).Within(Close));
         }
 
         [Test]
