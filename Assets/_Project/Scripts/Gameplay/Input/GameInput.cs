@@ -22,6 +22,7 @@ namespace Novent.Gameplay.Input
         private static readonly string[] s_commandNames = Enum.GetNames(typeof(InputCommand));
 
         private readonly InputActionAsset _actions;
+        private readonly DigitKeys _digits = new();
         private InputContext _baseContext;
         private int _uiDepth;
         private InputActionMap _liveMap;
@@ -43,6 +44,8 @@ namespace Novent.Gameplay.Input
         public Vector2 Move => ReadVector(MoveAction);
 
         public Vector2 PointerPosition => ReadVector(PointAction);
+
+        public int DigitPressed => _digits.Pressed;
 
         public float Scroll => ReadVector(ScrollAction).y;
 
@@ -81,6 +84,7 @@ namespace Novent.Gameplay.Input
         public void Dispose()
         {
             _actions.Disable();
+            _digits.Dispose();
             _liveMap = null;
         }
 
@@ -101,6 +105,7 @@ namespace Novent.Gameplay.Input
             _liveMap?.Disable();
             _liveMap = _actions.FindActionMap(context.ToString(), throwIfNotFound: true);
             _liveMap.Enable();
+            _digits.SetEnabled(context == InputContext.Walk);
         }
 
         private InputAction FindLive(InputCommand command)

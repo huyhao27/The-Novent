@@ -1,3 +1,4 @@
+using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Looks;
 using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.Shared.Trade;
@@ -74,14 +75,51 @@ namespace Novent.Tests.Gameplay.TradeViews
             var place = PortPlace.Read(TradeRig.Content, s_floor);
 
             Assert.That(place.Id, Is.EqualTo(PortPlace.Id));
-            Assert.That(place.Sources, Has.Count.EqualTo(4));
+            Assert.That(place.Sources, Is.Not.Empty);
             foreach (var lamp in place.Sources)
             {
-                Assert.That(s_floor.Contains(lamp.Position), $"{lamp.Id} at {lamp.Position}");
+                // The lamp that shows the way out hangs in the doorway.
+                Assert.That(s_floor.Contains(lamp.Position) || lamp.Id.EndsWith("-loi-ra"), $"{lamp.Id} at {lamp.Position}");
                 Assert.That(lamp.Radius, Is.GreaterThan(0f));
                 // The machine it hangs over is on the left, as in the station.
                 Assert.That(!lamp.IsMain || lamp.Position.x < 0f, lamp.Id);
             }
+        }
+
+        [Test]
+        public void TradingLight_DockLamps_BurnOnlyWhileAShipLiesThere()
+        {
+            var light = TradingLight.Read(TradeRig.Content);
+            var docks = new[] { new Dock(0), new Dock(1), new Dock(2) };
+            light.Refresh(docks);
+            Assert.That(light.Place.Sources, Has.Count.EqualTo(2));
+
+            docks[1].Ship = new Ship(1, "TA01");
+            light.Refresh(docks);
+
+            Assert.That(light.Place.Sources, Has.Count.EqualTo(3));
+            Assert.That(light.Place.Sources, Has.Some.Matches<LightSourceDef>(lamp => DockLamps.DockOf(lamp.Id) == 1));
+        }
+
+        [Test]
+        public void DockLamps_OnScreenAtABerth_BelongToThatDockOnly()
+        {
+            var settings = new PortViewsSettings();
+            using var rig = new TradeRig();
+            var layout = rig.Trade.Layout;
+            for (var i = 0; i < layout.DockCount; i++)
+            {
+                var berth = IsoView.ToScreen(DockView.BerthOf(layout, i, settings));
+                Assert.That(DockLamps.DockAt(berth + new Vector2(0f, 0.8f), layout, settings), Is.EqualTo(i));
+            }
+            Assert.That(DockLamps.DockAt(IsoView.ToScreen(layout.Fabricator), layout, settings), Is.EqualTo(DockLamps.None));
+        }
+
+        [TestCase("kh07-giao-thuong-neo-3", 2)]
+        [TestCase("kh07-giao-thuong-quay", DockLamps.None)]
+        public void DockLamps_ById_KnowTheirDock(string id, int dock)
+        {
+            Assert.That(DockLamps.DockOf(id), Is.EqualTo(dock));
         }
 
         private sealed class Calm : IViewComfort

@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using Novent.Core.Events;
 using Novent.Core.Session;
+using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Trade;
 
 namespace Novent.Gameplay.Trade
@@ -93,6 +95,7 @@ namespace Novent.Gameplay.Trade
             ship.Order = null;
             ship.State = ShipState.Served;
             ship.Timer = 0d;
+            EventBus<TradeShipServedEvent>.Publish(new TradeShipServedEvent(dock, (float)left));
 
             // An accepted pre-delivery service carries over with its own clock.
             if (ship.Service != null && ship.Service.State == ServiceState.Accepted)

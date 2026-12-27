@@ -8,12 +8,15 @@ namespace Novent.Gameplay.Trade
     public sealed class SessionState
     {
         public SessionState(TradeBalance balance, TradeSettings settings, ProductCatalog catalog,
-            ITradeRandom random, TradeStage stage)
+            PortLayout layout, TradeSaveData history, ITradeRandom random, ITradeRandom serviceRandom, TradeStage stage)
         {
             Balance = balance;
             Settings = settings;
             Catalog = catalog;
+            Layout = layout;
+            History = history;
             Random = random;
+            ServiceRandom = serviceRandom;
             Stage = stage;
             Docks = new Dock[balance.DockCount];
             for (var i = 0; i < Docks.Length; i++)
@@ -29,7 +32,15 @@ namespace Novent.Gameplay.Trade
 
         public ProductCatalog Catalog { get; }
 
+        public PortLayout Layout { get; }
+
+        /// <summary>What the crew has met before; written to as services come and are finished.</summary>
+        public TradeSaveData History { get; }
+
         public ITradeRandom Random { get; }
+
+        /// <summary>For what services hold, apart from the stream everything else draws from.</summary>
+        public ITradeRandom ServiceRandom { get; }
 
         public TradeStage Stage { get; }
 

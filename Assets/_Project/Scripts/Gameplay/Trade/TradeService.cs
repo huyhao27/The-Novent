@@ -27,6 +27,7 @@ namespace Novent.Gameplay.Trade
         private readonly SaveService _save;
         private readonly Func<INetSession> _net;
         private readonly Func<int, ITradeRandom> _random;
+        private readonly Func<int, ITradeRandom> _serviceRandom;
         private readonly TradeSettings _settings;
         private readonly TradeBalance _balance;
         private readonly ProductCatalog _catalog;
@@ -39,9 +40,11 @@ namespace Novent.Gameplay.Trade
         private bool _isAbandonPending;
 
         /// <param name="random">The random stream of a given day's session.</param>
+        /// <param name="serviceRandom">A second stream of that day, for what the services hold.</param>
         public TradeService(IRequestChannel requests, IContentDatabase content, IStorageAuthority storage,
             IStoryAuthority story, IDayCycleAuthority day, IStation station, SaveService save,
-            Func<INetSession> net, Func<int, ITradeRandom> random, TradeSettings settings)
+            Func<INetSession> net, Func<int, ITradeRandom> random, Func<int, ITradeRandom> serviceRandom,
+            TradeSettings settings)
         {
             _requests = requests;
             _storage = storage;
@@ -51,6 +54,7 @@ namespace Novent.Gameplay.Trade
             _save = save;
             _net = net;
             _random = random;
+            _serviceRandom = serviceRandom;
             _settings = settings ?? new TradeSettings();
             _balance = new TradeBalance(content);
             _catalog = new ProductCatalog(content, _balance.WastePerProduct);
@@ -64,6 +68,8 @@ namespace Novent.Gameplay.Trade
             _requests.Register<DeliverProductRequest>(HandleDeliver);
             _requests.Register<AcceptServiceRequest>(HandleAccept);
             _requests.Register<DeclineServiceRequest>(HandleDecline);
+            _requests.Register<SealLeakRequest>(HandleSeal);
+            _requests.Register<PickModuleRequest>(HandlePick);
             _requests.Register<DisposeWasteRequest>(HandleDispose);
             _requests.Register<ResetDockRequest>(HandleReset);
             _requests.Register<SetTradeWorkRequest>(HandleWork);
@@ -197,6 +203,8 @@ namespace Novent.Gameplay.Trade
             _requests.Unregister<DeliverProductRequest>(HandleDeliver);
             _requests.Unregister<AcceptServiceRequest>(HandleAccept);
             _requests.Unregister<DeclineServiceRequest>(HandleDecline);
+            _requests.Unregister<SealLeakRequest>(HandleSeal);
+            _requests.Unregister<PickModuleRequest>(HandlePick);
             _requests.Unregister<DisposeWasteRequest>(HandleDispose);
             _requests.Unregister<ResetDockRequest>(HandleReset);
             _requests.Unregister<SetTradeWorkRequest>(HandleWork);
@@ -218,7 +226,8 @@ namespace Novent.Gameplay.Trade
             {
                 return;
             }
-            var state = new SessionState(_balance, _settings, _catalog, _random(_day.Day), stage);
+            var state = new SessionState(_balance, _settings, _catalog, _layout, _data,
+                _random(_day.Day), _serviceRandom(_day.Day), stage);
             _session = new TradeSession(state, menu, plan.FromStock, _net().Players.Count);
             _data.isSessionOpen = true;
             LastReport = null;
@@ -372,6 +381,22 @@ namespace Novent.Gameplay.Trade
             }
         }
 
+        private void HandleSeal(PlayerId sender, SealLeakRequest request)
+        {
+            if (_session != null && (Presence == null || Presence.IsLeakInReach(sender, request.Dock, request.Leak)))
+            {
+                _session.SealLeak(request.Dock, request.Leak);
+            }
+        }
+
+        private void HandlePick(PlayerId sender, PickModuleRequest request)
+        {
+            if (IsInReach(sender, PortSpotKind.Dock, request.Dock))
+            {
+                _session.PickModule(request.Dock, request.Module);
+            }
+        }
+
         private void HandleDispose(PlayerId sender, DisposeWasteRequest request)
         {
             if (IsInReach(sender, PortSpotKind.Waste, 0))
@@ -394,7 +419,7 @@ namespace Novent.Gameplay.Trade
             var index = request.Work == TradeWork.Cooling ? 0 : request.Dock;
             if (_session != null && (!request.IsActive || IsInReach(sender, kind, index)))
             {
-                _session.SetWork(sender, request.Work, request.Dock, request.IsActive);
+                _session.SetWork(sender, request.Work, request.Dock, request.IsActive, request.HasLeft);
             }
         }
 

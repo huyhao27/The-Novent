@@ -14,14 +14,25 @@ namespace Novent.Tests.Gameplay.Trade
 
         public static Mulberry32 ForDay(uint worldSeed, int day)
         {
+            return new Mulberry32(Hash($"{worldSeed}:trade:{day}"));
+        }
+
+        /// <summary>The demo's second stream of a day, which decides what the services hold.</summary>
+        public static Mulberry32 ServicesForDay(uint worldSeed, int day)
+        {
+            return new Mulberry32(Hash($"{Hash($"{worldSeed}:trade:{day}")}:dich-vu"));
+        }
+
+        private static uint Hash(string text)
+        {
             unchecked
             {
                 var hash = 0x811C9DC5u;
-                foreach (var c in $"{worldSeed}:trade:{day}")
+                foreach (var c in text)
                 {
                     hash = (hash ^ c) * 0x01000193u;
                 }
-                return new Mulberry32(hash);
+                return hash;
             }
         }
 

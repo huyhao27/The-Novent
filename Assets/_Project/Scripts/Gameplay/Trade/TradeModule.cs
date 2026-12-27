@@ -24,7 +24,7 @@ using UnityEngine;
 
 namespace Novent.Gameplay.Trade
 {
-    /// <summary>Registers ITrade: the trading hour at the port.</summary>
+    /// <summary>Registers ITrade, the trading hour at the port, and ITradeBoard.</summary>
     [Serializable]
     public sealed class TradeModule : IGameModule
     {
@@ -48,9 +48,11 @@ namespace Novent.Gameplay.Trade
             _service = new TradeService(requests, Services.Get<IContentDatabase>(),
                 Services.Get<IStorageAuthority>(), Services.Get<IStoryAuthority>(),
                 Services.Get<IDayCycleAuthority>(), Services.Get<IStation>(), Services.Get<SaveService>(),
-                () => Services.Get<INetSession>(), CreateRandom, settings);
-            _service.Presence = new PortControls(_service, Services.Get<IWalker>(), Services.Get<IInteractions>(),
+                () => Services.Get<INetSession>(), day => new SeededTradeRandom(StreamOf(day)),
+                day => new SeededTradeRandom(StreamOf(day).Fork("services")), settings);
+            var controls = new PortControls(_service, Services.Get<IWalker>(), Services.Get<IInteractions>(),
                 Services.Get<IPlayerCommands>(), requests, settings, _service.Balance);
+            _service.Presence = controls;
             // Optional services are looked up when used: they may register after this module.
             _service.SaveWorld = () =>
             {
@@ -65,6 +67,7 @@ namespace Novent.Gameplay.Trade
             _service.CheckInside = () =>
                 Services.TryGet(out IStationAccess access) ? access.CheckInside() : Verdict.Ok;
             Services.Register<ITrade>(_service);
+            Services.Register<ITradeBoard>(controls);
             Services.Get<ISimulation>().Add(_service);
         }
 
@@ -78,15 +81,15 @@ namespace Novent.Gameplay.Trade
             {
                 simulation.Remove(_service);
             }
+            Services.Unregister<ITradeBoard>();
             Services.Unregister<ITrade>();
             _service.Dispose();
             _service = null;
         }
 
-        private static ITradeRandom CreateRandom(int day)
+        private static SeededRandom StreamOf(int day)
         {
-            var seed = Services.Get<INetSession>().WorldSeed;
-            return new SeededTradeRandom(new SeededRandom(seed).Fork("trade:" + day));
+            return new SeededRandom(Services.Get<INetSession>().WorldSeed).Fork("trade:" + day);
         }
     }
 }

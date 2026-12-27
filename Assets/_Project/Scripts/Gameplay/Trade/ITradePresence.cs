@@ -14,5 +14,7 @@ namespace Novent.Gameplay.Trade
 
         /// <summary>True when the sender is close enough, or is a player this machine cannot locate.</summary>
         bool IsInReach(PlayerId sender, PortSpotKind kind, int index);
+
+        bool IsLeakInReach(PlayerId sender, int dock, int leak);
     }
 }

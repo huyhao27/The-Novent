@@ -1,4 +1,5 @@
 using Novent.Gameplay.Shared.Cameras;
+using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.Shared.StationViews;
 using Novent.Gameplay.Shared.Trade;
 using Novent.Gameplay.Shared.Visuals;
@@ -33,8 +34,6 @@ namespace Novent.Gameplay.TradeViews
         private readonly OrderCard _order;
         private readonly ServiceCard _service;
         private readonly IWorldLabel _speechLabel;
-        private readonly IShapeDecal _ring;
-        private readonly IShapeDecal _cross;
         private readonly NumberLabel _state;
         private string _shownType;
         private Vector2 _shipPlace;
@@ -62,8 +61,6 @@ namespace Novent.Gameplay.TradeViews
             _service = new ServiceCard(kit, card);
             _speechLabel = kit.CreateLabel(card, settings.SpeechHeight);
             _speechLabel.SetText(speech);
-            _ring = kit.Factory.CreateDecal(kit.Root);
-            _cross = kit.Factory.CreateDecal(kit.Root);
             // On the side of the ring away from the ship's own picture.
             var textSide = _side.IsNear ? IsoView.PlaneAway : -IsoView.PlaneAway;
             _state = new NumberLabel(kit.CreateLabel(_spot + textSide * settings.DockTextShift, 0f), kit.Texts);
@@ -91,17 +88,6 @@ namespace Novent.Gameplay.TradeViews
         public void Refresh(ITradeSession session, ITradeDock dock)
         {
             var settings = _kit.Settings;
-            var color = dock.NeedsReset ? settings.Danger : settings.Dim;
-            _ring.ShowRing(_spot, settings.DockRingRadius, settings.DockRingWidth, color);
-            if (dock.NeedsReset)
-            {
-                var reach = new Vector2(CrossReach, CrossReach);
-                _cross.ShowStrip(_spot - reach, _spot + reach, settings.DockRingWidth * 2f, color);
-            }
-            else
-            {
-                _cross.Hide();
-            }
             _state.Show(PortReadings.DockTextKey(dock), _number);
             _state.SetColor(dock.NeedsReset ? settings.Danger : settings.Text);
 
@@ -123,6 +109,23 @@ namespace Novent.Gameplay.TradeViews
             }
             _service.Refresh(ship != null && ship.State != ShipState.Undocking ? service : null);
             _speechLabel.SetVisible(!string.IsNullOrEmpty(_speech) && PortReadings.IsSayingGoodbye(session, ship));
+        }
+
+        /// <summary>Marks where the dock is worked; a painting shows that itself unless the dock is jammed.</summary>
+        public void DrawSpot(ShapeBatch batch, ITradeDock dock)
+        {
+            var settings = _kit.Settings;
+            if (_kit.IsPainted && !dock.NeedsReset)
+            {
+                return;
+            }
+            var color = dock.NeedsReset ? settings.Danger : settings.Dim;
+            batch.AddGroundRing(_spot, settings.DockRingRadius, settings.DockRingWidth, color);
+            if (dock.NeedsReset)
+            {
+                var reach = new Vector2(CrossReach, CrossReach);
+                batch.AddGroundStrip(_spot - reach, _spot + reach, settings.DockRingWidth * 2f, color);
+            }
         }
 
         private void AddFrame(string state, float nearer)

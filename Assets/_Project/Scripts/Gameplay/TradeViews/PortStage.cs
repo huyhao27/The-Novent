@@ -46,6 +46,8 @@ namespace Novent.Gameplay.TradeViews
         private ICameraRig _camera;
         private PortCanvas _canvas;
         private PortLight _light;
+        private PortPainting _painting;
+        private ServiceMarks _marks;
 
         private void Awake()
         {
@@ -79,6 +81,7 @@ namespace Novent.Gameplay.TradeViews
         private void OnDestroy()
         {
             _canvas?.Dispose();
+            _painting?.Dispose();
         }
 
         private void Update()
@@ -94,6 +97,7 @@ namespace Novent.Gameplay.TradeViews
             _care.Refresh(session);
             _counter.Refresh(session);
             _queue.Refresh(session);
+            _light.Refresh(session);
             for (var i = 0; i < _docks.Length && i < session.Docks.Count; i++)
             {
                 var ship = session.Docks[i].Ship;
@@ -110,6 +114,8 @@ namespace Novent.Gameplay.TradeViews
             var window = new ViewWindow(_camera.Focus, _camera.HalfView, _settings.WindowMargin);
             _canvas.Begin(Time.deltaTime);
             PortSky.Draw(_canvas.Back, window, _canvas.Comfort.IsMotionReduced ? 0f : time, _settings);
+            _painting?.Draw(_canvas, _trade.Session, window, time);
+            DrawDocks(_trade.Session);
             _light.Draw(_canvas, window, time, Time.deltaTime, _walker.Position, _body.IsActive);
             DrawRing(time);
             _canvas.End(_camera);
@@ -121,7 +127,9 @@ namespace Novent.Gameplay.TradeViews
             var texts = Services.Get<IGameText>();
             var content = Services.Get<IContentDatabase>();
             var layout = _trade.Layout;
-            var kit = new PortKit(factory, Services.Get<IWorldMarkers>(), texts, _settings, transform);
+            // A room made by hand wins over the painting.
+            _painting = _settings.RoomPrefab == null ? PortPainting.Open(layout, _settings, transform) : null;
+            var kit = new PortKit(factory, Services.Get<IWorldMarkers>(), texts, _settings, transform, _painting != null);
 
             PortRoomView.Build(kit, layout);
             _fabricator = new FabricatorView(kit, layout);
@@ -141,7 +149,8 @@ namespace Novent.Gameplay.TradeViews
             _walker = new WalkerView(_body, Services.Get<ISimulation>(), body);
             _hand = new GoodsView(kit);
             _canvas = new PortCanvas(transform, _shapeShader, content);
-            _light = new PortLight(layout, content, _settings, _canvas.Vfx);
+            _light = new PortLight(layout, content, _settings, _canvas.Vfx, _painting);
+            _marks = new ServiceMarks(_settings, layout);
         }
 
         private string CharacterId()
@@ -165,6 +174,25 @@ namespace Novent.Gameplay.TradeViews
         {
             _hand.Show(_body.IsActive ? session.Hand(_net.LocalPlayer) : null);
             _hand.Sprite.SetPosition(_walker.Position + _walker.Facing * _settings.HandOffset.x, _settings.HandOffset.y);
+        }
+
+        private void DrawDocks(ITradeSession session)
+        {
+            if (session == null)
+            {
+                return;
+            }
+            var player = _body.IsActive ? _walker.Position : (Vector2?)null;
+            for (var i = 0; i < _docks.Length && i < session.Docks.Count; i++)
+            {
+                var dock = session.Docks[i];
+                _docks[i].DrawSpot(_canvas.UnderActors, dock);
+                _marks.Draw(_canvas.Top, dock, _docks[i].ShipPlace, player, _interactions);
+                if (dock.Ship != null)
+                {
+                    _light.AddShip(_docks[i].ShipPlace);
+                }
+            }
         }
 
         private void DrawRing(float time)

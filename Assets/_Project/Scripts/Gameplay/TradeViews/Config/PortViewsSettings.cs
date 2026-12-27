@@ -26,7 +26,7 @@ namespace Novent.Gameplay.TradeViews
 
         [Header("Ships")]
         [Tooltip("From a dock spot out to the middle of the ship, u.")]
-        public float ShipOffset = 1.6f;
+        public float ShipOffset = 2.1f;
         [Tooltip("How far a ship slides while it docks or leaves, u.")]
         public float ShipSlide = 5f;
         [Tooltip("Where the first ship waiting outside is drawn, from the middle of the floor.")]
@@ -61,10 +61,11 @@ namespace Novent.Gameplay.TradeViews
         public Vector2 JobBarSize = new(1f, 0.12f);
         public float JobBarHeight = 2.3f;
         [Tooltip("Heat and waste bars: height in u, shift on screen.")]
-        public Vector2 HeatBarAt = new(0.9f, -1.05f);
+        public Vector2 HeatBarAt = new(0.9f, -1.53f);
         public Vector2 WasteBarAt = new(0.6f, 0.85f);
         public Vector2 LevelBarSize = new(0.14f, 1.05f);
         public float SmallMachineTextHeight = 1.4f;
+        public float CoolingTextHeight = 1.85f;
         [Tooltip("Below the bin: the fabricator stands right behind it.")]
         public float WasteTextHeight = -0.9f;
         [Tooltip("Top of the counter, u.")]
@@ -79,6 +80,38 @@ namespace Novent.Gameplay.TradeViews
         public float PromptRingWidth = 0.07f;
         [Tooltip("How far in u the prompt ring breathes, and how fast in radians per second.")]
         public Vector2 PromptPulse = new(0.05f, 8f);
+
+        [Header("Services")]
+        [Tooltip("Middle of the sign over a ship that asks for something, u above its berth.")]
+        public float SignHeight = 1.5f;
+        public float SignRadius = 0.39f;
+        [Tooltip("Size of the drawing in the sign, share of its radius.")]
+        [Range(0.1f, 1f)] public float SignIconShare = 0.54f;
+        public float LeakHeight = 0.35f;
+        [Tooltip("Mark of a leak: from afar, and where the player can seal it, u.")]
+        public Vector2 LeakRadius = new(0.27f, 0.34f);
+        public float SealRingRadius = 0.48f;
+        [Tooltip("The charge under the player's feet, as the prompt hangs over the head: height of its middle, and size of the bar, u.")]
+        public float ChargeHeight = -1.3f;
+        public Vector2 ChargeBar = new(3.9f, 0.28f);
+        public Vector2 ChargeMargin = new(0.28f, 0.28f);
+        public float MarkLine = 0.05f;
+        public Color MarkBack = new Color32(26, 20, 64, 235);
+
+        [Header("Painting of the trading hour")]
+        [Tooltip("A painted lamp this near to a berth on screen belongs to that dock, u.")]
+        public float DockLampReach = 1.5f;
+        [Tooltip("Waste in the painted tray: width, height of its bottom, height when full, u.")]
+        public Vector3 WastePile = new(0.62f, 0.12f, 0.7f);
+        public Color WasteColor = new Color32(154, 143, 74, 255);
+        public Color HeatGlow = new Color32(255, 138, 60, 255);
+        [Tooltip("Of an overheated fabricator: height of its middle and radius, u.")]
+        public Vector2 HeatGlowAt = new(0.7f, 1.1f);
+        [Tooltip("Opacity: middle, how far it swings, radians per second.")]
+        public Vector3 HeatGlowPulse = new(0.45f, 0.2f, 5f);
+        [Range(0f, 1f)] public float HeatGlowSteady = 0.5f;
+        [Tooltip("Shadow of a docked ship: radius and height, u.")]
+        public Vector2 ShipShadow = new(0.8f, 0.8f);
 
         [Header("Light and effects")]
         public LightSettings Light = new();

@@ -40,7 +40,7 @@ namespace Novent.UI.Port
                 _advice.Show(Text.Get("ui.port.wrong-product", Text.Name(wrong.ProductKey)), null, "Badge_Warning", ColorRole.Warning);
                 return;
             }
-            var advice = PortReader.AdviceOf(session, hand);
+            var advice = PortReader.AdviceOf(session, hand, Trade.Layout, actor?.Position);
             if (advice.IsEmpty)
             {
                 _advice.Hide();

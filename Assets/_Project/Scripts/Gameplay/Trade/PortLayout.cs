@@ -59,6 +59,23 @@ namespace Novent.Gameplay.Trade
 
         public float InteractRange { get; }
 
+        /// <summary>A point beyond the edge of the floor a dock opens through.</summary>
+        /// <param name="along">u along the edge from the dock spot.</param>
+        /// <param name="beyond">u outside the floor.</param>
+        public Vector2 AtDockEdge(int dock, float along, float beyond)
+        {
+            var spot = Dock(dock);
+            var north = Floor.yMax - spot.y;
+            var east = Floor.xMax - spot.x;
+            var south = spot.y - Floor.yMin;
+            var west = spot.x - Floor.xMin;
+            var nearest = Mathf.Min(Mathf.Min(north, east), Mathf.Min(south, west));
+            return nearest == north ? new Vector2(spot.x + along, Floor.yMax + beyond)
+                : nearest == east ? new Vector2(Floor.xMax + beyond, spot.y + along)
+                : nearest == south ? new Vector2(spot.x + along, Floor.yMin - beyond)
+                : new Vector2(Floor.xMin - beyond, spot.y + along);
+        }
+
         /// <summary>The closest spot within reach; Kind is None when there is none.</summary>
         public PortSpot Nearest(Vector2 position)
         {

@@ -14,11 +14,13 @@ namespace Novent.Tests.Gameplay.Trade
     {
         private const int DisposeSteps = 125;
         private const int ResetSteps = 75;
+        private const int SealSteps = 60;
+        private const int NoBoard = -1;
 
-        private enum Hold { None, Dispose, Reset, Cool, Service }
+        private enum Hold { None, Dispose, Reset, Cool, Charge, Seal }
 
-        [TestCase(7u, 3, true, 1117, 74, 22, 8, 11668)]
-        [TestCase(42u, 5, true, 1244, 82, 25, 7, 11914)]
+        [TestCase(7u, 3, true, 1134, 75, 22, 9, 11818)]
+        [TestCase(42u, 5, true, 1244, 82, 25, 7, 11860)]
         [TestCase(7u, 2, false, 1188, 79, 27, 0, 11798)]
         public void Bot_FullSession_MatchesTheDemoTotals(
             uint seed, int day, bool isStageTwo, int tally, int reputation, int delivered, int services, int steps)
@@ -30,6 +32,7 @@ namespace Novent.Tests.Gameplay.Trade
                 rig.Crew.Flags.Add(StoryFlags.FabricatorCooled);
             }
             rig.RandomOverride = Mulberry32.ForDay(seed, day);
+            rig.ServiceRandomOverride = Mulberry32.ServicesForDay(seed, day);
             StockMenu(rig);
             rig.OpenNormal(TradeRig.Line("CGO-101", 10), TradeRig.Line("CGO-103", 6), TradeRig.Line("CGO-151:1", 3),
                 TradeRig.Line("CGO-151:0", 2), TradeRig.Line("CGO-104", 6));
@@ -63,6 +66,7 @@ namespace Novent.Tests.Gameplay.Trade
             var hold = Hold.None;
             var held = 0;
             var holdDock = 0;
+            var board = NoBoard;
             var isResting = true;
             var steps = 0;
             while (!session.IsOver)
@@ -87,11 +91,11 @@ namespace Novent.Tests.Gameplay.Trade
                 }
                 else
                 {
-                    hold = Act(session, player, ref holdDock, ref isResting);
+                    hold = Act(session, player, ref holdDock, ref board, ref isResting);
                     if (hold != Hold.None)
                     {
                         held = 1;
-                        if (hold == Hold.Cool || hold == Hold.Service)
+                        if (hold == Hold.Cool || hold == Hold.Charge)
                         {
                             session.SetWork(player, hold == Hold.Cool ? TradeWork.Cooling : TradeWork.Service, holdDock, true);
                         }
@@ -113,8 +117,12 @@ namespace Novent.Tests.Gameplay.Trade
                     return held == ResetSteps;
                 case Hold.Cool:
                     return session.Heat <= 10f;
+                case Hold.Seal:
+                    return held == SealSteps || session.Docks[dock].Ship?.Service?.State != ServiceState.Accepted;
                 default:
-                    return session.Docks[dock].Ship?.Service?.State != ServiceState.Accepted;
+                    var service = session.Docks[dock].Ship?.Service;
+                    return service?.State != ServiceState.Accepted
+                        || service.Progress >= (service.ZoneStart + service.ZoneEnd) / 2f;
             }
         }
 
@@ -128,10 +136,18 @@ namespace Novent.Tests.Gameplay.Trade
             {
                 session.ResetDock(dock);
             }
+            if (hold == Hold.Seal && held == SealSteps)
+            {
+                session.SealLeak(dock, FirstOpenLeak(session.Docks[dock].Ship.Service));
+            }
         }
 
-        private static Hold Act(TradeSession session, PlayerId player, ref int holdDock, ref bool isResting)
+        private static Hold Act(
+            TradeSession session, PlayerId player, ref int holdDock, ref int board, ref bool isResting)
         {
+            // Everything but reading the board walks away from it.
+            var openBoard = board;
+            board = NoBoard;
             var hand = session.Hand(player);
             if (hand != null)
             {
@@ -173,11 +189,46 @@ namespace Novent.Tests.Gameplay.Trade
             if (offered >= 0)
             {
                 session.Accept(offered);
+                board = session.Docks[offered].Ship.Service.Kind == ServiceKind.Diagnosis ? offered : NoBoard;
                 isResting = true;
                 return Hold.None;
             }
             holdDock = Dock(session, d => d.Ship?.Service?.State == ServiceState.Accepted);
-            return holdDock >= 0 ? Hold.Service : Hold.None;
+            return holdDock >= 0 ? Serve(session, holdDock, openBoard, ref board, ref isResting) : Hold.None;
+        }
+
+        private static Hold Serve(TradeSession session, int dock, int openBoard, ref int board, ref bool isResting)
+        {
+            var service = session.Docks[dock].Ship.Service;
+            switch (service.Kind)
+            {
+                case ServiceKind.Recharge:
+                    return Hold.Charge;
+                case ServiceKind.Hull:
+                    return Hold.Seal;
+            }
+            if (openBoard == dock)
+            {
+                session.PickModule(dock, service.FaultyModule);
+            }
+            else
+            {
+                board = dock;
+            }
+            isResting = true;
+            return Hold.None;
+        }
+
+        private static int FirstOpenLeak(ITradeService service)
+        {
+            for (var i = 0; i < service.Leaks.Count; i++)
+            {
+                if (!service.Leaks[i].IsSealed)
+                {
+                    return i;
+                }
+            }
+            return -1;
         }
 
         private static bool IsOrdered(IReadOnlyList<ITradeOrder> orders, string key)

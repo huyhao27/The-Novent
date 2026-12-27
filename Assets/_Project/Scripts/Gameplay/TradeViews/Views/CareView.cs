@@ -34,7 +34,7 @@ namespace Novent.Gameplay.TradeViews
             var unit = kit.CreateScenery(new Vector2(0.9f, 0.9f), 0.9f);
             unit.Show(CoolingId, VisualStates.Default);
             unit.SetPosition(layout.Cooling);
-            _cooling = kit.CreateLabel(layout.Cooling, settings.SmallMachineTextHeight);
+            _cooling = kit.CreateLabel(layout.Cooling, settings.CoolingTextHeight);
             _cooling.SetText(kit.Texts.Get("tradeviews.cooling"));
 
             _bin = kit.CreateScenery(new Vector2(0.9f, 0.9f), 0.3f);

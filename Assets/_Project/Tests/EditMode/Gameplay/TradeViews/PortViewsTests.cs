@@ -167,10 +167,19 @@ namespace Novent.Tests.Gameplay.TradeViews
             }
             foreach (var key in new[]
             {
-                "stash", "cooling", "waste", "waste-warning", "waste-full", "queue", "seconds", "service.offered", "service.accepted"
+                "stash", "cooling", "waste", "waste-warning", "waste-full", "queue", "seconds"
             })
             {
                 Assert.That(s_texts.Has("tradeviews." + key), key);
+            }
+            foreach (ServiceKind kind in Enum.GetValues(typeof(ServiceKind)))
+            {
+                var service = new ShipService(kind, ServiceTiming.BeforeDelivery, 25d, new TradeSaveData());
+                Assert.That(s_texts.Has(PortReadings.ServiceTextKey(service)), $"{kind} offered");
+                service.State = ServiceState.Accepted;
+                Assert.That(s_texts.Has(PortReadings.ServiceTextKey(service)), $"{kind} accepted");
+                service.Pause = 0.5d;
+                Assert.That(s_texts.Has(PortReadings.ServiceTextKey(service)), $"{kind} missed");
             }
         }
 

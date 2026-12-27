@@ -34,7 +34,6 @@ namespace Novent.Gameplay.Trade
         public readonly int ServiceReward;
         public readonly double PreServiceChance;
         public readonly double PostServiceChance;
-        public readonly double ServiceDuration;
         public readonly double ResetChance;
         public readonly double ResetDuration;
         public readonly double WasteCapacity;
@@ -92,7 +91,6 @@ namespace Novent.Gameplay.Trade
             ServiceReward = Whole("RewardProfile", "ServiceBaseReward");
             PreServiceChance = Number("ServiceProfile", "PreDeliveryRequestChance");
             PostServiceChance = Number("ServiceProfile", "PostDeliveryRequestChance");
-            ServiceDuration = Number("ServiceProfile", "ServiceDuration");
             ResetChance = Number("DockReset", "DefaultResetChance");
             ResetDuration = Number("DockReset", "ResetInteractionDuration");
             WasteCapacity = Number("Waste", "WasteCapacity");

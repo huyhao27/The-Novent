@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Trade;
+using UnityEngine;
 
 namespace Novent.Gameplay.Trade
 {
@@ -46,6 +47,8 @@ namespace Novent.Gameplay.Trade
         }
 
         public TradeStage Stage => _state.Stage;
+
+        public SessionState State => _state;
 
         public float Time => (float)_state.Time;
 
@@ -145,6 +148,62 @@ namespace Novent.Gameplay.Trade
             _fabricator.Step(deltaTime);
         }
 
+        /// <summary>
+        /// The closest spot within reach. Open leaks of a hull being mended go before everything else: they
+        /// lie next to spots that would hide them.
+        /// </summary>
+        public PortSpot Nearest(Vector2 position)
+        {
+            var best = default(PortSpot);
+            var bestDistance = _state.Layout.InteractRange;
+            foreach (var dock in _state.Docks)
+            {
+                var leaks = OpenLeaks(dock);
+                for (var i = 0; i < leaks.Length; i++)
+                {
+                    var distance = Vector2.Distance(leaks[i].Stand, position);
+                    if (!leaks[i].IsSealed && distance <= bestDistance)
+                    {
+                        best = new PortSpot(PortSpotKind.Dock, dock.Index, leaks[i].Stand, i);
+                        bestDistance = distance;
+                    }
+                }
+            }
+            return best.Kind == PortSpotKind.None ? _state.Layout.Nearest(position) : best;
+        }
+
+        public bool IsInReach(Vector2 position, PortSpotKind kind, int index)
+        {
+            if (_state.Layout.IsInReach(position, kind, index))
+            {
+                return true;
+            }
+            if (kind != PortSpotKind.Dock || !IsDock(index))
+            {
+                return false;
+            }
+            // Whoever mends the hull at the end of a dock can also hand over its order.
+            for (var i = 0; i < OpenLeaks(_state.Docks[index]).Length; i++)
+            {
+                if (IsLeakInReach(position, index, i))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public bool IsLeakInReach(Vector2 position, int dock, int leak)
+        {
+            if (!IsDock(dock))
+            {
+                return false;
+            }
+            var leaks = OpenLeaks(_state.Docks[dock]);
+            return leak >= 0 && leak < leaks.Length && !leaks[leak].IsSealed
+                && Vector2.Distance(leaks[leak].Stand, position) <= _state.Layout.InteractRange;
+        }
+
         /// <summary>What a press or hold at this spot would do for the player, or null.</summary>
         public string ActionAt(PlayerId player, PortSpot spot)
         {
@@ -164,7 +223,7 @@ namespace Novent.Gameplay.Trade
                 case PortSpotKind.Cooling:
                     return _state.HasMaintenance && _fabricator.Heat > 0d ? TradeInteractionKinds.Cool : null;
                 case PortSpotKind.Dock:
-                    return DockAction(hand, _state.Docks[spot.Index]);
+                    return DockAction(hand, _state.Docks[spot.Index], spot.Leak);
                 default:
                     return null;
             }
@@ -220,6 +279,17 @@ namespace Novent.Gameplay.Trade
             return IsDock(dock) && _services.Decline(_state.Docks[dock].Ship);
         }
 
+        public bool SealLeak(int dock, int leak)
+        {
+            return IsDock(dock) && _services.Seal(_state.Docks[dock].Ship, leak);
+        }
+
+        /// <param name="module">1-based.</param>
+        public bool PickModule(int dock, int module)
+        {
+            return IsDock(dock) && _services.PickModule(_state.Docks[dock].Ship, module);
+        }
+
         public bool DisposeWaste()
         {
             if (!_state.HasMaintenance || _state.Waste <= 0d)
@@ -241,13 +311,16 @@ namespace Novent.Gameplay.Trade
             return true;
         }
 
-        public void SetWork(PlayerId player, TradeWork work, int dock, bool isActive)
+        /// <param name="hasLeft">Stopped by walking off, not by letting go of the key.</param>
+        public void SetWork(PlayerId player, TradeWork work, int dock, bool isActive, bool hasLeft = false)
         {
-            if (!isActive)
+            if (isActive && _workers.IsHolding(player, work, dock))
             {
-                _workers.Stop(player);
+                return;
             }
-            else if (work == TradeWork.Cooling ? _state.HasMaintenance : IsDock(dock))
+            // Starting something else is walking off too.
+            StopWork(player, hasLeft || isActive);
+            if (isActive && (work == TradeWork.Cooling ? _state.HasMaintenance : IsDock(dock)))
             {
                 _workers.Start(player, work, dock);
             }
@@ -256,7 +329,7 @@ namespace Novent.Gameplay.Trade
         /// <summary>A player left: their product goes back to the counter, or the stash when it is full.</summary>
         public void Release(PlayerId player)
         {
-            _workers.Stop(player);
+            StopWork(player, true);
             var hand = _state.Hand(player);
             if (hand == null)
             {
@@ -372,7 +445,21 @@ namespace Novent.Gameplay.Trade
             return seconds >= 1d ? new TextRef(key, (int)System.Math.Floor(seconds + 0.5d)) : default;
         }
 
-        private string DockAction(string hand, Dock dock)
+        private void StopWork(PlayerId player, bool hasLeft)
+        {
+            if (_workers.Stop(player, out var work, out var dock) && work == TradeWork.Service)
+            {
+                _services.StopCharging(_state.Docks[dock].Ship, hasLeft);
+            }
+        }
+
+        private static Leak[] OpenLeaks(Dock dock)
+        {
+            var service = dock.Ship?.Service;
+            return service != null && service.State == ServiceState.Accepted ? service.Leaks : System.Array.Empty<Leak>();
+        }
+
+        private static string DockAction(string hand, Dock dock, int leak)
         {
             if (dock.NeedsReset)
             {
@@ -392,7 +479,7 @@ namespace Novent.Gameplay.Trade
                 case ServiceState.Offered:
                     return TradeInteractionKinds.Accept;
                 case ServiceState.Accepted:
-                    return TradeInteractionKinds.Service;
+                    return ship.Service.Kind == ServiceKind.Hull && leak == PortSpot.NoLeak ? null : TradeInteractionKinds.Service;
                 default:
                     return null;
             }

@@ -33,6 +33,9 @@ namespace Novent.Gameplay.Shared.Input
         /// <summary>1–4 selects that belt slot; 0 = no change.</summary>
         public int Slot;
 
+        /// <summary>1–6 for a number key pressed on foot, to choose from a list; 0 = none.</summary>
+        public int Digit;
+
         /// <summary>Mouse wheel: -1, 0 or 1.</summary>
         public int SlotStep;
     }

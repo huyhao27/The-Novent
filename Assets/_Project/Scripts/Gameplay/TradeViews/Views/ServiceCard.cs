@@ -4,40 +4,46 @@ using UnityEngine;
 
 namespace Novent.Gameplay.TradeViews
 {
-    /// <summary>Over a ship that asks for a repair: the offer, then the work done on it.</summary>
+    /// <summary>Over a ship that asks for something: the offer, then how it is done or that it went wrong.</summary>
     public sealed class ServiceCard
     {
+        private readonly PortKit _kit;
         private readonly IWorldLabel _text;
         private readonly IWorldBar _progress;
-        private readonly string _offered;
-        private readonly string _accepted;
+        private string _key;
 
         public ServiceCard(PortKit kit, Vector2 berth)
         {
+            _kit = kit;
             var settings = kit.Settings;
             _text = kit.CreateLabel(berth, settings.ServiceNameHeight);
-            _text.SetColor(settings.Warning);
             _progress = kit.CreateBar(berth, settings.ServiceBarHeight, settings.PatienceBarSize);
             _progress.SetColor(settings.Progress);
-            _offered = kit.Texts.Get("tradeviews.service.offered");
-            _accepted = kit.Texts.Get("tradeviews.service.accepted");
         }
 
         /// <param name="service">Null or finished hides the card.</param>
         public void Refresh(ITradeService service)
         {
             var isAccepted = service != null && service.State == ServiceState.Accepted;
-            var isOffered = service != null && service.State == ServiceState.Offered;
-            _text.SetVisible(isAccepted || isOffered);
-            _progress.SetVisible(isAccepted);
-            if (isAccepted)
+            var isShown = isAccepted || (service != null && service.State == ServiceState.Offered);
+            _text.SetVisible(isShown);
+            // The other two kinds show how far they are where they are done.
+            var hasBar = isAccepted && service.Kind == ServiceKind.Hull;
+            _progress.SetVisible(hasBar);
+            if (hasBar)
             {
-                _text.SetText(_accepted);
                 _progress.SetValue(service.Progress);
             }
-            else if (isOffered)
+            if (!isShown)
             {
-                _text.SetText(_offered);
+                return;
+            }
+            var key = PortReadings.ServiceTextKey(service);
+            if (key != _key)
+            {
+                _key = key;
+                _text.SetText(_kit.Texts.Get(key));
+                _text.SetColor(service.IsPaused ? _kit.Settings.Danger : _kit.Settings.Warning);
             }
         }
     }

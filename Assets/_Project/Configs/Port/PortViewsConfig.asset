@@ -20,7 +20,7 @@ MonoBehaviour:
     NearWallHeight: 0.4
     WallThickness: 0.3
     DockGap: 1.75
-    ShipOffset: 1.6
+    ShipOffset: 2.1
     ShipSlide: 5
     QueueStart: {x: 8.7, y: -2.7}
     QueueStep: {x: 0.9, y: -0.9}
@@ -46,10 +46,11 @@ MonoBehaviour:
     JobIconHeight: 2.75
     JobBarSize: {x: 1, y: 0.12}
     JobBarHeight: 2.3
-    HeatBarAt: {x: 0.9, y: -1.05}
+    HeatBarAt: {x: 0.9, y: -1.53}
     WasteBarAt: {x: 0.6, y: 0.85}
     LevelBarSize: {x: 0.14, y: 1.05}
     SmallMachineTextHeight: 1.4
+    CoolingTextHeight: 1.85
     WasteTextHeight: -0.9
     CounterHeight: 0.55
     HandOffset: {x: 0.36, y: 0.3}
@@ -58,6 +59,54 @@ MonoBehaviour:
     PromptRingRadius: 0.7
     PromptRingWidth: 0.07
     PromptPulse: {x: 0.05, y: 8}
+    SignHeight: 1.5
+    SignRadius: 0.39
+    SignIconShare: 0.54
+    LeakHeight: 0.35
+    LeakRadius: {x: 0.27, y: 0.34}
+    SealRingRadius: 0.48
+    ChargeHeight: -1.3
+    ChargeBar: {x: 3.9, y: 0.28}
+    ChargeMargin: {x: 0.28, y: 0.28}
+    MarkLine: 0.05
+    MarkBack: {r: 0.101960786, g: 0.078431375, b: 0.2509804, a: 0.92156863}
+    DockLampReach: 1.5
+    WastePile: {x: 0.62, y: 0.12, z: 0.7}
+    WasteColor: {r: 0.6039216, g: 0.56078434, b: 0.2901961, a: 1}
+    HeatGlow: {r: 1, g: 0.5411765, b: 0.23529412, a: 1}
+    HeatGlowAt: {x: 0.7, y: 1.1}
+    HeatGlowPulse: {x: 0.45, y: 0.2, z: 5}
+    HeatGlowSteady: 0.5
+    ShipShadow: {x: 0.8, y: 0.8}
+    Light:
+      CellSize: 0.6
+      MaxGain: 1.3
+      BlendSeconds: 0.9
+      MooringFade: {x: 6, y: 22}
+      RoomGain: 1.5
+      WallHeight: 2.4
+      CornerWidth: 1.3
+      CornerLayers: 2.5
+      NightDark: 0.22
+      NightLampGain: 0.15
+      SunColor: {r: 0.74509805, g: 0.8039216, b: 1, a: 1}
+      SunRim: 0.6
+      ContactShadows:
+      - {x: 0.22, y: 0.16}
+      - {x: 0.1, y: 0.24}
+      ShadowColor: {r: 0.03137255, g: 0.03137255, b: 0.11764706, a: 1}
+      Headlamp:
+      - {x: 0.9, y: 1.3, z: 0.2}
+      - {x: 2, y: 2, z: 0.26}
+      - {x: 3.3, y: 2.7, z: 0.16}
+      HeadlampColor: {r: 1, g: 0.95686275, b: 0.8627451, a: 1}
+    MachineHeights: {x: 1.2, y: 0.9, z: 0.3}
+    RetroSeconds: 0.12
+    Sky: {r: 0.07058824, g: 0.07058824, b: 0.21176471, a: 1}
+    SkyLow: {r: 0.047058824, g: 0.047058824, b: 0.13333334, a: 1}
+    Star: {r: 0.82, g: 0.86, b: 1, a: 0.7}
+    StarLook: {x: 0.055, y: 0.03}
+    WindowMargin: 1.5
     TextSize: 0.3
     Text: {r: 0.94, g: 0.91, b: 1, a: 1}
     Dim: {r: 0.66, g: 0.62, b: 0.78, a: 1}

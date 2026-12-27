@@ -14,6 +14,9 @@ namespace Novent.Gameplay.Trade
 
         public string TypeId { get; }
 
+        /// <summary>-1 while it waits outside.</summary>
+        public int Dock { get; set; } = -1;
+
         public ShipState State { get; set; }
 
         public double Timer { get; set; }

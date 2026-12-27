@@ -82,6 +82,7 @@ namespace Novent.Gameplay.Trade
                 _state.Queue.RemoveAt(0);
                 ship.State = ShipState.Docking;
                 ship.Timer = _state.Balance.DockingDuration;
+                ship.Dock = dock.Index;
                 dock.Ship = ship;
             }
         }
@@ -103,6 +104,7 @@ namespace Novent.Gameplay.Trade
         private void StepDocked(Dock dock, double deltaTime)
         {
             var ship = dock.Ship;
+            _services.StepPause(ship, deltaTime);
             switch (ship.State)
             {
                 case ShipState.Docking:

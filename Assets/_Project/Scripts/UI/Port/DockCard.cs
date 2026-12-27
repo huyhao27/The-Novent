@@ -14,6 +14,9 @@ namespace Novent.UI.Port
     {
         private static readonly string[] s_patienceSprites = { "Patience_Enough", "Patience_Low", "Patience_Danger" };
 
+        // By ServiceKind; the names are the end of the text keys.
+        private static readonly string[] s_kinds = { "recharge", "hull", "diagnosis" };
+
         private static readonly ColorRole[] s_patienceColors = { ColorRole.Text, ColorRole.Warning, ColorRole.Danger };
 
         [SerializeField] private UiTheme _theme;
@@ -24,13 +27,16 @@ namespace Novent.UI.Port
         [SerializeField] private RectTransform _service;
         [SerializeField] private ThemedText _serviceTitle;
         [SerializeField] private ThemedText _servicePay;
+        [SerializeField] private ThemedText _serviceStatus;
         [SerializeField] private UiGauge _serviceProgress;
 
         private Shown<string> _state;
         private Shown<string> _shipType;
         private Shown<string> _productKey;
         private Shown<int> _seconds;
+        private Shown<ServiceKind> _serviceKind;
         private Shown<string> _serviceState;
+        private Shown<int> _serviceCount;
 
         public void Forget()
         {
@@ -38,7 +44,9 @@ namespace Novent.UI.Port
             _shipType.Forget();
             _productKey.Forget();
             _seconds.Forget();
+            _serviceKind.Forget();
             _serviceState.Forget();
+            _serviceCount.Forget();
         }
 
         public void Show(ITradeDock dock, UiText text, int servicePay)
@@ -99,14 +107,21 @@ namespace Novent.UI.Port
             {
                 return;
             }
-            var isAccepted = service.State == ServiceState.Accepted;
-            if (_serviceState.Changes(isAccepted ? "accepted" : "offered"))
+            if (_serviceKind.Changes(service.Kind))
             {
-                _serviceTitle.Set(text.Get("ui.port.service." + _serviceState.Value));
+                _serviceTitle.Set(text.Get("ui.port.service." + s_kinds[(int)service.Kind]));
                 _servicePay.Set(text.Get("ui.port.gain", pay));
             }
-            _serviceProgress.SetVisible(isAccepted);
-            if (isAccepted)
+            var status = StatusOf(service, out var count);
+            // Not short-circuited: both values must be remembered.
+            if (_serviceState.Changes(status) | _serviceCount.Changes(count))
+            {
+                _serviceStatus.Set(text.Get("ui.port.service." + status, count, service.Leaks.Count));
+                _serviceStatus.SetColor(service.IsPaused ? ColorRole.Danger : ColorRole.TextSecondary);
+            }
+            var hasBar = service.State == ServiceState.Accepted && service.Kind == ServiceKind.Hull;
+            _serviceProgress.SetVisible(hasBar);
+            if (hasBar)
             {
                 _serviceProgress.SetRatio(service.Progress);
             }
@@ -122,6 +137,30 @@ namespace Novent.UI.Port
                 gauge.SetText(text.Get("ui.port.seconds", _seconds.Value));
                 gauge.SetTextColor(level == (int)PatienceLevel.Danger ? ColorRole.Danger : ColorRole.Text);
             }
+        }
+
+        /// <returns>End of the text key.</returns>
+        private static string StatusOf(ITradeService service, out int count)
+        {
+            count = 0;
+            if (service.IsPaused)
+            {
+                return service.Kind == ServiceKind.Diagnosis ? "wrong" : "missed";
+            }
+            var isAccepted = service.State == ServiceState.Accepted;
+            if (service.Kind != ServiceKind.Hull)
+            {
+                return isAccepted ? "accepted" : "offered";
+            }
+            if (!isAccepted)
+            {
+                return "leaks";
+            }
+            for (var i = 0; i < service.Leaks.Count; i++)
+            {
+                count += service.Leaks[i].IsSealed ? 1 : 0;
+            }
+            return "sealed";
         }
 
         private static string NameOf(UiText text, string typeId)

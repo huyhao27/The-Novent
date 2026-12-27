@@ -16,6 +16,7 @@ namespace Novent.Gameplay.Input
         private static readonly Type[] s_required = { typeof(ISimulation) };
 
         [NonSerialized] private PlayerCommands _commands;
+        [NonSerialized] private MapKeys _mapKeys;
         [NonSerialized] private GameObject _sampler;
 
         public IReadOnlyList<Type> RequiredServices => s_required;
@@ -24,6 +25,8 @@ namespace Novent.Gameplay.Input
         {
             _commands = new PlayerCommands(HoldFactsReader.Read);
             Services.Register<IPlayerCommands>(_commands);
+            _mapKeys = new MapKeys();
+            Services.Register<IMapKeys>(_mapKeys);
             Services.Get<ISimulation>().Add(_commands);
 
             if (!Application.isPlaying)
@@ -32,7 +35,7 @@ namespace Novent.Gameplay.Input
             }
             _sampler = new GameObject("[PlayerInput]");
             Object.DontDestroyOnLoad(_sampler);
-            _sampler.AddComponent<InputSampler>().Bind(_commands);
+            _sampler.AddComponent<InputSampler>().Bind(_commands, _mapKeys);
         }
 
         public void Uninstall()
@@ -42,6 +45,9 @@ namespace Novent.Gameplay.Input
                 simulation.Remove(_commands);
             }
             Services.Unregister<IPlayerCommands>();
+            Services.Unregister<IMapKeys>();
+            _mapKeys?.Dispose();
+            _mapKeys = null;
             if (_sampler != null && Application.isPlaying)
             {
                 Object.Destroy(_sampler);

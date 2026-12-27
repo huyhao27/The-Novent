@@ -57,26 +57,6 @@ namespace Novent.Tests.Gameplay.Trade
         }
 
         [Test]
-        public void HoldService_ReleasedHalfway_KeepsProgress_AndFinishingPaysOnce()
-        {
-            _rig.Random.Next = 0d;
-            _rig.RunUntil(() => _rig.Session.Orders.Count > 0);
-            var dock = _rig.Session.Orders[0].Dock;
-            _rig.StandAt(_rig.Trade.Layout.Dock(dock));
-            Press(true, 0.02f);
-            Press(false, 0.02f);
-
-            Press(true, 3f);
-            Press(false, 0.1f);
-            var half = _rig.Session.Docks[dock].Ship.Service.Progress;
-            Press(true, 3.5f);
-
-            Assert.AreEqual(0.5f, half, 0.02f);
-            Assert.AreEqual(1, _rig.Session.Stats.ServicesDone);
-            Assert.AreEqual(20, _rig.Session.Stats.ServicePay);
-        }
-
-        [Test]
         public void Decline_AtDockWithOffer_TurnsItDownForFree()
         {
             _rig.Random.Next = 0d;

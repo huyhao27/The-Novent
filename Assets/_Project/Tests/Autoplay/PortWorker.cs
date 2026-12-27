@@ -16,6 +16,9 @@ namespace Novent.Tests.Gameplay.Autoplay
         private const float CooledAt = 10f;
         private const float LimitSeconds = 420f;
 
+        // The walker cannot stand closer to the edge of the floor.
+        private const float EdgeInset = 0.45f;
+
         private readonly AutoplayGame _game;
         private readonly Navigator _ways;
         private readonly List<Vector2> _path = new();
@@ -50,7 +53,11 @@ namespace Novent.Tests.Gameplay.Autoplay
         private void Walk(string kind, Vector2 place, int index)
         {
             var command = new PlayerCommand();
-            if (kind != null && IsOffered(kind, index))
+            if (kind == TradeInteractionKinds.Service && IsOffered(kind, index))
+            {
+                Serve(ref command, index);
+            }
+            else if (kind != null && IsOffered(kind, index))
             {
                 command.InteractHeld = _game.CanHold(InteractionButton.Interact);
             }
@@ -59,6 +66,46 @@ namespace Novent.Tests.Gameplay.Autoplay
                 command.Move = Along(place);
             }
             _game.Step(command);
+        }
+
+        private void Serve(ref PlayerCommand command, int index)
+        {
+            var service = _game.Trade.Session.Docks[index].Ship.Service;
+            var canHold = _game.CanHold(InteractionButton.Interact);
+            switch (service.Kind)
+            {
+                case ServiceKind.Recharge:
+                    command.InteractHeld = canHold && service.Progress < (service.ZoneStart + service.ZoneEnd) / 2f;
+                    break;
+                case ServiceKind.Hull:
+                    command.InteractHeld = canHold;
+                    break;
+                default:
+                    var board = (ITradeBoard)((TradeService)_game.Trade).Presence;
+                    if (board.IsOpen)
+                    {
+                        command.Digit = service.IsPaused ? 0 : service.FaultyModule;
+                    }
+                    else
+                    {
+                        command.InteractHeld = canHold;
+                    }
+                    break;
+            }
+        }
+
+        private static Vector2 FirstLeak(ITradeService service, Rect floor, Vector2 dock)
+        {
+            foreach (var leak in service.Leaks)
+            {
+                if (!leak.IsSealed)
+                {
+                    return new Vector2(
+                        Mathf.Clamp(leak.Stand.x, floor.xMin + EdgeInset, floor.xMax - EdgeInset),
+                        Mathf.Clamp(leak.Stand.y, floor.yMin + EdgeInset, floor.yMax - EdgeInset));
+                }
+            }
+            return dock;
         }
 
         private string Choose(ITradeSession session, out Vector2 place, out int index)
@@ -115,6 +162,7 @@ namespace Novent.Tests.Gameplay.Autoplay
                 }
                 if (service == ServiceState.Accepted)
                 {
+                    place = FirstLeak(dock.Ship.Service, layout.Floor, place);
                     return TradeInteractionKinds.Service;
                 }
             }

@@ -15,6 +15,22 @@ namespace Novent.Gameplay.TradeViews
             new("tradeviews.fabricator.counter-full")
         };
 
+        // By ServiceKind. A leak cannot be missed.
+        private static readonly string[] s_offered =
+        {
+            "tradeviews.service.offered.recharge", "tradeviews.service.offered.hull", "tradeviews.service.offered.diagnosis"
+        };
+
+        private static readonly string[] s_accepted =
+        {
+            "tradeviews.service.accepted.recharge", "tradeviews.service.accepted.hull", "tradeviews.service.accepted.diagnosis"
+        };
+
+        private static readonly string[] s_missed =
+        {
+            "tradeviews.service.missed.recharge", "tradeviews.service.accepted.hull", "tradeviews.service.missed.diagnosis"
+        };
+
         public static FabricatorState Fabricator(ITradeSession session)
         {
             // The heat takes longest to clear, the counter is emptied in passing.
@@ -66,6 +82,13 @@ namespace Novent.Gameplay.TradeViews
                 default:
                     return "tradeviews.dock.taken";
             }
+        }
+
+        /// <summary>Of an offered or accepted service.</summary>
+        public static string ServiceTextKey(ITradeService service)
+        {
+            var state = service.State == ServiceState.Offered ? s_offered : service.IsPaused ? s_missed : s_accepted;
+            return state[(int)service.Kind];
         }
 
         public static string ProductIdOf(string productKey)

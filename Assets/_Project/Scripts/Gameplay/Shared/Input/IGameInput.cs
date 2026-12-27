@@ -33,5 +33,8 @@ namespace Novent.Gameplay.Shared.Input
 
         /// <summary>True only in the frame the button went down.</summary>
         bool WasPressed(InputCommand command);
+
+        /// <summary>1–6 when that number key went down this frame, else 0. On foot only: outside they pick tools.</summary>
+        int DigitPressed { get; }
     }
 }

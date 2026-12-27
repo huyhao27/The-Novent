@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Trade;
+using UnityEngine;
 
 namespace Novent.UI.Port
 {
@@ -13,6 +14,12 @@ namespace Novent.UI.Port
 
         /// <summary>Seconds in which the tutorial ship is announced by name.</summary>
         private const float TutorialArrivalSeconds = 5f;
+
+        // By ServiceKind.
+        private static readonly string[] s_newService =
+        {
+            "ui.port.advice.recharge", "ui.port.advice.hull", "ui.port.advice.diagnosis"
+        };
 
         public static PatienceLevel LevelOf(float left, float max)
         {
@@ -107,11 +114,17 @@ namespace Novent.UI.Port
         }
 
         /// <summary>The one thing worth saying now; empty when the player needs no help.</summary>
-        public static TextRef AdviceOf(ITradeSession session, string hand)
+        /// <param name="player">Where the local player stands; null while they are not in the port.</param>
+        public static TextRef AdviceOf(ITradeSession session, string hand, IPortLayout layout, Vector2? player)
         {
             if (session.Stage == TradeStage.Tutorial)
             {
                 return TutorialAdvice(session, hand);
+            }
+            var service = NewService(session, layout, player);
+            if (service != null)
+            {
+                return new TextRef(s_newService[(int)service.Kind]);
             }
             switch (StateOf(session))
             {
@@ -136,7 +149,7 @@ namespace Novent.UI.Port
         }
 
         /// <summary>The docked order the player stands beside while carrying something else; null when all is well.</summary>
-        public static ITradeOrder WrongOrder(ITradeSession session, IPortLayout layout, UnityEngine.Vector2 player, string hand)
+        public static ITradeOrder WrongOrder(ITradeSession session, IPortLayout layout, Vector2 player, string hand)
         {
             if (hand == null || layout == null)
             {
@@ -150,6 +163,30 @@ namespace Novent.UI.Port
                 }
             }
             return null;
+        }
+
+        // A kind nobody has finished yet: accepted, or offered to the player standing there. The nearest one.
+        private static ITradeService NewService(ITradeSession session, IPortLayout layout, Vector2? player)
+        {
+            ITradeService best = null;
+            var nearest = float.PositiveInfinity;
+            foreach (var dock in session.Docks)
+            {
+                var service = dock.Ship?.Service;
+                if (service == null || !service.IsNew || !player.HasValue)
+                {
+                    continue;
+                }
+                var distance = (layout.Dock(dock.Index) - player.Value).magnitude;
+                var isMine = service.State == ServiceState.Accepted
+                    || (service.State == ServiceState.Offered && distance <= layout.InteractRange);
+                if (isMine && distance < nearest)
+                {
+                    best = service;
+                    nearest = distance;
+                }
+            }
+            return best;
         }
 
         private static TextRef TutorialAdvice(ITradeSession session, string hand)

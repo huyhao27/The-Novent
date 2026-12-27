@@ -10,10 +10,12 @@ namespace Novent.Gameplay.Input
     public sealed class InputSampler : MonoBehaviour
     {
         private PlayerCommands _commands;
+        private MapKeys _mapKeys;
 
-        public void Bind(PlayerCommands commands)
+        public void Bind(PlayerCommands commands, MapKeys mapKeys)
         {
             _commands = commands;
+            _mapKeys = mapKeys;
         }
 
         private void Update()
@@ -25,7 +27,8 @@ namespace Novent.Gameplay.Input
             // Looked up each frame on purpose: input and camera belong to the loaded scene and change with it.
             Services.TryGet<IGameInput>(out var input);
             Services.TryGet<IAimProjector>(out var projector);
-            _commands.Sample(input, projector);
+            _mapKeys.Sample(Time.unscaledTime);
+            _commands.Sample(input, projector, _mapKeys.IsMapOpen, _mapKeys.IsArrowHeld);
         }
     }
 }

@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace Novent.Gameplay.TradeViews
 {
-    /// <summary>Floor and walls, or the prefab that replaces them.</summary>
+    /// <summary>Floor and walls, or the prefab that replaces them. Nothing where the room is painted.</summary>
     public static class PortRoomView
     {
         // Ground decals lie at 0.01.
@@ -14,6 +14,10 @@ namespace Novent.Gameplay.TradeViews
 
         public static void Build(PortKit kit, IPortLayout layout)
         {
+            if (kit.IsPainted)
+            {
+                return;
+            }
             if (kit.Settings.RoomPrefab != null)
             {
                 Object.Instantiate(kit.Settings.RoomPrefab, layout.Floor.center.ToWorld(), Quaternion.identity, kit.Root);

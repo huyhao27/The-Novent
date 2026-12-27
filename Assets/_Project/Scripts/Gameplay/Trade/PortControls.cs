@@ -6,6 +6,7 @@ using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Interaction;
 using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Trade;
+using UnityEngine;
 
 namespace Novent.Gameplay.Trade
 {
@@ -13,12 +14,19 @@ namespace Novent.Gameplay.Trade
     /// Puts the local walker in the port and turns what the player presses or holds into requests.
     /// Per machine; changes nothing shared itself.
     /// </summary>
-    public sealed class PortControls : ITradePresence, IInteractionProvider
+    public sealed class PortControls : ITradePresence, ITradeBoard, IInteractionProvider
     {
+        private const int Closed = -1;
         private const int Priority = InteractionPriority.Cache;
 
         // Ready-made target ids, so no string is built while collecting.
         private static readonly string[] s_indexIds = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
+
+        // By ServiceKind.
+        private static readonly TextRef[] s_serviceLabels =
+        {
+            new("prompt.trade-service.recharge"), new("prompt.trade-service.hull"), new("prompt.trade-service.diagnosis")
+        };
 
         private readonly TradeService _trade;
         private readonly IWalker _walker;
@@ -44,6 +52,23 @@ namespace Novent.Gameplay.Trade
             _balance = balance;
         }
 
+        public int Dock { get; private set; } = Closed;
+
+        public bool IsOpen => Dock != Closed;
+
+        public void Pick(int module)
+        {
+            if (IsOpen)
+            {
+                _requests.Send(new PickModuleRequest { Dock = Dock, Module = module });
+            }
+        }
+
+        public void Close()
+        {
+            Dock = Closed;
+        }
+
         public void Enter()
         {
             _walker.Enter(_trade.Port.Geometry, _settings.Start, _settings.StartFacing, WalkPace.Port);
@@ -56,6 +81,7 @@ namespace Novent.Gameplay.Trade
         public void Leave()
         {
             _isWorking = false;
+            Close();
             _interactions.RemoveProvider(this);
             _interactions.Cancel();
             _interactions.SetActor(null);
@@ -65,21 +91,36 @@ namespace Novent.Gameplay.Trade
         public void Step()
         {
             SyncWork();
-            _walker.IsCarrying = _trade.Session?.Hand(_walker.Owner) != null;
-            if (!_commands.Current.DeclinePressed)
+            var session = (TradeSession)_trade.Session;
+            _walker.IsCarrying = session?.Hand(_walker.Owner) != null;
+            if (session == null)
             {
                 return;
             }
-            var spot = _trade.Port.Nearest(_walker.Position);
-            if (spot.Kind == PortSpotKind.Dock)
+            var command = _commands.Current;
+            var spot = session.Nearest(_walker.Position);
+            if (command.DeclinePressed && spot.Kind == PortSpotKind.Dock)
             {
                 _requests.Send(new DeclineServiceRequest { Dock = spot.Index });
+            }
+            if (IsOpen && !IsBoardAt(session, session.Nearest(_walker.Position)))
+            {
+                Close();
+            }
+            if (command.Digit > 0)
+            {
+                Pick(command.Digit);
             }
         }
 
         public bool IsInReach(PlayerId sender, PortSpotKind kind, int index)
         {
-            return sender != _walker.Owner || _trade.Port.IsInReach(_walker.Position, kind, index);
+            return sender != _walker.Owner || ((TradeSession)_trade.Session).IsInReach(_walker.Position, kind, index);
+        }
+
+        public bool IsLeakInReach(PlayerId sender, int dock, int leak)
+        {
+            return sender != _walker.Owner || ((TradeSession)_trade.Session).IsLeakInReach(_walker.Position, dock, leak);
         }
 
         public void Collect(IInteractionActor actor, List<InteractionOption> options)
@@ -89,14 +130,14 @@ namespace Novent.Gameplay.Trade
             {
                 return;
             }
-            var spot = _trade.Port.Nearest(actor.Position);
+            var spot = session.Nearest(actor.Position);
             var kind = session.ActionAt(actor.Owner, spot);
             if (kind == null)
             {
                 return;
             }
             options.Add(new InteractionOption(kind, TargetId(spot.Index), spot.Position, Priority,
-                HoldSeconds(kind), InteractionButton.Interact, InteractionInterrupts.None, null,
+                HoldSeconds(session, kind, spot), InteractionButton.Interact, InteractionInterrupts.None, null,
                 Label(session, kind, spot)));
         }
 
@@ -107,7 +148,7 @@ namespace Novent.Gameplay.Trade
             {
                 return false;
             }
-            var spot = _trade.Port.Nearest(actor.Position);
+            var spot = session.Nearest(actor.Position);
             return spot.Position == option.Position && session.ActionAt(actor.Owner, spot) == option.Kind;
         }
 
@@ -130,6 +171,13 @@ namespace Novent.Gameplay.Trade
                     break;
                 case TradeInteractionKinds.Accept:
                     _requests.Send(new AcceptServiceRequest { Dock = index });
+                    if (ServiceAt(index)?.Kind == ServiceKind.Diagnosis)
+                    {
+                        Dock = index;
+                    }
+                    break;
+                case TradeInteractionKinds.Service:
+                    CompleteService(index, option.Position);
                     break;
                 case TradeInteractionKinds.Dispose:
                     _requests.Send(new DisposeWasteRequest());
@@ -140,26 +188,83 @@ namespace Novent.Gameplay.Trade
             }
         }
 
-        // Cooling and services keep their progress, so the rules need to know while the key is down.
+        // A charge ends by letting go, never by the hold running out, so only the other two get here.
+        private void CompleteService(int dock, Vector2 position)
+        {
+            var service = ServiceAt(dock);
+            if (service == null)
+            {
+                return;
+            }
+            if (service.Kind == ServiceKind.Diagnosis)
+            {
+                Dock = dock;
+                return;
+            }
+            for (var i = 0; i < service.Leaks.Length; i++)
+            {
+                if (service.Leaks[i].Stand == position)
+                {
+                    _requests.Send(new SealLeakRequest { Dock = dock, Leak = i });
+                    return;
+                }
+            }
+        }
+
+        // An offer still counts: a client that just accepted hears back from the host a little later.
+        private bool IsBoardAt(TradeSession session, PortSpot spot)
+        {
+            if (spot.Kind != PortSpotKind.Dock || spot.Index != Dock || ServiceAt(Dock)?.Kind != ServiceKind.Diagnosis)
+            {
+                return false;
+            }
+            var action = session.ActionAt(_walker.Owner, spot);
+            return action == TradeInteractionKinds.Accept || action == TradeInteractionKinds.Service;
+        }
+
+        private ShipService ServiceAt(int dock)
+        {
+            return ((TradeSession)_trade.Session)?.Docks[dock].Ship?.Service as ShipService;
+        }
+
+        // The rules follow cooling and charging step by step, so they need to know while the key is down.
         private void SyncWork()
         {
             var hold = _interactions.Hold;
             var kind = hold.HasValue ? hold.Value.Option.Kind : null;
-            var isWorking = kind == TradeInteractionKinds.Cool || kind == TradeInteractionKinds.Service;
-            var work = kind == TradeInteractionKinds.Service ? TradeWork.Service : TradeWork.Cooling;
-            var dock = isWorking && work == TradeWork.Service ? hold.Value.Option.TargetId[0] - '0' : 0;
+            var dock = kind == TradeInteractionKinds.Service ? hold.Value.Option.TargetId[0] - '0' : 0;
+            var isCharging = kind == TradeInteractionKinds.Service && ServiceAt(dock)?.Kind == ServiceKind.Recharge;
+            var isWorking = kind == TradeInteractionKinds.Cool || isCharging;
+            var work = isCharging ? TradeWork.Service : TradeWork.Cooling;
             if (isWorking == _isWorking && (!isWorking || (work == _work && dock == _workDock)))
             {
                 return;
             }
+            var hasLeft = !isWorking && !IsStillAtWork();
             _isWorking = isWorking;
             _work = isWorking ? work : _work;
             _workDock = isWorking ? dock : _workDock;
-            _requests.Send(new SetTradeWorkRequest { Work = _work, Dock = _workDock, IsActive = isWorking });
+            _requests.Send(new SetTradeWorkRequest
+            {
+                Work = _work, Dock = _workDock, IsActive = isWorking, HasLeft = hasLeft
+            });
         }
 
-        // Kept-progress holds ask for the whole job; the option disappears as soon as the rules finish it.
-        private float HoldSeconds(string kind)
+        // The hold ended but could go on from here: the key was let go.
+        private bool IsStillAtWork()
+        {
+            var session = (TradeSession)_trade.Session;
+            if (session == null || _work != TradeWork.Service)
+            {
+                return true;
+            }
+            var spot = session.Nearest(_walker.Position);
+            return spot.Kind == PortSpotKind.Dock && spot.Index == _workDock
+                && session.ActionAt(_walker.Owner, spot) == TradeInteractionKinds.Service;
+        }
+
+        // Holds the rules follow ask for more than they need; the option disappears as soon as they are done.
+        private float HoldSeconds(TradeSession session, string kind, PortSpot spot)
         {
             switch (kind)
             {
@@ -169,8 +274,11 @@ namespace Novent.Gameplay.Trade
                     return (float)_balance.ResetDuration;
                 case TradeInteractionKinds.Cool:
                     return (float)(_balance.MaxHeat / _balance.ManualCooling) + _settings.HoldMargin;
-                case TradeInteractionKinds.Service:
-                    return (float)_balance.ServiceDuration + _settings.HoldMargin;
+                case TradeInteractionKinds.Service when ServiceAt(spot.Index).Kind == ServiceKind.Recharge:
+                    // No ship waits that long: only letting go ends it.
+                    return session.Duration;
+                case TradeInteractionKinds.Service when ServiceAt(spot.Index).Kind == ServiceKind.Hull:
+                    return _settings.SealSeconds;
                 default:
                     return 0f;
             }
@@ -178,6 +286,10 @@ namespace Novent.Gameplay.Trade
 
         private TextRef Label(TradeSession session, string kind, PortSpot spot)
         {
+            if (kind == TradeInteractionKinds.Service)
+            {
+                return s_serviceLabels[(int)ServiceAt(spot.Index).Kind];
+            }
             var isTake = kind == TradeInteractionKinds.Take;
             var cacheKey = isTake ? session.Counter[spot.Index] : kind;
             if (!_labels.TryGetValue(cacheKey, out var label))

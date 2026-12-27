@@ -4,7 +4,7 @@ using Novent.Gameplay.Shared.Trade;
 
 namespace Novent.Gameplay.Trade
 {
-    /// <summary>Who is holding at the cooling valve or at a ship's service. One worker per station.</summary>
+    /// <summary>Who is holding at the cooling valve or at a ship's charger. One worker per station.</summary>
     public sealed class WorkerHolds
     {
         private readonly List<Holder> _holders = new();
@@ -23,9 +23,9 @@ namespace Novent.Gameplay.Trade
             public readonly int Dock;
         }
 
+        /// <summary>Does nothing while somebody else holds there. Stop the player's other work first.</summary>
         public void Start(PlayerId player, TradeWork work, int dock)
         {
-            Stop(player);
             foreach (var holder in _holders)
             {
                 if (holder.Work == work && (work == TradeWork.Cooling || holder.Dock == dock))
@@ -36,15 +36,34 @@ namespace Novent.Gameplay.Trade
             _holders.Add(new Holder(player, work, dock));
         }
 
-        public void Stop(PlayerId player)
+        public bool IsHolding(PlayerId player, TradeWork work, int dock)
         {
-            for (var i = _holders.Count - 1; i >= 0; i--)
+            foreach (var holder in _holders)
+            {
+                if (holder.Player == player && holder.Work == work && holder.Dock == dock)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <returns>False when the player held nothing.</returns>
+        public bool Stop(PlayerId player, out TradeWork work, out int dock)
+        {
+            for (var i = 0; i < _holders.Count; i++)
             {
                 if (_holders[i].Player == player)
                 {
+                    work = _holders[i].Work;
+                    dock = _holders[i].Dock;
                     _holders.RemoveAt(i);
+                    return true;
                 }
             }
+            work = default;
+            dock = 0;
+            return false;
         }
 
         public void Step(double deltaTime, SessionState state, FabricatorLine fabricator, ServiceDesk services)
@@ -54,12 +73,10 @@ namespace Novent.Gameplay.Trade
                 if (holder.Work == TradeWork.Cooling)
                 {
                     fabricator.Cool(deltaTime);
-                    continue;
                 }
-                var ship = state.Docks[holder.Dock].Ship;
-                if (ship?.Service != null && ship.Service.State == ServiceState.Accepted)
+                else
                 {
-                    services.Work(ship, deltaTime);
+                    services.Charge(state.Docks[holder.Dock].Ship, deltaTime);
                 }
             }
         }

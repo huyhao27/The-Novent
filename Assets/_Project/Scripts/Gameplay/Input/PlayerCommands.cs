@@ -49,7 +49,9 @@ namespace Novent.Gameplay.Input
 
         /// <param name="input">Null while no scene owns input.</param>
         /// <param name="projector">Null without a camera: the stick is not turned and there is no aim.</param>
-        public void Sample(IGameInput input, IAimProjector projector)
+        /// <param name="isMapOpen">The open map keeps the wheel and the click.</param>
+        /// <param name="isMapTurning">The arrows go through the map's landmarks and must not steer.</param>
+        public void Sample(IGameInput input, IAimProjector projector, bool isMapOpen = false, bool isMapTurning = false)
         {
             if (input == null || input.Context == InputContext.UI)
             {
@@ -61,19 +63,20 @@ namespace Novent.Gameplay.Input
                 return;
             }
 
-            _frame.Move = ToPlane(input.Move, projector != null ? projector.YawDegrees : 0f);
+            _frame.Move = ToPlane(isMapTurning ? Vector2.zero : input.Move, projector != null ? projector.YawDegrees : 0f);
             _frame.AimPoint = default;
             _frame.IsAiming = projector != null
                 && projector.TryGetPointerOnPlane(input.PointerPosition, out _frame.AimPoint);
 
             _frame.BrakeHeld = input.IsHeld(InputCommand.Brake);
+            _isFireStale |= isMapOpen;
             _frame.FireHeld = Held(input, InputCommand.Attack, ref _isFireStale);
             _frame.InteractHeld = Held(input, InputCommand.Interact, ref _isInteractStale);
             _frame.RecallHeld = Held(input, InputCommand.Recall, ref _isRecallStale);
             _frame.BottleHeld = Held(input, InputCommand.Bottle, ref _isBottleStale);
             _frame.ShareHeld = Held(input, InputCommand.ShareOxygen, ref _isShareStale);
 
-            _frame.FirePressed |= input.WasPressed(InputCommand.Attack);
+            _frame.FirePressed |= !isMapOpen && input.WasPressed(InputCommand.Attack);
             _frame.InteractPressed |= input.WasPressed(InputCommand.Interact);
             _frame.DashPressed |= input.WasPressed(InputCommand.Dash);
             _frame.DeclinePressed |= input.WasPressed(InputCommand.Decline);
@@ -90,8 +93,12 @@ namespace Novent.Gameplay.Input
                 }
             }
 
+            if (input.DigitPressed > 0)
+            {
+                _frame.Digit = input.DigitPressed;
+            }
             // Wheel down moves to the next slot.
-            if (input.Scroll != 0f)
+            if (input.Scroll != 0f && !isMapOpen)
             {
                 _frame.SlotStep = input.Scroll < 0f ? 1 : -1;
             }
@@ -115,6 +122,7 @@ namespace Novent.Gameplay.Input
             _frame.PingPressed = false;
             _frame.Slot = 0;
             _frame.SlotStep = 0;
+            _frame.Digit = 0;
             _isRecallPressed = _isBottlePressed = _isSharePressed = false;
         }
 
