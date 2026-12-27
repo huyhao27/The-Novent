@@ -7,6 +7,8 @@ namespace Novent.Gameplay.Map.Data
     /// <summary>Joins the generator's rules in the map file with SpawnEntry.csv and the density numbers of the tables.</summary>
     internal sealed class SpawnSettingsReader
     {
+        private const string StationChunk = "AN-EMBER";
+
         private static readonly string[] s_depths = { "Near", "Mid", "Far" };
 
         private readonly JsonNode _map;
@@ -35,6 +37,7 @@ namespace Novent.Gameplay.Map.Data
                 HazardBeaconDistance = rules["HazardBeaconMinDistance"].Number(),
                 CacheResourceDistance = rules["CacheResourceMinDistance"].Number(),
                 BeaconColumnGap = _map["GeneratorSettings"]["BeaconMinColumnGap"].Int(),
+                CreaturePlacement = ReadPlacement(rules),
                 GroupSizes = new Dictionary<string, (int, int)>(),
                 HazardShapes = new Dictionary<string, (double, bool)>(),
                 LooseNodes = new HashSet<string>()
@@ -66,6 +69,43 @@ namespace Novent.Gameplay.Map.Data
             }
 
             return settings;
+        }
+
+        private CreaturePlacementRules ReadPlacement(JsonNode rules)
+        {
+            var stationGroups = new List<(string, int)>();
+            List<JsonNode> scopes = _map["SpawnEntryScope"].Items();
+            foreach (JsonNode row in _map["SpawnEntry"].Items())
+            {
+                string id = row["SpawnEntryID"].Text();
+                bool isAtStation = scopes.Exists(scope => scope["SpawnEntryID"].Text() == id
+                    && !scope.Optional("ChunkID").IsMissing && scope["ChunkID"].Text() == StationChunk);
+                if (isAtStation && row["ContentType"].Text() == "CreatureDefinition" && row["MinCount"].Int() > 0)
+                {
+                    stationGroups.Add((row["ContentID"].Text(), row["MinCount"].Int()));
+                }
+            }
+
+            return new CreaturePlacementRules
+            {
+                ObstacleClearance = rules["CreatureObstacleClearance"].Number(),
+                Attackers = new HashSet<string>(rules["AttackerContentIDs"].Map(id => id.Text())),
+                AttackerStationDistance = rules["AttackerMinDistanceFromEmber"].Number(),
+                StationGroups = stationGroups,
+                StationDistance = Span(rules["EmberCreatureDistance"]),
+                StationFanDegrees = rules["EmberCreatureAngle"].Number(),
+                RouteSpacing = rules["CreatureRouteSpacing"].Number(),
+                RouteFillRatio = rules["CreatureRouteFillRatio"].Number(),
+                RouteOffset = Span(rules["CreatureRouteOffset"]),
+                MinSpacing = rules["CreatureMinSpacing"].Number(),
+                SpreadCandidates = rules["CreatureSpreadCandidates"].Int()
+            };
+        }
+
+        private static (double, double) Span(JsonNode pair)
+        {
+            List<JsonNode> ends = pair.Items();
+            return (ends[0].Number(), ends[1].Number());
         }
 
         private DepthRules ReadDepth(string depth, JsonNode profile, JsonNode rules)

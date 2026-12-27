@@ -1,7 +1,9 @@
-FlickerKind,PeriodMin,PeriodMax,LevelMin,LevelMax,BurstMin,BurstMax,BurstGap,OnSeconds,FadeSeconds,Status,Note
-Static,,,1,1,,,,,,PROPOSED,Tĩnh: không đổi
-Breathe,3,6,0.88,1,,,,,,PROPOSED,Thở: lên xuống êm. Period là giây một nhịp
-Flicker,6,12,0.15,0.5,2,4,0.4,,,PROPOSED,Lập lòe: mỗi Period có một đợt chập từ BurstMin tới BurstMax lần cách nhau ít nhất BurstGap giây. Level là mức còn lại lúc chập
-Dying,2,4,0.25,0.6,,,,,,PROPOSED,Le lói: yếu và dao động chậm không đều
-Pulse,,,0.12,1,,,,1,1.5,PROPOSED,Nhịp: sáng OnSeconds rồi tắt dần trong FadeSeconds
-Screen,2,6,0.86,1,,,,,,PROPOSED,Màn hình: rung 5% và cứ một Period thì đổi mức
+FlickerKind,PeriodMin,PeriodMax,LevelMin,LevelMax,BurstMin,BurstMax,BurstGap,OnSeconds,FadeSeconds,MaxOnScreen,MinSpacing,Jitter,Status,Note
+Static,,,1,1,,,,,,,,,PROPOSED,Tĩnh: không đổi
+Breathe,3,6,0.88,1,,,,,,,,,PROPOSED,Thở: lên xuống êm. Period là giây một nhịp
+Flicker,2.5,6,0.15,0.5,3,6,0.4,,,4,,,PROPOSED,Lập lòe: mỗi Period có một đợt chập từ BurstMin tới BurstMax lần cách nhau ít nhất BurstGap giây. Level là mức còn lại lúc chập. MaxOnScreen là số nguồn được chập trong một khung (GD-126)
+Dying,1.2,3,0.15,0.7,,,,,,,,,PROPOSED,Le lói: yếu và dao động chậm không đều
+Pulse,,,0.12,1,,,,1,1.5,,,,PROPOSED,Nhịp: sáng OnSeconds rồi tắt dần trong FadeSeconds
+Screen,2,6,0.86,1,,,,,,,,0.1,PROPOSED,Màn hình: rung theo Jitter và cứ một Period thì đổi mức. Màn chiếu rộng quá 2.6 u thì rung chậm và êm
+Flash,5,11,0.35,0.6,2,3,0.36,0.08,0.4,5,1,,PROPOSED,Chớp: dây đứt phóng điện. Lóe OnSeconds rồi tắt dần trong FadeSeconds. Burst là số lần lóe kể cả lần đầu. Level là độ sáng các lần lóe lại. MinSpacing là giây giữa đợt của hai nguồn khác nhau (GD-126)
+FarFlash,12,25,0.35,0.6,1,2,0.36,0.08,0.3,1,1,,PROPOSED,Chớp xa sau lớp mây nền: cột như Flash. Ban đêm dày gấp đôi. Layer ở LightSource là lớp nằm sau chớp

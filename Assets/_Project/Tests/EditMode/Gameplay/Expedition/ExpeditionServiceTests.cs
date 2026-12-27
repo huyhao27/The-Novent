@@ -39,7 +39,7 @@ namespace Novent.Tests.Gameplay.Expedition
             Assert.That(
                 _rig.TripModules.Log, Is.EqualTo(new[] { "begin", "enter belt", "enter cinder", "enter belt", "end" }));
             Assert.That(_rig.TripModules.Trip.TripIndex, Is.EqualTo(1));
-            Assert.That(_rig.TripModules.Trip.Seed, Is.EqualTo(267u));
+            Assert.That(_rig.TripModules.Trip.Seed, Is.EqualTo(47u));
         }
 
         [Test]

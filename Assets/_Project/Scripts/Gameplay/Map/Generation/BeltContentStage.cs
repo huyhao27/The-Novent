@@ -16,9 +16,6 @@ namespace Novent.Gameplay.Map.Generation
         private const double PocketReach = 5;
         private const double BeaconReach = 2;
         private const double MouthMargin = 4;
-        private const double GroupDistance = 3;
-        private const string GlowCavern = "NG-8";
-        private const string GlowCavernSpecies = "DL-G05";
 
         // Hand-made cells carry free spots without markers: two of their habitats, one spot in six for creatures.
         private const string HandMadeCellType = "OpenArea";
@@ -71,7 +68,7 @@ namespace Novent.Gameplay.Map.Generation
             }
 
             List<(PlacedPoint Node, string Depth)> rolled = RollNodes();
-            PlaceCreatures();
+            new CreaturePlacer(_belt, _random, _layout, _phaseId, _cells, _plan).Place();
             MakeRoomForPocketRewards(rolled);
             _plan.Nodes.AddRange(_belt.Example.Nodes.FindAll(node => node.Scope != null && IsScopeOpen(node.Scope)));
             foreach ((PlacedPoint node, _) in rolled)
@@ -370,12 +367,6 @@ namespace Novent.Gameplay.Map.Generation
             return true;
         }
 
-        private bool IsAwayFromStops(MapPoint point, double distance)
-        {
-            return _plan.Caches.TrueForAll(cache => cache.Position.DistanceTo(point) >= distance)
-                && _plan.Beacons.TrueForAll(beacon => beacon.Position.DistanceTo(point) >= distance);
-        }
-
         private List<(PlacedPoint, string)> RollNodes()
         {
             var nodes = new List<(PlacedPoint, string)>();
@@ -384,7 +375,7 @@ namespace Novent.Gameplay.Map.Generation
                 List<SpawnRuleData> entries = _spawns.Entries.FindAll(entry => !entry.IsCreature && entry.ChunkTypes.Contains(cell.ChunkType));
                 List<SpawnRuleData> withoutScrap = entries.FindAll(entry => !_spawns.LooseNodes.Contains(entry.ContentId));
                 int spotCount = cell.Resources.Count;
-                List<FreeSpot> free = cell.Resources.FindAll(spot => IsAwayFromStops(spot.Position, _spawns.CacheResourceDistance));
+                List<FreeSpot> free = cell.Resources.FindAll(spot => _plan.IsAwayFromStops(spot.Position, _spawns.CacheResourceDistance));
                 int count = _random.RoundByChance(spotCount * _spawns.ResourceFillRatio * _spawns.Of(DepthOf(cell)).Density);
                 int scrapLeft = Math.Max(1, (int)Math.Floor(spotCount * _spawns.ScrapMaxRatio));
                 MapPoint? first = null;
@@ -420,67 +411,6 @@ namespace Novent.Gameplay.Map.Generation
             }
 
             return _random.Pick(free);
-        }
-
-        private void PlaceCreatures()
-        {
-            foreach (DepthRules rules in _spawns.Depths)
-            {
-                var free = new List<(CellSpots Cell, FreeSpot Spot)>();
-                foreach (CellSpots cell in _cells)
-                {
-                    if (DepthOf(cell) == rules.Depth)
-                    {
-                        free.AddRange(cell.Creatures.FindAll(spot => IsAwayFromStops(spot.Position, GroupDistance)).ConvertAll(spot => (cell, spot)));
-                    }
-                }
-
-                List<SpawnRuleData> species = _spawns.Entries.FindAll(
-                    entry => entry.IsCreature && entry.DepthTags.Contains(rules.Depth) && entry.IsAllowedIn(_phaseId));
-                int count = _random.RoundByChance(free.Count * _spawns.CreatureFillRatio * rules.Density);
-                PocketData cavern = _belt.Pockets.Find(pocket => pocket.Id == GlowCavern);
-                if (cavern != null && cavern.Depth == rules.Depth && _layout.OpenPockets.Contains(GlowCavern))
-                {
-                    // The cavern's nest comes out of the depth's share.
-                    _plan.Creatures.Add(Group($"{GlowCavern}:C1", GlowCavernSpecies, cavern.Rooms[0].Center));
-                    count--;
-                }
-
-                PlaceGroups(rules, free, species, count);
-            }
-        }
-
-        private void PlaceGroups(DepthRules rules, List<(CellSpots Cell, FreeSpot Spot)> free, List<SpawnRuleData> species, int count)
-        {
-            var groups = new Dictionary<(CellSpots, string), int>();
-            while (count > 0 && species.Count > 0)
-            {
-                SpawnRuleData entry = _random.PickWeighted(species, candidate => candidate.Weight);
-                bool isLimited = rules.MaxGroupsPerCell.TryGetValue(entry.ContentId, out int limit);
-                List<(CellSpots Cell, FreeSpot Spot)> fitting = free.FindAll(option =>
-                {
-                    groups.TryGetValue((option.Cell, entry.ContentId), out int inCell);
-                    return (!isLimited || inCell < limit) && entry.HabitatTags.TrueForAll(option.Spot.HabitatTags.Contains);
-                });
-                if (fitting.Count == 0)
-                {
-                    species.Remove(entry);
-                    continue;
-                }
-
-                (CellSpots Cell, FreeSpot Spot) chosen = _random.Pick(fitting);
-                free.Remove(chosen);
-                groups.TryGetValue((chosen.Cell, entry.ContentId), out int placed);
-                groups[(chosen.Cell, entry.ContentId)] = placed + 1;
-                _plan.Creatures.Add(Group(chosen.Spot.Id, entry.ContentId, chosen.Spot.Position));
-                count--;
-            }
-        }
-
-        private PlacedPoint Group(string id, string speciesId, MapPoint position)
-        {
-            (int min, int max) = _spawns.GroupSizes[speciesId];
-            return new PlacedPoint(id, speciesId, position, null, _random.Between(min, max));
         }
 
         /// <summary>What an open pocket holds replaces rolled nodes of its depth, so a trip's total stays the same.</summary>

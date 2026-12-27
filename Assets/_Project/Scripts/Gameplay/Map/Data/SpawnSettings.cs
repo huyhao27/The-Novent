@@ -16,6 +16,7 @@ namespace Novent.Gameplay.Map.Data
         public double HazardBeaconDistance;
         public double CacheResourceDistance;
         public int BeaconColumnGap;
+        public CreaturePlacementRules CreaturePlacement;
 
         /// <summary>Smallest and largest group per species id.</summary>
         public Dictionary<string, (int Min, int Max)> GroupSizes;

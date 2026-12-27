@@ -19,5 +19,12 @@ namespace Novent.Gameplay.Map.Generation
 
         /// <summary>Tries the seed took; 0 = none worked and this is the example map.</summary>
         public int Attempts;
+
+        /// <summary>Keeps finds and groups off the spots every flyer heads for: beacons and oxygen caches.</summary>
+        public bool IsAwayFromStops(MapPoint point, double distance)
+        {
+            return Caches.TrueForAll(cache => cache.Position.DistanceTo(point) >= distance)
+                && Beacons.TrueForAll(beacon => beacon.Position.DistanceTo(point) >= distance);
+        }
     }
 }
