@@ -1,0 +1,456 @@
+using System;
+using System.Collections.Generic;
+using Novent.Gameplay.Shared.Stage;
+using Novent.Gameplay.Shared.Visuals;
+using UnityEngine;
+
+namespace Novent.Gameplay.Visuals
+{
+    /// <summary>
+    /// A player's body as a 3D model, one per suit. Opaque and drawn with the actors, so the depth that
+    /// painted walls write hides it behind them.
+    /// </summary>
+    public sealed class ModelCharacter : MonoBehaviour, ICharacterVisual
+    {
+        // rad/s of the web build: hips follow slower while standing, so the feet can keep up.
+        private const float MovingTurn = 12f * Mathf.Rad2Deg;
+        private const float StandingTurn = 8f * Mathf.Rad2Deg;
+        private const float MovingSpeed = 0.12f;
+        private const float Jump = 1f;
+        private const float Blend = 0.15f;
+        private const float ChestHeight = 0.9f;
+        private const float GhostSeconds = 0.32f;
+        private const float GhostAlpha = 0.8f;
+
+        private static readonly string[] s_spine = { "song1", "song2", "song3", "dau" };
+        private static readonly int s_stride = Animator.StringToHash("Stride");
+        private static readonly int s_alpha = Shader.PropertyToID("_Alpha");
+        private static readonly int s_color = Shader.PropertyToID("_Color");
+
+        [SerializeField] private Animator _space;
+        [SerializeField] private Animator _station;
+        [Tooltip("Faint body seen through what stands in front of it.")]
+        [SerializeField] private Material _seenThrough;
+        [SerializeField] private Material _ghost;
+
+        private readonly List<Renderer> _bodies = new();
+        private readonly List<Renderer> _faint = new();
+        private readonly List<Ghost> _ghosts = new();
+        private readonly Dictionary<string, Transform> _tools = new();
+        private readonly Transform[][] _spines = new Transform[2][];
+        private Transform _socket;
+        private Transform _tool;
+        private MaterialPropertyBlock _block;
+        private CharacterSuit _suit;
+        private CharacterPose _pose;
+        private Vector2 _plane;
+        private Vector2 _lastPlane;
+        private Vector2 _facing = new Vector2(-1f, -1f);
+        private Vector2 _aim = Vector2.right;
+        private Vector2 _hips = new Vector2(-1f, -1f);
+        private string _toolId;
+        private string _clip;
+        private bool _isToolInUse;
+        private bool _isSeenThrough;
+        private bool _isVisible = true;
+        private bool _isPlaced;
+
+        public Transform Root => transform;
+
+        private Animator Body => _suit == CharacterSuit.Space ? _space : _station;
+
+        public Vector3 ToolTip
+        {
+            get
+            {
+                var muzzle = _tool != null && _tool.gameObject.activeInHierarchy ? Find(_tool, "muzzle") : null;
+                return muzzle != null ? muzzle.position : transform.position + Vector3.up * ChestHeight;
+            }
+        }
+
+        private void Awake()
+        {
+            _block = new MaterialPropertyBlock();
+            _socket = Find(_space.transform, "toolSocket");
+            if (_socket != null)
+            {
+                foreach (Transform tool in _socket)
+                {
+                    _tools[tool.name] = tool;
+                    tool.gameObject.SetActive(false);
+                }
+            }
+
+            var animators = new[] { _space, _station };
+            for (var suit = 0; suit < animators.Length; suit++)
+            {
+                _spines[suit] = Array.ConvertAll(s_spine, bone => Find(animators[suit].transform, bone));
+                // Bones are turned after the clip; a culled animator would leave the turn to pile up.
+                animators[suit].cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            }
+
+            GetComponentsInChildren(true, _bodies);
+            foreach (var body in _bodies)
+            {
+                body.sortingOrder = DrawOrder.Actors;
+            }
+
+            _station.gameObject.SetActive(false);
+        }
+
+        public void SetSuit(CharacterSuit suit)
+        {
+            if (_suit == suit)
+            {
+                return;
+            }
+
+            _suit = suit;
+            _space.gameObject.SetActive(suit == CharacterSuit.Space);
+            _station.gameObject.SetActive(suit == CharacterSuit.Station);
+            _clip = null;
+        }
+
+        public void SetPosition(Vector2 plane, float height = 0f)
+        {
+            _plane = plane;
+            transform.position = new Vector3(plane.x, height, plane.y);
+        }
+
+        public void SetPose(CharacterPose pose)
+        {
+            _pose = pose;
+        }
+
+        public void SetStride(float phase)
+        {
+            if (Body.isActiveAndEnabled)
+            {
+                Body.SetFloat(s_stride, Mathf.Repeat(phase, 1f));
+            }
+        }
+
+        public void SetFacing(Vector2 direction)
+        {
+            if (direction.sqrMagnitude > 0f)
+            {
+                _facing = direction;
+            }
+        }
+
+        public void SetAim(Vector2 direction, bool isInUse)
+        {
+            _isToolInUse = isInUse;
+            if (direction.sqrMagnitude > 0f)
+            {
+                _aim = direction;
+            }
+        }
+
+        public void SetHeldTool(string toolId, int level)
+        {
+            _toolId = toolId;
+            Transform tool = null;
+            if (toolId != null && !(level >= 2 && _tools.TryGetValue(toolId + "_b2", out tool)))
+            {
+                _tools.TryGetValue(toolId, out tool);
+            }
+
+            if (_tool != null && _tool != tool)
+            {
+                _tool.gameObject.SetActive(false);
+            }
+
+            _tool = tool;
+        }
+
+        public void SetSeenThrough(bool isSeenThrough)
+        {
+            _isSeenThrough = isSeenThrough;
+        }
+
+        public void SetAlpha(float alpha)
+        {
+            _block.SetFloat(s_alpha, alpha);
+            foreach (var body in _bodies)
+            {
+                body.SetPropertyBlock(_block);
+            }
+        }
+
+        public void SetVisible(bool isVisible)
+        {
+            _isVisible = isVisible;
+            foreach (var body in _bodies)
+            {
+                body.enabled = isVisible;
+            }
+        }
+
+        public void LeaveGhost(Color color)
+        {
+            var ghost = _ghosts.Find(item => item.Left <= 0f);
+            if (ghost == null)
+            {
+                ghost = new Ghost { Root = new GameObject("Ghost") };
+                _ghosts.Add(ghost);
+            }
+
+            ghost.Left = GhostSeconds;
+            ghost.Tint = Color.Lerp(Color.white, color, 0.55f);
+            var used = 0;
+            foreach (var body in _bodies)
+            {
+                if (!body.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                if (used == ghost.Parts.Count)
+                {
+                    ghost.Parts.Add(NewPart(ghost.Root.transform));
+                }
+
+                var (filter, renderer) = ghost.Parts[used++];
+                if (body is SkinnedMeshRenderer skin)
+                {
+                    skin.BakeMesh(filter.sharedMesh, true);
+                }
+                else
+                {
+                    var source = body.GetComponent<MeshFilter>().sharedMesh;
+                    filter.sharedMesh.Clear();
+                    filter.sharedMesh.vertices = source.vertices;
+                    filter.sharedMesh.subMeshCount = source.subMeshCount;
+                    for (var i = 0; i < source.subMeshCount; i++)
+                    {
+                        filter.sharedMesh.SetTriangles(source.GetTriangles(i), i);
+                    }
+                }
+
+                var materials = new Material[filter.sharedMesh.subMeshCount];
+                Array.Fill(materials, _ghost);
+                renderer.sharedMaterials = materials;
+                filter.transform.SetPositionAndRotation(body.transform.position, body.transform.rotation);
+                filter.transform.localScale = body.transform.lossyScale;
+            }
+
+            for (var i = 0; i < ghost.Parts.Count; i++)
+            {
+                ghost.Parts[i].Renderer.enabled = i < used;
+            }
+
+            ghost.Root.SetActive(true);
+        }
+
+        public void Release()
+        {
+            VisualAssets.Destroy(gameObject);
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var ghost in _ghosts)
+            {
+                foreach (var (filter, _) in ghost.Parts)
+                {
+                    if (filter != null)
+                    {
+                        VisualAssets.Destroy(filter.sharedMesh);
+                    }
+                }
+
+                if (ghost.Root != null)
+                {
+                    VisualAssets.Destroy(ghost.Root);
+                }
+            }
+        }
+
+        private void Update()
+        {
+            var delta = Time.deltaTime;
+            Turn(delta);
+            Play();
+            Fade(delta);
+        }
+
+        private void LateUpdate()
+        {
+            Twist();
+            DrawFaint();
+        }
+
+        // Legs go the way of travel, else where the body faces.
+        private void Turn(float delta)
+        {
+            var step = _plane - _lastPlane;
+            var isJump = !_isPlaced || step.magnitude > Jump;
+            var isMoving = !isJump && delta > 0f && step.magnitude > MovingSpeed * delta;
+            _lastPlane = _plane;
+            _isPlaced = true;
+
+            var wanted = isMoving ? step : _facing;
+            var from = new Vector3(_hips.x, 0f, _hips.y);
+            var to = new Vector3(wanted.x, 0f, wanted.y);
+            var turned = isJump
+                ? to
+                : Vector3.RotateTowards(from, to, (isMoving ? MovingTurn : StandingTurn) * Mathf.Deg2Rad * delta, 1f);
+            _hips = new Vector2(turned.x, turned.z).normalized;
+            transform.rotation = Quaternion.LookRotation(new Vector3(_hips.x, 0f, _hips.y));
+        }
+
+        private void Play()
+        {
+            var clip = ModelPose.ClipOf(_suit, _pose, _toolId, _isToolInUse);
+            if (_tool != null)
+            {
+                _tool.gameObject.SetActive(ModelPose.HoldsTool(_suit, _pose, _toolId));
+            }
+
+            if (clip == _clip)
+            {
+                return;
+            }
+
+            var hash = Animator.StringToHash(clip);
+            if (!Body.HasState(0, hash))
+            {
+                // A tool without clips of its own.
+                hash = Animator.StringToHash(_suit == CharacterSuit.Space ? "Float" : "Stand");
+            }
+
+            if (_clip == null)
+            {
+                Body.Play(hash, 0);
+            }
+            else
+            {
+                Body.CrossFadeInFixedTime(hash, Blend, 0);
+            }
+
+            _clip = clip;
+        }
+
+        // After the clip: the spine, the head and the tool (which hangs off the root) turn to the aim.
+        private void Twist()
+        {
+            var look = _toolId != null ? _aim : _facing;
+            var twist = ModelPose.TwistOf(_hips, look);
+            var spine = _spines[(int)_suit];
+            if (spine[0] == null)
+            {
+                return;
+            }
+
+            if (_socket != null && _suit == CharacterSuit.Space)
+            {
+                var turn = Quaternion.AngleAxis(twist, Vector3.up);
+                var pivot = spine[0].position;
+                _socket.SetPositionAndRotation(pivot + turn * (_socket.position - pivot), turn * _socket.rotation);
+            }
+
+            var share = Quaternion.AngleAxis(twist / spine.Length, Vector3.up);
+            foreach (var bone in spine)
+            {
+                bone.rotation = share * bone.rotation;
+            }
+        }
+
+        // A second copy of each part that draws only where the body itself is hidden (stencil).
+        private void DrawFaint()
+        {
+            if (_isSeenThrough && _faint.Count == 0)
+            {
+                foreach (var body in _bodies)
+                {
+                    // Under the part itself, so it shows and hides with a tool.
+                    var copy = Instantiate(body.gameObject, body.transform);
+                    copy.transform.localPosition = Vector3.zero;
+                    copy.transform.localRotation = Quaternion.identity;
+                    copy.transform.localScale = Vector3.one;
+                    copy.SetActive(true);
+                    // The copy of a tool would bring its children, which are bodies of their own.
+                    for (var i = copy.transform.childCount - 1; i >= 0; i--)
+                    {
+                        DestroyImmediate(copy.transform.GetChild(i).gameObject);
+                    }
+
+                    var renderer = copy.GetComponent<Renderer>();
+                    var materials = new Material[renderer.sharedMaterials.Length];
+                    Array.Fill(materials, _seenThrough);
+                    renderer.sharedMaterials = materials;
+                    renderer.SetPropertyBlock(null);
+                    _faint.Add(renderer);
+                }
+            }
+
+            for (var i = 0; i < _faint.Count; i++)
+            {
+                _faint[i].enabled = _isSeenThrough && _isVisible;
+            }
+        }
+
+        private void Fade(float delta)
+        {
+            foreach (var ghost in _ghosts)
+            {
+                if (ghost.Left <= 0f)
+                {
+                    continue;
+                }
+
+                ghost.Left -= delta;
+                var tint = ghost.Tint;
+                tint.a = GhostAlpha * Mathf.Clamp01(ghost.Left / GhostSeconds);
+                _block.Clear();
+                _block.SetColor(s_color, tint);
+                foreach (var (_, renderer) in ghost.Parts)
+                {
+                    renderer.SetPropertyBlock(_block);
+                }
+
+                _block.Clear();
+                ghost.Root.SetActive(ghost.Left > 0f);
+            }
+        }
+
+        private static (MeshFilter, MeshRenderer) NewPart(Transform parent)
+        {
+            var item = new GameObject("Part");
+            item.transform.SetParent(parent, false);
+            var filter = item.AddComponent<MeshFilter>();
+            filter.sharedMesh = new Mesh();
+            var renderer = item.AddComponent<MeshRenderer>();
+            renderer.sortingOrder = DrawOrder.Actors;
+            return (filter, renderer);
+        }
+
+        private static Transform Find(Transform root, string name)
+        {
+            if (root.name == name)
+            {
+                return root;
+            }
+
+            foreach (Transform child in root)
+            {
+                var found = Find(child, name);
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+
+            return null;
+        }
+
+        private sealed class Ghost
+        {
+            public readonly List<(MeshFilter Filter, MeshRenderer Renderer)> Parts = new();
+            public GameObject Root;
+            public float Left;
+            public Color Tint;
+        }
+    }
+}

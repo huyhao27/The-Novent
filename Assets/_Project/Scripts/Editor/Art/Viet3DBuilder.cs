@@ -1,0 +1,246 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Novent.Gameplay.Shared.Cameras;
+using Novent.Gameplay.Shared.Stage;
+using Novent.Gameplay.Visuals;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Novent.Editor.Art
+{
+    /// <summary>
+    /// Builds the trial 3D body of Viet (U-301) from the GLB files: clips, controllers, materials, a prefab
+    /// and a scene with painted walls. The game's own character stays as it is.
+    /// </summary>
+    public static class Viet3DBuilder
+    {
+        private const string Source = "Assets/NoventAssets/Characters/Viet/";
+        private const string Built = Source + "Built/";
+        private const string PrefabPath = Built + "Viet3D.prefab";
+        private const string ScenePath = "Assets/_Project/Scenes/Dev/Viet3D_Trial.unity";
+
+        // glTFast imports every clip looping.
+        private static readonly string[] s_once =
+        {
+            "FloatGesture", "StandGesture", "DrinkOxygen", "Grab", "Hit", "WallBump", "Airlock",
+            "PressPanel", "PickUp", "GiveCargo", "WakeUp", "SuitUp", "DryFire"
+        };
+
+        [MenuItem("Novent/Art/Build Viet 3D (trial)")]
+        public static void Build()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                return;
+            }
+
+            Directory.CreateDirectory(Built);
+            AssetDatabase.Refresh();
+            var toon = Find("Novent/Character Toon");
+            var faint = Find("Novent/Character Faint");
+
+            var root = new GameObject("Viet3D");
+            var space = Suit(root.transform, "viet-ngoai", "Space", toon);
+            var station = Suit(root.transform, "viet-tram", "Station", toon);
+            AddTools(space.transform, toon);
+
+            var body = root.AddComponent<ModelCharacter>();
+            var fields = new SerializedObject(body);
+            fields.FindProperty("_space").objectReferenceValue = space;
+            fields.FindProperty("_station").objectReferenceValue = station;
+            fields.FindProperty("_seenThrough").objectReferenceValue = Faint("SeenThrough", faint, CompareFunction.Greater, CompareFunction.NotEqual);
+            fields.FindProperty("_ghost").objectReferenceValue = Faint("Ghost", faint, CompareFunction.LessEqual, CompareFunction.Always);
+            fields.ApplyModifiedPropertiesWithoutUndo();
+
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            BuildScene(prefab);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"Viet 3D trial built: {PrefabPath}, {ScenePath}. Press Play in the scene.");
+        }
+
+        private static Animator Suit(Transform parent, string file, string name, Shader toon)
+        {
+            var path = Source + file + ".glb";
+            var model = Load(path);
+            var item = (GameObject)PrefabUtility.InstantiatePrefab(model, parent);
+            item.name = name;
+            Paint(item, toon);
+            var animator = item.TryGetComponent<Animator>(out var found) ? found : item.AddComponent<Animator>();
+            animator.runtimeAnimatorController = Controller(path, name);
+            animator.applyRootMotion = false;
+            return animator;
+        }
+
+        private static AnimatorController Controller(string modelPath, string name)
+        {
+            var controller = AnimatorController.CreateAnimatorControllerAtPath(Built + name + ".controller");
+            controller.AddParameter("Stride", AnimatorControllerParameterType.Float);
+            var clips = AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<AnimationClip>().ToArray();
+            if (clips.Length == 0)
+            {
+                throw new InvalidOperationException($"No clips in {modelPath}; check the glTFast import (Animation: Mecanim).");
+            }
+
+            var machine = controller.layers[0].stateMachine;
+            foreach (var source in clips)
+            {
+                var clip = UnityEngine.Object.Instantiate(source);
+                clip.name = source.name;
+                var settings = AnimationUtility.GetAnimationClipSettings(clip);
+                settings.loopTime = !s_once.Contains(clip.name) && !clip.name.StartsWith("Fire_") && !clip.name.StartsWith("Release_");
+                AnimationUtility.SetAnimationClipSettings(clip, settings);
+                AssetDatabase.AddObjectToAsset(clip, controller);
+                var state = machine.AddState(clip.name);
+                state.motion = clip;
+                // A walk is placed by the distance walked, not by time.
+                if (clip.name == "Walk" || clip.name == "Run")
+                {
+                    state.timeParameterActive = true;
+                    state.timeParameter = "Stride";
+                }
+                if (clip.name == "Float" || clip.name == "Stand")
+                {
+                    machine.defaultState = state;
+                }
+            }
+
+            return controller;
+        }
+
+        private static void AddTools(Transform body, Shader toon)
+        {
+            var socket = body.GetComponentsInChildren<Transform>(true).FirstOrDefault(item => item.name == "toolSocket");
+            if (socket == null)
+            {
+                throw new InvalidOperationException("viet-ngoai.glb has no node 'toolSocket'.");
+            }
+
+            foreach (var path in Directory.GetFiles(Source, "TOL-*.glb"))
+            {
+                var tool = (GameObject)PrefabUtility.InstantiatePrefab(Load(path.Replace('\\', '/')), socket);
+                tool.name = Path.GetFileNameWithoutExtension(path);
+                tool.transform.localPosition = Vector3.zero;
+                tool.transform.localRotation = Quaternion.identity;
+                tool.transform.localScale = Vector3.one;
+                Paint(tool, toon);
+            }
+        }
+
+        // Swaps the unlit materials of the file for the game's toon shader; the see-through glass stays.
+        private static void Paint(GameObject model, Shader toon)
+        {
+            // Parts share materials; one asset each, or a second create would pull the first from under them.
+            var made = new Dictionary<Material, Material>();
+            foreach (var renderer in model.GetComponentsInChildren<Renderer>(true))
+            {
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+                renderer.sharedMaterials = renderer.sharedMaterials.Select(source =>
+                {
+                    if (source.name.StartsWith("Glass"))
+                    {
+                        return source;
+                    }
+                    if (made.TryGetValue(source, out var cached))
+                    {
+                        return cached;
+                    }
+
+                    var material = new Material(toon);
+                    if (source.HasProperty("baseColorTexture"))
+                    {
+                        material.mainTexture = source.GetTexture("baseColorTexture");
+                    }
+                    if (source.HasProperty("baseColorFactor"))
+                    {
+                        // glTFast already stores it as a screen colour.
+                        material.color = source.GetColor("baseColorFactor");
+                    }
+                    var path = $"{Built}{model.name}_{source.name}.mat";
+                    AssetDatabase.CreateAsset(material, path);
+                    made.Add(source, material);
+                    return material;
+                }).ToArray();
+            }
+        }
+
+        private static Material Faint(string name, Shader shader, CompareFunction depth, CompareFunction stencil)
+        {
+            var material = new Material(shader);
+            material.SetFloat("_DepthTest", (float)depth);
+            material.SetFloat("_StencilTest", (float)stencil);
+            AssetDatabase.CreateAsset(material, Built + name + ".mat");
+            return material;
+        }
+
+        private static void BuildScene(GameObject prefab)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            var camera = new GameObject("Camera").AddComponent<Camera>();
+            camera.tag = "MainCamera";
+            camera.orthographic = true;
+            camera.orthographicSize = 3.5f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.25f, 0.27f, 0.36f);
+            camera.transform.rotation = Quaternion.Euler(IsoView.PitchDegrees, IsoView.YawDegrees, 0f);
+            camera.transform.position = new Vector3(0f, 0.6f, 0f) - IsoView.Forward * 20f;
+
+            var bodies = new[] { "Hidden", "Front", "Flyer", "Walker" }.Select(name =>
+            {
+                var item = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                item.name = name;
+                return item.GetComponent<ModelCharacter>();
+            }).ToArray();
+
+            var trial = new SerializedObject(new GameObject("Trial").AddComponent<ModelCharacterTrial>());
+            var fields = new[] { "_hidden", "_front", "_flyer", "_walker" };
+            for (var i = 0; i < fields.Length; i++)
+            {
+                trial.FindProperty(fields[i]).objectReferenceValue = bodies[i];
+            }
+            trial.ApplyModifiedPropertiesWithoutUndo();
+
+            // Drawn and depth-written the way painted walls are. One stands before the first body, one behind the second.
+            var wall = PaintedRenderer.CreateMaterial(Find("Novent/Painting"), BlendMode.SrcAlpha, BlendMode.OneMinusSrcAlpha, true, false, DrawOrder.PaintedQueue);
+            wall.color = new Color(0.55f, 0.45f, 0.35f);
+            AssetDatabase.CreateAsset(wall, Built + "TrialWall.mat");
+            var near = new Vector3(IsoView.PlaneAway.x, 0f, IsoView.PlaneAway.y);
+            Wall(wall, new Vector3(-2f, 0.45f, 2f) - near * 0.8f);
+            Wall(wall, new Vector3(2f, 0.45f, -2f) + near * 0.8f);
+
+            Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
+            EditorSceneManager.SaveScene(scene, ScenePath);
+        }
+
+        private static void Wall(Material material, Vector3 at)
+        {
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            wall.name = "Painted Wall";
+            UnityEngine.Object.DestroyImmediate(wall.GetComponent<Collider>());
+            wall.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, IsoView.YawDegrees, 0f));
+            wall.transform.localScale = new Vector3(1.6f, 0.9f, 1f);
+            var renderer = wall.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.sortingOrder = DrawOrder.Standing;
+        }
+
+        private static Shader Find(string name)
+        {
+            var shader = Shader.Find(name);
+            return shader != null ? shader : throw new InvalidOperationException($"Shader '{name}' not found.");
+        }
+
+        private static GameObject Load(string path)
+        {
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            return model != null ? model : throw new InvalidOperationException($"Missing model {path}; copy the GLB files there first.");
+        }
+    }
+}
