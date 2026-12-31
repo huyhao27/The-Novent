@@ -12,6 +12,8 @@ namespace Novent.Tests.Gameplay.Audio
     /// <summary>Where the crew is: scene, trip, map and repaired rooms.</summary>
     internal sealed class FakePlace : ISceneFlow, IExpedition, ITripMap, IStation
     {
+        public ISet<string> Seen { get; } = new HashSet<string>();
+
         public HashSet<string> WorkingRooms { get; } = new();
 
         public GameScene? Scene { get; set; } = GameScene.Station;

@@ -13,6 +13,8 @@ using Novent.UI.Hints;
 using Novent.UI.Map;
 using Novent.UI.Menu;
 
+using Novent.Gameplay.Shared.Map;
+
 namespace Novent.UI.Flow
 {
     /// <summary>UI services that outlive a scene: preferences, unread reports, starting a world.</summary>
@@ -36,7 +38,7 @@ namespace Novent.UI.Flow
             Services.Register<IAudioLevels>(settings);
             Services.Register(new WorldSummaries(Services.Get<ISaveStore>(), Services.Get<SaveService>()));
             Services.Register(new UiInbox());
-            Services.Register(new MapMemory());
+            Services.Register(new MapMemory(() => Services.Get<ITripMap>().Seen));
             Services.Register(new HintMemory(Services.Get<LocalSaves>().Settings));
             Services.Register(new WorldStarter(
                 Services.Get<IWorldLibrary>(), Services.Get<ISessionLauncher>(), Services.Get<ISceneFlow>()));
@@ -47,10 +49,6 @@ namespace Novent.UI.Flow
             if (Services.TryGet(out UiInbox inbox))
             {
                 inbox.Dispose();
-            }
-            if (Services.TryGet(out MapMemory map))
-            {
-                map.Dispose();
             }
             if (Services.TryGet(out WorldStarter starter))
             {

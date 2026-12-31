@@ -11,8 +11,9 @@ namespace Novent.Tests.Gameplay.Autoplay
         private const float Clearance = 0.6f;
         private const float HoleCell = 4f;
 
-        // The bot never has the Oxy to go farther out; a smaller map is a faster one.
-        private const float FarthestX = 160f;
+        // The bot has no Oxy to work farther out; a smaller map is a faster one. The room past that is for prey that
+        // flees outward once the near rim has been emptied by earlier trips of the day.
+        private const float FarthestX = 200f;
 
         private const float RoomClearance = 0.42f;
         private const float SamePlaceRange = 0.2f;

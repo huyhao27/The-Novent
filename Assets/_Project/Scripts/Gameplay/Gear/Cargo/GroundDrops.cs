@@ -52,6 +52,18 @@ namespace Novent.Gameplay.Gear.Cargo
             Create(sceneId, position).Specimen = specimen;
         }
 
+        /// <summary>Puts a node's loot on the map; one saved from an earlier trip lies still.</summary>
+        public void Add(string sceneId, NodeLeftover leftover, bool isDrifting)
+        {
+            var drop = Create(sceneId, leftover.Position);
+            drop.Item = leftover.Item;
+            drop.Leftover = leftover;
+            if (!isDrifting)
+            {
+                _drifts[_drifts.Count - 1] = default;
+            }
+        }
+
         public bool TryGet(string id, out GroundDrop drop)
         {
             for (var i = 0; i < _drops.Count; i++)
@@ -71,6 +83,10 @@ namespace Novent.Gameplay.Gear.Cargo
             var index = _drops.IndexOf(drop);
             if (index >= 0)
             {
+                if (drop.Leftover != null)
+                {
+                    drop.Leftover.Item = default;
+                }
                 _drops.RemoveAt(index);
                 _drifts.RemoveAt(index);
             }
@@ -89,6 +105,10 @@ namespace Novent.Gameplay.Gear.Cargo
                 }
                 var distance = _speed * (drift.SecondsLeft / _driftSeconds) * deltaTime;
                 drop.Position = scene.Geometry.Slide(drop.Position, drift.Direction * distance, _settings.DropRadius);
+                if (drop.Leftover != null)
+                {
+                    drop.Leftover.Position = drop.Position;
+                }
                 drift.SecondsLeft = Mathf.Max(0f, drift.SecondsLeft - deltaTime);
                 _drifts[i] = drift;
             }

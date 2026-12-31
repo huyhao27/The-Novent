@@ -29,7 +29,7 @@ namespace Novent.Gameplay.Expedition
         private static readonly Type[] s_required =
         {
             typeof(IDayCycleAuthority), typeof(IContentDatabase), typeof(IContentFiles), typeof(IRequestChannel),
-            typeof(SaveService), typeof(IStory), typeof(IStationAccess), typeof(IStorageAuthority),
+            typeof(SaveService), typeof(IStory), typeof(IStationAccess), typeof(IStation), typeof(IStorageAuthority),
             typeof(IEquipmentAuthority), typeof(ISimulation), typeof(IInteractions)
         };
 
@@ -54,7 +54,8 @@ namespace Novent.Gameplay.Expedition
                 equipment,
                 new TripLoot(content, Services.Get<IStorageAuthority>(), equipment),
                 _waysHome,
-                new TripCrew(() => Services.Get<INetSession>(), Find<ITripMap>, Find<IFlyers>, Find<IGearAuthority>));
+                new TripCrew(() => Services.Get<INetSession>(), Find<ITripMap>, Find<IFlyers>, Find<IGearAuthority>),
+                Services.Get<IStation>());
             _section = new WorldSection<ExpeditionSaveData>(
                 Services.Get<SaveService>(), ExpeditionSaveData.Key, _expedition.Capture, _expedition.Restore);
             Services.Get<ISimulation>().Add(_expedition);

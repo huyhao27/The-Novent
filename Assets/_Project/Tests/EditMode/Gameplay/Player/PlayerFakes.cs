@@ -62,6 +62,8 @@ namespace Novent.Tests.Gameplay.Player
 
     internal sealed class FakeTripMap : ITripMap
     {
+        public ISet<string> Seen { get; } = new HashSet<string>();
+
         public readonly Dictionary<string, MapScene> Scenes = new();
 
         public Vector2 Rim;

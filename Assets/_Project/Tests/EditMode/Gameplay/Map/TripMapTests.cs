@@ -468,6 +468,141 @@ namespace Novent.Tests.Gameplay.Map
             _map.BeginTrip(new TripContext(1, 267, DayPhase.Morning));
         }
 
+        private void Fly(uint seed = 267, DayPhase phase = DayPhase.Morning)
+        {
+            _progress.Rooms.Add(GameIds.RoomMooring);
+            _map.BeginTrip(new TripContext(1, seed, phase));
+        }
+
+        private void Land(TripOutcome outcome)
+        {
+            _map.EndTrip();
+            EventBus<TripEndedEvent>.Publish(new TripEndedEvent(new TripResult { Outcome = outcome }));
+        }
+
+        /// <summary>Empties a mined node with one stack left over, a cache and part of a flock.</summary>
+        private (string Node, string Cache, string Site) TakeSome()
+        {
+            MapNode node = _map.Current.Nodes.First(candidate => candidate.Durability > 0f);
+            _map.Take(PlayerId.Local, node);
+            node.Leftovers.Add(new NodeLeftover(new ItemAmount("RES-101", 2), node.Position));
+            node.Leftovers.Add(new NodeLeftover(default, node.Position));
+            OxygenCachePoint cache = _map.Current.Caches[0];
+            _map.UseCache(PlayerId.Local, cache);
+            CreatureSite site = _map.Current.Creatures[0];
+            for (int i = 0; i < 2; i++)
+            {
+                EventBus<CreatureDiedEvent>.Publish(new CreatureDiedEvent($"{site.Id}:{i}", default, site.Position));
+            }
+
+            return (node.Id, cache.Id, site.Id);
+        }
+
+        private (bool IsDone, int Leftovers, bool IsUsed, int Lost) Look((string Node, string Cache, string Site) taken)
+        {
+            _map.TryFindNode(taken.Node, out MapNode node);
+            return (node.IsDone, node.Leftovers.Count,
+                _map.Current.Caches.First(cache => cache.Id == taken.Cache).IsUsed,
+                _map.Current.Creatures.First(site => site.Id == taken.Site).Lost);
+        }
+
+        [Test]
+        public void Day_BroughtHome_StaysTakenOnTheNextTrips()
+        {
+            Fly();
+            var taken = TakeSome();
+            _map.Seen.Add("mark");
+            Land(TripOutcome.Returned);
+
+            Fly(phase: DayPhase.Afternoon);
+            Assert.That(Look(taken), Is.EqualTo((true, 1, true, 2)));
+            Assert.That(_map.Seen, Does.Contain("mark"));
+            Land(TripOutcome.Returned);
+
+            Fly();
+            Assert.That(Look(taken), Is.EqualTo((true, 1, true, 2)));
+        }
+
+        [TestCase(TripOutcome.OutOfOxygen)]
+        [TestCase(TripOutcome.Abandoned)]
+        public void Day_LostTrip_LeavesTheMapAsItWas(TripOutcome outcome)
+        {
+            Fly();
+            var taken = TakeSome();
+            _map.Seen.Add("mark");
+            Land(outcome);
+
+            Fly();
+
+            Assert.That(Look(taken), Is.EqualTo((false, 0, false, 0)));
+            Assert.That(_map.Seen, Is.Empty);
+        }
+
+        [Test]
+        public void Day_NightFlockIsCountedApartFromTheDayFlock()
+        {
+            Fly(phase: DayPhase.Evening);
+            var taken = TakeSome();
+            Land(TripOutcome.Returned);
+
+            Fly(phase: DayPhase.Evening);
+
+            Assert.That(Look(taken), Is.EqualTo((true, 1, true, 2)));
+        }
+
+        [Test]
+        public void Day_AfterSleeping_IsFresh()
+        {
+            Fly();
+            var taken = TakeSome();
+            Land(TripOutcome.Returned);
+            EventBus<DayStartedEvent>.Publish(new DayStartedEvent(2));
+
+            // The same seed on purpose: sleeping alone must clear it.
+            Fly();
+
+            Assert.That(Look(taken), Is.EqualTo((false, 0, false, 0)));
+        }
+
+        [Test]
+        public void Day_SavedAndReopened_IsKept()
+        {
+            Fly();
+            var taken = TakeSome();
+            Land(TripOutcome.Returned);
+            string saved = JsonUtility.ToJson(_map.Capture());
+            _map.Restore(JsonUtility.FromJson<MapDaySaveData>(saved));
+
+            Fly();
+
+            Assert.That(Look(taken), Is.EqualTo((true, 1, true, 2)));
+        }
+
+        [Test]
+        public void Day_SaveFromBeforeTheMapWasKept_HasNothingTaken()
+        {
+            Fly();
+            var taken = TakeSome();
+            Land(TripOutcome.Returned);
+            _map.Restore(null);
+
+            Fly();
+
+            Assert.That(Look(taken), Is.EqualTo((false, 0, false, 0)));
+        }
+
+        [Test]
+        public void Day_MooringBroken_IsFullyStockedEveryTrip()
+        {
+            Begin();
+            var taken = TakeSome();
+            Land(TripOutcome.Returned);
+
+            Begin();
+
+            Assert.That(Look(taken), Is.EqualTo((false, 0, false, 0)));
+        }
+
         private void EnterCinder()
         {
             _progress.Rooms.Add(GameIds.RoomMooring);

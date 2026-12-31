@@ -67,7 +67,8 @@ namespace Novent.Tests.UI
         [Test]
         public void MapMemory_PlaceWithRadius_IsKnownOnlyAfterComingNear()
         {
-            using var memory = new MapMemory();
+            var seen = new HashSet<string>();
+            var memory = new MapMemory(() => seen);
             var mark = new MapMark("m", "Wreck", new Vector2(20f, 0f), Vector2.one, 0f, 1f, "Name", null, 6f);
             var scene = new MapScene { Marks = new[] { mark } };
 

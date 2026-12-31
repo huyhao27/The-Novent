@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using Novent.Core;
 using Novent.Core.Modules;
 using Novent.Core.Requests;
+using Novent.Core.Save;
+using Novent.Gameplay.Shared.Worlds;
 using Novent.Gameplay.Map.Scenes;
 using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.Equipment;
@@ -25,12 +27,13 @@ namespace Novent.Gameplay.Map
         {
             typeof(IContentFiles), typeof(IContentDatabase), typeof(IRequestChannel), typeof(ISimulation),
             typeof(IInteractions), typeof(IStorage), typeof(IEquipment), typeof(IStory), typeof(IStation),
-            typeof(IExpedition)
+            typeof(IExpedition), typeof(SaveService)
         };
 
         [NonSerialized] private TripMap _map;
         [NonSerialized] private MapRequests _requests;
         [NonSerialized] private MapInteractions _interactions;
+        [NonSerialized] private WorldSection<MapDaySaveData> _section;
 
         public IReadOnlyList<Type> RequiredServices => s_required;
 
@@ -52,6 +55,8 @@ namespace Novent.Gameplay.Map
             Services.Get<IInteractions>().AddProvider(_interactions);
             Services.Get<IExpedition>().AddParticipant(_map);
             Services.Register<ITripMap>(_map);
+            _section = new WorldSection<MapDaySaveData>(
+                Services.Get<SaveService>(), MapDaySaveData.Key, _map.Capture, _map.Restore);
         }
 
         public void Uninstall()
@@ -66,6 +71,7 @@ namespace Novent.Gameplay.Map
             Find<IExpedition>()?.RemoveParticipant(_map);
             Find<IInteractions>()?.RemoveProvider(_interactions);
             Find<ISimulation>()?.Remove(_map);
+            _section.Dispose();
             _requests.Dispose();
             _map.Dispose();
             _requests = null;

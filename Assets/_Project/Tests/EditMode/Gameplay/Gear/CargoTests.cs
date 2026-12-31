@@ -1,5 +1,7 @@
 using System.Linq;
 using NUnit.Framework;
+using Novent.Gameplay.Shared.DayCycle;
+using Novent.Gameplay.Shared.Expedition;
 using Novent.Core.Session;
 using Novent.Gameplay.Gear.Cargo;
 using Novent.Gameplay.Shared.Common;
@@ -225,6 +227,23 @@ namespace Novent.Tests.Gameplay.Gear
         {
             Assert.That(actual.x, Is.EqualTo(x).Within(1e-5f));
             Assert.That(actual.y, Is.EqualTo(y).Within(1e-5f));
+        }
+
+        [Test]
+        public void LeftoverOfANode_IsStillThereOnTheNextTrip_UntilPickedUp()
+        {
+            var node = _rig.AddNode(IronVein, new Vector2(1f, 0f), new ItemAmount(Cable, 1));
+            _rig.TakeNode(_rig.Session.LocalPlayer, node.Id);
+            Assert.That(node.Leftovers.Count, Is.EqualTo(1));
+
+            _rig.Gear.EndTrip();
+            _rig.Gear.BeginTrip(new TripContext(2, 1, default(DayPhase)));
+            _rig.Gear.EnterScene(_rig.Scene);
+            Assert.That(_rig.Gear.Drops.Count, Is.EqualTo(1));
+            _rig.Requests.Send(new PickDropRequest { DropId = _rig.Gear.Drops[0].Id });
+
+            Assert.That(_rig.Gear.Drops, Is.Empty);
+            Assert.That(node.Leftovers[0].Item.Quantity, Is.Zero);
         }
     }
 }

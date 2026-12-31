@@ -32,6 +32,7 @@ namespace Novent.Gameplay.Gear.Cargo
         private IFlyers _flyers;
         private MapScene _scene;
         private GroundDrops _drops;
+        private readonly HashSet<string> _visited = new();
 
         public LootDesk(
             IContentDatabase content,
@@ -78,6 +79,7 @@ namespace Novent.Gameplay.Gear.Cargo
             _flyers = flyers;
             _drops = new GroundDrops(_content, _settings);
             _holds.Clear();
+            _visited.Clear();
             var players = _session().Players;
             for (var i = 0; i < players.Count; i++)
             {
@@ -89,6 +91,18 @@ namespace Novent.Gameplay.Gear.Cargo
         public void EnterScene(MapScene scene)
         {
             _scene = scene;
+            // Only the first visit: what is dropped during this trip already has its drop.
+            if (!IsSettling || !_visited.Add(scene.Id))
+            {
+                return;
+            }
+            foreach (var node in scene.Nodes)
+            {
+                foreach (var leftover in node.Leftovers)
+                {
+                    _drops.Add(scene.Id, leftover, isDrifting: false);
+                }
+            }
         }
 
         public void EndTrip()
@@ -120,7 +134,9 @@ namespace Novent.Gameplay.Gear.Cargo
                 {
                     continue;
                 }
-                _drops.Add(_scene.Id, e.Node.Position, new ItemAmount(item.ItemId, left));
+                var leftover = new NodeLeftover(new ItemAmount(item.ItemId, left), e.Node.Position);
+                e.Node.Leftovers.Add(leftover);
+                _drops.Add(_scene.Id, leftover, isDrifting: true);
                 if (isLoose)
                 {
                     NoteCargoFull(e.Player);

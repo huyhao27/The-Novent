@@ -35,6 +35,18 @@ namespace Novent.Tests.Gameplay.Creatures
             Assert.That(_world.System.Active.Select(c => c.Id), Is.EqualTo(new[] { "A:0", "A:1", "A:2" }));
         }
 
+        [TestCase(1, new[] { "A:1", "A:2" })]
+        [TestCase(3, new string[0])]
+        public void EnterScene_AnimalsAlreadyTakenToday_AreNotBack(int lost, string[] expected)
+        {
+            var site = CreatureTestWorld.Site("DL-G01", 10f, 10f, 3, "A");
+            site.Lost = lost;
+
+            _world.StartTrip(CreatureTestWorld.Belt(site));
+
+            Assert.That(_world.System.Active.Select(c => c.Id), Is.EqualTo(expected));
+        }
+
         [Test]
         public void EnterScene_SiteWithoutCount_RollsWithinGroupSize()
         {

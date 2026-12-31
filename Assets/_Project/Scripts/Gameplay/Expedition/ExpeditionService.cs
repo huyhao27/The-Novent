@@ -33,6 +33,7 @@ namespace Novent.Gameplay.Expedition
         private readonly WaysHome _waysHome;
         private readonly TripCrew _crew;
         private readonly uint _firstTripSeed;
+        private readonly IStation _station;
         private readonly StationOxygen _oxygen;
         private INetSession _session;
 
@@ -52,8 +53,10 @@ namespace Novent.Gameplay.Expedition
             IEquipmentAuthority equipment,
             TripLoot loot,
             WaysHome waysHome,
-            TripCrew crew)
+            TripCrew crew,
+            IStation station)
         {
+            _station = station ?? throw new ArgumentNullException(nameof(station));
             _requests = requests ?? throw new ArgumentNullException(nameof(requests));
             _day = day ?? throw new ArgumentNullException(nameof(day));
             _story = story ?? throw new ArgumentNullException(nameof(story));
@@ -412,7 +415,7 @@ namespace Novent.Gameplay.Expedition
             {
                 _equipment.PackBottles(player);
             }
-            Current = new TripContext(_tripIndex, TripSeed.For(_crew.WorldSeed, _tripIndex, _firstTripSeed), _day.Phase);
+            Current = new TripContext(_tripIndex, TripSeed.For(_crew.WorldSeed, _day.Day, _station.IsWorking(GameIds.RoomMooring), _firstTripSeed), _day.Phase);
             _waysHome.BeginTrip();
             for (var i = 0; i < _participants.Count; i++)
             {
