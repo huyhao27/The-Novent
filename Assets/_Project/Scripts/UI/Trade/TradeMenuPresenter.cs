@@ -103,7 +103,7 @@ namespace Novent.UI.Trade
             {
                 return;
             }
-            foreach (var offer in _trade.Offers())
+            foreach (var offer in _trade.Offers(_menu))
             {
                 var isListed = IndexOf(offer.ProductKey) >= 0;
                 var isBlocked = !isListed && !HasRoomFor(offer.ProductKey);
@@ -277,7 +277,7 @@ namespace Novent.UI.Trade
 
         private int MaxOf(string key)
         {
-            foreach (var offer in _trade.Offers())
+            foreach (var offer in _trade.Offers(_menu))
             {
                 if (offer.ProductKey == key)
                 {

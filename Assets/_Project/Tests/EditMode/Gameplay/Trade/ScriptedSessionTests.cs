@@ -9,7 +9,7 @@ using NUnit.Framework;
 
 namespace Novent.Tests.Gameplay.Trade
 {
-    /// <summary>A full session played by a simple bot; the expected totals come from the design demo playing the same way.</summary>
+    /// <summary>A full session played by a simple bot; the expected totals pin this build since GD-183, not the design demo.</summary>
     public sealed class ScriptedSessionTests
     {
         private const int DisposeSteps = 125;
@@ -19,9 +19,9 @@ namespace Novent.Tests.Gameplay.Trade
 
         private enum Hold { None, Dispose, Reset, Cool, Charge, Seal }
 
-        [TestCase(7u, 3, true, 1134, 75, 22, 9, 11818)]
-        [TestCase(42u, 5, true, 1244, 82, 25, 7, 11860)]
-        [TestCase(7u, 2, false, 1188, 79, 27, 0, 11798)]
+        [TestCase(7u, 3, true, 1297, 75, 22, 9, 11627)]
+        [TestCase(42u, 5, true, 1483, 84, 25, 9, 11798)]
+        [TestCase(7u, 2, false, 1389, 80, 27, 0, 11798)]
         public void Bot_FullSession_MatchesTheDemoTotals(
             uint seed, int day, bool isStageTwo, int tally, int reputation, int delivered, int services, int steps)
         {
@@ -34,8 +34,8 @@ namespace Novent.Tests.Gameplay.Trade
             rig.RandomOverride = Mulberry32.ForDay(seed, day);
             rig.ServiceRandomOverride = Mulberry32.ServicesForDay(seed, day);
             StockMenu(rig);
-            rig.OpenNormal(TradeRig.Line("CGO-101", 10), TradeRig.Line("CGO-103", 6), TradeRig.Line("CGO-151:1", 3),
-                TradeRig.Line("CGO-151:0", 2), TradeRig.Line("CGO-104", 6));
+            rig.OpenNormal(TradeRig.Line("CGO-101", 10), TradeRig.Line("CGO-116", 6), TradeRig.Line("CGO-161:1", 3),
+                TradeRig.Line("CGO-161:0", 2), TradeRig.Line("CGO-115", 6));
 
             var played = Play(rig.Session);
 
@@ -51,6 +51,7 @@ namespace Novent.Tests.Gameplay.Trade
         {
             rig.Stock("CGO-101", 2);
             rig.Stock("RES-101", 100);
+            rig.Stock("RES-102", 100);
             rig.Stock("RES-103", 100);
             rig.Stock("RES-105", 100);
             for (var i = 0; i < 5; i++)

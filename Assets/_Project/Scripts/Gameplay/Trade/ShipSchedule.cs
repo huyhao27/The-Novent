@@ -74,12 +74,20 @@ namespace Novent.Gameplay.Trade
         {
             foreach (var dock in _state.Docks)
             {
-                if (dock.Ship != null || dock.NeedsReset || _state.Queue.Count == 0)
+                if (dock.Ship != null || dock.NeedsReset || _state.Queue.Count == 0
+                    || _state.Time >= _state.Balance.LateOrderCutoff)
                 {
                     continue;
                 }
+                var item = _orders.Pick();
+                if (item == null)
+                {
+                    break;
+                }
+                item.Reserved++;
                 var ship = _state.Queue[0];
                 _state.Queue.RemoveAt(0);
+                ship.Item = item;
                 ship.State = ShipState.Docking;
                 ship.Timer = _state.Balance.DockingDuration;
                 ship.Dock = dock.Index;

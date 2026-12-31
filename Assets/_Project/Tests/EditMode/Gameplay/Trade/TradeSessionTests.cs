@@ -16,6 +16,7 @@ namespace Novent.Tests.Gameplay.Trade
             _rig = new TradeRig();
             _rig.Stock("RES-101", 200);
             _rig.Stock("RES-103", 100);
+            _rig.Stock("RES-105", 100);
         }
 
         [TearDown]
@@ -85,7 +86,7 @@ namespace Novent.Tests.Gameplay.Trade
         [Test]
         public void Deliver_WrongProduct_KeepsItInHandWithoutPenalty()
         {
-            _rig.OpenNormal(TradeRig.Line("CGO-101", 20), TradeRig.Line("CGO-103", 1));
+            _rig.OpenNormal(TradeRig.Line("CGO-101", 20), TradeRig.Line("CGO-116", 1));
             _rig.Random.Next = 0d;
             Assert.IsTrue(_rig.RunUntil(() => IsFirstOrderReady));
             var order = _rig.Session.Orders[0];
@@ -128,7 +129,12 @@ namespace Novent.Tests.Gameplay.Trade
 
             Assert.AreEqual(-4, _rig.Session.Stats.ReputationChange);
             CollectionAssert.DoesNotContain(_rig.Session.Orders, first);
-            Assert.AreEqual(_rig.Session.Orders.Count, _rig.Session.Menu[0].Reserved);
+            var called = 0;
+            foreach (var dock in _rig.Session.Docks)
+            {
+                called += dock.Ship?.State == ShipState.Docking ? 1 : 0;
+            }
+            Assert.AreEqual(_rig.Session.Orders.Count + called, _rig.Session.Menu[0].Reserved);
         }
 
         [Test]
@@ -169,22 +175,24 @@ namespace Novent.Tests.Gameplay.Trade
         }
 
         [Test]
-        public void LateCutoff_ShipDockingAfterIt_LeavesWithoutOrdering()
+        public void LateCutoff_NoShipIsCalledToADockAfterIt()
         {
             _rig.OpenNormal(TradeRig.Line("CGO-101", 40));
             _rig.Run(272f);
-            var taken = _rig.Session.Stats.OrdersTaken;
+            var called = _rig.Session.Menu[0].Reserved + _rig.Session.Menu[0].Sold;
+            var queued = _rig.Session.Queue.Count;
 
-            _rig.RunUntil(() => _rig.Trade.Session == null);
+            _rig.Run(10f);
 
-            Assert.AreEqual(taken, _rig.Trade.LastReport.OrdersTaken);
+            Assert.That(_rig.Session == null || _rig.Session.Menu[0].Reserved + _rig.Session.Menu[0].Sold <= called,
+                $"queued at cutoff: {queued}");
         }
 
         [Test]
         public void Settlement_UnattendedSession_LosesMaterialKeepsProductsAndClampsReputation()
         {
-            _rig.Stock("CGO-103", 2);
-            _rig.OpenNormal(TradeRig.Line("CGO-101", 10), TradeRig.Line("CGO-103", 2));
+            _rig.Stock("CGO-116", 2);
+            _rig.OpenNormal(TradeRig.Line("CGO-101", 10), TradeRig.Line("CGO-116", 2));
 
             _rig.RunUntil(() => _rig.Trade.Session == null);
 
@@ -196,7 +204,7 @@ namespace Novent.Tests.Gameplay.Trade
                 lost += item.Quantity;
             }
             Assert.AreEqual(10, made + lost);
-            Assert.AreEqual(2, _rig.Storage.Count("CGO-103"));
+            Assert.AreEqual(2, _rig.Storage.Count("CGO-116"));
             Assert.AreEqual(0, _rig.Storage.Tally);
             Assert.AreEqual(0, _rig.Trade.Reputation);
             Assert.Less(report.ReputationChange, 0);
