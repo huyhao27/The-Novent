@@ -1,4 +1,5 @@
 using System;
+using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Player;
 
 namespace Novent.UI.Hud
@@ -32,6 +33,10 @@ namespace Novent.UI.Hud
         {
             return flyer.MaxOxygen > 0f ? flyer.Oxygen / flyer.MaxOxygen : 0f;
         }
+
+        public static TextRef BottleRefill(float oxygenLeft) => oxygenLeft > 0.5f
+            ? new TextRef("ui.hud.oxygen-refill", (int)Math.Floor(oxygenLeft))
+            : new TextRef("ui.hud.oxygen-refill-max");
 
         // The base drain depends on suit and scene, so the calmest value seen this trip is the reference.
         public bool IsDrainingFast(IFlyer flyer)

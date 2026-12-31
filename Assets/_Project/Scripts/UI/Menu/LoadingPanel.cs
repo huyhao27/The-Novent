@@ -76,7 +76,7 @@ namespace Novent.UI.Menu
         {
             _hasFailed = true;
             _spinner.gameObject.SetActive(false);
-            _message.Set(SessionErrorText.ToPlayerText(error));
+            _message.Set(SessionErrorText.ToPlayerText(error, Services.Get<IGameText>()));
         }
 
         private void Leave()

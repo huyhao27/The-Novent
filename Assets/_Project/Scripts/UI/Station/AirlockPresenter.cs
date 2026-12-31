@@ -103,7 +103,13 @@ namespace Novent.UI.Station
             var model = new ScreenModel
             {
                 Title = Text.Get("ui.airlock.title"),
-                Subtitle = Text.Get(isNight ? "ui.airlock.night" : "ui.airlock.day"),
+                Subtitle = Text.Get(_day.Phase switch
+                {
+                    DayPhase.Morning => "ui.airlock.day",
+                    DayPhase.Afternoon => "ui.airlock.afternoon",
+                    DayPhase.Evening => "ui.airlock.night",
+                    _ => "daycycle.time-to-sleep"
+                }),
                 PictureId = _isNiamh() ? "ILL_Standing_Niamh" : "ILL_Standing_Viet",
                 EmptyText = Text.Get("ui.airlock.no-tools"),
                 SideTitle = Text.Get("ui.airlock.belt"),

@@ -114,9 +114,9 @@ namespace Novent.Gameplay.TradeViews
         }
 
         /// <summary>The trader's goodbye after the tutorial order, until the ship is gone.</summary>
-        public static bool IsSayingGoodbye(ITradeSession session, ITradeShip ship)
+        public static bool IsSayingGoodbye(ITradeSession session, ITradeShip ship, bool hasInterpreter)
         {
-            return ship != null && session.Stage == TradeStage.Tutorial && session.Stats.OrdersDelivered > 0
+            return hasInterpreter && ship != null && session.Stage == TradeStage.Tutorial && session.Stats.OrdersDelivered > 0
                 && (ship.State == ShipState.Served || ship.State == ShipState.Undocking);
         }
     }

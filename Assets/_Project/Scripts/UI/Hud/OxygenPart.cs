@@ -47,7 +47,7 @@ namespace Novent.UI.Hud
         private Shown<int> _oxygen;
         private Shown<OxygenLevel> _level;
         private Shown<bool> _isFast;
-        private Shown<int> _bottleState;
+        private Shown<(int Bottles, int Left, bool CanRefill)> _bottleState;
 
         protected override void OnBegin()
         {
@@ -110,13 +110,14 @@ namespace Novent.UI.Hud
         private void ShowBottles(IFlyer flyer)
         {
             var bottles = _gear.Cargo?.Bottles ?? 0;
-            var left = Mathf.CeilToInt(flyer.BottleRestoreLeft);
-            // Both numbers in one key: either change rewrites the line. A trip never carries a thousand Oxy of refill.
-            if (!_bottleState.Changes(bottles * 1000 + left))
+            var refill = flyer.BottleRestoreLeft;
+            if (!_bottleState.Changes((bottles, Mathf.FloorToInt(refill), refill > 0.5f)))
             {
                 return;
             }
-            _bottles.SetOrHide(bottles > 0 ? Text.Get("ui.hud.bottles", bottles, left) : null);
+            _bottles.SetOrHide(bottles > 0
+                ? Text.Get("ui.hud.oxygen-bottle-count", bottles) + "\n" + Text.Get(OxygenReader.BottleRefill(refill))
+                : null);
         }
 
         private void Blink(OxygenLevel level)

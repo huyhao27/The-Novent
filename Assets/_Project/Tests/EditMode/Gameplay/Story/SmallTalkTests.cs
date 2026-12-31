@@ -45,20 +45,20 @@ namespace Novent.Tests.Gameplay.Story
             _rig.Cheat(DevCheat.RepairRoom, GameIds.RoomWorkshop);
             _rig.Story.Reach(GameIds.MilestoneFirstOrder);
 
-            Assert.That(_talk.NextLine("ingrid"), Is.EqualTo("NOI_ING_03"));
+            Assert.That(_talk.NextLine("ingrid"), Is.EqualTo("NOI_ING_05"));
             Assert.That(_talk.NextLine("ingrid"), Is.EqualTo("NOI_ING_02"));
-            Assert.That(_talk.NextLine("ingrid"), Is.EqualTo("NOI_ING_03"));
+            Assert.That(_talk.NextLine("ingrid"), Is.EqualTo("NOI_ING_05"));
         }
 
         [Test]
         public void Linh_FollowsPortTimeOfDayAndBoss()
         {
-            Assert.That(_talk.NextLine("linh"), Is.EqualTo("NOI_LIN_01"));
+            Assert.That(_talk.NextLine("linh"), Is.EqualTo("NOI_LIN_05"));
 
             _rig.Cheat(DevCheat.RepairRoom, GameIds.RoomComms);
             _rig.Cheat(DevCheat.RepairRoom, GameIds.RoomPort);
             _rig.Day.Set(2, DayPhase.Afternoon);
-            Assert.That(_talk.NextLine("linh"), Is.EqualTo("NOI_LIN_02"));
+            Assert.That(_talk.NextLine("linh"), Is.EqualTo("NOI_LIN_06"));
 
             _rig.Day.Set(2, DayPhase.Evening);
             Assert.That(_talk.NextLine("linh"), Is.EqualTo("NOI_LIN_03"));

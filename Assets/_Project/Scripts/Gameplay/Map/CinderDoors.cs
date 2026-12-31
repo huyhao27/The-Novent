@@ -11,7 +11,7 @@ namespace Novent.Gameplay.Map
         /// <summary>Between the corridor and the right sleeping bay: powered with the crew's key at its post.</summary>
         public const string PoweredDoor = GameIds.PoweredDoor;
 
-        /// <summary>Into the engine room: the first order done.</summary>
+        /// <summary>Into the engine room after Linh is rescued and the first order is delivered.</summary>
         public const string EngineRoomDoor = "D2";
 
         /// <summary>Behind the boss.</summary>
@@ -31,7 +31,7 @@ namespace Novent.Gameplay.Map
             return doorId switch
             {
                 PoweredDoor => _equipment.Owns(GameIds.PowerKey),
-                EngineRoomDoor => _story.HasReached(GameIds.MilestoneFirstOrder),
+                EngineRoomDoor => _story.HasReached(GameIds.MilestoneFirstOrder) && _story.HasReached(GameIds.MilestoneLinh),
                 BossDoor => _story.HasFlag(StoryFlags.BossDefeated),
                 _ => false
             };

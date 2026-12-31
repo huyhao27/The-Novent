@@ -48,7 +48,11 @@ namespace Novent.UI.Trade
 
         private void AddEarnings(List<ItemModel> rows, TradeReport report)
         {
-            Add(rows, "ui.trade-report.orders", Text.HaveNeed(report.OrdersDelivered, report.OrdersTaken));
+            rows.Add(new ItemModel
+            {
+                Id = "ui.trade-report.orders",
+                Title = Text.Get("ui.trade-report.orders", report.OrdersDelivered, report.OrdersTaken)
+            });
             AddTally(rows, "ui.trade-report.goods", report.Goods);
             AddTally(rows, "ui.trade-report.tips", report.Tips);
             AddTally(rows, "ui.trade-report.services", report.ServicePay);

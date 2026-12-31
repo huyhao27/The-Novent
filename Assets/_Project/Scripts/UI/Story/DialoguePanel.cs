@@ -34,6 +34,8 @@ namespace Novent.UI.Story
 
         private UiText _text;
         private DialogueScript _script;
+        private float _timeLeft;
+        private bool _isWaitingForLine;
 
         private void Awake()
         {
@@ -58,6 +60,8 @@ namespace Novent.UI.Story
         protected override void OnOpened()
         {
             _text ??= new UiText(Services.Get<IGameText>());
+            _timeLeft = 0f;
+            _isWaitingForLine = false;
             Show();
         }
 
@@ -83,8 +87,27 @@ namespace Novent.UI.Story
         // E stands on the button; Submit and clicks reach it through the event system.
         private void Update()
         {
-            if (IsOpen && Panels.Top == this && Services.TryGet(out IGameInput input)
-                && input.WasPressed(InputCommand.NextPage))
+            if (!IsOpen || Panels.Top != this || _script == null)
+            {
+                return;
+            }
+            if (_timeLeft > 0f)
+            {
+                _timeLeft -= Time.unscaledDeltaTime;
+                if (_timeLeft <= 0f)
+                {
+                    if (_isWaitingForLine)
+                    {
+                        _isWaitingForLine = false;
+                        Show();
+                    }
+                    else
+                    {
+                        MoveNext();
+                    }
+                }
+            }
+            else if (!_script.IsWakeUp && Services.TryGet(out IGameInput input) && input.WasPressed(InputCommand.NextPage))
             {
                 Advance();
             }
@@ -92,15 +115,38 @@ namespace Novent.UI.Story
 
         private void Advance()
         {
-            if (_script == null)
+            if (_script == null || _isWaitingForLine)
             {
                 return;
             }
+            if (_script.IsWakeUp)
+            {
+                Finish();
+                return;
+            }
+            MoveNext();
+        }
+
+        private void MoveNext()
+        {
             UiSounds.Cue(UiCue.DialogueAdvanced);
             EventBus<DialogueAdvancedEvent>.Publish(new DialogueAdvancedEvent(_script.Current?.LineId));
             if (_script.Advance())
             {
-                Show();
+                _timeLeft = _script.PauseBeforeLine;
+                _isWaitingForLine = _timeLeft > 0f;
+                if (_isWaitingForLine)
+                {
+                    _speaker.Set(null);
+                    _line.Set(null);
+                    _next.gameObject.SetActive(false);
+                    _skip.gameObject.SetActive(false);
+                    Tell(null, null, null);
+                }
+                else
+                {
+                    Show();
+                }
             }
             else
             {
@@ -119,10 +165,21 @@ namespace Novent.UI.Story
             Set(_picture, _script.SceneId != null ? "scene/" + _script.SceneId : null);
             Set(_portrait, line.PortraitId);
             _speaker.Set(_text.Get("speaker." + line.SpeakerId));
-            _line.Set(_text.Get("line." + line.LineId));
+            var words = _text.Get("line." + line.LineId);
+            _line.Set(words);
             _nextText.Set(_text.Get(_script.IsLast ? "ui.dialogue.done" : "ui.dialogue.next"));
-            _skip.gameObject.SetActive(!_script.IsLast);
+            _next.gameObject.SetActive(!_script.IsWakeUp);
+            _skip.gameObject.SetActive(true);
             Tell(_script.SceneId, line.LineId, line.SpeakerId);
+            if (_script.IsWakeUp)
+            {
+                var hasVoice = Services.TryGet<IAudioLevels>(out var levels) && levels.MasterVolume > 0 && levels.VoiceVolume > 0;
+                _timeLeft = _script.WakeLineSeconds(words.Length, hasVoice);
+                if (_script.IsLast)
+                {
+                    _timeLeft += DialogueScript.WakeExitDelay;
+                }
+            }
         }
 
         // Its voice follows the line on screen.
@@ -138,11 +195,16 @@ namespace Novent.UI.Story
                 return;
             }
             var sceneId = _script.SceneId;
+            var wasWakeUp = _script.IsWakeUp;
             _script = null;
             Panels.Close(this);
             if (sceneId != null)
             {
                 Services.Get<IRequestChannel>().Send(new FinishSceneRequest { SceneId = sceneId });
+            }
+            if (wasWakeUp)
+            {
+                EventBus<NoticePostedEvent>.Publish(new NoticePostedEvent(new TextRef("ui.chapter.awake"), NoticeKind.Good));
             }
         }
 

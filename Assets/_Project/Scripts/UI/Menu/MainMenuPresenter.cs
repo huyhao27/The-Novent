@@ -128,7 +128,7 @@ namespace Novent.UI.Menu
                 Id = Continue,
                 Title = Text.Get("ui.menu." + Continue),
                 Subtitle = hasDay
-                    ? Text.Get("ui.menu.summary", world.Name, Text.Get("ui.day-phase", _summary.day, phase), _summary.chapter)
+                    ? world.Name + "\n" + Text.Get("ui.menu.summary", _summary.day, phase, _summary.chapter)
                     : Text.Get("ui.menu.last-save", world.Name, SavedAt(world)),
                 Value = warning,
                 Mark = warning != null ? ItemMark.Warning : ItemMark.None

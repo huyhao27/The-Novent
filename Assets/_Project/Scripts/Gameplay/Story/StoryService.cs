@@ -88,7 +88,7 @@ namespace Novent.Gameplay.Story
                 return;
             }
             FindCurrentMilestone();
-            Enqueue(milestone.SceneId);
+            QueueMilestoneScene(milestoneId, milestone.SceneId);
             Announce();
             EventBus<MilestoneReachedEvent>.Publish(new MilestoneReachedEvent(milestoneId));
         }
@@ -138,9 +138,16 @@ namespace Novent.Gameplay.Story
             {
                 _reached.UnionWith(data.Milestones);
                 _flags.UnionWith(data.Flags);
+                if (HasReached(GameIds.MilestoneFirstOrder) && !HasReached(GameIds.MilestoneLinh))
+                {
+                    _flags.Add(StoryFlags.TikkoDrawing);
+                }
                 foreach (var sceneId in data.Scenes)
                 {
-                    Enqueue(sceneId);
+                    if (sceneId != GameIds.MilestoneFirstOrder || HasReached(GameIds.MilestoneLinh))
+                    {
+                        Enqueue(sceneId);
+                    }
                 }
             }
             FindCurrentMilestone();
@@ -156,6 +163,20 @@ namespace Novent.Gameplay.Story
             EventBus<RoomRepairedEvent>.Unsubscribe(HandleRoomRepaired);
             EventBus<DayPhaseChangedEvent>.Unsubscribe(HandlePhaseChanged);
             EventBus<LootCollectedEvent>.Unsubscribe(HandleLootCollected);
+        }
+
+        private void QueueMilestoneScene(string milestoneId, string sceneId)
+        {
+            if (milestoneId == GameIds.MilestoneFirstOrder && !HasReached(GameIds.MilestoneLinh))
+            {
+                _flags.Add(StoryFlags.TikkoDrawing);
+                return;
+            }
+            if (milestoneId == GameIds.MilestoneLinh && HasFlag(StoryFlags.TikkoDrawing))
+            {
+                sceneId = StoryScenes.LinhAfterFirstOrder;
+            }
+            Enqueue(sceneId);
         }
 
         // A scene without lines would block the queue behind an empty dialogue box.

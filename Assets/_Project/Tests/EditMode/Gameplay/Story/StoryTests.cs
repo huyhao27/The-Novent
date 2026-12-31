@@ -1,10 +1,12 @@
 using System.Collections.Generic;
 using Novent.Core.Events;
 using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.DevTools;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Storage;
 using Novent.Gameplay.Shared.Story;
+using Novent.Gameplay.Story;
 using Novent.Tests.Gameplay.Chapter;
 using NUnit.Framework;
 
@@ -80,6 +82,48 @@ namespace Novent.Tests.Gameplay.Story
             _rig.Sell(50, false);
 
             Assert.That(_rig.Story.HasReached(GameIds.MilestoneFirstOrder), Is.False);
+        }
+
+        [Test]
+        public void FirstOrder_BeforeLinh_KeepsDrawingAcrossReloadAndQueuesTranslationOnRescue()
+        {
+            _rig.ReadScenes();
+            _rig.Day.Set(1, DayPhase.Evening);
+            _rig.Sell(10, true);
+
+            Assert.That(_rig.Story.HasReached(GameIds.MilestoneFirstOrder), Is.True);
+            Assert.That(_rig.Story.HasFlag(StoryFlags.TikkoDrawing), Is.True);
+            Assert.That(_rig.ReadScenes(), Is.Empty);
+
+            _rig = _rig.Reload();
+            _rig.Sleep();
+            _rig.Rescue(GameIds.PodLinh);
+            Assert.That(_rig.ReadScenes(), Is.EqualTo(new[] { StoryScenes.LinhAfterFirstOrder }));
+        }
+
+        [Test]
+        public void FirstOrder_AfterLinh_QueuesSpokenSceneWithoutDrawing()
+        {
+            _rig.Story.Reach(GameIds.MilestoneLinh);
+            Assert.That(_rig.ReadScenes(), Is.EqualTo(new[] { "UI-05", "C1.6" }));
+
+            _rig.Day.Set(1, DayPhase.Evening);
+            _rig.Sell(10, true);
+            Assert.That(_rig.Story.HasFlag(StoryFlags.TikkoDrawing), Is.False);
+            Assert.That(_rig.ReadScenes(), Is.EqualTo(new[] { "C1.8" }));
+        }
+
+        [Test]
+        public void Restore_EarlyOrderFromOldSave_KeepsDrawingAndDropsUntranslatedScene()
+        {
+            _rig.Story.Restore(new StorySaveData
+            {
+                Milestones = { GameIds.MilestoneAwake, GameIds.MilestoneFirstOrder },
+                Scenes = { "C1.8" }
+            });
+
+            Assert.That(_rig.Story.HasFlag(StoryFlags.TikkoDrawing), Is.True);
+            Assert.That(_rig.ReadScenes(), Is.Empty);
         }
 
         [Test]

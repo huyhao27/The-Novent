@@ -42,7 +42,7 @@ namespace Novent.UI.Widgets
         public void Show(string key, string action, string reason, bool isHold)
         {
             var isBlocked = !string.IsNullOrEmpty(reason);
-            _key.Set(key);
+            _key.SetOrHide(key);
             _action.Set(action);
             _action.SetColor(isBlocked ? ColorRole.Locked : ColorRole.Text);
             _reason.SetOrHide(reason);

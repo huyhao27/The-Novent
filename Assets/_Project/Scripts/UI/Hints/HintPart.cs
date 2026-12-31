@@ -28,7 +28,7 @@ namespace Novent.UI.Hints
         private HintReader _reader;
         private PanelService _panels;
         private UiSettings _settings;
-        private Shown<string> _shownText;
+        private Shown<(string Id, int Slot)> _shownText;
         private Shown<bool> _isUrgent;
         private Shown<string> _heardStep;
         private float _height;
@@ -73,9 +73,10 @@ namespace Novent.UI.Hints
                 _text.SetColor(step.IsUrgent ? ColorRole.Warning : ColorRole.Text);
             }
             var textId = step.TextId != null ? step.TextId(_facts) : step.Id;
-            if (_shownText.Changes(textId))
+            var slot = textId == "drill-slot" ? _facts.DrillSlot : 0;
+            if (_shownText.Changes((textId, slot)))
             {
-                _text.Set(Text.Get("ui.hint." + textId, _facts.DrillSlot));
+                _text.Set(Text.Get(HintSteps.Line(textId, slot)));
             }
             ShowRing(step.Target?.Invoke(_facts));
         }

@@ -224,11 +224,12 @@ namespace Novent.Tests.Gameplay.Map
         }
 
         [Test]
-        public void EnterCinder_DoorPoweredBeforeAndFirstOrder_OpensThoseDoorsOnce()
+        public void EnterCinder_DoorPoweredBeforeAndFirstOrderWithLinh_OpensThoseDoorsOnce()
         {
             _progress.Tools.Add(GameIds.PowerKey);
             _progress.Flags.Add(StoryFlags.DoorPowered);
             _progress.Milestones.Add(GameIds.MilestoneFirstOrder);
+            _progress.Milestones.Add(GameIds.MilestoneLinh);
             Begin();
             EnterCinder();
             _requests.Send(new OpenDoorRequest { DoorId = "D1" });
@@ -416,6 +417,11 @@ namespace Novent.Tests.Gameplay.Map
             Assert.That(beacon.IsKnown, Is.False);
 
             _progress.Milestones.Add(GameIds.MilestoneFirstOrder);
+            _requests.Send(new OpenDoorRequest { DoorId = "D2" });
+            _map.Step(Step);
+            Assert.That(beacon.IsKnown, Is.False, "The first order alone does not open the door.");
+
+            _progress.Milestones.Add(GameIds.MilestoneLinh);
             _requests.Send(new OpenDoorRequest { DoorId = "D2" });
             _map.Step(Step);
 

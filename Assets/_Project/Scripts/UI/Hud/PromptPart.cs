@@ -49,7 +49,7 @@ namespace Novent.UI.Hud
             if (prompt.IsNew(option))
             {
                 prompt.Show(
-                    Text.Get("ui.key." + option.Button),
+                    PromptText.IncludesKey(option) ? null : Text.Get("ui.key." + option.Button),
                     PromptText.Of(Text, option),
                     Text.Reason(option.Availability),
                     option.HoldSeconds > 0f);
