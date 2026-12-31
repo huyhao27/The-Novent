@@ -49,7 +49,7 @@ namespace Novent.Gameplay.StationViews
             }
             foreach (var spot in settings.Spots)
             {
-                _spots.Add(new StationSpot(Space(spot.RoomId).Id, spot.Position));
+                _spots.Add(new StationSpot(Space(spot.RoomId).Id, spot.Position, spot.Door));
             }
             foreach (var resident in settings.Residents)
             {

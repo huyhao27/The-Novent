@@ -1,3 +1,4 @@
+using Novent.Gameplay.Shared.Station;
 using Novent.Gameplay.Interaction;
 using Novent.Gameplay.StationViews;
 using Novent.Tests.Gameplay.Trade;
@@ -30,7 +31,7 @@ namespace Novent.Tests.Gameplay.StationViews
                     new SpacePlan("west-way", -4.5f, 0f, 3.5f, 1.5f),
                     new SpacePlan("east-way", 4.5f, 0f, 3.5f, 1.5f)
                 },
-                Spots = new[] { new RoomSpotPlan(West, -7f, 0f), new RoomSpotPlan(East, 7f, 0f) },
+                Spots = new[] { new RoomSpotPlan(West, -7f, 0f, -5f, 0f), new RoomSpotPlan(East, 7f, 0f, 5f, 0f) },
                 Furniture = System.Array.Empty<FurniturePlan>(),
                 Residents = System.Array.Empty<ResidentPlan>()
             });
@@ -51,6 +52,16 @@ namespace Novent.Tests.Gameplay.StationViews
 
             _doors.Step(null, AtDistance(2.41f), 0.35f, false);
             Assert.That(_doors.ShareOf(West), Is.Zero);
+        }
+
+        [Test]
+        public void Step_WakingUpBesideTheBed_ShowsTheHubToo()
+        {
+            var doors = new StationDoors(new StationPlan(new StationLayoutSettings()), StationRig.Content);
+
+            doors.Step(StationRooms.CryoPods, new Vector2(-6.4f, 8.9f), 0f, false);
+
+            Assert.That(doors.ShareOf(Hub), Is.EqualTo(1f));
         }
 
         [Test]

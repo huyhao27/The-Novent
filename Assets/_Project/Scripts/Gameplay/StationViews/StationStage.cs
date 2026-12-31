@@ -328,7 +328,8 @@ namespace Novent.Gameplay.StationViews
             var isAtSpot = prompts.Count > 0 && prompts[0].TargetId == sign.RoomId;
             var door = _doors?.PositionOf(sign.RoomId);
             var isNamed = _doors != null ? sign.RoomId == _rooms.NamedRoom || (sign.IsHinted && !isHere) : isHere || sign.IsHinted;
-            sign.Refresh(window, ref taken, time, isHere, isAtSpot, isNamed, door, _rooms.RoofHeightOf(sign.RoomId));
+            // The prompt says where one is and hangs in the same place.
+            sign.Refresh(window, ref taken, time, isHere, isAtSpot, isNamed && !isAtSpot, door, _rooms.RoofHeightOf(sign.RoomId));
             // With doors in place the name at the door is the mark.
             if (_doors == null && sign.IsHinted && !isHere)
             {

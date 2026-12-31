@@ -126,15 +126,15 @@ namespace Novent.Gameplay.StationViews
 
         public RoomSpotPlan[] Spots =
         {
-            new(StationRooms.CryoPods, -6.4f, 9.67f),
-            new(StationRooms.Airlock, 5.86f, 4.32f),
-            new(StationRooms.Storage, 5.56f, -0.1f),
-            new(GameIds.RoomMooring, -5.94f, -6.06f),
-            new(GameIds.RoomWorkshop, -1.2f, 11.02f),
-            new(GameIds.RoomComms, 0.81f, -5.36f),
+            new(StationRooms.CryoPods, -6.4f, 9.67f, -5.82f, 7.76f),
+            new(StationRooms.Airlock, 5.86f, 4.32f, 2.95f, 3.95f),
+            new(StationRooms.Storage, 5.56f, -0.1f, 2.84f, 0.14f),
+            new(GameIds.RoomMooring, -5.94f, -6.06f, -5.48f, -2.82f),
+            new(GameIds.RoomWorkshop, -1.2f, 11.02f, -1.35f, 7.98f),
+            new(GameIds.RoomComms, 0.81f, -5.36f, -0.77f, -3.62f),
             // On the way in, so the port opens before one has to walk round the sorter.
-            new(GameIds.RoomPort, 2.68f, -3.23f),
-            new(GameIds.RoomEngine, -11.83f, 1.28f)
+            new(GameIds.RoomPort, 2.68f, -3.23f, 2.68f, -3.23f),
+            new(GameIds.RoomEngine, -11.83f, 1.28f, -8.19f, 1.01f)
         };
 
         [Tooltip("Pipes that leak while their space is broken.")]

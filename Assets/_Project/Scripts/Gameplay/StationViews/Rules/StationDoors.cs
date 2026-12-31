@@ -31,22 +31,7 @@ namespace Novent.Gameplay.StationViews
             _isFadeByDistance = content.Number(Movement, Row, "DoorFadeByDistance") == 1f;
             foreach (var spot in plan.Spots)
             {
-                var space = plan.Space(spot.RoomId);
-                var position = space.Plan.Center;
-                var best = float.PositiveInfinity;
-                var hub = plan.Space(StationLayoutSettings.Hub).Plan.Center;
-                foreach (var opening in space.Openings)
-                {
-                    var center = (opening.From + opening.To) * 0.5f;
-                    var distance = (center - hub).sqrMagnitude;
-                    if (distance < best)
-                    {
-                        best = distance;
-                        position = center;
-                    }
-                }
-
-                _doors.Add(space.Id, new Door { Position = position });
+                _doors.Add(spot.RoomId, new Door { Position = spot.Door });
             }
         }
 
