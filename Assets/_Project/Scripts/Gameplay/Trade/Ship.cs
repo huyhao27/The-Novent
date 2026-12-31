@@ -12,7 +12,11 @@ namespace Novent.Gameplay.Trade
 
         public int Id { get; }
 
-        public string TypeId { get; }
+        public string TypeId { get; internal set; }
+
+        public string ProfessionId { get; internal set; }
+
+        public bool IsRepaired { get; internal set; }
 
         /// <summary>-1 while it waits outside.</summary>
         public int Dock { get; set; } = -1;

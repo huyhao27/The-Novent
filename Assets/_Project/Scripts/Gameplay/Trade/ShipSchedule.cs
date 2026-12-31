@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Novent.Gameplay.Shared.Trade;
 
 namespace Novent.Gameplay.Trade
@@ -6,6 +8,24 @@ namespace Novent.Gameplay.Trade
     public sealed class ShipSchedule
     {
         private const double Epsilon = 1e-9;
+        private const string Tikko = "TA01";
+        private const string RegularShip = "TA02";
+        private const string WreckTowing = "keo-xac";
+        private const string IcePass = "deo-bang";
+        private const string Family = "ca-nha";
+        private const string Salvage = "nhat-vun";
+
+        // G20b: choices retain the order of HAY_THIEU in web 164.
+        private static readonly Dictionary<string, string[]> s_matchingProfiles = new()
+        {
+            { "CGO-101", new[] { Tikko, WreckTowing, Family } },
+            { "CGO-115", new[] { Tikko, WreckTowing, Salvage } },
+            { "CGO-116", new[] { IcePass, Salvage } },
+            { "CGO-161", new[] { Tikko, Family } },
+            { "CGO-162", new[] { WreckTowing, IcePass } },
+            { "CGO-163", new[] { IcePass, Family } },
+            { "CGO-164", new[] { IcePass, Salvage } }
+        };
 
         private readonly SessionState _state;
         private readonly OrderDesk _orders;
@@ -88,11 +108,39 @@ namespace Novent.Gameplay.Trade
                 var ship = _state.Queue[0];
                 _state.Queue.RemoveAt(0);
                 ship.Item = item;
+                ChooseProfile(ship);
                 ship.State = ShipState.Docking;
                 ship.Timer = _state.Balance.DockingDuration;
                 ship.Dock = dock.Index;
                 dock.Ship = ship;
             }
+        }
+
+        private void ChooseProfile(Ship ship)
+        {
+            if (ship.TypeId != Tikko && ship.TypeId != RegularShip)
+            {
+                return;
+            }
+            if (_state.IsTutorial)
+            {
+                ship.ProfessionId = ship.TypeId == RegularShip ? WreckTowing : null;
+                return;
+            }
+
+            // Dock ownership starts on approach and lasts through undocking.
+            var hasTikko = Array.Exists(_state.Docks, dock => dock.Ship?.TypeId == Tikko);
+            if (!s_matchingProfiles.TryGetValue(ship.Item.Product.ProductId, out var profiles))
+            {
+                ship.TypeId = hasTikko ? RegularShip : ship.TypeId;
+                return;
+            }
+            var first = hasTikko && profiles[0] == Tikko ? 1 : 0;
+            var count = profiles.Length - first;
+            var index = Math.Min(count - 1, (int)(_state.ProfessionRandom.Value() * count));
+            var profile = profiles[first + index];
+            ship.TypeId = profile == Tikko ? Tikko : RegularShip;
+            ship.ProfessionId = profile == Tikko ? null : profile;
         }
 
         private void ExpireQueued(double deltaTime)

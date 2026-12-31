@@ -419,6 +419,10 @@ namespace Novent.Gameplay.Trade
             _state.Queue.Clear();
             foreach (var dock in _state.Docks)
             {
+                if (dock.Ship?.State == ShipState.Docking)
+                {
+                    dock.Ship.Item.Reserved--;
+                }
                 dock.Ship = null;
                 dock.NeedsReset = false;
             }

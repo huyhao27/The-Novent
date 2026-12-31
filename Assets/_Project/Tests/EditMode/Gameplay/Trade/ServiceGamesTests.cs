@@ -91,8 +91,14 @@ namespace Novent.Tests.Gameplay.Trade
                 new[] { ServiceKind.Recharge, ServiceKind.Hull, ServiceKind.Diagnosis, ServiceKind.Recharge }, kinds);
         }
 
-        [Test]
-        public void Offer_AfterSale_FollowsTheProductOnceEveryKindIsMet()
+        [TestCase("CGO-101", ServiceKind.Hull)]
+        [TestCase("CGO-115", ServiceKind.Hull)]
+        [TestCase("CGO-116", ServiceKind.Recharge)]
+        [TestCase("CGO-161", ServiceKind.Diagnosis)]
+        [TestCase("CGO-162", ServiceKind.Hull)]
+        [TestCase("CGO-163", null)]
+        [TestCase("CGO-164", ServiceKind.Recharge)]
+        public void Offer_AfterSale_FollowsTheProductOnceEveryKindIsMet(string productId, ServiceKind? expected)
         {
             var maker = new ServiceMaker(_rig.Session.State);
             _rig.ServiceRandom.Next = 0d;
@@ -101,8 +107,7 @@ namespace Novent.Tests.Gameplay.Trade
                 maker.Make(0, ServiceTiming.BeforeDelivery, "CGO-101");
             }
 
-            Assert.AreEqual(ServiceKind.Diagnosis, maker.Make(0, ServiceTiming.AfterDelivery, "CGO-161").Kind);
-            Assert.IsNull(maker.Make(0, ServiceTiming.AfterDelivery, "CGO-163"));
+            Assert.AreEqual(expected, maker.Make(0, ServiceTiming.AfterDelivery, productId)?.Kind);
         }
 
         [TestCase(0.635, true)]

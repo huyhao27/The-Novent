@@ -10,6 +10,7 @@ namespace Novent.Gameplay.Trade
     public sealed class OrderDesk
     {
         private const double Epsilon = 1e-9;
+        private const double RepairedStaySeconds = 1d; // G34b: web 164 SO_TAM.lanhGiay.
 
         private readonly SessionState _state;
         private readonly ServiceDesk _services;
@@ -87,6 +88,7 @@ namespace Novent.Gameplay.Trade
             Drop(order);
             order.Item.Sold++;
             ship.Order = null;
+            ship.IsRepaired = true;
             ship.State = ShipState.Served;
             ship.Timer = 0d;
             EventBus<TradeShipServedEvent>.Publish(new TradeShipServedEvent(dock, (float)left));
@@ -97,21 +99,13 @@ namespace Novent.Gameplay.Trade
                 ship.Service.Timing = ServiceTiming.AfterDelivery;
                 return true;
             }
-            var previous = ship.Service;
+            ship.Service = null;
             _services.Offer(ship, ServiceTiming.AfterDelivery);
-            if (ship.Service != previous)
+            if (ship.Service != null)
             {
                 return true;
             }
-            if (_state.IsTutorial)
-            {
-                ship.Service = null;
-                ship.Timer = _state.Balance.TutorialStay;
-            }
-            else
-            {
-                _services.Leave(ship);
-            }
+            ship.Timer = _state.IsTutorial ? _state.Balance.TutorialStay : RepairedStaySeconds;
             return true;
         }
 

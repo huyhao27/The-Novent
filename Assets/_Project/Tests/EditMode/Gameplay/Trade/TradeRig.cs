@@ -28,6 +28,7 @@ namespace Novent.Tests.Gameplay.Trade
         public readonly FakeCommands Commands = new();
         public readonly FixedRandom Random = new();
         public readonly FixedRandom ServiceRandom = new();
+        public readonly FixedRandom ProfessionRandom = new();
         public readonly RequestChannel Requests = new(() => PlayerId.Local);
         public readonly List<TradeEndedEvent> Ended = new();
         public readonly SaveService Save = new(new MemorySaveStore());
@@ -42,7 +43,8 @@ namespace Novent.Tests.Gameplay.Trade
             var session = new OfflineSession(7);
             var settings = new TradeSettings();
             Trade = new TradeService(Requests, Content, Storage, Crew, Crew, Crew, Save,
-                () => session, _ => RandomOverride ?? Random, _ => ServiceRandomOverride ?? ServiceRandom, settings);
+                () => session, _ => RandomOverride ?? Random, _ => ServiceRandomOverride ?? ServiceRandom,
+                _ => ProfessionRandom, settings);
             Trade.Presence = new PortControls(Trade, Walker, Interactions, Commands, Requests, settings, Trade.Balance);
             EventBus<TradeEndedEvent>.Subscribe(Ended.Add);
         }

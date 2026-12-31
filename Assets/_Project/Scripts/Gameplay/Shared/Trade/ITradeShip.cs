@@ -9,9 +9,15 @@ namespace Novent.Gameplay.Shared.Trade
         /// <summary>Trader profile, e.g. TA01.</summary>
         string TypeId { get; }
 
+        /// <summary>Web profession ID for the selected TA02 variant, or null without one.</summary>
+        string ProfessionId => null;
+
+        /// <summary>True once the requested product was delivered, including during departure.</summary>
+        bool IsRepaired => false;
+
         ShipState State { get; }
 
-        /// <summary>Seconds left of docking, undocking or the tutorial ship's stay; 0 otherwise.</summary>
+        /// <summary>Seconds left of docking, undocking or the stay after delivery; 0 otherwise.</summary>
         float TimeLeft { get; }
 
         /// <summary>Null unless Waiting.</summary>
