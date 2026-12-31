@@ -13,7 +13,6 @@ namespace Novent.UI.Hints
         public int TripIndex;
         public float TripSeconds;
         public Vector2 Position;
-        public float Speed;
         public float OxygenRatio = 1f;
 
         public bool HasDrill;
@@ -30,7 +29,6 @@ namespace Novent.UI.Hints
         public bool IsShipWaiting;
 
         public Vector2? FirstRing;
-        public Vector2? SecondRing;
         public Vector2? NearLoose;
         public Vector2? NearNode;
         public Vector2? NearContainer;

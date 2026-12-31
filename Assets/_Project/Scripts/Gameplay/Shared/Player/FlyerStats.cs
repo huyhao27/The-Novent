@@ -19,5 +19,8 @@ namespace Novent.Gameplay.Shared.Player
         public float DamageMultiplier;
 
         public int CargoGrams;
+
+        /// <summary>Share of the extra drain from distance that the suit removes, 0–1.</summary>
+        public float DistanceOxyReduction;
     }
 }

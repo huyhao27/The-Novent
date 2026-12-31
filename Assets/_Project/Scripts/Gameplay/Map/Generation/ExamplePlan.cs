@@ -14,7 +14,6 @@ namespace Novent.Gameplay.Map.Generation
         private const string GlowCavernSpecies = "DL-G05";
         private const int MaxTries = 4000;
         private const double ShoreDistance = 4;
-        private const double AirlockDistance = 24;
         private const double GroupDistance = 10;
         private const double GroupRadius = 2;
 
@@ -49,6 +48,10 @@ namespace Novent.Gameplay.Map.Generation
             _plan.Caches.AddRange(example.Caches);
             _plan.OpenPockets.UnionWith(_belt.Pockets.ConvertAll(pocket => pocket.Id));
 
+            // The airlock groups stand in the same places for every seed; only their sizes follow it.
+            CreaturePlacer.PlaceStationGroups(
+                _belt, _plan, new Mulberry32(Mulberry32.Hash(0, "dang-a:driftlife")), _random, HasStationRoom);
+
             PocketData cavern = _belt.Pockets.Find(pocket => pocket.Id == GlowCavern);
             if (cavern != null)
             {
@@ -80,11 +83,20 @@ namespace Novent.Gameplay.Map.Generation
             }
         }
 
+        private bool HasStationRoom(MapPoint point)
+        {
+            double clearance = _belt.Spawns.CreaturePlacement.ObstacleClearance;
+            return _belt.Outline.Contains(point.X, point.Z)
+                && _belt.Outline.Nearest(point.X, point.Z, out _, out _) > clearance
+                && !_belt.IsInHole(point.X, point.Z)
+                && _solids.TrueForAll(solid => !solid.Shape.TryContact(point.X, point.Z, clearance, out SolidContact _));
+        }
+
         private bool IsRoomy(MapPoint point)
         {
             return _belt.Outline.Contains(point.X, point.Z)
                 && _belt.Outline.Nearest(point.X, point.Z, out _, out _) >= ShoreDistance
-                && point.DistanceTo(_belt.PlayerStart) >= AirlockDistance
+                && point.DistanceTo(_belt.PlayerStart) >= _belt.Spawns.CreaturePlacement.EmberRadius
                 && !_belt.IsInHole(point.X, point.Z)
                 && _solids.TrueForAll(solid => !solid.Shape.TryContact(point.X, point.Z, GroupRadius, out SolidContact _))
                 && _plan.Creatures.TrueForAll(group => group.Position.DistanceTo(point) >= GroupDistance);

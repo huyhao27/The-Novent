@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Novent.Gameplay.Map.Data;
 
 namespace Novent.Gameplay.Map.Generation
@@ -14,6 +15,7 @@ namespace Novent.Gameplay.Map.Generation
         private const string GlowCavern = "NG-8";
         private const string GlowCavernSpecies = "DL-G05";
         private const string OpenHabitat = "SmallDebris";
+        private const string StationSpecies = "DL-G01";
         private const double StopDistance = 3;
 
         // Groups along a route may sit closer than the spacing of the points they were rolled at.
@@ -48,35 +50,84 @@ namespace Novent.Gameplay.Map.Generation
             _plan = plan;
         }
 
-        public void Place()
+        /// <summary>False when no group found room at the airlock; the layout is then tried again.</summary>
+        public bool Place()
         {
-            PlaceStationGroups();
+            PlaceStationGroups(_belt, _plan, _random, _random, HasRoom);
+            if (_plan.Creatures.Count == 0)
+            {
+                return false;
+            }
+
             foreach (DepthRules rules in _spawns.Depths)
             {
                 PlaceDepth(rules);
             }
 
+            ThinNearStation();
             MakeIdsUnique();
+            return true;
         }
 
-        private void PlaceStationGroups()
+        /// <summary>The groups in front of the airlock. Places come from one stream, sizes from another.</summary>
+        internal static void PlaceStationGroups(
+            BeltData belt, BeltPlan plan, Mulberry32 places, Mulberry32 sizes, Predicate<MapPoint> hasRoom)
         {
-            foreach ((string speciesId, int count) in _rules.StationGroups)
+            CreaturePlacementRules rules = belt.Spawns.CreaturePlacement;
+            foreach ((string speciesId, int count) in rules.StationGroups)
             {
                 int placed = 0;
                 for (int i = 0; placed < count && i < StationTries; i++)
                 {
-                    double angle = _random.Range(-1, 1) * _rules.StationFanDegrees * (Math.PI / 180);
-                    double distance = _random.Range(_rules.StationDistance.Min, _rules.StationDistance.Max);
+                    double angle = places.Range(-1, 1) * rules.StationFanDegrees * (Math.PI / 180);
+                    double distance = places.Range(rules.StationDistance.Min, rules.StationDistance.Max);
                     var position = new MapPoint(
-                        _belt.PlayerStart.X + Math.Cos(angle) * distance, _belt.PlayerStart.Z + Math.Sin(angle) * distance);
-                    if (HasRoom(position))
+                        belt.PlayerStart.X + Math.Cos(angle) * distance, belt.PlayerStart.Z + Math.Sin(angle) * distance);
+                    if (hasRoom(position))
                     {
                         placed++;
-                        Add($"EMBER:C{placed}", speciesId, position);
+                        (int min, int max) = belt.Spawns.GroupSizes[speciesId];
+                        plan.Creatures.Add(new PlacedPoint($"EMBER:C{placed}", speciesId, position, null, sizes.Between(min, max)));
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Fewer groups the closer to the station. It runs after everything is placed and draws from each group's own
+        /// position, so the rest of the map stays as it was.
+        /// </summary>
+        private void ThinNearStation()
+        {
+            var kept = new List<PlacedPoint>();
+            foreach (PlacedPoint group in _plan.Creatures.OrderBy(group => group.Position.DistanceTo(_belt.PlayerStart)))
+            {
+                double distance = group.Position.DistanceTo(_belt.PlayerStart);
+                if (distance < _rules.EmberRadius)
+                {
+                    if (group.ContentId == StationSpecies && kept.Count < _rules.EmberGroupMax)
+                    {
+                        kept.Add(new PlacedPoint(group.Id, group.ContentId, group.Position, group.Scope,
+                            Math.Min(group.Count, _rules.EmberGroupSize)));
+                    }
+                }
+                else if (group.Id.StartsWith("EMBER:", StringComparison.Ordinal)
+                    || _belt.DepthAt(group.Position.X, group.Position.Z) != "Near"
+                    || OwnRoll(group.Position) < (distance - _rules.EmberRadius) / (_rules.FullDistance - _rules.EmberRadius))
+                {
+                    kept.Add(group);
+                }
+            }
+
+            _plan.Creatures.Clear();
+            _plan.Creatures.AddRange(kept);
+        }
+
+        private static double OwnRoll(MapPoint point)
+        {
+            uint seed = unchecked((uint)(((int)Math.Floor(point.X * 100 + 0.5) * 73856093)
+                ^ ((int)Math.Floor(point.Z * 100 + 0.5) * 19349663)));
+            return new Mulberry32(seed).Next();
         }
 
         private void PlaceDepth(DepthRules rules)

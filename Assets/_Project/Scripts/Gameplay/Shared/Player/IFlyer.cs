@@ -34,6 +34,9 @@ namespace Novent.Gameplay.Shared.Player
         /// <summary>Oxy lost per second right now, for the fast-drain warning.</summary>
         float OxygenDrain { get; }
 
+        /// <summary>HUD marks for how hard distance, place and towing drain Oxy: 0, 1 or 2.</summary>
+        int OxygenDrainMarks => 0;
+
         float DashCooldownRemaining { get; }
 
         float DashCooldown { get; }

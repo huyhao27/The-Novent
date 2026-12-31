@@ -61,25 +61,96 @@ namespace Novent.Tests.Gameplay.Player
         }
 
         [Test]
-        public void Step_KeysReleased_CoastsOneAndAHalfUnits()
+        public void Step_KeysReleased_BrakesInOnePointOneUnits()
         {
             var flyer = _rig.Launch();
             _rig.Run(60, s_right);
             var from = flyer.Position.x;
 
-            Assert.That(_rig.RunToRest(), Is.EqualTo(25));
-            Assert.That(flyer.Position.x - from, Is.EqualTo(1.5f).Within(Close));
+            _rig.Run(1);
+            Assert.That(flyer.IsBraking, Is.True);
+            Assert.That(_rig.RunToRest(), Is.EqualTo(18));
+            Assert.That(flyer.Position.x - from, Is.EqualTo(1.125f).Within(Close));
+            Assert.That(flyer.IsBraking, Is.False);
         }
 
         [Test]
-        public void Step_Braking_StopsInHalfAUnit()
+        public void Step_KeysReleasedWhileSlow_BrakesWithoutShowingIt()
+        {
+            var flyer = _rig.Launch();
+            _rig.Run(3, s_right);
+
+            _rig.Run(1);
+
+            Assert.That(flyer.IsBraking, Is.False);
+            Assert.That(flyer.Velocity.x, Is.EqualTo(0.76f).Within(Close));
+        }
+
+        [Test]
+        public void Step_KeysReleasedInAVent_DriftsAsUsualUntilItIsGone()
         {
             var flyer = _rig.Launch();
             _rig.Run(60, s_right);
-            var from = flyer.Position.x;
+            _rig.Hazards.Flow = _ => new Vector2(0f, 4f);
+            _rig.Run(1, s_right);
 
-            Assert.That(_rig.RunToRest(new PlayerCommand { BrakeHeld = true }), Is.EqualTo(9));
-            Assert.That(flyer.Position.x - from, Is.EqualTo(0.5f).Within(Close));
+            _rig.Run(1);
+
+            Assert.That(flyer.IsBraking, Is.False);
+            Assert.That(flyer.Velocity.x, Is.EqualTo(5.76f).Within(Close));
+        }
+
+        [Test]
+        public void Step_KeysReleasedOnTheRim_DriftsAsUsual()
+        {
+            var flyer = _rig.Launch();
+            _rig.Run(60, s_right);
+            _rig.Map.Rim = new Vector2(0f, 4f);
+            _rig.Run(1, s_right);
+
+            _rig.Run(1);
+
+            Assert.That(flyer.IsBraking, Is.False);
+            Assert.That(flyer.Velocity.x, Is.EqualTo(5.76f).Within(Close));
+        }
+
+        [Test]
+        public void Step_KeysReleasedWhileKnockedBack_DriftsAsUsual()
+        {
+            var flyer = _rig.Launch();
+            _rig.Run(60, s_right);
+            flyer.TakeHit(new FlyerHit { SourceId = "shove", PushVelocity = new Vector2(0f, 4f), PushSeconds = 1f });
+            _rig.Run(1, s_right);
+
+            _rig.Run(1);
+
+            Assert.That(flyer.IsBraking, Is.False);
+            Assert.That(flyer.Velocity.x, Is.EqualTo(5.76f).Within(Close));
+        }
+
+        [Test]
+        public void Step_KeysLostToAHit_DriftsAsUsual()
+        {
+            var flyer = _rig.Launch();
+            _rig.Run(60, s_right);
+            flyer.TakeHit(new FlyerHit { SourceId = "stun", IsHazard = true, StunSeconds = 1f });
+            _rig.Run(1, s_right);
+
+            _rig.Run(1);
+
+            Assert.That(flyer.IsBraking, Is.False);
+            Assert.That(flyer.Velocity.x, Is.EqualTo(5.76f).Within(Close));
+        }
+
+        [Test]
+        public void Dash_FromRestWithKeysThenReleased_DriftsAsUsual()
+        {
+            var flyer = _rig.Launch();
+            _rig.Run(1, new PlayerCommand { Move = Vector2.right, DashPressed = true });
+            _rig.Run(11);
+
+            Assert.That(flyer.IsBraking, Is.False);
+            Assert.That(flyer.Velocity.x, Is.EqualTo(5.76f).Within(Close));
         }
 
         [Test]

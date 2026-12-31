@@ -37,6 +37,40 @@ namespace Novent.Tests.Gameplay.Player
             Assert.That(flyer.OxygenDrain, Is.EqualTo(1f));
         }
 
+        [TestCase(10f, 0f, 1f, 0)]
+        [TestCase(80f, 0f, 1f, 0)]
+        [TestCase(160f, 0f, 1.05f, 0)]
+        [TestCase(240f, 0f, 1.1f, 1)]
+        [TestCase(360f, 0f, 1.175f, 1)]
+        [TestCase(480f, 0f, 1.25f, 2)]
+        [TestCase(600f, 0f, 1.25f, 2)]
+        [TestCase(240f, 0.5f, 1.05f, 0)]
+        [TestCase(480f, 0.5f, 1.125f, 1)]
+        public void Step_FarFromTheAirlock_DrainsFaster(float distance, float suitReduction, float drain, int marks)
+        {
+            _rig.Stats.DistanceOxyReduction = suitReduction;
+            var flyer = _rig.Launch();
+            _rig.Map.Current.AirlockPoint = new Vector2(-distance, 0f);
+
+            _rig.Run(50);
+
+            Assert.That(flyer.OxygenDrain, Is.EqualTo(drain).Within(Close));
+            Assert.That(flyer.OxygenDrainMarks, Is.EqualTo(marks));
+            Assert.That(flyer.Oxygen, Is.EqualTo(330f - drain).Within(Close));
+        }
+
+        [Test]
+        public void Step_InCinder_IgnoresDistance()
+        {
+            var flyer = _rig.Launch();
+            flyer.Teleport(new Vector2(400f, 0f));
+
+            _rig.Run(50);
+
+            Assert.That(flyer.OxygenDrain, Is.EqualTo(1f));
+            Assert.That(flyer.OxygenDrainMarks, Is.Zero);
+        }
+
         [Test]
         public void Step_FallingPastEachThreshold_WarnsOncePerLevel()
         {

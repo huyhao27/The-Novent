@@ -38,6 +38,8 @@ namespace Novent.Gameplay.Map.Data
                 CacheResourceDistance = rules["CacheResourceMinDistance"].Number(),
                 BeaconColumnGap = _map["GeneratorSettings"]["BeaconMinColumnGap"].Int(),
                 CreaturePlacement = ReadPlacement(rules),
+                RequiredNodeDepths = rules["RequiredNodes"]["DepthTags"].Map(tag => tag.Text()),
+                RequiredNodes = rules["RequiredNodes"]["MinCount"].Map(row => (row["ContentID"].Text(), row["Count"].Int())),
                 GroupSizes = new Dictionary<string, (int, int)>(),
                 HazardShapes = new Dictionary<string, (double, bool)>(),
                 LooseNodes = new HashSet<string>()
@@ -94,6 +96,10 @@ namespace Novent.Gameplay.Map.Data
                 StationGroups = stationGroups,
                 StationDistance = Span(rules["EmberCreatureDistance"]),
                 StationFanDegrees = rules["EmberCreatureAngle"].Number(),
+                EmberRadius = rules["CreatureEmberRadius"].Number(),
+                EmberGroupMax = rules["CreatureEmberGroupMax"].Int(),
+                EmberGroupSize = rules["CreatureEmberGroupSize"].Int(),
+                FullDistance = rules["CreatureFullDistance"].Number(),
                 RouteSpacing = rules["CreatureRouteSpacing"].Number(),
                 RouteFillRatio = rules["CreatureRouteFillRatio"].Number(),
                 RouteOffset = Span(rules["CreatureRouteOffset"]),
@@ -131,6 +137,7 @@ namespace Novent.Gameplay.Map.Data
                 Density = ProfileNumber(profile, $"DensityMultiplier{depth}"),
                 HazardChunkRatio = ProfileNumber(profile, $"HazardChunkRatio{depth}"),
                 CacheCount = rules["CacheDepthTags"].Items().FindAll(tag => tag.Text() == depth).Count,
+                OreBonus = profile.Optional($"OreBonus{depth}").IsMissing ? 0 : ProfileNumber(profile, $"OreBonus{depth}"),
                 TypeWeights = typeWeights,
                 MaxGroupsPerCell = groupLimits
             };

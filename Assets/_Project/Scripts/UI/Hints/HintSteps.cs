@@ -7,8 +7,6 @@ namespace Novent.UI.Hints
     {
         private const float ReadSeconds = 8f;
         private const float FirstRingRadius = 1.6f;
-        private const float SecondRingRadius = 1.8f;
-        private const float StoppedSpeed = 0.6f;
         private const float QuietStartSeconds = 15f;
         private const float HalfOxygen = 0.5f;
         private const float LowOxygen = 0.25f;
@@ -28,13 +26,6 @@ namespace Novent.UI.Hints
                 Seconds = 60f,
                 Target = facts => facts.FirstRing,
                 Learned = facts => Outside(facts) && facts.IsWithin(facts.FirstRing, FirstRingRadius)
-            },
-            new("brake", facts => Outside(facts) && facts.TripIndex == 1 && facts.SecondRing.HasValue)
-            {
-                Seconds = 20f,
-                After = "move",
-                Target = facts => facts.SecondRing,
-                Learned = facts => Outside(facts) && facts.IsWithin(facts.SecondRing, SecondRingRadius) && facts.Speed < StoppedSpeed
             },
             new("drill", facts => Flying(facts) && facts.HasDrill && facts.NearNode.HasValue)
             {
@@ -61,7 +52,7 @@ namespace Novent.UI.Hints
                 { Target = facts => facts.NearBeacon, Learned = facts => facts.IsRecalling },
             new("oxygen", facts => Flying(facts) && facts.TripSeconds > QuietStartSeconds)
                 { Seconds = ReadSeconds, Learned = facts => facts.Picked > 0 },
-            new("objective", Flying) { Seconds = ReadSeconds, After = "brake" },
+            new("objective", Flying) { Seconds = ReadSeconds, After = "move" },
             new("map", facts => Flying(facts) && facts.IsMooringFixed)
                 { Seconds = ReadSeconds, Learned = facts => facts.Place == HintPlace.WorldMap },
             new("repair", facts => facts.Place is HintPlace.Station or HintPlace.Repair && CanRepair(facts))

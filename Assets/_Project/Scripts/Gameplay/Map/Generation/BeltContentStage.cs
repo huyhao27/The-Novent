@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Novent.Gameplay.Map.Data;
 using Novent.Gameplay.Shared.Map;
 
@@ -20,6 +21,11 @@ namespace Novent.Gameplay.Map.Generation
         // Hand-made cells carry free spots without markers: two of their habitats, one spot in six for creatures.
         private const string HandMadeCellType = "OpenArea";
         private const int CreatureSpotStep = 6;
+
+        // Extra ore keeps clear of the airlock and of other nodes, u.
+        private const string OreNode = "SLV-102";
+        private const double OreStationDistance = 8;
+        private const double OreSpacing = 4;
         private static readonly List<string> s_handMadeHabitats = new() { "SmallDebris", "PoweredWreck" };
 
         // One beacon in Mid, one in the western part of Far, one at its far end. Columns count from 0.
@@ -68,15 +74,28 @@ namespace Novent.Gameplay.Map.Generation
             }
 
             List<(PlacedPoint Node, string Depth)> rolled = RollNodes();
-            new CreaturePlacer(_belt, _random, _layout, _phaseId, _cells, _plan).Place();
-            MakeRoomForPocketRewards(rolled);
+            // Day and night flocks draw a different number of times. What comes after them has its own stream, so ore
+            // and sights stay the same the whole day.
+            var after = new Mulberry32(SeedFrom(rolled, 7));
+            if (!new CreaturePlacer(_belt, _random, _layout, _phaseId, _cells, _plan).Place())
+            {
+                return null;
+            }
+
+            MakeRoomForPocketRewards(rolled, after);
             _plan.Nodes.AddRange(_belt.Example.Nodes.FindAll(node => node.Scope != null && IsScopeOpen(node.Scope)));
+            if (!TopUpRequiredNodes(rolled))
+            {
+                return null;
+            }
+
             foreach ((PlacedPoint node, _) in rolled)
             {
                 _plan.Nodes.Add(node);
             }
 
-            PlaceSights();
+            PlaceSights(after);
+            AddExtraOre(new Mulberry32(SeedFrom(rolled, 11)));
             return _plan;
         }
 
@@ -414,7 +433,7 @@ namespace Novent.Gameplay.Map.Generation
         }
 
         /// <summary>What an open pocket holds replaces rolled nodes of its depth, so a trip's total stays the same.</summary>
-        private void MakeRoomForPocketRewards(List<(PlacedPoint Node, string Depth)> rolled)
+        private void MakeRoomForPocketRewards(List<(PlacedPoint Node, string Depth)> rolled, Mulberry32 random)
         {
             foreach (PocketData pocket in _belt.Pockets)
             {
@@ -429,13 +448,101 @@ namespace Novent.Gameplay.Map.Generation
                     List<(PlacedPoint Node, string Depth)> sameDepth = rolled.FindAll(entry => entry.Depth == pocket.Depth);
                     if (sameDepth.Count > 0)
                     {
-                        rolled.Remove(_random.Pick(sameDepth));
+                        rolled.Remove(random.Pick(sameDepth));
                     }
                 }
             }
         }
 
-        private void PlaceSights()
+        private static uint SeedFrom(List<(PlacedPoint Node, string Depth)> nodes, uint start)
+        {
+            uint hash = start;
+            foreach ((PlacedPoint node, _) in nodes)
+            {
+                hash = unchecked(hash * 31
+                    + (uint)(int)Math.Floor(node.Position.X * 100 + 0.5) + (uint)(int)Math.Floor(node.Position.Z * 100 + 0.5));
+            }
+
+            return hash;
+        }
+
+        /// <summary>
+        /// Turns spare nodes near the station into the ore a repair needs, or moves one to an empty cell that can hold
+        /// it. False when neither works.
+        /// </summary>
+        private bool TopUpRequiredNodes(List<(PlacedPoint Node, string Depth)> rolled)
+        {
+            bool IsNear(PlacedPoint node) => _spawns.RequiredNodeDepths.Contains(_belt.DepthAt(node.Position.X, node.Position.Z));
+            int CountOf(string contentId) =>
+                _plan.Nodes.FindAll(node => node.ContentId == contentId && IsNear(node)).Count
+                + rolled.FindAll(entry => entry.Node.ContentId == contentId && IsNear(entry.Node)).Count;
+            int MinimumOf(string contentId) => _spawns.RequiredNodes.Find(required => required.ContentId == contentId).Count;
+            bool IsIn(PlacedPoint node, CellSpots cell) => node.Id.StartsWith(cell.Cell.Name + ":", StringComparison.Ordinal);
+
+            foreach ((string contentId, int minimum) in _spawns.RequiredNodes)
+            {
+                List<CellSpots> fitting = _cells.FindAll(cell => _spawns.Entries.Exists(
+                    entry => entry.ContentId == contentId && entry.ChunkTypes.Contains(cell.ChunkType)));
+                while (CountOf(contentId) < minimum)
+                {
+                    bool IsSpare(PlacedPoint node) =>
+                        IsNear(node) && node.ContentId != contentId && CountOf(node.ContentId) > MinimumOf(node.ContentId);
+                    int swap = rolled.FindIndex(entry => IsSpare(entry.Node) && fitting.Exists(cell => IsIn(entry.Node, cell)));
+                    if (swap >= 0)
+                    {
+                        PlacedPoint node = rolled[swap].Node;
+                        rolled[swap] = (new PlacedPoint(node.Id, contentId, node.Position), rolled[swap].Depth);
+                        continue;
+                    }
+
+                    FreeSpot free = fitting
+                        .FindAll(cell => !rolled.Exists(entry => IsIn(entry.Node, cell)))
+                        .SelectMany(cell => cell.Resources)
+                        .FirstOrDefault(spot => _spawns.RequiredNodeDepths.Contains(_belt.DepthAt(spot.Position.X, spot.Position.Z))
+                            && _plan.IsAwayFromStops(spot.Position, _spawns.CacheResourceDistance));
+                    int moved = rolled.FindIndex(entry => IsSpare(entry.Node));
+                    if (free == null || moved < 0)
+                    {
+                        return false;
+                    }
+
+                    rolled[moved] = (new PlacedPoint(free.Id, contentId, free.Position), rolled[moved].Depth);
+                }
+            }
+
+            return true;
+        }
+
+        private void AddExtraOre(Mulberry32 random)
+        {
+            foreach (DepthRules rules in _spawns.Depths)
+            {
+                if (rules.Depth == "Far")
+                {
+                    continue;
+                }
+
+                bool IsHere(MapPoint point) => _belt.DepthAt(point.X, point.Z) == rules.Depth;
+                double extra = _plan.Nodes.FindAll(node => node.ContentId == OreNode && IsHere(node.Position)).Count * rules.OreBonus;
+                List<FreeSpot> free = _cells.SelectMany(cell => cell.Resources)
+                    .Where(spot => IsHere(spot.Position) && spot.Position.DistanceTo(_belt.PlayerStart) >= OreStationDistance
+                        && _plan.IsAwayFromStops(spot.Position, _spawns.CacheResourceDistance))
+                    .ToList();
+                for (int count = random.RoundByChance(extra); count > 0; count--)
+                {
+                    free.RemoveAll(spot => !_plan.Nodes.TrueForAll(node => node.Position.DistanceTo(spot.Position) >= OreSpacing));
+                    if (free.Count == 0)
+                    {
+                        break;
+                    }
+
+                    FreeSpot chosen = random.Pick(free);
+                    _plan.Nodes.Add(new PlacedPoint(chosen.Id, OreNode, chosen.Position));
+                }
+            }
+        }
+
+        private void PlaceSights(Mulberry32 random)
         {
             foreach (CellSpots cell in _cells)
             {
@@ -445,7 +552,7 @@ namespace Novent.Gameplay.Map.Generation
                     continue;
                 }
 
-                SightData look = _random.Pick(_belt.Sights);
+                SightData look = random.Pick(_belt.Sights);
                 var positions = new List<MapPoint>();
                 if (cell.Chunk?.Chunk.SightPosition is MapPoint own)
                 {
@@ -454,7 +561,7 @@ namespace Novent.Gameplay.Map.Generation
 
                 var spots = new List<FreeSpot>(cell.Resources);
                 spots.AddRange(cell.Creatures);
-                positions.AddRange(_random.Shuffled(spots).ConvertAll(spot => spot.Position));
+                positions.AddRange(random.Shuffled(spots).ConvertAll(spot => spot.Position));
                 int index = positions.FindIndex(IsVisible);
                 if (index >= 0)
                 {

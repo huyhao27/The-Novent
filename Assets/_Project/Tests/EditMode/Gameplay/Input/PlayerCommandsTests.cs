@@ -263,10 +263,10 @@ namespace Novent.Tests.Gameplay.Input
         public void SetOverride_BotCommand_ReplacesInputUntilCleared()
         {
             _input.Move = Vector2.up;
-            _commands.SetOverride(() => new PlayerCommand { BrakeHeld = true });
+            _commands.SetOverride(() => new PlayerCommand { FireHeld = true });
 
             var command = SampleAndStep();
-            Assert.That(command.BrakeHeld);
+            Assert.That(command.FireHeld);
             Assert.That(command.Move, Is.EqualTo(Vector2.zero));
 
             _commands.SetOverride(null);

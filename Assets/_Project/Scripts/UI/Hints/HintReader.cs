@@ -134,7 +134,6 @@ namespace Novent.UI.Hints
         {
             _facts.TripSeconds = _expedition.Elapsed;
             _facts.Position = flyer.Position;
-            _facts.Speed = flyer.Velocity.magnitude;
             _facts.OxygenRatio = flyer.MaxOxygen > 0f ? flyer.Oxygen / flyer.MaxOxygen : 0f;
             _facts.IsPushedByRim = _map.RimInputFactor < 1f;
             _facts.IsRecalling = _interactions.Hold?.Option.Kind == InteractionKinds.Recall;
@@ -197,11 +196,10 @@ namespace Novent.UI.Hints
                 return;
             }
             _ringScene = scene;
-            _facts.FirstRing = _facts.SecondRing = null;
-            if (scene.Id == SceneIds.Belt && HintRings.TryFind(scene, out var near, out var far))
+            _facts.FirstRing = null;
+            if (scene.Id == SceneIds.Belt && HintRings.TryFind(scene, out var near, out _))
             {
                 _facts.FirstRing = near;
-                _facts.SecondRing = far;
             }
         }
 
