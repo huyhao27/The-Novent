@@ -190,7 +190,7 @@ namespace Novent.UI.Map
         private void ShowLegend()
         {
             _rows.Clear();
-            _rows.Add(new ItemModel { Id = "you", IconId = "map/You", Title = _text.Get("ui.map.legend.You") });
+            _rows.Add(new ItemModel { Id = "you", IconId = _view.LocalMarkerId, Title = _text.Get("ui.map.legend.You") });
             foreach (var sign in s_legend)
             {
                 if (IsShown(sign))

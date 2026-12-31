@@ -22,21 +22,28 @@ namespace Novent.Tests.UI
         }
 
         [Test]
-        public void Build_NoWorld_HasNoContinue()
+        public void Build_NoWorld_StartsWithTheWebIntro()
         {
-            var ids = Menu().Build().Items.Select(item => item.Id);
+            var model = Menu().Build();
 
-            Assert.That(ids, Is.EqualTo(new[] { "new", "join", "how", "settings", "quit" }));
+            Assert.That(model.Items.Select(item => item.Id), Is.EqualTo(new[] { "new", "how", "settings", "quit" }));
+            Assert.That(model.Items.Select(item => item.Title), Is.EqualTo(new[] { "Bắt đầu", "Cách chơi", "Cài đặt", "Thoát" }));
+            Assert.That(model.Items[0].Subtitle, Is.EqualTo("Trạm hỏng rồi. Ra ngoài nhặt đồ về sửa."));
+            Assert.That(model.PictureId, Is.EqualTo("MENU_Background"));
+            Assert.That(model.Lines, Is.Empty);
         }
 
         [Test]
-        public void Build_SavedWorld_TellsDayPhaseAndChapter()
+        public void Build_SavedWorld_ShowsContinueThenNewWorldWithDayAndPhase()
         {
-            var card = Menu("Ember").Build().Items[0];
+            var model = Menu("Ember").Build();
+            var card = model.Items[0];
 
-            Assert.That(card.Id, Is.EqualTo("continue"));
-            Assert.That(card.Subtitle, Is.EqualTo("Ember\nNgày 3, buổi Chiều. Chương 1"));
+            Assert.That(model.Items.Select(item => item.Id), Is.EqualTo(new[] { "continue", "new", "how", "settings", "quit" }));
+            Assert.That(model.Items.Select(item => item.Title), Is.EqualTo(new[] { "Chơi tiếp", "Thế giới mới", "Cách chơi", "Cài đặt", "Thoát" }));
+            Assert.That(card.Subtitle, Is.EqualTo("Ember, ngày 3, buổi Chiều"));
             Assert.That(card.Value, Is.Null);
+            Assert.That(model.Lines, Is.Empty);
         }
 
         [Test]
@@ -47,7 +54,8 @@ namespace Novent.Tests.UI
             var card = Menu("Ember").Build().Items[0];
 
             Assert.That(card.Mark, Is.EqualTo(ItemMark.Warning));
-            Assert.That(card.Value, Does.Contain("Chiều"));
+            Assert.That(card.Value, Is.EqualTo("Chuyến dở sẽ mất đồ và mất pha Chiều"));
+            Assert.That(card.Subtitle, Is.Null);
         }
 
         [Test]
@@ -62,11 +70,32 @@ namespace Novent.Tests.UI
         }
 
         [Test]
-        public void Build_UnreadableWorld_SaysSo()
+        public void Build_UnreadableWorld_OffersNewWorldWithWarning()
         {
             _summary = null;
 
-            Assert.That(Menu("Ember").Build().Items[0].Mark, Is.EqualTo(ItemMark.Warning));
+            var card = Menu("Ember").Build().Items[0];
+
+            Assert.That(card.Id, Is.EqualTo("new"));
+            Assert.That(card.Subtitle, Is.EqualTo("Bản lưu hỏng"));
+        }
+
+        [TestCase(3, 724f)]
+        [TestCase(4, 782f)]
+        public void LayoutRow_Quit_StaysNearTheTankBase(int row, float top)
+        {
+            Assert.That(MainMenuPanel.LayoutRow(0, false), Is.EqualTo(462f));
+            Assert.That(MainMenuPanel.LayoutRow(row, true), Is.EqualTo(top));
+        }
+
+        [Test]
+        public void Activate_Quit_AsksBeforeQuitting()
+        {
+            Menu().Activate("quit");
+
+            Assert.That(_host.Question.Title, Is.EqualTo("Thoát game?"));
+            Assert.That(_host.Question.Body, Is.EqualTo("Tiến trình đã lưu vẫn còn"));
+            Assert.That(_host.Question.AcceptText, Is.EqualTo("Thoát"));
         }
 
         [Test]

@@ -60,6 +60,11 @@ namespace Novent.UI.Screens
 
         protected abstract ScreenPresenter CreatePresenter(UiText text);
 
+        protected virtual void Render(ScreenModel model)
+        {
+            View.Bind(model);
+        }
+
         protected static PlayerId LocalPlayer()
         {
             return Services.Get<INetSession>().LocalPlayer;
@@ -111,7 +116,7 @@ namespace Novent.UI.Screens
             _isDirty = false;
             var model = _presenter.Build();
             _canClose = model.CanClose;
-            View.Bind(model);
+            Render(model);
             KeepFocus();
         }
 

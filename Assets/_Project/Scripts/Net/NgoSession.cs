@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Novent.Core.Session;
+using Novent.Gameplay.Shared.Visuals;
 using Unity.Netcode;
 
 namespace Novent.Net
@@ -9,18 +10,21 @@ namespace Novent.Net
     /// INetSession over a running NetworkManager. Player ids are NGO client ids wrapped in PlayerId,
     /// so the host is always PlayerId(0) like in OfflineSession.
     /// </summary>
-    public sealed class NgoSession : INetSession, IPlayerProfiles, IDisposable
+    public sealed class NgoSession : INetSession, IPlayerProfiles, ICharacterAssignments, IDisposable
     {
         private readonly NetworkManager _network;
         private readonly List<PlayerId> _players = new();
 
         private readonly Dictionary<ulong, string> _profiles;
+        private readonly Dictionary<ulong, byte> _characters;
 
-        public NgoSession(NetworkManager network, int worldSeed, Dictionary<ulong, string> profiles = null)
+        public NgoSession(NetworkManager network, int worldSeed, Dictionary<ulong, string> profiles = null,
+            Dictionary<ulong, byte> characters = null)
         {
             _network = network ?? throw new ArgumentNullException(nameof(network));
             WorldSeed = worldSeed;
             _profiles = profiles;
+            _characters = characters;
             _network.OnConnectionEvent += HandleConnectionEvent;
             if (_network.IsServer)
             {
@@ -42,6 +46,17 @@ namespace Novent.Net
         public string ProfileOf(PlayerId player)
         {
             return _profiles != null && _profiles.TryGetValue(player.Value, out var profile) ? profile : player.ToString();
+        }
+
+        public bool TryGetCharacter(PlayerId player, out string id)
+        {
+            if (_characters != null && _characters.TryGetValue(player.Value, out var index))
+            {
+                id = CharacterRoster.At(index);
+                return true;
+            }
+            id = null;
+            return false;
         }
 
         public event Action<PlayerId> PlayerJoined;
@@ -97,6 +112,7 @@ namespace Novent.Net
                 PlayerLeft?.Invoke(player);
             }
             _profiles?.Remove(player.Value);
+            _characters?.Remove(player.Value);
         }
     }
 }

@@ -1,39 +1,36 @@
-using System.Collections.Generic;
 using Novent.Core;
 using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Visuals;
 using Novent.Gameplay.Shared.Worlds;
 using Novent.UI.Screens;
 using Novent.UI.Theme;
-using Novent.UI.Widgets;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Novent.UI.Menu
 {
-    /// <summary>Name a new world, choose who to be and who can join.</summary>
     public sealed class CreateWorldPanel : Panel
     {
-        [SerializeField] private TMP_InputField _name;
-        [SerializeField] private UiItemList _modes;
-        [SerializeField] private UiItemList _characters;
-        [SerializeField] private ThemedText _error;
-        [SerializeField] private Button _create;
-        [SerializeField] private Button _back;
-
-        private readonly List<ItemModel> _tabs = new();
+        private readonly MenuButton[] _cards = new MenuButton[CharacterRoster.Count];
+        private readonly CharacterPoster[] _posters = new CharacterPoster[CharacterRoster.Count];
+        private readonly CharacterPoster[] _borders = new CharacterPoster[CharacterRoster.Count];
+        private MenuCanvas _canvas;
         private UiText _text;
+        private UiSettings _settings;
         private IWorldLibrary _worlds;
         private WorldStarter _starter;
-        private CharacterPicker _character;
-        private PlayMode _mode;
+        private TextMeshProUGUI _error;
+        private int _selected;
+        private float _selectionAge;
+        private bool _isStarting;
 
-        private void Awake()
+        protected override GameObject DefaultSelection => _cards[_selected].gameObject;
+
+        public static Rect CardBounds(int index, bool isSelected)
         {
-            _name.onValueChanged.AddListener(_ => ShowProblem());
-            _create.onClick.AddListener(Create);
-            _back.onClick.AddListener(() => Panels.Close(this));
-            _modes.Clicked += HandleModeClicked;
+            const float width = (1780f - 24f * (CharacterRoster.Count - 1)) / CharacterRoster.Count;
+            return new Rect(70f + index * (width + 24f), isSelected ? 136f : 150f, width, 640f);
         }
 
         protected override void OnOpened()
@@ -41,47 +38,151 @@ namespace Novent.UI.Menu
             _text ??= new UiText(Services.Get<IGameText>());
             _worlds ??= Services.Get<IWorldLibrary>();
             _starter ??= Services.Get<WorldStarter>();
-            _character ??= new CharacterPicker(_characters, Services.Get<UiSettings>(), _text);
-            _character.Begin();
-            _mode = PlayMode.Alone;
-            _name.text = WorldNameRules.Suggest(_worlds, _text.Get("ui.create.default-name"));
-            ShowModes();
-            ShowProblem();
-        }
-
-        private void HandleModeClicked(UiItem item)
-        {
-            _mode = PlayModeTabs.Read(item.Model.Id);
-            ShowModes();
-        }
-
-        private void ShowModes()
-        {
-            _tabs.Clear();
-            PlayModeTabs.Add(_tabs, _text, _mode);
-            _modes.Bind(_tabs);
-        }
-
-        private void ShowProblem()
-        {
-            if (_worlds == null)
+            _settings ??= Services.Get<UiSettings>();
+            if (_canvas == null)
             {
-                return;
+                Build();
             }
-            var verdict = WorldNameRules.Check(_worlds, _name.text);
-            _error.SetOrHide(_text.Reason(verdict));
-            _create.interactable = verdict.IsOk;
+            _isStarting = false;
+            _error.text = "";
+            Pick(CharacterRoster.IndexOf(_settings.LocalCharacterId));
+            DrawCards(0, true);
+        }
+
+        private void Build()
+        {
+            _canvas = new MenuCanvas((RectTransform)transform, _settings, "MENU_Background", true);
+            var frame = _canvas.Frame;
+            _canvas.Label(frame, "Title", new Rect(480, 60, 960, 62), _text.Get("ui.create.title"), 43, TextAlignmentOptions.Center, true);
+            for (var i = 0; i < _cards.Length; i++)
+            {
+                BuildCard(i);
+            }
+            _canvas.Label(frame, "Roster note", new Rect(520, 803, 880, 44), _text.Get("ui.character.same"), 23, TextAlignmentOptions.Center);
+            var start = MakeButton("Start", new Rect(760, 864, 400, 72), _text.Get("ui.menu.start"), "ButtonPrimary_Normal", MenuCanvas.Accent, MenuCanvas.Ink);
+            start.onClick.AddListener(Create);
+            var back = MakeButton("Close", new Rect(1862, 10, 48, 48), "×", null, new Color32(43, 49, 97, 255), MenuCanvas.Paper);
+            back.onClick.AddListener(() => Panels.Close(this));
+            UiSounds.MarkBack(back);
+            _error = _canvas.Label(frame, "Error", new Rect(520, 943, 880, 43), "", 24, TextAlignmentOptions.Center);
+            BuildHints(frame);
+            for (var i = 0; i < _cards.Length; i++)
+            {
+                _cards[i].navigation = new Navigation
+                {
+                    mode = Navigation.Mode.Explicit,
+                    selectOnLeft = i > 0 ? _cards[i - 1] : null,
+                    selectOnRight = i + 1 < _cards.Length ? _cards[i + 1] : null,
+                    selectOnDown = start,
+                    selectOnUp = back
+                };
+            }
+            start.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = _cards[0] };
+            back.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnDown = _cards[0] };
+        }
+
+        private void BuildHints(Transform frame)
+        {
+            MenuCanvas.Image(frame, "Footer divider", new Rect(0, 996, 1920, 2), null, new Color32(77, 87, 134, 255));
+            KeyHint(frame, 120, 35, "←");
+            KeyHint(frame, 166, 35, "→");
+            KeyHint(frame, 312, 80, "Enter");
+            _canvas.Label(frame, "Choose hint", new Rect(212, 1019, 95, 38), _text.Get("ui.create.choose"), 23, TextAlignmentOptions.MidlineLeft);
+            _canvas.Label(frame, "Start hint", new Rect(402, 1019, 260, 38), _text.Get("ui.menu.start"), 23, TextAlignmentOptions.MidlineLeft);
+        }
+
+        private void KeyHint(Transform frame, float x, float width, string key)
+        {
+            var rect = new Rect(x, 1020, width, 36);
+            var sprite = _canvas.Theme != null ? _canvas.Theme.Sprite(width > 40 ? "KeyCap_Long" : "KeyCap_Short") : null;
+            MenuCanvas.Image(frame, "Keycap", rect, sprite, MenuCanvas.Paper);
+            _canvas.Label(frame, "Key", rect, key, 20, TextAlignmentOptions.Center, true).color = MenuCanvas.Ink;
+        }
+
+        private void BuildCard(int index)
+        {
+            var bounds = CardBounds(index, false);
+            var root = MenuCanvas.Rect(_canvas.Frame, "Character", bounds.x, bounds.y, bounds.width, bounds.height);
+            var poster = root.gameObject.AddComponent<CharacterPoster>();
+            poster.Bind(UiIcons.Find(_canvas.Theme, CharacterCards.Poster(index)), false);
+            _posters[index] = poster;
+            var button = MenuCanvas.Button(root, poster);
+            button.Selected = () => Pick(index);
+            button.onClick.AddListener(() => Pick(index));
+            button.Submitted = Create;
+            _cards[index] = button;
+
+            var border = MenuCanvas.Rect(root, "Neon", 0, 0, bounds.width, bounds.height).gameObject.AddComponent<CharacterPoster>();
+            border.Bind(null, true);
+            _borders[index] = border;
+            var name = CharacterCards.Title(_text, index) + " " + CharacterCards.Glyph(index);
+            _canvas.Label(root, "Name", new Rect(4, 557, bounds.width - 8, 60), name, 38, TextAlignmentOptions.Center, true);
+        }
+
+        private MenuButton MakeButton(string name, Rect bounds, string text, string spriteName, Color fill, Color ink)
+        {
+            var rect = MenuCanvas.Rect(_canvas.Frame, name, bounds.x, bounds.y, bounds.width, bounds.height);
+            var sprite = _canvas.Theme != null ? _canvas.Theme.Sprite(spriteName) : null;
+            var image = MenuCanvas.Image(rect, "Background", new Rect(0, 0, bounds.width, bounds.height), sprite, sprite != null ? Color.white : fill);
+            if (sprite != null && sprite.border.sqrMagnitude > 0)
+            {
+                image.type = Image.Type.Sliced;
+            }
+            var label = _canvas.Label(rect, "Text", new Rect(0, 0, bounds.width, bounds.height), text, 31, TextAlignmentOptions.Center, true);
+            label.color = ink;
+            var button = MenuCanvas.Button(rect, image);
+            button.transition = Selectable.Transition.ColorTint;
+            return button;
+        }
+
+        private void Pick(int index)
+        {
+            _selected = index;
+            _selectionAge = 0;
         }
 
         private void Create()
         {
-            if (_starter.TryCreate(_name.text, _mode))
+            if (_isStarting)
             {
-                _character.Keep();
+                return;
+            }
+            _isStarting = true;
+            var name = WorldNameRules.Suggest(_worlds, _text.Get("ui.create.default-name"));
+            var id = CharacterRoster.At(_selected);
+            if (_starter.TryCreate(name, PlayMode.Alone, () => _settings.LocalCharacterId = id))
+            {
                 Panels.Open<LoadingPanel>();
                 return;
             }
-            ShowProblem();
+            _isStarting = false;
+            _error.text = _text.Get("ui.create.failed");
+        }
+
+        private void Update()
+        {
+            if (IsOpen && Panels.Top == this)
+            {
+                _canvas.Fit();
+                DrawCards(Time.unscaledDeltaTime, _settings.IsMotionReduced);
+            }
+        }
+
+        private void DrawCards(float delta, bool isStill)
+        {
+            _selectionAge += delta;
+            for (var i = 0; i < _cards.Length; i++)
+            {
+                var selected = i == _selected;
+                var target = selected ? -136f : -150f;
+                var rect = (RectTransform)_cards[i].transform;
+                var position = rect.anchoredPosition;
+                position.y = isStill ? target : Mathf.MoveTowards(position.y, target, delta * 70f);
+                rect.anchoredPosition = position;
+                var accent = CharacterRoster.AccentOf(CharacterRoster.At(i));
+                _posters[i].SetLook(selected, accent, 0);
+                _borders[i].SetLook(selected, accent, isStill ? 0.45f : CharacterPoster.Pulse(_selectionAge));
+            }
         }
     }
 }

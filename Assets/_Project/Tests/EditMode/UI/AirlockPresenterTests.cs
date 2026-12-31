@@ -19,7 +19,7 @@ namespace Novent.Tests.UI
             using var rig = new ChapterRig();
             rig.Day.Set(1, phase);
             var airlock = new AirlockPresenter(new UiText(rig.Texts), new FakeHost(), rig.Equipment, rig.Storage,
-                rig.Day, rig.Expedition, rig.Requests, () => PlayerId.Local, () => false, rig.Expedition,
+                rig.Day, rig.Expedition, rig.Requests, () => PlayerId.Local, () => null, rig.Expedition,
                 () => false, () => rig.Session.Players);
 
             Assert.That(airlock.Build().Subtitle, Is.EqualTo(expected));
@@ -33,7 +33,7 @@ namespace Novent.Tests.UI
             rig.Depart();
             rig.RunOutOfOxygen();
             var airlock = new AirlockPresenter(new UiText(rig.Texts), new FakeHost(), rig.Equipment, rig.Storage,
-                rig.Day, rig.Expedition, rig.Requests, () => PlayerId.Local, () => false, rig.Expedition,
+                rig.Day, rig.Expedition, rig.Requests, () => PlayerId.Local, () => null, rig.Expedition,
                 () => tap, () => rig.Session.Players);
             airlock.Reset();
 

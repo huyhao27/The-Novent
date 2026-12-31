@@ -1,9 +1,10 @@
 using System.Collections.Generic;
 using Novent.Core;
+using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
-using Novent.UI.Menu;
+using Novent.Gameplay.Shared.Visuals;
 using Novent.UI.Screens;
 using Novent.UI.Theme;
 using UnityEngine;
@@ -40,7 +41,10 @@ namespace Novent.UI.Map
         private MapProjection _projection;
         private MapMemory _memory;
         private UiText _text;
-        private UiSettings _settings;
+        private INetSession _session;
+        private ICharacterChoice _choice;
+        private readonly Sprite[] _playerIcons = new Sprite[CharacterRoster.Count];
+        private Sprite _headingIcon;
         private int _openDoors;
         private MapFrame _frame = MapFrame.Whole;
         private Vector2 _center;
@@ -48,6 +52,9 @@ namespace Novent.UI.Map
 
         /// <summary>Marks on the map now, for a legend.</summary>
         public IReadOnlyList<MapSignModel> Signs => _signs;
+
+        public string LocalMarkerId => MapCharacterMarks.Icon(_session == null ? _choice?.LocalCharacterId
+            : CharacterRoster.OfPlayer(_session, _choice, _session.LocalPlayer));
 
         /// <summary>Pixels of the window.</summary>
         public Vector2 WindowSize => _window.rect.size;
@@ -88,7 +95,13 @@ namespace Novent.UI.Map
             _chosen = null;
             _text ??= new UiText(Services.Get<IGameText>());
             _memory ??= Services.Get<MapMemory>();
-            Services.TryGet(out _settings);
+            Services.TryGet(out _session);
+            Services.TryGet(out _choice);
+            for (var i = 0; i < _playerIcons.Length; i++)
+            {
+                _playerIcons[i] = UiIcons.Find(_theme, MapCharacterMarks.Icon(CharacterRoster.At(i)));
+            }
+            _headingIcon = UiIcons.Find(_theme, "UI_Map_Heading");
         }
 
         /// <summary>Cheap: marks and players. Rebuilds the ground when the scene or a door changed.</summary>
@@ -117,10 +130,10 @@ namespace Novent.UI.Map
             for (var i = 0; i < flyers.All.Count; i++)
             {
                 var flyer = flyers.All[i];
-                var isNiamh = flyer == local ? _settings != null && _settings.IsNiamh : _settings == null || !_settings.IsNiamh;
+                var character = CharacterRoster.OfPlayer(_session, _choice, flyer.Owner);
+                var index = CharacterRoster.IndexOf(character);
                 At(_players, i, _playerPrefab).ShowPlayer(
-                    isNiamh ? "Map_Self_Niamh" : "Map_Self_Viet",
-                    isNiamh ? ColorRole.PlayerNiamh : ColorRole.PlayerViet,
+                    _playerIcons[index], _headingIcon, CharacterRoster.AccentOf(character),
                     _projection.ToMap(flyer.Position) * _frame.Zoom,
                     _projection.AngleOf(flyer.Facing) + ArrowOffset);
             }

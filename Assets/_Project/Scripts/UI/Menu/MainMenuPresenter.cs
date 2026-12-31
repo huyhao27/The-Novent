@@ -9,8 +9,6 @@ namespace Novent.UI.Menu
     {
         private const string Continue = "continue";
         private const string New = "new";
-        private const string Worlds = "worlds";
-        private const string Join = "join";
         private const string How = "how";
         private const string Settings = "settings";
         private const string Quit = "quit";
@@ -19,7 +17,7 @@ namespace Novent.UI.Menu
         private readonly WorldStarter _starter;
         private readonly Func<WorldInfo, WorldSummaryData> _readSummary;
         private readonly Action _quit;
-        private bool _hasFailed;
+        private string _selected;
         private string _summarySlot;
         private long _summaryTicks;
         private WorldSummaryData _summary;
@@ -38,34 +36,39 @@ namespace Novent.UI.Menu
 
         public override void Reset()
         {
-            _hasFailed = false;
+            _selected = null;
             _summarySlot = null;
         }
 
         public override ScreenModel Build()
         {
             var worlds = _worlds.List();
-            var model = new ScreenModel
+            var model = new ScreenModel { PictureId = "MENU_Background" };
+            var world = worlds.Count == 0 ? null : worlds[0];
+            if (world == null)
             {
-                PictureId = "ILL_TitleScreen",
-                Subtitle = Text.Get("ui.menu.intro"),
-                Note = _hasFailed ? Unreadable(worlds[0].Name) : null
-            };
-            if (worlds.Count > 0)
-            {
-                model.Items.Add(ContinueCard(worlds[0]));
+                Add(model, New, "ui.menu.start", Text.Get("ui.menu.intro"));
             }
-            Add(model, New);
-            if (worlds.Count > 0)
+            else
             {
-                Add(model, Worlds);
+                ReadSummary(world);
+                if (_summary != null)
+                {
+                    model.Items.Add(ContinueCard(world));
+                }
+                Add(model, New, "ui.menu.new", _summary == null ? Unreadable(world.Name) : null);
             }
-            Add(model, Join);
             Add(model, How);
             Add(model, Settings);
             Add(model, Quit);
-            model.Items[0].IsSelected = true;
+            var selected = model.Items.Find(item => item.Id == _selected) ?? model.Items[0];
+            selected.IsSelected = true;
             return model;
+        }
+
+        public override void Select(string id)
+        {
+            _selected = id;
         }
 
         public override void Activate(string id)
@@ -73,23 +76,19 @@ namespace Novent.UI.Menu
             switch (id)
             {
                 case Continue:
-                    if (_starter.TryContinue(_worlds.List()[0].Name, PlayMode.Alone))
+                    var worlds = _worlds.List();
+                    if (worlds.Count > 0 && _starter.TryContinue(worlds[0].Name, PlayMode.Alone))
                     {
                         Host.Open(ScreenId.Loading);
                     }
                     else
                     {
-                        _hasFailed = true;
+                        _summarySlot = null;
+                        Host.Refresh();
                     }
                     break;
                 case New:
                     Host.Open(ScreenId.CreateWorld);
-                    break;
-                case Worlds:
-                    Host.Open(ScreenId.Worlds);
-                    break;
-                case Join:
-                    Host.Open(ScreenId.JoinWorld);
                     break;
                 case How:
                     Host.Open(ScreenId.HowToPlay);
@@ -98,14 +97,20 @@ namespace Novent.UI.Menu
                     Host.Open(ScreenId.Settings);
                     break;
                 case Quit:
-                    _quit();
+                    Host.Confirm(new ConfirmModel
+                    {
+                        Title = Text.Get("ui.menu.quit-title"),
+                        Body = Text.Get("ui.menu.quit-body"),
+                        AcceptText = Text.Get("ui.menu.quit"),
+                        Accepted = _quit
+                    });
                     break;
             }
         }
 
         private string Unreadable(string world)
         {
-            return Text.Get(_worlds.IsFromNewerGame(world) ? "ui.worlds.newer" : "ui.worlds.unreadable");
+            return Text.Get(_worlds.IsFromNewerGame(world) ? "ui.worlds.newer" : "ui.menu.damaged");
         }
 
         internal static string SavedAt(WorldInfo world)
@@ -114,35 +119,37 @@ namespace Novent.UI.Menu
                 .ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
         }
 
-        private ItemModel ContinueCard(WorldInfo world)
+        private void ReadSummary(WorldInfo world)
         {
-            // Every focus change rebuilds the menu; the world's file is only read when the world is another one.
+            // A refresh can reuse the summary until the file or its saved time changes.
             if (_summarySlot != world.Slot || _summaryTicks != world.LastSavedUtcTicks)
             {
                 _summary = _readSummary(world);
                 _summarySlot = world.Slot;
                 _summaryTicks = world.LastSavedUtcTicks;
             }
-            var hasDay = _summary != null && _summary.day > 0;
+        }
+
+        private ItemModel ContinueCard(WorldInfo world)
+        {
+            var hasDay = _summary.day > 0;
             var phase = hasDay ? Text.Get("daycycle.phase." + _summary.phase) : null;
-            var warning = _summary == null ? Unreadable(world.Name)
-                : hasDay && _summary.isTripRunning ? Text.Get("ui.menu.trip-lost", phase)
-                : null;
+            var warning = hasDay && _summary.isTripRunning ? Text.Get("ui.menu.trip-lost", phase) : null;
+            var summary = hasDay ? Text.Get("ui.menu.summary", world.Name, _summary.day, phase)
+                : Text.Get("ui.menu.last-save", world.Name, SavedAt(world));
             return new ItemModel
             {
                 Id = Continue,
                 Title = Text.Get("ui.menu." + Continue),
-                Subtitle = hasDay
-                    ? world.Name + "\n" + Text.Get("ui.menu.summary", _summary.day, phase, _summary.chapter)
-                    : Text.Get("ui.menu.last-save", world.Name, SavedAt(world)),
+                Subtitle = warning == null ? summary : null,
                 Value = warning,
                 Mark = warning != null ? ItemMark.Warning : ItemMark.None
             };
         }
 
-        private void Add(ScreenModel model, string id)
+        private void Add(ScreenModel model, string id, string titleKey = null, string subtitle = null)
         {
-            model.Items.Add(new ItemModel { Id = id, Title = Text.Get("ui.menu." + id) });
+            model.Items.Add(new ItemModel { Id = id, Title = Text.Get(titleKey ?? "ui.menu." + id), Subtitle = subtitle });
         }
     }
 }

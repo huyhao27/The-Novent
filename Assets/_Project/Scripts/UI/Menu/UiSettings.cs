@@ -139,11 +139,10 @@ namespace Novent.UI.Menu
             set => Change(ref _data.hasReducedFlicker, value);
         }
 
-        /// <summary>Look only; both characters play the same.</summary>
-        public bool IsNiamh
+        public string LocalCharacterId
         {
-            get => _data.isNiamh;
-            set => Change(ref _data.isNiamh, value);
+            get => _data.characterId;
+            set => Change(ref _data.characterId, CharacterRoster.At(CharacterRoster.IndexOf(value)));
         }
 
         public float Brightness => _data.brightnessPercent / (float)NormalBrightness;
@@ -151,10 +150,6 @@ namespace Novent.UI.Menu
         public float DustShare => s_dustShares[(int)_data.quality];
 
         public bool HasLights => _data.quality != PictureQuality.Light;
-
-        public string LocalCharacterId => IsNiamh ? VisualIds.CharacterNiamh : VisualIds.CharacterViet;
-
-        public string OtherCharacterId => IsNiamh ? VisualIds.CharacterViet : VisualIds.CharacterNiamh;
 
         private static UiSettingsData Load(SaveService save)
         {
@@ -174,6 +169,8 @@ namespace Novent.UI.Menu
         // The file can be edited or come from an older build.
         private static void Repair(UiSettingsData data)
         {
+            data.characterId = string.IsNullOrEmpty(data.characterId) && data.isNiamh
+                ? VisualIds.CharacterNiamh : CharacterRoster.At(CharacterRoster.IndexOf(data.characterId));
             if (data.scalePercent == 0)
             {
                 data.scalePercent = data.scaleIndex > 0 ? OldLargeScale : NormalScale;

@@ -66,7 +66,7 @@ namespace Novent.Gameplay.Visuals
 
             var rig = Create<CharacterRig>("Character", parent);
             var tool = CreateSprite(rig.transform);
-            rig.Build(Assets, tool, accent);
+            rig.Build(Assets, tool, CharacterRoster.IndexOf(characterId) >= 2 ? CharacterRoster.AccentOf(characterId) : accent);
             return rig;
         }
 

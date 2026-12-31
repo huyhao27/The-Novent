@@ -17,7 +17,9 @@ namespace Novent.UI.Menu
         public bool hasReducedMotion;
         public bool hasReducedFlicker;
         public bool showsHints = true;
+        /// <summary>Legacy character choice, read only when characterId is missing.</summary>
         public bool isNiamh;
+        public string characterId;
 
         /// <summary>Older files only: one volume from 0 to 10. Replaced by the five below.</summary>
         public int volume = UiSettings.OldMaxVolume;

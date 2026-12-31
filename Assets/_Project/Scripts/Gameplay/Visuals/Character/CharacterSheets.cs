@@ -8,10 +8,14 @@ namespace Novent.Gameplay.Visuals
     {
         public static string IdOf(string characterId, CharacterSuit suit)
         {
-            var isNiamh = characterId == VisualIds.CharacterNiamh;
-            return suit == CharacterSuit.Station
-                ? isNiamh ? "CHR_Niamh_StationSuit_Sheet" : "CHR_Viet_StationSuit_Sheet"
-                : isNiamh ? "CHR_Niamh_SpaceSuit_Sheet" : "CHR_Viet_SpaceSuit_Sheet";
+            var name = CharacterRoster.IndexOf(characterId) switch
+            {
+                1 => "Niamh",
+                2 => "Jonas",
+                3 => "Mei",
+                _ => "Viet"
+            };
+            return "CHR_" + name + (suit == CharacterSuit.Station ? "_StationSuit_Sheet" : "_SpaceSuit_Sheet");
         }
 
         /// <summary>False when a sheet is missing; the caller then builds the stand-in body.</summary>
