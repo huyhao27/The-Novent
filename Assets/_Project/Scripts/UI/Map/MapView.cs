@@ -41,6 +41,8 @@ namespace Novent.UI.Map
         private MapMemory _memory;
         private UiText _text;
         private UiSettings _settings;
+        private IMapFog _fog;
+        private MapFogGraphic _fogCover;
         private int _openDoors;
         private MapFrame _frame = MapFrame.Whole;
         private Vector2 _center;
@@ -89,6 +91,7 @@ namespace Novent.UI.Map
             _text ??= new UiText(Services.Get<IGameText>());
             _memory ??= Services.Get<MapMemory>();
             Services.TryGet(out _settings);
+            Services.TryGet(out _fog);
         }
 
         /// <summary>Cheap: marks and players. Rebuilds the ground when the scene or a door changed.</summary>
@@ -100,6 +103,14 @@ namespace Novent.UI.Map
                 _scene = scene;
                 _openDoors = openDoors;
                 Rebuild();
+            }
+            if (_fog != null)
+            {
+                if (_fogCover == null)
+                {
+                    _fogCover = MapFogGraphic.Under(_ground.transform);
+                }
+                _fogCover.Show(_fog.Of(scene), scene, _projection);
             }
             MapSigns.Collect(scene, _memory, _text, _signs);
             ShowSigns();

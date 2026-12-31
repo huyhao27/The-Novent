@@ -1,6 +1,11 @@
 using System.Collections.Generic;
+using System.Linq;
+using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Map;
+using Novent.Tests.Gameplay.Map;
+using Novent.Tests.UI.Fakes;
 using Novent.UI.Map;
+using Novent.UI.Screens;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -62,6 +67,26 @@ namespace Novent.Tests.UI
             Assert.That(largest.x, Is.LessThanOrEqualTo(window.x * 0.5f + 0.01f));
             Assert.That(largest.y, Is.LessThanOrEqualTo(window.y * 0.5f + 0.01f));
             Assert.That(Mathf.Max(largest.x / window.x, largest.y / window.y), Is.EqualTo(0.5f).Within(0.001f));
+        }
+
+        [Test]
+        public void MapSigns_Ore_ShowsOnlyAfterSeenAndUntilTaken()
+        {
+            var seen = new HashSet<string>();
+            var memory = new MapMemory(() => seen);
+            var row = MapTestContent.Database.ResourceNodes.All.First(node => node.Kind != "Loose");
+            var scene = new MapScene { Nodes = new[] { new MapNode("n", row, Vector2.one, 1f, new ItemAmount[0]) } };
+            var signs = new List<MapSignModel>();
+            var text = new UiText(ShippedContent.Text());
+            MapSigns.Collect(scene, memory, text, signs);
+            Assert.That(signs, Is.Empty);
+            seen.Add("n");
+            MapSigns.Collect(scene, memory, text, signs);
+            Assert.That(signs.Count, Is.EqualTo(1));
+            scene.Nodes[0].IsDone = true;
+            MapSigns.Collect(scene, memory, text, signs);
+
+            Assert.That(signs, Is.Empty);
         }
 
         [Test]

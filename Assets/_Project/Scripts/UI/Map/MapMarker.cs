@@ -7,6 +7,9 @@ namespace Novent.UI.Map
     public sealed class MapMarker : MonoBehaviour
     {
         private const float ChosenScale = 1.2f;
+        // Of the picture: a node is a dot, not a symbol.
+        private const float BoxScale = 0.4f;
+        private const float OreScale = 0.3f;
 
         [SerializeField] private ThemedImage _picture;
 
@@ -19,11 +22,19 @@ namespace Novent.UI.Map
         {
             transform.localScale = Vector3.one * (isChosen ? ChosenScale : 1f);
             transform.localPosition = position;
-            _picture.gameObject.SetActive(sign.Sprite != null);
-            if (sign.Sprite != null)
+            // Ore and boxes have no art: a flat square in a colour.
+            var isDot = sign.Sign is MapSign.Container or MapSign.Ore;
+            _picture.gameObject.SetActive(isDot || sign.Sprite != null);
+            if (isDot || sign.Sprite != null)
             {
                 _picture.SetSprite(sign.Sprite);
             }
+            if (isDot)
+            {
+                _picture.SetColor(sign.Sign == MapSign.Container ? ColorRole.Accent : ColorRole.Cream);
+            }
+            _picture.transform.localScale = Vector3.one
+                * (sign.Sign == MapSign.Container ? BoxScale : sign.Sign == MapSign.Ore ? OreScale : 1f);
             if (_name != null)
             {
                 _name.SetOrHide(sign.Name);

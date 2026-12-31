@@ -48,6 +48,8 @@ namespace Novent.Gameplay.Map.Scenes
         /// <summary>Reach for using a cache, u.</summary>
         public float PickupRadius => (float)_data.PickupRadius;
 
+        public float RevealRadius => (float)_data.RevealRadius;
+
         public PowerSocketRules Sockets { get; }
 
         public int CacheUseLimit => _data.Belt.CacheUseLimit;

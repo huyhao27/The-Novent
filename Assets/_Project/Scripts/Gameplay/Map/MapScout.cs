@@ -1,0 +1,65 @@
+using System;
+using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Player;
+using Novent.Gameplay.Shared.Simulation;
+using Novent.Gameplay.Shared.Station;
+
+namespace Novent.Gameplay.Map
+{
+    /// <summary>
+    /// What the crew uncovers by flying: the fog around each of them, and the ore and boxes come near.
+    /// Runs on every machine from the same synced positions, so nothing is sent while flying.
+    /// </summary>
+    public sealed class MapScout : ISimulationSystem
+    {
+        private const string LooseKind = "Loose";
+
+        private readonly ITripMap _map;
+        private readonly IStation _station;
+        private readonly Func<IFlyers> _flyers;
+        private readonly IMapFog _fog;
+        private readonly float _radius;
+
+        public MapScout(ITripMap map, IStation station, Func<IFlyers> flyers, IMapFog fog, float radius)
+        {
+            _map = map;
+            _station = station;
+            _flyers = flyers;
+            _fog = fog;
+            _radius = radius;
+        }
+
+        public int Order => SimulationOrder.Map;
+
+        public bool IsRunning => _map.Current != null;
+
+        public void Step(float deltaTime)
+        {
+            var flyers = _flyers();
+            if (flyers == null)
+            {
+                return;
+            }
+            var scene = _map.Current;
+            var grid = _fog.Of(scene);
+            // As web 164: ore and boxes are marked only once the mooring works.
+            var isMarking = _station.IsWorking(GameIds.RoomMooring);
+            var all = flyers.All;
+            for (var i = 0; i < all.Count; i++)
+            {
+                var from = all[i].Position;
+                grid.Open(from, _radius);
+                for (var n = 0; isMarking && n < scene.Nodes.Count; n++)
+                {
+                    var node = scene.Nodes[n];
+                    if (!node.IsDone && node.Definition.Kind != LooseKind
+                        && (node.Position - from).sqrMagnitude <= _radius * _radius)
+                    {
+                        _map.Seen.Add(node.Id);
+                    }
+                }
+            }
+        }
+    }
+}

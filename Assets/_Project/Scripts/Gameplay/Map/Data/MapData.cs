@@ -11,5 +11,8 @@ namespace Novent.Gameplay.Map.Data
 
         /// <summary>Reach for picking up, opening and using a cache, u.</summary>
         public double PickupRadius;
+
+        /// <summary>u around each flyer that the map screens uncover.</summary>
+        public double RevealRadius;
     }
 }

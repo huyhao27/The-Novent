@@ -103,6 +103,42 @@ namespace Novent.Tests.Gameplay.Map
         }
 
         [Test]
+        public void Scout_FlyingNear_MarksOreOnceTheMooringWorksAndKeepsItForTheDay()
+        {
+            var fog = new MapFog();
+            var scout = new MapScout(_map, _progress, () => _crew, fog, 10f);
+            Fly();
+            _progress.Rooms.Remove(GameIds.RoomMooring);
+            MapNode rock = _map.Current.Nodes.First(candidate => candidate.Definition.Kind != "Loose");
+            _flyer.Position = rock.Position + new Vector2(9f, 0f);
+
+            scout.Step(Step);
+            Assert.That(fog.Of(_map.Current).IsOpen(rock.Position), Is.True);
+            Assert.That(_map.Seen, Has.No.Member(rock.Id));
+
+            _progress.Rooms.Add(GameIds.RoomMooring);
+            scout.Step(Step);
+            Assert.That(_map.Seen, Has.Member(rock.Id));
+            Land(TripOutcome.Returned);
+            Fly();
+
+            Assert.That(_map.Seen, Has.Member(rock.Id));
+        }
+
+        [Test]
+        public void Scout_FarAway_MarksNothing()
+        {
+            _progress.Rooms.Add(GameIds.RoomMooring);
+            var scout = new MapScout(_map, _progress, () => _crew, new MapFog(), 10f);
+            Begin();
+            _flyer.Position = new Vector2(-1000f, -1000f);
+
+            scout.Step(Step);
+
+            Assert.That(_map.Seen, Is.Empty);
+        }
+
+        [Test]
         public void EndTrip_RunningTrip_ForgetsEverything()
         {
             Begin();

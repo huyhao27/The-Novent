@@ -24,7 +24,8 @@ namespace Novent.Gameplay.Map.Data
                 Belt = new BeltDataReader(map, shape, names, content).Read(),
                 Cinder = CinderDataReader.Read(map),
                 BeaconDiscoveryRadius = map["ExtractionProfile"].Items()[0]["RecallDiscoveryRadius"].Number(),
-                PickupRadius = map["InventoryRules"].Items()[0]["PickupInteractionRadius"].Number()
+                PickupRadius = map["InventoryRules"].Items()[0]["PickupInteractionRadius"].Number(),
+                RevealRadius = map["NavigationProfile"].Items()[0]["RevealRadius"].Number()
             };
         }
 

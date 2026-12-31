@@ -5,18 +5,29 @@ using Novent.UI.Screens;
 namespace Novent.UI.Map
 {
     /// <summary>
-    /// Which marks the map may show: the way home, entrances, and what the crew found. Resources and
-    /// creatures are left out on purpose; finding them is the game.
+    /// Which marks the map may show: the way home, entrances, and what the crew found. Creatures are left out on
+    /// purpose, and so are resources until someone has been near them.
     /// </summary>
     public static class MapSigns
     {
         private const string OpenPocket = "PocketOpen";
         private const string ClosedPocket = "PocketClosed";
+        private const string LooseKind = "Loose";
+        private const string ContainerKind = "Container";
         private const int MaxNumberedNooks = 10;
 
         public static void Collect(MapScene scene, MapMemory memory, UiText text, List<MapSignModel> into)
         {
             into.Clear();
+            // First, so every other mark lies over them.
+            foreach (var node in scene.Nodes)
+            {
+                if (!node.IsDone && node.Definition.Kind != LooseKind && memory.Knows(node))
+                {
+                    var sign = node.Definition.Kind == ContainerKind ? MapSign.Container : MapSign.Ore;
+                    into.Add(new MapSignModel { Sign = sign, Position = node.Position });
+                }
+            }
             if (scene.ReturnArea.HasValue)
             {
                 into.Add(new MapSignModel

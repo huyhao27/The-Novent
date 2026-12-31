@@ -34,6 +34,8 @@ namespace Novent.Gameplay.Map
         [NonSerialized] private MapRequests _requests;
         [NonSerialized] private MapInteractions _interactions;
         [NonSerialized] private WorldSection<MapDaySaveData> _section;
+        [NonSerialized] private WorldSection<MapFogSaveData> _fogSection;
+        [NonSerialized] private MapScout _scout;
 
         public IReadOnlyList<Type> RequiredServices => s_required;
 
@@ -41,8 +43,9 @@ namespace Novent.Gameplay.Map
         {
             var requests = Services.Get<IRequestChannel>();
             var simulation = Services.Get<ISimulation>();
+            var builder = new MapBuilder(Services.Get<IContentFiles>(), Services.Get<IContentDatabase>());
             _map = new TripMap(
-                new MapBuilder(Services.Get<IContentFiles>(), Services.Get<IContentDatabase>()),
+                builder,
                 Services.Get<IStorage>(),
                 Services.Get<IEquipment>(),
                 Services.Get<IStory>(),
@@ -57,11 +60,18 @@ namespace Novent.Gameplay.Map
             Services.Register<ITripMap>(_map);
             _section = new WorldSection<MapDaySaveData>(
                 Services.Get<SaveService>(), MapDaySaveData.Key, _map.Capture, _map.Restore);
+            var fog = new MapFog();
+            _scout = new MapScout(_map, Services.Get<IStation>(), Find<IFlyers>, fog, builder.RevealRadius);
+            simulation.Add(_scout);
+            Services.Register<IMapFog>(fog);
+            _fogSection = new WorldSection<MapFogSaveData>(
+                Services.Get<SaveService>(), MapFogSaveData.Key, fog.Capture, fog.Restore);
         }
 
         public void Uninstall()
         {
             Services.Unregister<ITripMap>();
+            Services.Unregister<IMapFog>();
             if (_map == null)
             {
                 return;
@@ -72,11 +82,14 @@ namespace Novent.Gameplay.Map
             Find<IInteractions>()?.RemoveProvider(_interactions);
             Find<ISimulation>()?.Remove(_map);
             _section.Dispose();
+            _fogSection.Dispose();
+            Find<ISimulation>()?.Remove(_scout);
             _requests.Dispose();
             _map.Dispose();
             _requests = null;
             _interactions = null;
             _map = null;
+            _scout = null;
         }
 
         // Player installs after the map because it needs ITripMap, so flyers are looked up when they are needed.

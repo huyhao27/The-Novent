@@ -26,6 +26,11 @@ namespace Novent.UI.Map
             return mark.DiscoveryRadius <= 0f || Seen.Contains(mark.Id);
         }
 
+        public bool Knows(MapNode node)
+        {
+            return Seen.Contains(node.Id);
+        }
+
         public bool Knows(OxygenCachePoint cache)
         {
             return Seen.Contains(cache.Id);
