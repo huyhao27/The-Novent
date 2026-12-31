@@ -33,6 +33,18 @@ namespace Novent.Editor.Play
         private static IEnumerator<PlayerCommand> s_job;
         private static string s_result = "idle";
 
+        /// <summary>Set = every job goes through a real keyboard and mouse. Whoever sets it calls Tick each frame.</summary>
+        public static KeyHands Hands { get; set; }
+
+        public static bool IsBusy => s_job != null;
+
+        public static string Result => s_result;
+
+        public static void Tick()
+        {
+            Hands.Apply(Next());
+        }
+
         [InitializeOnLoadMethod]
         private static void Register()
         {
@@ -79,18 +91,25 @@ namespace Novent.Editor.Play
         /// <summary>Presses the button whose caption is, or starts with, the text.</summary>
         public static string Click(string caption, int index = 0)
         {
+            var button = FindButton(caption, index);
+            if (button == null)
+            {
+                return "no button '" + caption + "'";
+            }
+            button.onClick.Invoke();
+            return "clicked " + button.name;
+        }
+
+        /// <summary>A button that can be pressed now and whose caption is, or starts with, the text; null = none.</summary>
+        public static Button FindButton(string caption, int index = 0)
+        {
             var buttons = Buttons().Where(b => b.interactable).ToList();
             var found = buttons.Where(b => Caption(b) == caption).ToList();
             if (found.Count == 0)
             {
                 found = buttons.Where(b => Caption(b).StartsWith(caption, StringComparison.Ordinal)).ToList();
             }
-            if (index >= found.Count)
-            {
-                return "no button '" + caption + "'";
-            }
-            found[index].onClick.Invoke();
-            return "clicked " + found[index].name;
+            return index < found.Count ? found[index] : null;
         }
 
         public static void Go(float x, float z, float reach = 0.4f)
@@ -136,7 +155,10 @@ namespace Novent.Editor.Play
         {
             s_job = job;
             s_result = "running";
-            Services.Get<IPlayerCommands>().SetOverride(Next);
+            if (Hands == null)
+            {
+                Services.Get<IPlayerCommands>().SetOverride(Next);
+            }
         }
 
         private static PlayerCommand Next()
