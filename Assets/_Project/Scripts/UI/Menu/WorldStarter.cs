@@ -27,9 +27,14 @@ namespace Novent.UI.Menu
         /// <summary>The session could not start; the error is in ISessionLauncher.Status.</summary>
         public event Action<SessionError> Failed;
 
-        public bool TryCreate(string name, PlayMode mode)
+        public bool TryCreate(string name, PlayMode mode, Action onCreated = null)
         {
-            return _worlds.TryCreate(name?.Trim(), null, out var world) && Start(world, mode);
+            if (!_worlds.TryCreate(name?.Trim(), null, out var world))
+            {
+                return false;
+            }
+            onCreated?.Invoke();
+            return Start(world, mode);
         }
 
         public bool TryContinue(string name, PlayMode mode)

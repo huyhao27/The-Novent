@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.Storage;
+using Novent.Gameplay.Shared.Trade;
 using Novent.UI.Screens;
 using UnityEngine;
 
@@ -100,23 +101,33 @@ namespace Novent.UI.Station
             }
             model.DetailBody = body;
             model.LinesTitle = Text.Get("ui.storage.uses");
-            AddUses(model.Lines, entry.ContentId);
+            AddUses(model.Lines, entry);
             if (model.Lines.Count == 0)
             {
                 model.Lines.Add(new ItemModel { Title = Text.Get("ui.storage.no-uses") });
             }
         }
 
-        private void AddUses(List<ItemModel> lines, string itemId)
+        private void AddUses(List<ItemModel> lines, Entry entry)
         {
+            var isSpecimen = entry.Group is Live or Dead;
+            string specialOrder = null;
             foreach (var recipe in _content.Recipes.All)
             {
                 if (lines.Count == MaxUses)
                 {
                     return;
                 }
-                if (!Needs(recipe, itemId))
+                if (!Needs(recipe, entry.ContentId))
                 {
+                    continue;
+                }
+                if (VipOrder.IsSpecialRecipe(recipe.Id))
+                {
+                    if (!isSpecimen || VipOrder.AcceptsQuality(recipe.Id, Mathf.Max(0, entry.Model.Stars)))
+                    {
+                        specialOrder = recipe.Id;
+                    }
                     continue;
                 }
                 var use = Describe(recipe);
@@ -124,6 +135,12 @@ namespace Novent.UI.Station
                 {
                     lines.Add(new ItemModel { Id = recipe.Id, Title = use });
                 }
+            }
+            // The web checks ordinary recipes by the full stack id, which includes the specimen's quality.
+            if (specialOrder != null && (isSpecimen || lines.Count == 0))
+            {
+                lines.Clear();
+                lines.Add(new ItemModel { Id = specialOrder, Title = Text.Get("ui.storage.use-special-order") });
             }
         }
 

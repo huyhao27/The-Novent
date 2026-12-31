@@ -7,6 +7,7 @@ using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.Equipment;
 using Novent.Gameplay.Shared.Station;
 using Novent.Gameplay.Shared.Storage;
+using Novent.Gameplay.Shared.Trade;
 using Novent.Gameplay.Shared.Workshop;
 
 namespace Novent.Gameplay.Workshop
@@ -35,6 +36,7 @@ namespace Novent.Gameplay.Workshop
                 Services.Get<IStation>(),
                 Services.Get<IStationAccess>(),
                 Services.Get<IEquipmentAuthority>());
+            _workshop.VipTrade = () => Services.TryGet<IVipTrade>(out var vip) ? vip : null;
             Services.Register<IWorkshop>(_workshop);
         }
 

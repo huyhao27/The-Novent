@@ -1,4 +1,5 @@
 using Novent.Core.Save;
+using Novent.Gameplay.Shared.Visuals;
 using Novent.UI.Menu;
 using NUnit.Framework;
 
@@ -142,6 +143,30 @@ namespace Novent.Tests.UI
             var save = new SaveService(store);
             save.Load("settings");
             return save;
+        }
+
+        [TestCase(VisualIds.CharacterViet)]
+        [TestCase(VisualIds.CharacterNiamh)]
+        [TestCase(VisualIds.CharacterJonas)]
+        [TestCase(VisualIds.CharacterMei)]
+        public void Character_SavedChoice_RoundTrips(string character)
+        {
+            var store = new MemorySaveStore();
+            var settings = new UiSettings(OpenSlot(store));
+            settings.LocalCharacterId = character == VisualIds.CharacterViet ? VisualIds.CharacterMei : character;
+            settings.LocalCharacterId = character;
+
+            Assert.That(new UiSettings(OpenSlot(store)).LocalCharacterId, Is.EqualTo(character));
+        }
+
+        [TestCase("true", VisualIds.CharacterNiamh)]
+        [TestCase("false", VisualIds.CharacterViet)]
+        public void Character_VersionTwoSave_KeepsTheLegacyChoice(string legacy, string expected)
+        {
+            var store = new MemorySaveStore();
+            store.Write("settings", "{\"version\":2,\"entries\":[{\"key\":\"ui\",\"json\":\"{\\\"isNiamh\\\":" + legacy + "}\"}]}");
+
+            Assert.That(new UiSettings(OpenSlot(store)).LocalCharacterId, Is.EqualTo(expected));
         }
 
         private UiSettings Open(UiSettingsData data)

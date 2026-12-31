@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Novent.UI.Port
 {
-    /// <summary>Tally and reputation of this session; what was just earned takes the place of the waiting ships.</summary>
+    /// <summary>The session's Tally; what was just earned takes the place of the waiting ships.</summary>
     public sealed class PortTallyPart : PortPart
     {
         [SerializeField] private ThemedText _tally;
@@ -14,14 +14,13 @@ namespace Novent.UI.Port
         [SerializeField] private ThemedText _waiting;
 
         private Shown<int> _shownTally;
-        private Shown<int> _shownReputation;
         private Shown<int> _shownWaiting;
         private float _gainLeft;
 
         protected override void OnBegin()
         {
             base.OnBegin();
-            _shownReputation.Forget();
+            SetActive(_reputation, false);
             _shownWaiting.Forget();
             // The first value of a session is not a gain.
             _shownTally.Changes(int.MaxValue);
@@ -34,19 +33,12 @@ namespace Novent.UI.Port
             var tally = session.Stats.Tally;
             if (_shownTally.Changes(tally))
             {
-                _tally.Set(Text.Tally(tally));
+                _tally.Set(Text.Get("ui.port.tally", tally));
                 if (tally > before)
                 {
                     _gain.Set(Text.Get("ui.port.gain", tally - before));
                     _gainLeft = Settings.TallyGainSeconds;
                 }
-            }
-            // A broken port's sessions count for nothing here (G84).
-            SetActive(_reputation, session.Stage is not (TradeStage.Tutorial or TradeStage.Temporary));
-            if (_shownReputation.Changes(session.Stats.ReputationChange))
-            {
-                var change = session.Stats.ReputationChange;
-                _reputation.Set(Text.Get("ui.port.reputation", change > 0 ? "+" + change : change.ToString()));
             }
             if (_shownWaiting.Changes(session.Queue.Count))
             {

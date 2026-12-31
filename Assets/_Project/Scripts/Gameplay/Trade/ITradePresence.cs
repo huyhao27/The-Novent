@@ -5,6 +5,8 @@ namespace Novent.Gameplay.Trade
     /// <summary>The local player's body in the port, apart from the rules so they run without one.</summary>
     public interface ITradePresence
     {
+        bool HasServicePrompt { get; }
+
         void Enter();
 
         void Leave();

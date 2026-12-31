@@ -60,7 +60,7 @@ namespace Novent.UI.Station
                 Services.Get<IExpedition>(),
                 Services.Get<IRequestChannel>(),
                 LocalPlayer,
-                () => Services.TryGet(out UiSettings settings) && settings.IsNiamh,
+                () => Services.TryGet(out UiSettings settings) ? settings.LocalCharacterId : null,
                 Services.Get<IStationOxygen>(),
                 () => Services.TryGet(out IHoldMode mode) && mode.IsTapToHold,
                 () => Services.Get<INetSession>().Players);

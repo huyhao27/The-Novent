@@ -30,6 +30,17 @@ namespace Novent.Gameplay.Trade
         public readonly int MaxProductTypes;
         public readonly int TemporaryMaxOrders;
         public readonly int TraderOxygenStock;
+
+        /// <summary>Longest the tutorial or a temporary session lasts, s (G51, G82).</summary>
+        public readonly double TemporaryDuration;
+
+        /// <summary>Index of the one berth of a broken port (G80).</summary>
+        public readonly int TemporaryDock;
+
+        /// <summary>Seconds a ship shows its mended hull before it leaves (G34b).</summary>
+        public readonly double RepairedStay;
+        public readonly double TutorialPayBubble;
+        public readonly double TutorialPictureBubble;
         public readonly int CounterCapacity;
         public readonly int DockCount;
         public readonly double MaxTipRatio;
@@ -63,6 +74,15 @@ namespace Novent.Gameplay.Trade
         public readonly double FirstShipRatio;
         public readonly string TutorialShip;
         public readonly string TutorialProduct;
+        public readonly int VipRewardRp;
+        public readonly int VipElonkoTally;
+        public readonly int VipTrumboTally;
+        public readonly int VipVisitGap;
+        public readonly double VipVisitStartRatio;
+        public readonly double VipVisitRangeRatio;
+        public readonly double VipVisitLeadSeconds;
+        public readonly double VipElonkoVisitSeconds;
+        public readonly double VipTrumboVisitSeconds;
 
         /// <summary>Reputation needed for port rank 1, 2, 3…</summary>
         public readonly IReadOnlyList<int> RankThresholds;
@@ -89,6 +109,11 @@ namespace Novent.Gameplay.Trade
             MaxProductTypes = Whole("Menu", "MaxProductTypes");
             TemporaryMaxOrders = Whole("TempPort", "MaxOrders");
             TraderOxygenStock = Whole("TempPort", "OxygenStock");
+            TemporaryDuration = Number("TempPort", "SessionDuration");
+            TemporaryDock = Whole("TempPort", "DockNumber") - 1;
+            RepairedStay = Number("TempPort", "RepairedShipStay");
+            TutorialPayBubble = Number("TempPort", "TutorialPayBubble");
+            TutorialPictureBubble = Number("TempPort", "TutorialPictureBubble");
             CounterCapacity = Whole("Fabricator", "OutputCapacity");
             DockCount = Whole("PortLayout", "DockCount");
             MaxTipRatio = Number("RewardProfile", "MaxTipRatio");
@@ -122,6 +147,15 @@ namespace Novent.Gameplay.Trade
             FirstShipRatio = RuleNumber("FirstShipArrivalRatio");
             TutorialShip = Rule("TutorialShipID").Text("Value");
             TutorialProduct = Rule("TutorialProductID").Text("Value");
+            VipRewardRp = Rule("VipRewardRP").Int("Value");
+            VipElonkoTally = Rule("VipElonkoTally").Int("Value");
+            VipTrumboTally = Rule("VipTrumboTally").Int("Value");
+            VipVisitGap = Rule("VipVisitGap").Int("Value");
+            VipVisitStartRatio = RuleNumber("VipVisitStartRatio");
+            VipVisitRangeRatio = RuleNumber("VipVisitRangeRatio");
+            VipVisitLeadSeconds = RuleNumber("VipVisitLeadSeconds");
+            VipElonkoVisitSeconds = RuleNumber("VipElonkoVisitSeconds");
+            VipTrumboVisitSeconds = RuleNumber("VipTrumboVisitSeconds");
 
             var ranks = Rule("PortRankRP").List("Value");
             var thresholds = new int[ranks.Count];

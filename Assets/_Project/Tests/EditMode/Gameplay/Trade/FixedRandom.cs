@@ -6,9 +6,11 @@ namespace Novent.Tests.Gameplay.Trade
     internal sealed class FixedRandom : ITradeRandom
     {
         public double Next = 0.5d;
+        public int Calls { get; private set; }
 
         public double Value()
         {
+            Calls++;
             return Next;
         }
     }

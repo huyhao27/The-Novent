@@ -115,6 +115,7 @@ namespace Novent.UI.Station
                 TikkoDrawing => _story.HasReached(GameIds.MilestoneLinh) ? Text.Get("ui.notebook.tikko-note") : null,
                 _ => Text.Get("ui.notebook.reached")
             };
+            model.PictureId = selected.Id == TikkoDrawing ? "ILL_TikkoNote" : null;
         }
 
         private void BuildCreatures(ScreenModel model)

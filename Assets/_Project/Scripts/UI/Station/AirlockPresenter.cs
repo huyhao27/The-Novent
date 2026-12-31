@@ -8,6 +8,7 @@ using Novent.Gameplay.Shared.Equipment;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Storage;
 using Novent.UI.Screens;
+using Novent.UI.Menu;
 
 namespace Novent.UI.Station
 {
@@ -20,7 +21,7 @@ namespace Novent.UI.Station
         private readonly IExpedition _expedition;
         private readonly IRequestChannel _requests;
         private readonly Func<PlayerId> _player;
-        private readonly Func<bool> _isNiamh;
+        private readonly Func<string> _characterId;
         private readonly IStationOxygen _oxygen;
         private readonly Func<bool> _isTapToHold;
         private readonly Func<IReadOnlyList<PlayerId>> _players;
@@ -39,7 +40,7 @@ namespace Novent.UI.Station
             IDayCycle day,
             IExpedition expedition,
             IRequestChannel requests,
-            Func<PlayerId> player, Func<bool> isNiamh, IStationOxygen oxygen, Func<bool> isTapToHold,
+            Func<PlayerId> player, Func<string> characterId, IStationOxygen oxygen, Func<bool> isTapToHold,
             Func<IReadOnlyList<PlayerId>> players)
             : base(text, host)
         {
@@ -49,7 +50,7 @@ namespace Novent.UI.Station
             _expedition = expedition;
             _requests = requests;
             _player = player;
-            _isNiamh = isNiamh;
+            _characterId = characterId;
             _oxygen = oxygen;
             _isTapToHold = isTapToHold;
             _players = players;
@@ -110,7 +111,7 @@ namespace Novent.UI.Station
                     DayPhase.Evening => "ui.airlock.night",
                     _ => "daycycle.time-to-sleep"
                 }),
-                PictureId = _isNiamh() ? "ILL_Standing_Niamh" : "ILL_Standing_Viet",
+                PictureId = CharacterCards.Standing(_characterId()),
                 EmptyText = Text.Get("ui.airlock.no-tools"),
                 SideTitle = Text.Get("ui.airlock.belt"),
                 LinesTitle = Text.Get("ui.airlock.suit")

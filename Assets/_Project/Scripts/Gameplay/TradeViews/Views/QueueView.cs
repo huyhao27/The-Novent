@@ -11,7 +11,6 @@ namespace Novent.Gameplay.TradeViews
 
         private readonly ISpriteView[] _ships;
         private readonly string[] _shownTypes;
-        private readonly NumberLabel _count;
 
         public QueueView(PortKit kit, IPortLayout layout)
         {
@@ -26,9 +25,6 @@ namespace Novent.Gameplay.TradeViews
                 _ships[i].SetPosition(start + settings.QueueStep * i);
                 _ships[i].SetVisible(false);
             }
-            _count = new NumberLabel(kit.CreateLabel(start + settings.QueueStep * ((_ships.Length - 1) * 0.5f),
-                settings.SmallMachineTextHeight), kit.Texts);
-            _count.Hide();
         }
 
         public void Refresh(ITradeSession session)
@@ -46,14 +42,6 @@ namespace Novent.Gameplay.TradeViews
                 {
                     _ships[i].Show(DockView.ShipIdPrefix + typeId, DockView.TurnedState);
                 }
-            }
-            if (session.Queue.Count > 0)
-            {
-                _count.Show("tradeviews.queue", session.Queue.Count);
-            }
-            else
-            {
-                _count.Hide();
             }
         }
     }

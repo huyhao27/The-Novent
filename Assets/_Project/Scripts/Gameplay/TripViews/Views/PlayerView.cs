@@ -22,14 +22,18 @@ namespace Novent.Gameplay.TripViews
         private static readonly Vector2 s_stunDash = new Vector2(0.074f, 0.056f);
 
         private readonly Vector3[] _stunRing = new Vector3[StunPoints];
-        private readonly LiveViews<PlayerId, ICharacterVisual> _bodies;
+        private readonly LiveViews<(PlayerId Player, string Character), ICharacterVisual> _bodies;
         private readonly Dictionary<PlayerId, DashTrail> _trails = new();
+        private readonly INetSession _session;
+        private readonly ICharacterChoice _choice;
         private float _aimLeft;
 
         public PlayerView(TripViewKit kit)
             : base(kit)
         {
-            _bodies = new LiveViews<PlayerId, ICharacterVisual>(Create, body => body.Release());
+            Services.TryGet(out _session);
+            Services.TryGet(out _choice);
+            _bodies = new LiveViews<(PlayerId Player, string Character), ICharacterVisual>(Create, body => body.Release());
         }
 
         public override void Refresh(in TripFrame frame)
@@ -59,7 +63,8 @@ namespace Novent.Gameplay.TripViews
                 var isBusy = belt != null && (belt.IsBeamActive || belt.CooldownRatio > 0f);
                 _aimLeft = isBusy ? AimSeconds : _aimLeft - frame.DeltaTime;
             }
-            var body = _bodies.Use(flyer.Owner);
+            var character = CharacterRoster.OfPlayer(_session, _choice, flyer.Owner);
+            var body = _bodies.Use((flyer.Owner, character));
             var position = Vector2.LerpUnclamped(flyer.PreviousPosition, flyer.Position, frame.Alpha);
             var speed = flyer.Velocity.magnitude;
             var aim = belt != null ? belt.Aim : flyer.Facing;
@@ -111,18 +116,15 @@ namespace Novent.Gameplay.TripViews
             return toolId != null && Services.TryGet<IEquipment>(out var equipment) ? equipment.LevelOf(toolId) : 0;
         }
 
-        private ICharacterVisual Create(PlayerId player)
+        private ICharacterVisual Create((PlayerId Player, string Character) key)
         {
             var flyers = Kit.Game.Flyers.All;
             var seat = 0;
-            while (seat < flyers.Count - 1 && flyers[seat].Owner != player)
+            while (seat < flyers.Count - 1 && flyers[seat].Owner != key.Player)
             {
                 seat++;
             }
-            var characterId = Services.TryGet<ICharacterChoice>(out var choice)
-                ? player == Kit.Game.Flyers.Local?.Owner ? choice.LocalCharacterId : choice.OtherCharacterId
-                : seat % 2 == 0 ? VisualIds.CharacterViet : VisualIds.CharacterNiamh;
-            var body = Kit.Game.Factory.CreateCharacter(Kit.Root, characterId, AccentOf(seat));
+            var body = Kit.Game.Factory.CreateCharacter(Kit.Root, key.Character, AccentOf(seat));
             BrightSprite.Lift(body.Root);
             return body;
         }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 
 namespace Novent.UI.Theme
@@ -29,6 +30,9 @@ namespace Novent.UI.Theme
         [Tooltip("Frames, buttons, badges and gauges. Filled by Novent/UI/Rebuild Prefabs.")]
         [SerializeField] private List<SpriteEntry> _sprites = new();
 
+        [Tooltip("TMP sprite asset with the TALLY coin named TALLY.")]
+        [SerializeField] private TMP_SpriteAsset _tallySprites;
+
         [Tooltip("Ids the UI shows that the visual catalog knows under another name.")]
         [SerializeField] private List<IconAlias> _iconAliases = DefaultAliases();
 
@@ -41,6 +45,8 @@ namespace Novent.UI.Theme
         private bool _isIndexed;
 
         public float MotionSeconds => _motionSeconds;
+
+        public TMP_SpriteAsset TallySprites => _tallySprites;
 
         public Color Color(ColorRole role)
         {

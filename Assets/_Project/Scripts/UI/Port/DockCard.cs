@@ -20,6 +20,7 @@ namespace Novent.UI.Port
         private static readonly ColorRole[] s_patienceColors = { ColorRole.Text, ColorRole.Warning, ColorRole.Danger };
 
         [SerializeField] private UiTheme _theme;
+        [SerializeField] private RectTransform _orderPanel;
         [SerializeField] private ThemedText _dock;
         [SerializeField] private Image _icon;
         [SerializeField] private ThemedText _product;
@@ -31,15 +32,16 @@ namespace Novent.UI.Port
         [SerializeField] private UiGauge _servicePatience;
         [SerializeField] private UiGauge _serviceProgress;
 
-        private Shown<string> _state;
+        private Shown<string> _shipType;
         private Shown<string> _productKey;
         private Shown<ServiceKind> _serviceKind;
         private Shown<string> _serviceState;
         private Shown<int> _serviceCount;
+        private RectTransform _rect;
 
         public void Forget()
         {
-            _state.Forget();
+            _shipType.Forget();
             _productKey.Forget();
             _serviceKind.Forget();
             _serviceState.Forget();
@@ -51,15 +53,44 @@ namespace Novent.UI.Port
             }
         }
 
+        public void PlaceIn(RectTransform area)
+        {
+            _rect = (RectTransform)transform;
+            _rect.SetParent(area, false);
+            _rect.anchorMin = _rect.anchorMax = area.pivot;
+            _rect.pivot = new Vector2(0f, 1f);
+            _rect.sizeDelta = new Vector2(300f, 144f);
+            // Each skin contains four marks. Repeat it at the width of the desktop card.
+            _patience.RepeatFill(4);
+            if (_servicePatience != null)
+            {
+                _servicePatience.RepeatFill(4);
+            }
+            if (!TryGetComponent(out ContentSizeFitter fitter))
+            {
+                fitter = gameObject.AddComponent<ContentSizeFitter>();
+            }
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var icon = _icon.GetComponent<LayoutElement>();
+            if (icon != null)
+            {
+                icon.minWidth = icon.preferredWidth = icon.minHeight = icon.preferredHeight = 68f;
+            }
+        }
+
+        public void Place(Rect area, Vector2 point, int dock)
+        {
+            _rect.anchoredPosition = PortReader.DockCardPosition(area, point, _rect.rect.size, dock);
+        }
+
         public void Show(ITradeDock dock, UiText text, int servicePay)
         {
-            var state = TradeCardReadings.DockTextKey(dock);
-            if (_state.Changes(state))
-            {
-                _dock.SetOrHide(state == null ? null : text.Get(state, dock.Index + 1));
-                _dock.SetColor(!dock.IsClosed && dock.NeedsReset ? ColorRole.Danger : ColorRole.TextSecondary);
-            }
             var ship = dock.Ship;
+            if (_shipType.Changes(ship.TypeId))
+            {
+                _dock.Set(text.Get("ui.port.dock", dock.Index + 1, text.Get(PortReader.ShipNameKey(ship.TypeId))));
+                _dock.SetColor(ColorRole.TextSecondary);
+            }
             ShowOrder(ship?.Order, text);
             ShowService(ship?.Service, text, servicePay);
             var orderPatience = TradeCardReadings.OrderPatience(ship?.Order);
@@ -82,6 +113,8 @@ namespace Novent.UI.Port
                 _icon.sprite = sprite;
                 _icon.gameObject.SetActive(sprite != null);
                 _product.SetOrHide(order == null ? null : text.Name(order.ProductKey));
+                var panel = _orderPanel != null ? _orderPanel : _icon.transform.parent;
+                panel.gameObject.SetActive(order != null);
             }
         }
 
@@ -122,7 +155,7 @@ namespace Novent.UI.Port
             if (ratio.HasValue)
             {
                 var level = (int)PortReader.LevelOf(ratio.Value, 1f);
-                gauge.SetRatio(ratio.Value);
+                gauge.SetRatio(PortReader.SegmentedPatience(ratio.Value));
                 gauge.SetSkin(s_patienceSprites[level], s_patienceColors[level]);
             }
         }

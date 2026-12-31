@@ -13,7 +13,6 @@ namespace Novent.Editor.UI
     /// <summary>The main menu and its sub-screens, settings, confirmation and dialogue.</summary>
     internal static class UiMenuBuilder
     {
-        private const float MenuWidth = 520f;
         private const float FormTop = 220f;
         private const float DialogueDark = 0.3f;
         private const string LogoPath = UiAssets.BrandingFolder + "/Logo_TheNovent.png";
@@ -34,15 +33,7 @@ namespace Novent.Editor.UI
         private static void MainMenu(UiKit kit)
         {
             var draft = UiPanelDraft.Start<MainMenuPanel>(kit, ColorRole.Background, closesOnBack: false);
-            draft.Show("_picture", UiScreenBuilder.FullPicture(kit, draft));
             Logo(kit, draft.Frame);
-            draft.Show("_subtitle", kit.Write(
-                UiNodes.At(draft.Frame, "Intro", UiNodes.TopLeft, 96f, 176f, 900f, 40f), TextStyle.Strong, ColorRole.Text));
-            var items = UiNodes.At(draft.Frame, "Items", UiNodes.TopLeft, 96f, 236f, MenuWidth, 640f);
-            UiNodes.Column(items, 12f);
-            draft.Show("_items", kit.List(items, UiItemBuilder.MenuButton));
-            draft.Show("_note", kit.Write(
-                UiNodes.At(draft.Frame, "Note", UiNodes.BottomLeft, 96f, 60f, 900f, 40f), TextStyle.Body, ColorRole.Warning));
             draft.Save();
         }
 
@@ -145,17 +136,7 @@ namespace Novent.Editor.UI
         private static void CreateWorld(UiKit kit)
         {
             var draft = UiPanelDraft.Start<CreateWorldPanel>(kit, ColorRole.Background);
-            var characters = Characters(kit, draft);
-            var box = Form(kit, draft, "ui.create.title", 420f);
-            kit.WriteKey(UiNodes.Item(box, "NameLabel"), "ui.create.name", TextStyle.Strong, ColorRole.Text);
-            var input = Input(kit, box, "Name", null, 24);
-            kit.WriteKey(UiNodes.Item(box, "ModeLabel"), "ui.create.mode", TextStyle.Strong, ColorRole.Text);
-            var modes = UiNodes.Item(box, "Modes", height: 62f);
-            UiNodes.Row(modes, 4f);
-            var list = kit.List(modes, UiItemBuilder.Tab);
-            var error = FormFooter(kit, draft, "ui.create.create", out var create, out var back);
-            UiFields.Set(draft.Root.GetComponent<CreateWorldPanel>(),
-                "_name", input, "_modes", list, "_characters", characters, "_error", error, "_create", create, "_back", back, "_firstSelected", create);
+            UiFields.Set(draft.Root.GetComponent<CreateWorldPanel>(), "_isFullScreen", true);
             draft.Save();
         }
 
@@ -248,7 +229,7 @@ namespace Novent.Editor.UI
             draft.Save();
         }
 
-        /// <summary>Two cards to the right of the form.</summary>
+        /// <summary>Roster cards to the right of the join form.</summary>
         private static UiItemList Characters(UiKit kit, UiPanelDraft draft)
         {
             const float gap = 28f;

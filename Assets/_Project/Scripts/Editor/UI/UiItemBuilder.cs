@@ -146,7 +146,7 @@ namespace Novent.Editor.UI
             var root = UiNodes.Root(LargeCard, LargeCardSize.x, LargeCardSize.y);
             var fields = Clickable(kit, root, "CardLarge");
             Add(fields, "_icon", kit.Picture(UiNodes.At(root, "Icon", UiNodes.Top, 0f, 20f, 360f, 260f)));
-            var texts = UiNodes.At(root, "Texts", UiNodes.Top, 0f, 296f, 344f, 200f);
+            var texts = UiNodes.Fill(root, "Texts", 28f, 296f, 28f, 24f);
             UiNodes.Column(texts, 10f);
             Add(fields, "_title", kit.Write(UiNodes.Item(texts, "Title"), TextStyle.Heading, ColorRole.Text));
             Add(fields, "_subtitle", kit.Write(UiNodes.Item(texts, "Subtitle"), TextStyle.Body, ColorRole.TextSecondary));

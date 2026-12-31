@@ -244,6 +244,19 @@ namespace Novent.Tests.Gameplay.StationViews
             }
         }
 
+        [Test]
+        public void Status_UnrepairedPortShowsEnterWhileTemporaryTradingIsAvailable()
+        {
+            var story = new FakeMilestones();
+            _rig.Rooms.Broken.Add(GameIds.RoomPort);
+            var open = RoomStatus.Read(GameIds.RoomPort, _rig.Rooms, story, StationRig.Content, canOpenTrade: true);
+            var closed = RoomStatus.Read(GameIds.RoomPort, _rig.Rooms, story, StationRig.Content);
+            Assert.That(open.State, Is.EqualTo(RoomState.Working));
+            Assert.That(StationRig.Texts.Get(open.Note), Is.EqualTo("Vào cảng"));
+            Assert.That(closed.State, Is.EqualTo(RoomState.Locked));
+            Assert.That(StationRig.Texts.Get(closed.Note), Is.EqualTo("Cần cứu Linh"));
+        }
+
         private StationSpot SpotOf(string roomId)
         {
             foreach (var spot in _rig.Plan.Spots)

@@ -3,11 +3,14 @@ using System.Collections.Generic;
 using Novent.Gameplay.Content;
 using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.Shared.Trade;
+using Novent.Gameplay.StationViews;
 using Novent.Gameplay.Trade;
 using Novent.Gameplay.TradeViews;
 using Novent.Tests.Gameplay.Content;
 using Novent.Tests.Gameplay.Trade;
+using Novent.UI.Port;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -72,16 +75,21 @@ namespace Novent.Tests.Gameplay.TradeViews
         }
 
         [Test]
-        public void Cards_OfEveryDock_FitTheFixedView()
+        public void Cards_OfEveryDock_SitOutsideTheirDockAndFitTheDesktop()
         {
-            // 16:10, the narrowest common desktop screen.
             var half = new Vector2(_settings.CameraSize * 1.6f, _settings.CameraSize);
+            var area = new Rect(-864f, -540f, 1728f, 1080f);
+            var card = new Vector2(300f, 144f);
             for (var i = 0; i < Layout.DockCount; i++)
             {
-                var card = DockView.CardOf(Layout, i, _settings);
-                var top = IsoView.ToScreen(card - Layout.Floor.center, _settings.ServiceNameHeight);
-                Assert.That(top.y + _settings.TextSize, Is.LessThan(half.y), $"dock {i}");
-                Assert.That(Mathf.Abs(top.x) + 2.5f, Is.LessThan(half.x), $"dock {i}");
+                var dock = IsoView.ToScreen(Layout.Dock(i) - Layout.Floor.center - _settings.CameraShift)
+                    * (area.height / (2f * half.y));
+                var top = PortReader.DockCardPosition(area, dock, card, i);
+                Assert.That(top.x, Is.GreaterThanOrEqualTo(area.xMin));
+                Assert.That(top.x + card.x, Is.LessThanOrEqualTo(area.xMax));
+                Assert.That(top.y - card.y, Is.GreaterThanOrEqualTo(area.yMin));
+                Assert.That(top.y, Is.LessThanOrEqualTo(area.yMax));
+                Assert.That(i == 0 ? top.x + card.x < dock.x : top.x > dock.x, Is.True, $"dock {i + 1}");
             }
             var last = IsoView.ToScreen(_settings.QueueStart + _settings.QueueStep * (_settings.QueueShown - 1));
             Assert.That(last.x, Is.LessThan(half.x));
@@ -196,6 +204,43 @@ namespace Novent.Tests.Gameplay.TradeViews
 
             var closed = new Dock(1, isClosed: true) { NeedsReset = true };
             Assert.That(s_texts.Get(TradeCardReadings.DockTextKey(closed), 2), Is.EqualTo("Dock 2: chưa sửa"));
+        }
+
+        [Test]
+        public void PortKit_FloorLabelsHaveAPlateAndMachineTubesHaveAThreshold()
+        {
+            var root = new GameObject("Port markers");
+            try
+            {
+                var kit = new PortKit(null, new WorldMarkers(null), s_texts, _settings, root.transform, true);
+                var label = (WorldLabel)kit.CreateLabel(Vector2.zero, 0f);
+                Assert.That(label.transform.Find("Plate"), Is.Not.Null);
+                var tube = (WorldBar)kit.CreateBar(Vector2.zero, 0f, new Vector2(0.2f, 1f), hasGaugeFrame: true);
+                tube.SetValue(0.1f);
+                tube.SetThreshold(0.7f);
+                Assert.That(tube.transform.Find("Warning Threshold").localPosition.y, Is.EqualTo(0.2f).Within(0.001f));
+                Assert.That(tube.transform.Find("Fill").localScale.y, Is.EqualTo(0.1f).Within(0.001f));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void AddDisc_CounterBackingFacesTheCamera()
+        {
+            var batch = new ShapeBatch();
+            var center = new Vector3(1f, 2f, 3f);
+            batch.AddDisc(center, 0.4f, Color.white);
+            Assert.That(batch.Vertices[0], Is.EqualTo(center));
+            Assert.That(batch.Triangles.Count, Is.GreaterThan(0));
+            for (var i = 1; i < batch.Vertices.Count; i++)
+            {
+                var offset = batch.Vertices[i] - center;
+                Assert.That(offset.magnitude, Is.EqualTo(0.4f).Within(0.001f));
+                Assert.That(Vector3.Dot(offset, IsoView.Forward), Is.EqualTo(0f).Within(0.001f));
+            }
         }
 
         [Test]

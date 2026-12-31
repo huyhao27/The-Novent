@@ -17,9 +17,12 @@ namespace Novent.UI.Port
     {
         [SerializeField] private ThemedText _state;
         [SerializeField] private UiGauge _job;
+        [SerializeField] private RectTransform _jobRow;
+        [SerializeField] private Image _jobProduct;
         [SerializeField] private UiGauge _heat;
         [SerializeField] private UiGauge _waste;
         [SerializeField] private UiItemList _queue;
+        [SerializeField] private ThemedText _queueMore;
         [SerializeField] private UiItemList _counter;
         [SerializeField] private ThemedText _stash;
 
@@ -48,6 +51,11 @@ namespace Novent.UI.Port
             _shownDialProduct.Forget();
             _shownHeat.Forget();
             _shownWaste.Forget();
+            if (_counter != null)
+            {
+                SetActive((RectTransform)_counter.transform.parent, false);
+            }
+            SetActive(_stash, false);
         }
 
         protected override void Animate(ITradeSession session, float deltaTime)
@@ -59,21 +67,29 @@ namespace Novent.UI.Port
                 _state.SetColor(state >= MachineState.CounterFull ? ColorRole.Danger
                     : state == MachineState.Hot ? ColorRole.Warning : ColorRole.Text);
             }
-            _job.SetVisible(session.JobProductKey != null);
+            SetActive(_jobRow != null ? _jobRow : (RectTransform)_job.transform, session.JobProductKey != null);
             _job.SetRatio(session.JobProgress);
             ShowDial(session);
             _heat.SetVisible(session.HasMaintenance);
             _waste.SetVisible(session.HasMaintenance);
             if (session.HasMaintenance)
             {
-                Show(_heat, ref _shownHeat, session.Heat, session.MaxHeat, session.IsOverheated, session.Heat >= session.HeatWarning);
-                Show(_waste, ref _shownWaste, session.Waste, session.WasteCapacity,
+                Show(_heat, ref _shownHeat, session.Heat, session.MaxHeat,
+                    session.MaxHeat > 0f ? session.HeatWarning / session.MaxHeat : 0f,
+                    session.IsOverheated, session.Heat >= session.HeatWarning);
+                Show(_waste, ref _shownWaste, session.Waste, session.WasteCapacity, _wasteWarning,
                     (session.Block & TradeBlock.WasteFull) != 0, session.Waste >= session.WasteCapacity * _wasteWarning);
             }
         }
 
         private void ShowDial(ITradeSession session)
         {
+            if (_shownDialProduct.Changes(session.JobProductKey))
+            {
+                var sprite = session.JobProductKey == null ? null : UiIcons.Find(_dialTheme, ProductKey.IdOf(session.JobProductKey));
+                ShowProduct(_dialProduct, sprite);
+                ShowProduct(_jobProduct, sprite);
+            }
             if (_dialArea == null || Trade.Layout == null
                 || !ScreenAnchor.TryProject(_dialArea, Trade.Layout.Fabricator, 1.2f, out var point))
             {
@@ -96,48 +112,44 @@ namespace Novent.UI.Port
             _dial.SetRatio(session.JobProgress);
             _dial.SetSkin(isBlocked ? "MachineDial_Ring_Bad" : "MachineDial_Ring_Good",
                 isBlocked ? ColorRole.Danger : ColorRole.Text);
-            if (_dialProduct != null && _shownDialProduct.Changes(session.JobProductKey))
-            {
-                _dialProduct.sprite = UiIcons.Find(_dialTheme, ProductKey.IdOf(session.JobProductKey));
-                SetActive(_dialProduct, _dialProduct.sprite != null);
-            }
         }
 
         protected override void Rebuild(ITradeSession session)
         {
             PortReader.CollectQueue(session, Hands(session), _keys);
+            var hidden = Mathf.Max(0, _keys.Count - _maxQueue);
+            var more = hidden > 0 ? Text.Get("ui.port.queue-more", hidden) : null;
+            if (_queueMore != null)
+            {
+                _queueMore.SetOrHide(more);
+            }
             _models.Clear();
             for (var i = 0; i < _keys.Count && i < _maxQueue; i++)
             {
-                var isLast = i == _maxQueue - 1 && _keys.Count > _maxQueue;
                 _models.Add(new ItemModel
                 {
                     Id = _keys[i],
                     IconId = ProductKey.IdOf(_keys[i]),
-                    Value = isLast ? Text.Get("ui.port.queue-more", _keys.Count - _maxQueue) : null
+                    Value = _queueMore == null && i == _maxQueue - 1 ? more : null
                 });
             }
             _queue.Bind(_models);
-
-            _models.Clear();
-            foreach (var key in session.Counter)
-            {
-                _models.Add(new ItemModel { Id = key, IconId = key == null ? null : ProductKey.IdOf(key), IsEmpty = key == null });
-            }
-            _counter.Bind(_models);
-
-            var stashed = 0;
-            foreach (var pair in session.Stash)
-            {
-                stashed += pair.Value;
-            }
-            _stash.Set(Text.Get("ui.port.stash", stashed));
         }
 
-        private void Show(UiGauge gauge, ref Shown<int> shown, float value, float max, bool isBlocked, bool isWarning)
+        private static void ShowProduct(Image image, Sprite sprite)
+        {
+            if (image != null)
+            {
+                image.sprite = sprite;
+                SetActive(image, sprite != null);
+            }
+        }
+
+        private void Show(UiGauge gauge, ref Shown<int> shown, float value, float max, float threshold, bool isBlocked, bool isWarning)
         {
             var ratio = max > 0f ? value / max : 0f;
             gauge.SetRatio(ratio);
+            gauge.SetThreshold(threshold);
             var color = isBlocked ? ColorRole.Danger : isWarning ? ColorRole.Warning : ColorRole.Text;
             gauge.SetSkin(null, color);
             gauge.SetTextColor(color);

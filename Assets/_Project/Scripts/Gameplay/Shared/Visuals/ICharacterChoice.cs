@@ -1,13 +1,10 @@
 namespace Novent.Gameplay.Shared.Visuals
 {
     /// <summary>
-    /// Who this machine's player looks like. Look only, and not synced: the others are drawn as the
-    /// other character, so the two of a pair always differ.
+    /// The local profile's preferred character for the next session.
     /// </summary>
     public interface ICharacterChoice
     {
         string LocalCharacterId { get; }
-
-        string OtherCharacterId { get; }
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Trade;
+using Novent.UI.Hud;
 using UnityEngine;
 
 namespace Novent.UI.Port
@@ -11,6 +12,41 @@ namespace Novent.UI.Port
     {
         private const float LowPatience = 0.5f;
         private const float DangerPatience = 0.25f;
+        private const int PatienceSegments = 16;
+
+        public static float SegmentedPatience(float ratio)
+        {
+            return Mathf.Ceil(Mathf.Clamp01(ratio) * PatienceSegments) / PatienceSegments;
+        }
+
+        public static bool HasDockCard(ITradeShip ship)
+        {
+            return ship?.State is ShipState.Waiting or ShipState.Served
+                && (ship.Order != null || ship.Service?.State is ServiceState.Offered or ServiceState.Accepted);
+        }
+
+        public static string ShipNameKey(string typeId)
+        {
+            return typeId switch
+            {
+                "TA01" => "ui.port.ship.TA01",
+                "TA02" => "ui.port.ship.TA02",
+                _ => "ui.port.ship.unknown"
+            };
+        }
+
+        public static Vector2 DockCardPosition(Rect area, Vector2 dock, Vector2 size, int index)
+        {
+            // Offsets from the dock rings in the desktop 1920×1080 reference.
+            var offset = index switch
+            {
+                0 => new Vector2(-642f, 215f),
+                1 => new Vector2(270f, 183f),
+                _ => new Vector2(258f, -160f)
+            };
+            var safe = Rect.MinMaxRect(area.xMin + 32f, area.yMin + 32f, area.xMax - 32f, area.yMax - 96f);
+            return ScreenAnchor.KeepInside(safe, size, new Vector2(0f, 1f), dock + offset);
+        }
 
         /// <summary>Seconds in which the tutorial ship is announced by name.</summary>
         private const float TutorialArrivalSeconds = 5f;

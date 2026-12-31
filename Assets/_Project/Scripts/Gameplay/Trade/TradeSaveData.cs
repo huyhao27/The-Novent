@@ -11,6 +11,10 @@ namespace Novent.Gameplay.Trade
         public int reputation;
         public int highestRank = 1;
         public int sessionsPlayed;
+        public VipCustomerSaveData elonko = new();
+        public VipCustomerSaveData trumbo = new();
+        public string vipSceneId;
+        public bool elonkoUsedThreeStarSpecimen;
 
         /// <summary>One bit per ServiceKind a ship has asked for: each is met once before chance decides.</summary>
         public int servicesSeen;

@@ -18,7 +18,7 @@ using Novent.Gameplay.Shared.Trade;
 namespace Novent.Gameplay.Trade
 {
     /// <summary>Opens and settles trading hours, steps the open one and handles the Trade requests.</summary>
-    public sealed class TradeService : ITrade, ISimulationSystem, IDisposable
+    public sealed class TradeService : ITrade, IVipTrade, ISyncedVipTrade, ISimulationSystem, IDisposable
     {
         private readonly IRequestChannel _requests;
         private readonly IStorageAuthority _storage;
@@ -37,10 +37,12 @@ namespace Novent.Gameplay.Trade
         private readonly PortLayout _layout;
         private readonly List<PlayerId> _carriers = new();
         private readonly IContentDatabase _content;
+        private readonly VipCustomers _vip;
 
         private TradeSaveData _data = new();
         private TradeSession _session;
         private bool _isAbandonPending;
+        private VipTradeSnapshot? _syncedVip;
 
         /// <param name="random">The random stream of a given day's session.</param>
         /// <param name="serviceRandom">A second stream of that day, for what the services hold.</param>
@@ -63,6 +65,7 @@ namespace Novent.Gameplay.Trade
             _professionRandom = professionRandom;
             _settings = settings ?? new TradeSettings();
             _balance = new TradeBalance(content);
+            _vip = new VipCustomers(content, storage, _balance, _data);
             _catalog = new ProductCatalog(content, _balance.WastePerProduct);
             _planner = new MenuPlanner(_catalog, _balance, storage);
             _layout = new PortLayout(_settings, _balance.InteractRange);
@@ -120,6 +123,84 @@ namespace Novent.Gameplay.Trade
         public int HighestRank => _data.highestRank;
 
         public int SessionsPlayed => _data.sessionsPlayed;
+
+        public string PendingSceneId => _syncedVip.HasValue ? _syncedVip.Value.PendingSceneId : _vip.PendingSceneId;
+        public string VisitingGuestId => _syncedVip.HasValue ? _syncedVip.Value.VisitingGuestId : _vip.VisitingGuestId;
+        public string VisitLineId => _syncedVip.HasValue ? _syncedVip.Value.VisitLineId : _vip.VisitLineId;
+        public int ElonkoFlightLaps => _syncedVip?.ElonkoFlightLaps ?? _vip.ElonkoFlightLaps;
+        public bool HasTrumboSign => _syncedVip?.HasTrumboSign ?? _vip.HasTrumboSign;
+
+        public VipTradeSnapshot CaptureVipState()
+        {
+            return new VipTradeSnapshot
+            {
+                PendingSceneId = _vip.PendingSceneId,
+                VisitingGuestId = _vip.VisitingGuestId,
+                VisitLineId = _vip.VisitLineId,
+                IsCoreRecipeUnlocked = _vip.IsRecipeUnlocked(VipOrder.Core),
+                IsSignRecipeUnlocked = _vip.IsRecipeUnlocked(VipOrder.Sign),
+                HasTrumboSign = _vip.HasTrumboSign,
+                ElonkoFlightLaps = _vip.ElonkoFlightLaps
+            };
+        }
+
+        public void ApplyVipState(VipTradeSnapshot? snapshot)
+        {
+            _syncedVip = snapshot;
+            EventBus<StoryChangedEvent>.Publish(new StoryChangedEvent());
+        }
+
+        public bool IsRecipeUnlocked(string recipeId)
+        {
+            return !_syncedVip.HasValue ? _vip.IsRecipeUnlocked(recipeId) : recipeId switch
+            {
+                VipOrder.Core => _syncedVip.Value.IsCoreRecipeUnlocked,
+                VipOrder.Sign => _syncedVip.Value.IsSignRecipeUnlocked,
+                _ => false
+            };
+        }
+        public MaterialPlan PlanCraft(string recipeId) => _vip.PlanCraft(recipeId);
+
+        public bool TryCraft(string recipeId)
+        {
+            return _net().IsHost && !IsRunning && _station.IsWorking(GameIds.RoomWorkshop)
+                && (CheckInside?.Invoke() ?? Verdict.Ok).IsOk && _vip.TryCraft(recipeId);
+        }
+
+        public bool TryQueueBeforeSleep()
+        {
+            if (!_net().IsHost || IsRunning || _day.Phase is not (DayPhase.Evening or DayPhase.Sleep)
+                || !(CheckInside?.Invoke() ?? Verdict.Ok).IsOk
+                || !_vip.QueueScene(_day.Day, false, _story.HasReached(GameIds.MilestoneLinh), _story.HasBlockingVipScenes))
+            {
+                return false;
+            }
+            SaveWorld?.Invoke();
+            EventBus<StoryChangedEvent>.Publish(new StoryChangedEvent());
+            return true;
+        }
+
+        public bool TryFinishScene(string sceneId)
+        {
+            if (!_net().IsHost || IsRunning || _story.HasMainScenes || !(CheckInside?.Invoke() ?? Verdict.Ok).IsOk
+                || !_vip.TryFinishScene(sceneId, _day.Day, out var reputation))
+            {
+                return false;
+            }
+            if (reputation != 0)
+            {
+                ChangeReputation(reputation);
+            }
+            return true;
+        }
+
+        public void MainSceneFinished()
+        {
+            if (_net().IsHost && _day.Phase is DayPhase.Evening or DayPhase.Sleep)
+            {
+                _vip.MarkMainSceneSeen(_day.Day);
+            }
+        }
 
         public TradeStage NextStage
         {
@@ -185,7 +266,7 @@ namespace Novent.Gameplay.Trade
         }
 
         public float NextDuration => (float)(NextStage is TradeStage.Tutorial or TradeStage.Temporary
-            ? _settings.TemporaryDuration
+            ? _balance.TemporaryDuration
             : _balance.SessionDuration);
 
         public int SuggestedPortions => _planner.SpareTemporaryPortions(NextRequiredMaterials());
@@ -279,10 +360,16 @@ namespace Novent.Gameplay.Trade
             }
             ReleaseGonePlayers();
             Presence?.Step();
+            var hasServicePrompt = Presence?.HasServicePrompt == true;
             _session.Step(deltaTime);
             if (_session.IsOver)
             {
                 Settle();
+            }
+            else if (_vip.StepVisit(_session.State.Time, hasServicePrompt, _day.Day,
+                _story.HasReached(GameIds.MilestoneLinh) && !_story.HasMainScenes))
+            {
+                SaveWorld?.Invoke();
             }
         }
 
@@ -320,8 +407,12 @@ namespace Novent.Gameplay.Trade
                 return;
             }
             var state = new SessionState(_balance, _settings, _catalog, _layout, _data,
-                _random(_day.Day), _serviceRandom(_day.Day), _professionRandom(_day.Day), stage);
+                _random(_day.Day), _serviceRandom(_day.Day), _professionRandom(_day.Day), stage)
+            {
+                HasInterpreter = _story.HasReached(GameIds.MilestoneLinh)
+            };
             _session = new TradeSession(state, menu, plan.FromStock, _net().Players.Count);
+            _vip.StartSession(_net().WorldSeed, state);
             _data.isSessionOpen = true;
             LastReport = null;
             Notice = default;
@@ -350,6 +441,7 @@ namespace Novent.Gameplay.Trade
         {
             var report = _session.Close();
             _session = null;
+            _vip.CloseSession();
 
             _storage.AddTally(report.Tally);
             foreach (var item in report.Leftover)
@@ -358,8 +450,7 @@ namespace Novent.Gameplay.Trade
             }
             report.Day = _day.Day;
             report.ReputationBefore = _data.reputation;
-            _data.reputation = Math.Max(_balance.MinRp, _data.reputation + report.ReputationChange);
-            _data.highestRank = Math.Max(_data.highestRank, Rank);
+            ChangeReputation(report.ReputationChange);
             _data.sessionsPlayed++;
             _data.isSessionOpen = false;
             report.ReputationAfter = _data.reputation;
@@ -374,6 +465,10 @@ namespace Novent.Gameplay.Trade
                 _story.SetFlag(StoryFlags.FabricatorCooled);
             }
             LastReport = report;
+            var hasLinh = _story.HasReached(GameIds.MilestoneLinh);
+            var canIntroduce = hasLinh && !report.IsTemporary
+                && _station.IsWorking(GameIds.RoomComms) && _station.IsWorking(GameIds.RoomPort);
+            _vip.QueueScene(_day.Day, true, hasLinh, _story.HasBlockingVipScenes, canIntroduce);
 
             Presence?.Leave();
             // Before the phase ends: the autosave that follows it must hold the settled numbers.
@@ -382,9 +477,16 @@ namespace Novent.Gameplay.Trade
                 new TradeEndedEvent(report.Tally, report.ReputationChange, report.OrdersDelivered > 0));
         }
 
+        private void ChangeReputation(int amount)
+        {
+            _data.reputation = Math.Max(_balance.MinRp, _data.reputation + amount);
+            _data.highestRank = Math.Max(_data.highestRank, Rank);
+        }
+
         private void Discard()
         {
             _session = null;
+            _vip.CloseSession();
             Presence?.Leave();
             EventBus<TradeEndedEvent>.Publish(new TradeEndedEvent(0, 0, false));
         }
@@ -528,6 +630,8 @@ namespace Novent.Gameplay.Trade
                 Discard();
             }
             _data = _save.TryGet(TradeSaveData.Key, out TradeSaveData saved) ? saved : new TradeSaveData();
+            _syncedVip = null;
+            _vip.Restore(_data);
             LastReport = null;
             Notice = default;
             // Settled on the next step, after every module has restored its own section.

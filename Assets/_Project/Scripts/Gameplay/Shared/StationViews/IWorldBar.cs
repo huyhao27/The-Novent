@@ -5,6 +5,8 @@ namespace Novent.Gameplay.Shared.StationViews
     /// <summary>A progress bar in the world, centred on its point.</summary>
     public interface IWorldBar
     {
+        void SetThreshold(float fraction);
+
         /// <param name="fraction">0–1.</param>
         void SetValue(float fraction);
 
