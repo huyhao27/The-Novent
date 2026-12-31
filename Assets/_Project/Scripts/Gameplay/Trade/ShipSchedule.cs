@@ -94,7 +94,7 @@ namespace Novent.Gameplay.Trade
         {
             foreach (var dock in _state.Docks)
             {
-                if (dock.Ship != null || dock.NeedsReset || _state.Queue.Count == 0
+                if (dock.IsClosed || dock.Ship != null || dock.NeedsReset || _state.Queue.Count == 0
                     || _state.Time >= _state.Balance.LateOrderCutoff)
                 {
                     continue;

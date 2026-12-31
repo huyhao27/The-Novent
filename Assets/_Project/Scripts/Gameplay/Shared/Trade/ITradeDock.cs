@@ -4,6 +4,9 @@ namespace Novent.Gameplay.Shared.Trade
     {
         int Index { get; }
 
+        /// <summary>The dock is still unrepaired.</summary>
+        bool IsClosed { get; }
+
         /// <summary>Null when empty.</summary>
         ITradeShip Ship { get; }
 

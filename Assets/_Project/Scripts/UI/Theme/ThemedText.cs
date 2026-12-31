@@ -1,3 +1,6 @@
+using Novent.Core;
+using Novent.UI.Hud;
+using Novent.UI.Menu;
 using TMPro;
 using UnityEngine;
 
@@ -13,6 +16,7 @@ namespace Novent.UI.Theme
         [SerializeField] private ColorRole _color = ColorRole.Text;
 
         private TextMeshProUGUI _label;
+        private UiSettings _settings;
 
         public string Text => Label.text;
 
@@ -31,6 +35,26 @@ namespace Novent.UI.Theme
         private void Awake()
         {
             Apply();
+        }
+
+        private void OnEnable()
+        {
+            // HUD text already scales with its panel.
+            if (Application.IsPlaying(gameObject) && GetComponentInParent<HudPanel>(true) == null
+                && Services.TryGet(out _settings))
+            {
+                _settings.Changed += ApplySize;
+                ApplySize();
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (_settings != null)
+            {
+                _settings.Changed -= ApplySize;
+                _settings = null;
+            }
         }
 
         /// <summary>Shows the text; the mesh is rebuilt only when it changed.</summary>
@@ -77,8 +101,21 @@ namespace Novent.UI.Theme
             {
                 Label.font = entry.Font;
             }
-            Label.fontSize = entry.Size;
+            SetSize(entry.Size);
             Label.color = _theme.Color(_color);
+        }
+
+        private void ApplySize()
+        {
+            if (_theme != null)
+            {
+                SetSize(_theme.Text(_style).Size);
+            }
+        }
+
+        private void SetSize(float normalSize)
+        {
+            Label.fontSize = _settings != null ? _settings.TextSize(normalSize) : normalSize;
         }
     }
 }

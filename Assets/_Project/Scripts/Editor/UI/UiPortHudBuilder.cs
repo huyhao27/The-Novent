@@ -75,10 +75,8 @@ namespace Novent.Editor.UI
             UiNodes.Row(order, 10f);
             var icon = kit.Picture(UiNodes.Item(order, "Icon", 48f, 48f));
             var product = kit.Write(UiNodes.Item(order, "Product", grows: true), TextStyle.Strong, ColorRole.Text, TextAnchor.MiddleLeft);
-            // Its seconds stand to the right of the bar, so the bar leaves room for them.
-            var clock = UiNodes.Item(root, "Clock", height: 30f);
-            var patience = kit.Add<UiGauge>(clock, UiWidgetBuilder.PatienceBar, "Patience");
-            UiNodes.Place((RectTransform)patience.transform, UiNodes.Left, 0f, 0f);
+            var patience = kit.Add<UiGauge>(root, UiWidgetBuilder.PatienceBar, "Patience");
+            UiNodes.Size((RectTransform)patience.transform, 160f, 30f);
             var service = UiNodes.Item(root, "Service");
             UiNodes.Column(service, 4f);
             var line = UiNodes.Item(service, "Line");
@@ -86,11 +84,13 @@ namespace Novent.Editor.UI
             var title = kit.Write(UiNodes.Item(line, "Title", grows: true), TextStyle.Small, ColorRole.Text, TextAnchor.MiddleLeft, false);
             var pay = kit.Write(UiNodes.Item(line, "Pay"), TextStyle.Small, ColorRole.Good, TextAnchor.MiddleRight, false);
             var status = kit.Write(UiNodes.Item(service, "Status"), TextStyle.Small, ColorRole.TextSecondary, TextAnchor.MiddleLeft, false);
+            var servicePatience = kit.Add<UiGauge>(service, UiWidgetBuilder.PatienceBar, "Patience");
+            UiNodes.Size((RectTransform)servicePatience.transform, 160f, 30f);
             var progress = UiHudBuilder.SlimBar(kit, UiNodes.Item(service, "Progress", height: 14f), ColorRole.Accent);
             UiFields.Set(root.gameObject.AddComponent<DockCard>(),
                 "_theme", kit.Theme, "_dock", dock, "_icon", icon, "_product", product, "_patience", patience,
                 "_service", service, "_serviceTitle", title, "_servicePay", pay, "_serviceStatus", status,
-                "_serviceProgress", progress);
+                "_servicePatience", servicePatience, "_serviceProgress", progress);
             return root;
         }
 
@@ -159,7 +159,6 @@ namespace Novent.Editor.UI
             var head = UiNodes.Item(box, "Head");
             UiNodes.Row(head, 12f);
             kit.WriteKey(UiNodes.Item(head, "Title", grows: true), "ui.port.board.title", TextStyle.Strong, ColorRole.Text, TextAnchor.MiddleLeft, false);
-            var clock = kit.Write(UiNodes.Item(head, "Clock"), TextStyle.Strong, ColorRole.Warning, TextAnchor.MiddleRight, false);
             var grid = UiNodes.Item(box, "Modules", height: 188f);
             UiNodes.Grid(grid, new Vector2(188f, 88f), new Vector2(14f, 12f));
             var buttons = new List<Object>();
@@ -168,7 +167,7 @@ namespace Novent.Editor.UI
                 buttons.Add(Module(kit, grid, i));
             }
             var footer = kit.Write(UiNodes.Item(box, "Footer"), TextStyle.Small, ColorRole.TextSecondary, TextAnchor.MiddleCenter);
-            UiHudBuilder.Fill(part, "_board", box, "_clock", clock, "_footer", footer, "_modules", buttons);
+            UiHudBuilder.Fill(part, "_board", box, "_footer", footer, "_modules", buttons);
             box.gameObject.SetActive(false);
         }
 

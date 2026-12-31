@@ -107,6 +107,10 @@ namespace Novent.Tests.Gameplay.TradeViews
             var motion = new ShipMotion();
             var dock = _rig.Session.Docks;
             Assert.That(_rig.RunUntil(() => ShipIn(dock) != null));
+            Assert.That(dock[0].IsClosed, Is.True);
+            Assert.That(dock[1].IsClosed, Is.True);
+            Assert.That(dock[2].IsClosed, Is.False);
+            Assert.That(ShipIn(dock), Is.SameAs(dock[2].Ship));
 
             var last = motion.Read(ShipIn(dock));
             Assert.That(last, Is.EqualTo(1f).Within(0.02f));
@@ -158,16 +162,9 @@ namespace Novent.Tests.Gameplay.TradeViews
             {
                 Assert.That(s_texts.Has(PortReadings.TextOf(state).Key), state.ToString());
             }
-            Assert.That(s_texts.Has(PortReadings.DockTextKey(new Dock(0))));
-            Assert.That(s_texts.Has(PortReadings.DockTextKey(new Dock(0) { NeedsReset = true })));
-            foreach (ShipState state in Enum.GetValues(typeof(ShipState)))
-            {
-                var dock = new Dock(0) { Ship = new Ship(1, "TA01") { State = state } };
-                Assert.That(s_texts.Has(PortReadings.DockTextKey(dock)), state.ToString());
-            }
             foreach (var key in new[]
             {
-                "stash", "cooling", "waste", "waste-warning", "waste-full", "queue", "seconds"
+                "stash", "cooling", "waste", "waste-warning", "waste-full", "queue"
             })
             {
                 Assert.That(s_texts.Has("tradeviews." + key), key);
@@ -181,6 +178,51 @@ namespace Novent.Tests.Gameplay.TradeViews
                 service.Pause = 0.5d;
                 Assert.That(s_texts.Has(PortReadings.ServiceTextKey(service)), $"{kind} missed");
             }
+        }
+
+        [Test]
+        public void DockTextKey_OnlyUnavailableDocksHaveLabels()
+        {
+            var dock = new Dock(0);
+            Assert.That(TradeCardReadings.DockTextKey(dock), Is.Null);
+            foreach (ShipState state in Enum.GetValues(typeof(ShipState)))
+            {
+                dock.Ship = new Ship(1, "TA01") { State = state };
+                Assert.That(TradeCardReadings.DockTextKey(dock), Is.Null, state.ToString());
+            }
+            dock.NeedsReset = true;
+            Assert.That(s_texts.Get(TradeCardReadings.DockTextKey(dock), 1), Is.EqualTo("Dock 1: khóa cập kẹt"));
+
+            var closed = new Dock(1, isClosed: true) { NeedsReset = true };
+            Assert.That(s_texts.Get(TradeCardReadings.DockTextKey(closed), 2), Is.EqualTo("Dock 2: chưa sửa"));
+        }
+
+        [Test]
+        public void OrderPatience_OpenOrder_UsesOnlyTheBarRatio()
+        {
+            var order = new Order(1, 0, null, 20d) { Left = 5d };
+
+            Assert.That(TradeCardReadings.OrderPatience(order), Is.EqualTo(0.25f));
+            Assert.That(TradeCardReadings.OrderPatience(null), Is.Null);
+            Assert.That(s_texts.Has("tradeviews.seconds"), Is.False);
+            Assert.That(s_texts.Has("ui.port.seconds"), Is.False);
+        }
+
+        [TestCase(ServiceState.Offered)]
+        [TestCase(ServiceState.Accepted)]
+        public void ServicePatience_AfterDelivery_UsesItsOwnBar(ServiceState state)
+        {
+            var service = new ShipService(ServiceKind.Hull, ServiceTiming.BeforeDelivery, 20d, new TradeSaveData())
+                { State = state, Left = 10d };
+            var ship = new Ship(1, "TA01") { State = ShipState.Waiting, Service = service };
+            Assert.That(TradeCardReadings.ServicePatience(ship), Is.Null);
+
+            ship.State = ShipState.Served;
+            service.Timing = ServiceTiming.AfterDelivery;
+
+            Assert.That(TradeCardReadings.ServicePatience(ship), Is.EqualTo(0.5f));
+            service.State = ServiceState.Done;
+            Assert.That(TradeCardReadings.ServicePatience(ship), Is.Null);
         }
 
         [Test]

@@ -63,27 +63,6 @@ namespace Novent.Gameplay.TradeViews
             return s_fabricator[(int)state];
         }
 
-        public static string DockTextKey(ITradeDock dock)
-        {
-            if (dock.NeedsReset)
-            {
-                return "tradeviews.dock.stuck";
-            }
-            if (dock.Ship == null)
-            {
-                return "tradeviews.dock.empty";
-            }
-            switch (dock.Ship.State)
-            {
-                case ShipState.Docking:
-                    return "tradeviews.dock.docking";
-                case ShipState.Undocking:
-                    return "tradeviews.dock.leaving";
-                default:
-                    return "tradeviews.dock.taken";
-            }
-        }
-
         /// <summary>Of an offered or accepted service.</summary>
         public static string ServiceTextKey(ITradeService service)
         {

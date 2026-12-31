@@ -68,6 +68,32 @@ namespace Novent.Tests.UI
         }
 
         [Test]
+        public void Cargo_ManyRows_ShowsAllInDropOrderAndBottlesLast()
+        {
+            _world.Bottles = 1;
+            _world.UsedGrams = 7200;
+            for (var i = 0; i < 30; i++)
+            {
+                _world.BagSpecimens.Add(new Specimen
+                {
+                    Id = $"s{i}", SpeciesId = "DL-G01", IsLive = i != 29, WeightGrams = i == 1 ? 500 : 200
+                });
+            }
+            var cargo = Cargo();
+
+            var model = cargo.Build();
+
+            Assert.That(model.Items, Has.Count.EqualTo(31));
+            Assert.That(model.Items[0].Id, Is.EqualTo(ItemIds.OfSpecimen("s29")));
+            Assert.That(model.Items[1].Id, Is.EqualTo(ItemIds.OfSpecimen("s1")));
+            Assert.That(model.Items[2].Id, Is.EqualTo(ItemIds.OfSpecimen("s0")));
+            Assert.That(model.Items[30].IconId, Is.EqualTo(GameIds.OxygenBottle));
+            Assert.That(model.CapacityText, Is.EqualTo("7,2/30 kg"));
+            cargo.Select(model.Items[30].Id);
+            Assert.That(cargo.Build().Primary, Is.Null);
+        }
+
+        [Test]
         public void Report_OutOfOxygen_MustChooseAndSuggestsTheLiveSpecimen()
         {
             _world.LastResult = new TripResult { Outcome = TripOutcome.OutOfOxygen, IsAwaitingChoice = true };

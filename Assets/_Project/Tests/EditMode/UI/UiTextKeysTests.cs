@@ -112,9 +112,8 @@ namespace Novent.Tests.UI
         [TestCase("ui.menu.", "continue new worlds join how settings quit")]
         [TestCase("ui.notebook.tab.", "goals creatures recipes help")]
         [TestCase("ui.pause.", "resume notebook settings abandon to-menu")]
-        [TestCase("ui.port.dock.", "ship jammed empty docking undocking")]
+        [TestCase("tradeviews.dock.", "unrepaired stuck")]
         [TestCase("ui.port.service.", "recharge hull diagnosis offered accepted leaks sealed missed wrong")]
-        [TestCase("ui.port.ship.", "unknown")]
         [TestCase("ui.settings.", "full-screen brightness quality scale volume music effects warnings voice hold hints motion flicker page.picture page.sound page.controls page.support")]
         [TestCase("ui.storage.group.", "all materials parts live dead supplies")]
         [TestCase("ui.suit.", "Oxygen Cargo Thruster Suit")]
@@ -124,6 +123,17 @@ namespace Novent.Tests.UI
             foreach (var id in ids.Split(' '))
             {
                 Assert.That(_text.Has(prefix + id), Is.True, prefix + id);
+            }
+        }
+
+        [TestCase("ui.port.dock.", "ship jammed empty docking undocking")]
+        [TestCase("ui.port.ship.", "TA01 TA02 unknown")]
+        [TestCase("tradeviews.dock.", "empty docking leaving taken")]
+        public void DockKeys_RemovedLabels_HaveNoText(string prefix, string ids)
+        {
+            foreach (var id in ids.Split(' '))
+            {
+                Assert.That(_text.Has(prefix + id), Is.False, prefix + id);
             }
         }
 

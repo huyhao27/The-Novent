@@ -221,12 +221,15 @@ namespace Novent.Editor.UI
             var draft = UiPanelDraft.Start<CargoPanel>(kit, ColorRole.Clear);
             var box = draft.Box("Box", UiPanelDraft.FrameWidth - width - 96f, 54f, width, 972f, false);
             var head = UiNodes.Fill(box, "Head", Padding, 24f, Padding, 0f);
-            head.offsetMin = new Vector2(Padding, 972f - 128f);
+            head.offsetMin = new Vector2(Padding, 972f - 160f);
             UiNodes.Column(head, 2f);
             draft.Show("_title", kit.Write(UiNodes.Item(head, "Title"), TextStyle.Heading, ColorRole.Text));
             draft.Show("_subtitle", kit.Write(UiNodes.Item(head, "Free"), TextStyle.Title, ColorRole.Text));
+            var capacity = kit.Add<Novent.UI.Widgets.UiGauge>(head, UiWidgetBuilder.Bar, "Capacity");
+            UiNodes.Size((RectTransform)capacity.transform, 224f, 36f);
+            draft.Show("_capacity", capacity);
             draft.Show("_close", draft.CloseButton(CornerButton(box), "ui.close", "ui.key.Cargo"));
-            draft.Show("_items", draft.ScrollList(box, UiItemBuilder.Row, 140f, 296f));
+            draft.Show("_items", draft.ScrollList(box, UiItemBuilder.Row, 172f, 296f));
             draft.Show("_emptyText", draft.EmptyText(box));
             var foot = UiNodes.At(box, "Drop", UiNodes.BottomLeft, Padding, 24f, width - 2f * Padding, 260f);
             UiNodes.Column(foot, 8f, 0, TextAnchor.LowerLeft, false);

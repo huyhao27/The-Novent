@@ -91,9 +91,11 @@ namespace Novent.Tests.UI
             _screen.Step(1);
             Assert.That(_settings.ScalePercent, Is.EqualTo(110));
             _screen.Step(1);
+            Assert.That(_settings.ScalePercent, Is.EqualTo(125));
             _screen.Step(1);
-
             Assert.That(_settings.ScalePercent, Is.EqualTo(90));
+            _screen.Step(1);
+            Assert.That(_settings.ScalePercent, Is.EqualTo(100));
         }
 
         [Test]

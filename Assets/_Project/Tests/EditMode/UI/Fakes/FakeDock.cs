@@ -11,6 +11,8 @@ namespace Novent.Tests.UI.Fakes
 
         public ITradeShip Ship => HasShip ? this : null;
 
+        public bool IsClosed { get; set; }
+
         public bool NeedsReset { get; set; }
 
         public int Id => Index;

@@ -88,26 +88,21 @@ namespace Novent.Gameplay.TradeViews
         public void Refresh(ITradeSession session, ITradeDock dock)
         {
             var settings = _kit.Settings;
-            _state.Show(PortReadings.DockTextKey(dock), _number);
-            _state.SetColor(dock.NeedsReset ? settings.Danger : settings.Text);
-
-            var ship = dock.Ship;
-            ShowShip(ship);
-            var order = ship?.Order;
-            var service = ship?.Service;
-            if (order != null)
+            var state = TradeCardReadings.DockTextKey(dock);
+            if (state == null)
             {
-                _order.Show(order.ProductKey, order.Patience, order.PatienceMax);
-            }
-            else if (service != null && service.State == ServiceState.Accepted && service.Timing == ServiceTiming.AfterDelivery)
-            {
-                _order.Show(null, service.Patience, service.PatienceMax);
+                _state.Hide();
             }
             else
             {
-                _order.Hide();
+                _state.Show(state, _number);
+                _state.SetColor(!dock.IsClosed && dock.NeedsReset ? settings.Danger : settings.Text);
             }
-            _service.Refresh(ship != null && ship.State != ShipState.Undocking ? service : null);
+
+            var ship = dock.Ship;
+            ShowShip(ship);
+            _order.Show(ship?.Order);
+            _service.Refresh(ship?.State == ShipState.Undocking ? null : ship);
             _speechLabel.SetVisible(!string.IsNullOrEmpty(_speech) && PortReadings.IsSayingGoodbye(session, ship));
         }
 

@@ -12,19 +12,22 @@ namespace Novent.UI.Port
     public sealed class PortBoardPart : PortPart
     {
         [SerializeField] private RectTransform _board;
+        [Tooltip("Legacy diagnosis clock. Hidden at runtime until this prefab is rebuilt.")]
         [SerializeField] private ThemedText _clock;
         [SerializeField] private ThemedText _footer;
         [SerializeField] private ModuleButton[] _modules = Array.Empty<ModuleButton>();
 
         private ITradeBoard _open;
-        private Shown<int> _seconds;
         private Shown<bool> _isPaused;
 
         protected override void OnBegin()
         {
             base.OnBegin();
             Services.TryGet(out _open);
-            _seconds.Forget();
+            if (_clock != null)
+            {
+                _clock.SetOrHide(null);
+            }
             _isPaused.Forget();
             SetActive(_board, false);
             foreach (var module in _modules)
@@ -50,11 +53,6 @@ namespace Novent.UI.Port
             if (!isShown)
             {
                 return;
-            }
-            // Before the delivery the ship leaves with its order's patience, afterwards with the service's own.
-            if (_seconds.Changes(Mathf.Max(0, Mathf.CeilToInt(ship.Order?.Patience ?? service.Patience))))
-            {
-                _clock.Set(Text.Get("ui.port.seconds", _seconds.Value));
             }
             if (_isPaused.Changes(service.IsPaused))
             {
