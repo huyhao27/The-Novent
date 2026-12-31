@@ -25,15 +25,9 @@ namespace Novent.Gameplay.Trade
 
         public void Place(Ship ship, int dock)
         {
-            var item = _state.Time < _state.Balance.LateOrderCutoff ? Pick() : null;
-            if (item == null)
-            {
-                _services.Leave(ship);
-                return;
-            }
+            var item = ship.Item;
             var patience = _state.Balance.BasePatience * _state.Spread(_state.Balance.PatienceVariation);
             var order = new Order(++_lastOrderId, dock, item, patience);
-            item.Reserved++;
             _state.Orders.Add(order);
             _state.Stats.OrdersTaken++;
             ship.State = ShipState.Waiting;
@@ -132,8 +126,9 @@ namespace Novent.Gameplay.Trade
             }
         }
 
+        /// <summary>What the next ship called will ask for; null when every portion is spoken for.</summary>
         // Family first, then quality, so four qualities of one species are not called four times as often (G20).
-        private MenuItem Pick()
+        public MenuItem Pick()
         {
             _families.Clear();
             foreach (var item in _state.Menu)

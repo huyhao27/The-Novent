@@ -135,8 +135,8 @@ namespace Novent.Tests.Gameplay.TradeViews
         public void Fabricator_UntouchedEvening_GoesThroughWorkToAStop()
         {
             Stock("CGO-101", 12);
-            Stock("CGO-102", 12);
-            _rig.OpenNormal(TradeRig.Line("CGO-101", 12), TradeRig.Line("CGO-102", 12));
+            Stock("CGO-115", 12);
+            _rig.OpenNormal(TradeRig.Line("CGO-101", 12), TradeRig.Line("CGO-115", 12));
             Assert.That(PortReadings.Fabricator(_rig.Session), Is.EqualTo(FabricatorState.Idle));
 
             var seen = new HashSet<FabricatorState>();

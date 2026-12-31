@@ -20,13 +20,25 @@ namespace Novent.Gameplay.Trade
             _storage = storage;
         }
 
-        public IReadOnlyList<ProductOffer> Offers()
+        /// <summary>What can still be filled once the other lines of <paramref name="menu"/> took theirs.</summary>
+        public IReadOnlyList<ProductOffer> Offers(IReadOnlyList<MenuLine> menu = null)
         {
+            var lines = Normalize(menu);
+            lines.RemoveAll(l => !_catalog.TryGet(l.ProductKey, out _));
             var offers = new List<ProductOffer>();
+            var others = new List<MenuLine>();
+            var materials = new List<ItemAmount>();
+            var specimenIds = new List<string>();
             foreach (var product in _catalog.All)
             {
-                var max = _storage.Count(product.Key) + Craftable(product);
-                if (max > 0)
+                others.Clear();
+                others.AddRange(lines);
+                others.RemoveAll(l => l.ProductKey == product.Key);
+                materials.Clear();
+                specimenIds.Clear();
+                Consume(others, new List<ItemAmount>(), materials, specimenIds, new List<ItemAmount>());
+                var max = _storage.Count(product.Key) + Craftable(product, materials, specimenIds);
+                if (max > 0 || others.Count < lines.Count)
                 {
                     offers.Add(new ProductOffer(product.Key, product.ProductId, product.Star, product.Name,
                         product.Price, product.Seconds, max));
@@ -73,32 +85,7 @@ namespace Novent.Gameplay.Trade
             var materials = new List<ItemAmount>();
             var specimenIds = new List<string>();
             var missing = new List<ItemAmount>();
-            foreach (var line in menu)
-            {
-                var product = _catalog.Get(line.ProductKey);
-                var stocked = Math.Min(_storage.Count(product.Key), line.Quantity);
-                Accumulate(fromStock, product.Key, stocked);
-                var needed = line.Quantity - stocked;
-                if (needed == 0)
-                {
-                    continue;
-                }
-                if (product.SpeciesId != null)
-                {
-                    var found = TakeSpecimens(product, needed, specimenIds);
-                    Accumulate(missing, product.Key, needed - found);
-                    continue;
-                }
-                // Products share materials, so what earlier lines took is no longer there.
-                foreach (var input in product.Inputs)
-                {
-                    var wanted = input.Quantity * needed;
-                    var left = _storage.Count(input.ItemId) - QuantityOf(materials, input.ItemId);
-                    var take = Math.Min(left, wanted);
-                    Accumulate(materials, input.ItemId, take);
-                    Accumulate(missing, input.ItemId, wanted - take);
-                }
-            }
+            Consume(menu, fromStock, materials, specimenIds, missing);
 
             // The trader brings what the tutorial order lacks (G51).
             if (missing.Count > 0 && stage != TradeStage.Tutorial)
@@ -136,21 +123,55 @@ namespace Novent.Gameplay.Trade
                 : Verdict.Ok;
         }
 
-        private int Craftable(TradeProduct product)
+        // Stocked portions go first (G9); lines share materials, so what earlier ones took is gone (G11).
+        private void Consume(List<MenuLine> menu, List<ItemAmount> fromStock, List<ItemAmount> materials,
+            List<string> specimenIds, List<ItemAmount> missing)
         {
-            if (product.SpeciesId != null)
+            foreach (var line in menu)
             {
-                var count = 0;
-                for (var i = 0; i < _storage.Specimens.Count; i++)
+                var product = _catalog.Get(line.ProductKey);
+                var stocked = Math.Min(_storage.Count(product.Key), line.Quantity);
+                Accumulate(fromStock, product.Key, stocked);
+                var needed = line.Quantity - stocked;
+                if (needed == 0)
                 {
-                    count += Matches(_storage.Specimens[i], product) ? 1 : 0;
+                    continue;
                 }
-                return count;
+                foreach (var input in product.Inputs)
+                {
+                    var wanted = input.Quantity * needed;
+                    if (input.ItemId == product.SpeciesId)
+                    {
+                        var found = TakeSpecimens(product, wanted, specimenIds);
+                        Accumulate(missing, product.Key, wanted - found);
+                        continue;
+                    }
+                    var left = _storage.Count(input.ItemId) - QuantityOf(materials, input.ItemId);
+                    var take = Math.Min(left, wanted);
+                    Accumulate(materials, input.ItemId, take);
+                    Accumulate(missing, input.ItemId, wanted - take);
+                }
             }
+        }
+
+        private int Craftable(TradeProduct product, List<ItemAmount> materials, List<string> takenIds)
+        {
             var portions = product.Inputs.Count == 0 ? 0 : int.MaxValue;
             foreach (var input in product.Inputs)
             {
-                portions = Math.Min(portions, _storage.Count(input.ItemId) / input.Quantity);
+                var count = 0;
+                if (input.ItemId == product.SpeciesId)
+                {
+                    foreach (var specimen in _storage.Specimens)
+                    {
+                        count += Matches(specimen, product) && !takenIds.Contains(specimen.Id) ? 1 : 0;
+                    }
+                }
+                else
+                {
+                    count = _storage.Count(input.ItemId) - QuantityOf(materials, input.ItemId);
+                }
+                portions = Math.Min(portions, count / input.Quantity);
             }
             return portions;
         }

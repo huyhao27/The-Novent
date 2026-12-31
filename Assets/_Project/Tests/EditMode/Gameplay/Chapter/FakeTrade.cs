@@ -26,7 +26,7 @@ namespace Novent.Tests.Gameplay.Chapter
 
         public Verdict CheckOpen() => throw new NotSupportedException();
 
-        public IReadOnlyList<ProductOffer> Offers() => throw new NotSupportedException();
+        public IReadOnlyList<ProductOffer> Offers(IReadOnlyList<MenuLine> menu = null) => throw new NotSupportedException();
 
         public MenuPlan PlanMenu(IReadOnlyList<MenuLine> lines) => throw new NotSupportedException();
 

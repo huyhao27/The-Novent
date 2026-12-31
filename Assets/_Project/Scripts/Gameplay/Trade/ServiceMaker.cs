@@ -12,6 +12,13 @@ namespace Novent.Gameplay.Trade
     {
         private static readonly ServiceKind[] s_kinds = { ServiceKind.Recharge, ServiceKind.Hull, ServiceKind.Diagnosis };
 
+        // After the first meetings, what a ship asks for once served follows what it bought (GD-183).
+        private static readonly Dictionary<string, ServiceKind> s_afterSale = new()
+        {
+            { "CGO-101", ServiceKind.Hull }, { "CGO-115", ServiceKind.Hull }, { "CGO-116", ServiceKind.Recharge },
+            { "CGO-161", ServiceKind.Diagnosis }, { "CGO-162", ServiceKind.Hull }, { "CGO-164", ServiceKind.Recharge }
+        };
+
         private readonly SessionState _state;
         private readonly List<float> _offsets = new();
 
@@ -20,9 +27,15 @@ namespace Novent.Gameplay.Trade
             _state = state;
         }
 
-        public ShipService Make(int dock, ServiceTiming timing)
+        /// <returns>Null when the product sold leads to no service.</returns>
+        public ShipService Make(int dock, ServiceTiming timing, string productId)
         {
-            var kind = NextKind();
+            var next = NextKind(timing, productId);
+            if (next == null)
+            {
+                return null;
+            }
+            var kind = next.Value;
             _state.History.MarkSeen(kind);
             var service = new ShipService(kind, timing, _state.Balance.PostServicePatience, _state.History);
             switch (kind)
@@ -56,7 +69,7 @@ namespace Novent.Gameplay.Trade
             return (double)(decimal)setting;
         }
 
-        private ServiceKind NextKind()
+        private ServiceKind? NextKind(ServiceTiming timing, string productId)
         {
             foreach (var kind in s_kinds)
             {
@@ -65,7 +78,11 @@ namespace Novent.Gameplay.Trade
                     return kind;
                 }
             }
-            return s_kinds[Index(s_kinds.Length)];
+            if (timing == ServiceTiming.BeforeDelivery)
+            {
+                return s_kinds[Index(s_kinds.Length)];
+            }
+            return s_afterSale.TryGetValue(productId, out var sold) ? sold : null;
         }
 
         private Leak[] Leaks(int dock)

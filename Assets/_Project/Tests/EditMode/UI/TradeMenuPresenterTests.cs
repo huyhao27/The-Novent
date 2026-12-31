@@ -91,7 +91,7 @@ namespace Novent.Tests.UI
         {
             _port.Stage = TradeStage.Tutorial;
             _screen.Reset();
-            _screen.Activate("CGO-102");
+            _screen.Activate("CGO-115");
             _screen.Step(5);
 
             _screen.Build().Primary.Pressed();

@@ -447,26 +447,39 @@ namespace Novent.Tests.Gameplay.Autoplay
                 return menu;
             }
             offers.Sort((a, b) => b.Price.CompareTo(a.Price));
+            var spent = new Dictionary<string, int>();
             foreach (var offer in offers)
             {
-                var count = Math.Min(offer.Max, Affordable(offer));
+                var count = Math.Min(offer.Max, Affordable(offer, spent));
                 if (menu.Count < MenuFamilies && count > 0)
                 {
                     menu.Add(new MenuLine { ProductKey = offer.ProductKey, Quantity = count });
+                    foreach (var input in Inputs(offer))
+                    {
+                        spent.TryGetValue(input.ItemId, out var used);
+                        spent[input.ItemId] = used + input.Quantity * count;
+                    }
                 }
             }
             return menu;
         }
 
-        private int Affordable(ProductOffer offer)
+        private IReadOnlyList<ItemAmount> Inputs(ProductOffer offer)
         {
             var product = _game.Content.TradeProducts.Get(offer.ProductId);
+            return _game.Content.Recipes.Get(product.RecipeId).Inputs;
+        }
+
+        // Specimens are counted by the offer itself; materials are shared between lines and with the next goals.
+        private int Affordable(ProductOffer offer, Dictionary<string, int> spent)
+        {
             var count = int.MaxValue;
-            foreach (var input in _game.Content.Recipes.Get(product.RecipeId).Inputs)
+            foreach (var input in Inputs(offer))
             {
                 if (!input.ItemId.StartsWith(GameIds.SpeciesPrefix, StringComparison.Ordinal))
                 {
-                    count = Math.Min(count, Math.Max(0, _goals.Surplus(input.ItemId)) / input.Quantity);
+                    spent.TryGetValue(input.ItemId, out var used);
+                    count = Math.Min(count, Math.Max(0, _goals.Surplus(input.ItemId) - used) / input.Quantity);
                 }
             }
             return count;
