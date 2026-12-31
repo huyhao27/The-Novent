@@ -25,6 +25,15 @@ namespace Novent.Tests.Gameplay.Content
         }
 
         [Test]
+        public void Get_WebParameters_PreservesSourceAndFormatsInFirstUseOrder()
+        {
+            var texts = Texts("Key,Text\nclock,Còn {m}:{s} ({m})");
+
+            Assert.That(texts.Get("clock"), Is.EqualTo("Còn {m}:{s} ({m})"));
+            Assert.That(texts.Get("clock", 1, "04"), Is.EqualTo("Còn 1:04 (1)"));
+        }
+
+        [Test]
         public void Constructor_SameKeyTwoWordings_Throws()
         {
             var files = new Dictionary<string, string> { { "a", "Key,Text\nk,one" }, { "b", "Key,Text\nk,two" } };

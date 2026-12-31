@@ -16,6 +16,7 @@ namespace Novent.UI.Station
         private const string Recipes = "recipes";
         private const string Help = "help";
         private const string Now = "now";
+        private const string TikkoDrawing = "tikko-drawing";
 
         private static readonly string[] s_helpPages = { "fly", "tools", "home" };
 
@@ -102,9 +103,18 @@ namespace Novent.UI.Station
                     });
                 }
             }
+            if (_story.HasFlag(StoryFlags.TikkoDrawing))
+            {
+                model.Items.Add(new ItemModel { Id = TikkoDrawing, Title = Text.Get("ui.notebook.tikko-drawing") });
+            }
             var selected = _picker.Mark(model.Items);
             model.DetailTitle = selected.Title;
-            model.DetailBody = selected.Id == Now ? Text.Get(_story.Objective) : Text.Get("ui.notebook.reached");
+            model.DetailBody = selected.Id switch
+            {
+                Now => Text.Get(_story.Objective),
+                TikkoDrawing => _story.HasReached(GameIds.MilestoneLinh) ? Text.Get("ui.notebook.tikko-note") : null,
+                _ => Text.Get("ui.notebook.reached")
+            };
         }
 
         private void BuildCreatures(ScreenModel model)

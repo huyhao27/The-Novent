@@ -139,9 +139,10 @@ namespace Novent.Gameplay.TradeViews
             _docks = new DockView[layout.DockCount];
             _watches = new DockWatch[layout.DockCount];
             var goodbye = Goodbye(content.Dialogue, texts);
+            var hasInterpreter = Services.TryGet<IStory>(out var story) && story.HasReached(GameIds.MilestoneLinh);
             for (var i = 0; i < _docks.Length; i++)
             {
-                _docks[i] = new DockView(kit, layout, i, goodbye);
+                _docks[i] = new DockView(kit, layout, i, goodbye, hasInterpreter);
                 _watches[i] = new DockWatch(_settings.RetroSeconds);
             }
             var body = factory.CreateCharacter(transform, CharacterId(), _settings.CharacterAccent);

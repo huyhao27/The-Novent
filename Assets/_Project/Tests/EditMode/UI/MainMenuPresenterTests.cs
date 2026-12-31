@@ -35,7 +35,7 @@ namespace Novent.Tests.UI
             var card = Menu("Ember").Build().Items[0];
 
             Assert.That(card.Id, Is.EqualTo("continue"));
-            Assert.That(card.Subtitle, Is.EqualTo("Ember. Ngày 3, pha Chiều. Chương 1"));
+            Assert.That(card.Subtitle, Is.EqualTo("Ember\nNgày 3, buổi Chiều. Chương 1"));
             Assert.That(card.Value, Is.Null);
         }
 

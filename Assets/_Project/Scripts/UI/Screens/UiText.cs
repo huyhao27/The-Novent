@@ -104,9 +104,12 @@ namespace Novent.UI.Screens
         /// <summary>Whole seconds, rounded up so 0:00 only shows when the time is really over.</summary>
         public string Clock(float seconds)
         {
-            var whole = Mathf.Max(0, Mathf.CeilToInt(seconds));
-            return (whole / SecondsPerMinute).ToString(s_numbers) + ":" + (whole % SecondsPerMinute).ToString("00", s_numbers);
+            return ClockMinutes(seconds) + ":" + ClockSeconds(seconds);
         }
+
+        public int ClockMinutes(float seconds) => Mathf.Max(0, Mathf.CeilToInt(seconds)) / SecondsPerMinute;
+
+        public string ClockSeconds(float seconds) => (Mathf.Max(0, Mathf.CeilToInt(seconds)) % SecondsPerMinute).ToString("00", s_numbers);
 
         /// <summary>Alphabetical order a Vietnamese reader expects, whatever the machine's language is.</summary>
         public static int Compare(string left, string right)

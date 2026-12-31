@@ -4,14 +4,18 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Novent.Gameplay.Content;
+using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Interaction;
 using Novent.Tests.UI.Fakes;
 using Novent.UI.Hints;
+using Novent.UI.Hud;
 using Novent.UI.Map;
 using Novent.UI.Menu;
 using Novent.UI.Port;
 using Novent.UI.Screens;
+using Novent.UI.Story;
 using NUnit.Framework;
+using Vector2 = UnityEngine.Vector2;
 
 namespace Novent.Tests.UI
 {
@@ -101,7 +105,73 @@ namespace Novent.Tests.UI
             {
                 Assert.That(_text.Has("ui.hint." + (step.TextId?.Invoke(isHolding) ?? step.Id)), Is.True, step.Id);
                 Assert.That(_text.Has("ui.hint." + (step.TextId?.Invoke(isNotHolding) ?? step.Id)), Is.True, step.Id);
+                foreach (var facts in new[] { isHolding, isNotHolding })
+                {
+                    var line = HintSteps.Line(step.TextId?.Invoke(facts) ?? step.Id, 3);
+                    Assert.That(_text.Get(line), Does.Not.Match(@"\{[^{}]+\}"), step.Id);
+                }
             }
+        }
+
+        [TestCase("UI-05", "VO_EMB_08 VO_EMB_09 VO_EMB_10 VO_EMB_15 VO_EMB_16")]
+        [TestCase("C1.4", "VO_ING_01 VO_ING_13")]
+        [TestCase("repair-KH05", "VO_ING_07")]
+        [TestCase("C1.6", "VO_LIN_04 VO_LIN_23")]
+        [TestCase("C1.6-after-order", "VO_LIN_04 VO_LIN_20 VO_LIN_21 VO_EMB_12 VO_TIK_C18_2 VO_TIK_C18_6 VO_LIN_22 VO_ING_14 VO_LIN_23")]
+        [TestCase("C1.7", "VO_LIN_06 VO_LIN_15")]
+        [TestCase("praise-specimen", "VO_ING_04")]
+        [TestCase("C1.8-bubble", "VO_TIK_C18_0")]
+        [TestCase("C1.8", "VO_TIK_C18_1 VO_TIK_C18_2 VO_TIK_C18_6 VO_ING_14")]
+        [TestCase("C1.9", "VO_EMB_13 VO_BRA_05 VO_LIN_25 VO_BRA_06 VO_LIN_26 VO_BRA_04 VO_LIN_09")]
+        public void Dialogue_Web164_UsesRecordedOrder(string scene, string lineIds)
+        {
+            var script = new DialogueScript(ShippedContent.Tables(), scene);
+            foreach (var id in lineIds.Split(' '))
+            {
+                Assert.That(script.Current?.LineId, Is.EqualTo(id));
+                Assert.That(script.PauseBeforeLine, Is.EqualTo(id == "VO_BRA_06" ? 2f : 0f));
+                script.Advance();
+            }
+            Assert.That(script.Current, Is.Null);
+        }
+
+        [Test]
+        public void WakeSubtitle_Muted_KeepsTheReadingTimeAndTwoSecondSilence()
+        {
+            var script = new DialogueScript(ShippedContent.Tables(), "UI-05");
+            script.Advance();
+            script.Advance();
+
+            Assert.That(script.WakeLineSeconds(18, true), Is.EqualTo(3.55f).Within(0.001f));
+            Assert.That(script.WakeLineSeconds(18, false), Is.EqualTo(4.45f).Within(0.001f));
+            Assert.That(DialogueScript.WakeExitDelay, Is.EqualTo(0.8f));
+        }
+
+        [TestCase(InteractionKinds.Recall, InteractionButton.Recall, "Giữ F về trạm")]
+        [TestCase(InteractionKinds.Bottle, InteractionButton.Bottle, "Giữ G dùng bình")]
+        [TestCase(InteractionKinds.Loose, InteractionButton.Interact, "E nhặt")]
+        [TestCase(InteractionKinds.ShareOxygen, InteractionButton.Share, "Giữ V chia Oxy")]
+        public void Prompt_InlineKey_UsesTheInteractionButton(string kind, InteractionButton button, string expected)
+        {
+            var option = new InteractionOption(kind, "test", Vector2.zero, 0, button: button);
+            Assert.That(PromptText.IncludesKey(option), Is.True);
+            Assert.That(PromptText.Of(new UiText(_text), option), Is.EqualTo(expected));
+        }
+
+        [TestCase("ui.hud.oxygen", "{n}/{m}", 4, 10, "4/10")]
+        [TestCase("ui.port.time", "Còn {m}:{s}", 1, "04", "Còn 1:04")]
+        [TestCase("ui.trade-report.orders", "Đơn giao được {a}/{b}", 2, 3, "Đơn giao được 2/3")]
+        public void WebTemplates_KeepParameterNamesAndFillEverySlot(string key, string template, object first, object second, string expected)
+        {
+            Assert.That(_text.Get(key), Is.EqualTo(template));
+            Assert.That(_text.Get(new TextRef(key, first, second)), Is.EqualTo(expected));
+        }
+
+        [TestCase(110.9f, "Còn hồi được 110 Oxy")]
+        [TestCase(0.5f, "Đã hồi tối đa chuyến này")]
+        public void BottleRefill_UsesWebThresholdAndRoundsDown(float oxygenLeft, string expected)
+        {
+            Assert.That(_text.Get(OxygenReader.BottleRefill(oxygenLeft)), Is.EqualTo(expected));
         }
 
         [TestCase("ui.chapter.", "trips days trades rank")]

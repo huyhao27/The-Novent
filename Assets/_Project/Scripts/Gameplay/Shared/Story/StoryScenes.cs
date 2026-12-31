@@ -5,5 +5,6 @@ namespace Novent.Gameplay.Shared.Story
     {
         public const string WorkshopDelivery = "repair-KH05";
         public const string PerfectCatch = "praise-specimen";
+        public const string LinhAfterFirstOrder = "C1.6-after-order";
     }
 }

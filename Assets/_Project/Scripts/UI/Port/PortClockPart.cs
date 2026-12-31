@@ -24,7 +24,7 @@ namespace Novent.UI.Port
             var left = Mathf.Max(0f, session.Duration - session.Time);
             if (_seconds.Changes(Mathf.CeilToInt(left)))
             {
-                _time.Set(Text.Get("ui.port.time", Text.Clock(left)));
+                _time.Set(Text.Get("ui.port.time", Text.ClockMinutes(left), Text.ClockSeconds(left)));
                 _time.SetColor(left <= Settings.TradeLastSeconds ? ColorRole.Danger : ColorRole.Text);
             }
         }

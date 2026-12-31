@@ -100,7 +100,7 @@ namespace Novent.UI.Hud
 
         private void HandleCrafted(ItemCraftedEvent e)
         {
-            Add(_text.Get("ui.toast.crafted", _text.Name(e.OutputId), e.Count), NoticeKind.Good);
+            Add(_text.Get("ui.toast.crafted", _text.Name(e.OutputId)), NoticeKind.Good);
         }
 
         private void HandleRepaired(RoomRepairedEvent e)

@@ -21,7 +21,12 @@ namespace Novent.UI.Hud
         public void Show(DayPhase from, DayPhase to)
         {
             _text ??= new UiText(Services.Get<IGameText>());
-            _line.Set(_text.Get("ui.phase-banner", _text.Get("daycycle.phase." + from), _text.Get("daycycle.phase." + to)));
+            _line.Set(to switch
+            {
+                DayPhase.Afternoon => _text.Get("ui.phase.Midday"),
+                DayPhase.Evening => _text.Get("ui.phase.Evening"),
+                _ => _text.Get("ui.phase-banner", _text.Get("daycycle.phase." + from), _text.Get("daycycle.phase." + to))
+            });
         }
 
         protected override void OnOpened()

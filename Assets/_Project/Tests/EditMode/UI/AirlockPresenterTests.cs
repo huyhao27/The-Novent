@@ -1,4 +1,5 @@
 using Novent.Core.Session;
+using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Tests.Gameplay.Chapter;
 using Novent.Tests.UI.Fakes;
@@ -10,6 +11,20 @@ namespace Novent.Tests.UI
 {
     public sealed class AirlockPresenterTests
     {
+        [TestCase(DayPhase.Morning, "Chuyến sáng")]
+        [TestCase(DayPhase.Afternoon, "Chuyến chiều")]
+        [TestCase(DayPhase.Evening, "Chuyến đêm")]
+        public void Build_UsesTheWebTripNameForEachPhase(DayPhase phase, string expected)
+        {
+            using var rig = new ChapterRig();
+            rig.Day.Set(1, phase);
+            var airlock = new AirlockPresenter(new UiText(rig.Texts), new FakeHost(), rig.Equipment, rig.Storage,
+                rig.Day, rig.Expedition, rig.Requests, () => PlayerId.Local, () => false, rig.Expedition,
+                () => false, () => rig.Session.Players);
+
+            Assert.That(airlock.Build().Subtitle, Is.EqualTo(expected));
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void Primary_PumpCanStopAndResume_InBothInputModes(bool tap)
