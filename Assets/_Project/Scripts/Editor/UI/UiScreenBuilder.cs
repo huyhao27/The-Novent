@@ -225,8 +225,12 @@ namespace Novent.Editor.UI
             UiNodes.Column(head, 2f);
             draft.Show("_title", kit.Write(UiNodes.Item(head, "Title"), TextStyle.Heading, ColorRole.Text));
             draft.Show("_subtitle", kit.Write(UiNodes.Item(head, "Free"), TextStyle.Title, ColorRole.Text));
-            var capacity = kit.Add<Novent.UI.Widgets.UiGauge>(head, UiWidgetBuilder.Bar, "Capacity");
-            UiNodes.Size((RectTransform)capacity.transform, 224f, 36f);
+            // The weight stands to the right of the bar, so the bar keeps its own width.
+            var bar = UiNodes.Item(head, "Bar", height: 36f);
+            var capacity = kit.Add<Novent.UI.Widgets.UiGauge>(bar, UiWidgetBuilder.Bar, "Capacity");
+            UiNodes.Place((RectTransform)capacity.transform, UiNodes.Left, 0f, 0f);
+            // The widget leaves room for a short number only.
+            ((RectTransform)capacity.transform.Find("Value")).offsetMax += new Vector2(100f, 0f);
             draft.Show("_capacity", capacity);
             draft.Show("_close", draft.CloseButton(CornerButton(box), "ui.close", "ui.key.Cargo"));
             draft.Show("_items", draft.ScrollList(box, UiItemBuilder.Row, 172f, 296f));

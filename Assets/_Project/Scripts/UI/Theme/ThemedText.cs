@@ -17,6 +17,7 @@ namespace Novent.UI.Theme
 
         private TextMeshProUGUI _label;
         private UiSettings _settings;
+        private bool _isFitted;
 
         public string Text => Label.text;
 
@@ -115,7 +116,23 @@ namespace Novent.UI.Theme
 
         private void SetSize(float normalSize)
         {
-            Label.fontSize = _settings != null ? _settings.TextSize(normalSize) : normalSize;
+            var size = _settings != null ? _settings.TextSize(normalSize) : normalSize;
+            var isLarger = size > normalSize;
+            // Boxes are drawn for the normal size: a larger one grows only as far as its box allows.
+            // Captions that shrink by themselves keep doing so.
+            if (isLarger != _isFitted && (_isFitted || !Label.enableAutoSizing))
+            {
+                _isFitted = isLarger;
+                Label.enableAutoSizing = isLarger;
+            }
+
+            if (_isFitted)
+            {
+                Label.fontSizeMin = normalSize;
+                Label.fontSizeMax = size;
+            }
+
+            Label.fontSize = size;
         }
     }
 }
