@@ -7,8 +7,8 @@ using UnityEngine;
 namespace Novent.Gameplay.Visuals
 {
     /// <summary>
-    /// A player's body as a 3D model, one per suit. Opaque and drawn with the actors, so the depth that
-    /// painted walls write hides it behind them.
+    /// A player's body as a 3D model, one per suit. Opaque, so the depth that painted walls write hides it
+    /// behind them.
     /// </summary>
     public sealed class ModelCharacter : MonoBehaviour, ICharacterVisual
     {
@@ -95,12 +95,17 @@ namespace Novent.Gameplay.Visuals
             }
 
             GetComponentsInChildren(true, _bodies);
+            _station.gameObject.SetActive(false);
+        }
+
+        // The stages lift people over the light sheet. The model goes back under it to take the light and the
+        // colour of where it stands, as the painted place does; depth still hides it behind walls.
+        private void Start()
+        {
             foreach (var body in _bodies)
             {
-                body.sortingOrder = DrawOrder.Actors;
+                body.sortingOrder = 0;
             }
-
-            _station.gameObject.SetActive(false);
         }
 
         public void SetSuit(CharacterSuit suit)
