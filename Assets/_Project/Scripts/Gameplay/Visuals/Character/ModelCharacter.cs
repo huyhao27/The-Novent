@@ -51,6 +51,8 @@ namespace Novent.Gameplay.Visuals
         private Vector2 _hips = new Vector2(-1f, -1f);
         private string _toolId;
         private string _clip;
+        private string _toolClip;
+        private float _toolWeight;
         private float _clipLength;
         private float _clipTime;
         private bool _isToolInUse;
@@ -112,6 +114,7 @@ namespace Novent.Gameplay.Visuals
             _space.gameObject.SetActive(suit == CharacterSuit.Space);
             _station.gameObject.SetActive(suit == CharacterSuit.Station);
             _clip = null;
+            _toolClip = null;
         }
 
         public void SetPosition(Vector2 plane, float height = 0f)
@@ -274,6 +277,7 @@ namespace Novent.Gameplay.Visuals
         private void OnEnable()
         {
             _clip = null;
+            _toolClip = null;
         }
 
         private void Update()
@@ -281,6 +285,7 @@ namespace Novent.Gameplay.Visuals
             var delta = Time.deltaTime;
             Turn(delta);
             Play();
+            PlayTool(delta);
             Hold(delta);
             Fade(delta);
         }
@@ -312,7 +317,7 @@ namespace Novent.Gameplay.Visuals
 
         private void Play()
         {
-            var clip = ModelPose.ClipOf(_suit, _pose, _toolId, _isToolInUse);
+            var clip = ModelPose.ClipOf(_suit, _pose, null, false);
             if (_tool != null)
             {
                 _tool.gameObject.SetActive(ModelPose.HoldsTool(_suit, _pose, _toolId));
@@ -343,6 +348,36 @@ namespace Novent.Gameplay.Visuals
             var found = Array.Find(Body.runtimeAnimatorController.animationClips, item => item.name == clip);
             _clipLength = found != null ? found.length : 1f;
             _clipTime = 0f;
+        }
+
+        // The arms of a held tool over whatever the legs do.
+        private void PlayTool(float delta)
+        {
+            if (Body.layerCount < 2)
+            {
+                return;
+            }
+
+            var clip = ModelPose.HoldsTool(_suit, _pose, _toolId) ? ModelPose.ClipOf(_suit, _pose, _toolId, _isToolInUse) : null;
+            var hash = clip != null ? Animator.StringToHash(clip) : 0;
+            // A tool without clips of its own leaves the arms alone.
+            var isHeld = clip != null && Body.HasState(1, hash);
+            if (isHeld && clip != _toolClip)
+            {
+                if (_toolClip == null)
+                {
+                    Body.Play(hash, 1);
+                }
+                else
+                {
+                    Body.CrossFadeInFixedTime(hash, Blend, 1);
+                }
+            }
+
+            _toolClip = isHeld ? clip : null;
+            // The hidden tool must go at once; only taking one up is eased.
+            _toolWeight = isHeld ? Mathf.MoveTowards(_toolWeight, 1f, delta / Blend) : 0f;
+            Body.SetLayerWeight(1, _toolWeight);
         }
 
         // Just short of 1: the clips loop, and 1 would be their first frame again.

@@ -56,6 +56,10 @@ Shader "Novent/Character Toon"
         {
             clip(_Alpha - frac(52.9829189 * frac(dot(positionCS.xy, float2(0.06711056, 0.00583715)))) - 0.001);
         }
+
+        // The main lamp of the place, set by RimLight for every character.
+        float4 _NoventRimColor;
+        float4 _NoventRimDirection;
         ENDHLSL
 
         Pass
@@ -78,11 +82,17 @@ Shader "Novent/Character Toon"
             {
                 Dither(input.positionCS);
                 half3 color = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).rgb * _Color.rgb;
+                float3 normalWS = normalize(input.normalWS);
                 // View space: x right, y up, z towards the camera.
-                float3 normal = normalize(mul((float3x3)UNITY_MATRIX_V, input.normalWS));
+                float3 normal = normalize(mul((float3x3)UNITY_MATRIX_V, normalWS));
                 float lit = smoothstep(-0.08, 0.0, dot(normal, normalize(float3(-0.55, 0.3, 0.78))));
                 // The web build darkens in screen colours.
-                color = SRGBToLinear(LinearToSRGB(color) * lerp(_Shade.rgb, 1.0, lit));
+                float3 tone = LinearToSRGB(color) * lerp(_Shade.rgb, 1.0, lit);
+                // Screen-blended on the edge turned to the lamp, as Novent/Vertex Toon does.
+                float edge = smoothstep(0.45, 0.75, 1.0 - abs(normal.z));
+                float side = smoothstep(0.1, 0.4, dot(normalWS, _NoventRimDirection.xyz));
+                tone = 1.0 - (1.0 - tone) * (1.0 - saturate(_NoventRimColor.rgb) * edge * side);
+                color = SRGBToLinear(tone);
                 return half4(color, 1);
             }
             ENDHLSL

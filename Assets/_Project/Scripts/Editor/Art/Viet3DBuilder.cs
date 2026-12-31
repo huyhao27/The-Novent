@@ -117,12 +117,12 @@ namespace Novent.Editor.Art
             item.name = name;
             Paint(item, toon);
             var animator = item.TryGetComponent<Animator>(out var found) ? found : item.AddComponent<Animator>();
-            animator.runtimeAnimatorController = Controller(path, name);
+            animator.runtimeAnimatorController = Controller(path, name, item.transform);
             animator.applyRootMotion = false;
             return animator;
         }
 
-        private static AnimatorController Controller(string modelPath, string name)
+        private static AnimatorController Controller(string modelPath, string name, Transform body)
         {
             var controller = AnimatorController.CreateAnimatorControllerAtPath(Built + name + ".controller");
             controller.AddParameter("Stride", AnimatorControllerParameterType.Float);
@@ -157,7 +157,43 @@ namespace Novent.Editor.Art
                 }
             }
 
+            AddToolLayer(controller, clips, body);
             return controller;
+        }
+
+        // A held tool takes everything but the legs, so those go on flying. The hips are in it: the tool hangs
+        // off the root, and the hands meet it only if all the way up to them comes from the same clip.
+        private static void AddToolLayer(AnimatorController controller, AnimationClip[] clips, Transform body)
+        {
+            var tools = clips.Where(clip => clip.name.StartsWith("Hold_") || clip.name.StartsWith("Use_")).ToArray();
+            if (tools.Length == 0)
+            {
+                return;
+            }
+
+            var mask = new AvatarMask { name = "UpperBody" };
+            var parts = body.GetComponentsInChildren<Transform>(true).Where(part => part != body).ToArray();
+            mask.transformCount = parts.Length;
+            for (var i = 0; i < parts.Length; i++)
+            {
+                var path = AnimationUtility.CalculateTransformPath(parts[i], body);
+                mask.SetTransformPath(i, path);
+                mask.SetTransformActive(i, !path.Contains("/duiP") && !path.Contains("/duiT"));
+            }
+            AssetDatabase.AddObjectToAsset(mask, controller);
+
+            var layer = new AnimatorControllerLayer
+            {
+                name = "Tool",
+                avatarMask = mask,
+                stateMachine = new AnimatorStateMachine { name = "Tool", hideFlags = HideFlags.HideInHierarchy }
+            };
+            AssetDatabase.AddObjectToAsset(layer.stateMachine, controller);
+            foreach (var clip in tools)
+            {
+                layer.stateMachine.AddState(clip.name).motion = clip;
+            }
+            controller.AddLayer(layer);
         }
 
         private static void AddTools(Transform body, Shader toon)
@@ -190,16 +226,24 @@ namespace Novent.Editor.Art
                 renderer.receiveShadows = false;
                 renderer.sharedMaterials = renderer.sharedMaterials.Select(source =>
                 {
-                    if (source.name.StartsWith("Glass"))
-                    {
-                        return source;
-                    }
                     if (made.TryGetValue(source, out var cached))
                     {
                         return cached;
                     }
 
+                    if (source.name.StartsWith("Glass"))
+                    {
+                        return Save(new Material(Find("Novent/Character Glass")), source, made, model);
+                    }
+
                     var material = new Material(toon);
+                    // The lining is a dome turned inside out: its ink hull would be a lid over the face.
+                    // It and the lamps are flat colours in the web build.
+                    if (source.name.StartsWith("HelmetLining") || source.name.StartsWith("Lamp"))
+                    {
+                        material.SetShaderPassEnabled("SRPDefaultUnlit", false);
+                        material.SetVector("_Shade", Vector4.one);
+                    }
                     if (source.HasProperty("baseColorTexture"))
                     {
                         material.mainTexture = source.GetTexture("baseColorTexture");
@@ -209,12 +253,16 @@ namespace Novent.Editor.Art
                         // glTFast already stores it as a screen colour.
                         material.color = source.GetColor("baseColorFactor");
                     }
-                    var path = $"{Built}{model.name}_{source.name}.mat";
-                    AssetDatabase.CreateAsset(material, path);
-                    made.Add(source, material);
-                    return material;
+                    return Save(material, source, made, model);
                 }).ToArray();
             }
+        }
+
+        private static Material Save(Material material, Material source, Dictionary<Material, Material> made, GameObject model)
+        {
+            AssetDatabase.CreateAsset(material, $"{Built}{model.name}_{source.name}.mat");
+            made.Add(source, material);
+            return material;
         }
 
         private static Material Faint(string name, Shader shader, CompareFunction depth, CompareFunction stencil)
