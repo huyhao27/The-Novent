@@ -70,6 +70,8 @@ namespace Novent.Gameplay.Trade
             _service.CheckInside = () =>
                 Services.TryGet(out IStationAccess access) ? access.CheckInside() : Verdict.Ok;
             Services.Register<ITrade>(_service);
+            Services.Register<IVipTrade>(_service);
+            Services.Register<ISyncedVipTrade>(_service);
             Services.Register<ITradeBoard>(controls);
             Services.Get<ISimulation>().Add(_service);
         }
@@ -85,6 +87,8 @@ namespace Novent.Gameplay.Trade
                 simulation.Remove(_service);
             }
             Services.Unregister<ITradeBoard>();
+            Services.Unregister<ISyncedVipTrade>();
+            Services.Unregister<IVipTrade>();
             Services.Unregister<ITrade>();
             _service.Dispose();
             _service = null;

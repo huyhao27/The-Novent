@@ -5,6 +5,7 @@ using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.Equipment;
 using Novent.Gameplay.Shared.Storage;
+using Novent.Gameplay.Shared.Trade;
 using Novent.Gameplay.Shared.Visuals;
 using Novent.Gameplay.Shared.Workshop;
 using Novent.UI.Screens;
@@ -105,7 +106,7 @@ namespace Novent.UI.Station
         {
             foreach (var recipe in _content.Recipes.All)
             {
-                if (TabOf(recipe) == _tab)
+                if (TabOf(recipe) == _tab && _workshop.IsRecipeUnlocked(recipe.Id))
                 {
                     model.Items.Add(RecipeRow(recipe));
                 }
@@ -180,7 +181,14 @@ namespace Novent.UI.Station
             var canRefine = _workshop.CheckCraft(recipe.Id, _count, true).IsOk;
             var verdict = _workshop.CheckCraft(recipe.Id, _count, false);
             model.LinesTitle = Text.Get("ui.materials");
-            MaterialLines.Add(model.Lines, Text, _storage, recipe.Inputs, _count, canRefine);
+            if (VipOrder.IsSpecialRecipe(recipe.Id))
+            {
+                AddSpecialOrderMaterials(model.Lines, recipe);
+            }
+            else
+            {
+                MaterialLines.Add(model.Lines, Text, _storage, recipe.Inputs, _count, canRefine);
+            }
             if (!isTool)
             {
                 model.Stepper = new StepperModel
@@ -195,7 +203,7 @@ namespace Novent.UI.Station
             {
                 Text = Text.Get("ui.workshop.craft"),
                 IsEnabled = verdict.IsOk,
-                Reason = canRefine ? Text.Get("ui.workshop.enough-refined") : Text.Reason(verdict),
+                Reason = !verdict.IsOk && canRefine ? Text.Get("ui.workshop.enough-refined") : Text.Reason(verdict),
                 Pressed = () => Send(recipe, false)
             };
             if (canRefine && !verdict.IsOk)
@@ -205,6 +213,36 @@ namespace Novent.UI.Station
                     Text = Text.Get("ui.workshop.craft-missing"),
                     Pressed = () => AskToRefine(recipe)
                 };
+            }
+        }
+
+        private void AddSpecialOrderMaterials(List<ItemModel> lines, RecipeDef recipe)
+        {
+            foreach (var input in recipe.Inputs)
+            {
+                var isSpecimen = input.ItemId.StartsWith("DL-", StringComparison.Ordinal);
+                var have = isSpecimen ? 0 : _storage.Count(input.ItemId);
+                if (isSpecimen)
+                {
+                    foreach (var specimen in _storage.Specimens)
+                    {
+                        if (specimen.SpeciesId == input.ItemId && VipOrder.AcceptsQuality(recipe.Id, specimen.IsLive ? specimen.Stars : 0))
+                        {
+                            have++;
+                        }
+                    }
+                }
+                var title = Text.Name(input.ItemId);
+                if (isSpecimen && recipe.Id == VipOrder.Sign)
+                {
+                    title = Text.Get("ui.workshop.special-live-three", title);
+                }
+                lines.Add(new ItemModel
+                {
+                    Id = input.ItemId, IconId = input.ItemId, Title = title,
+                    Value = Text.HaveNeed(have, input.Quantity),
+                    Mark = have >= input.Quantity ? ItemMark.Enough : ItemMark.Missing
+                });
             }
         }
 

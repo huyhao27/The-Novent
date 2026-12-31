@@ -11,7 +11,7 @@ namespace Novent.Core.Save
     public sealed class SaveService
     {
         /// <summary>Bump when a saved shape changes, and add the step to Migrate.</summary>
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
 
         private readonly ISaveStore _store;
         private readonly Dictionary<string, string> _sections = new();
@@ -145,6 +145,11 @@ namespace Novent.Core.Save
             {
                 // The new fields are optional. Missing tank amounts load at full capacity.
                 file.version = 2;
+            }
+            if (file.version == 2)
+            {
+                // Older trade sections have no VIP progress and start with both guests unmet.
+                file.version = 3;
             }
         }
 
