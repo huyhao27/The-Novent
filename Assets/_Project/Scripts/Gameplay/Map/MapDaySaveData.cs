@@ -10,6 +10,15 @@ namespace Novent.Gameplay.Map
     {
         public const string Key = "mapDay";
 
+        /// <summary>
+        /// Bump when the same seed builds another map: what was taken would then name the wrong places.
+        /// Web 164 calls it BAN_GAME.
+        /// </summary>
+        public const int CurrentGenerator = 2;
+
+        /// <summary>0 in a save from before it was written down. No initializer: a missing field would keep it.</summary>
+        public int Generator;
+
         public uint Seed;
 
         /// <summary>Ids of emptied nodes and used Oxy caches.</summary>

@@ -602,6 +602,22 @@ namespace Novent.Tests.Gameplay.Map
             Assert.That(Look(taken), Is.EqualTo((true, 1, true, 2)));
         }
 
+        [TestCase(0)]
+        [TestCase(1)]
+        public void Day_SavedByAnotherMapGenerator_HasNothingTaken(int generator)
+        {
+            Fly();
+            var taken = TakeSome();
+            Land(TripOutcome.Returned);
+            var saved = JsonUtility.FromJson<MapDaySaveData>(JsonUtility.ToJson(_map.Capture()));
+            saved.Generator = generator;
+            _map.Restore(saved);
+
+            Fly();
+
+            Assert.That(Look(taken), Is.EqualTo((false, 0, false, 0)));
+        }
+
         [Test]
         public void Day_SaveFromBeforeTheMapWasKept_HasNothingTaken()
         {

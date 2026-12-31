@@ -26,6 +26,7 @@ namespace Novent.Tests.Gameplay.Worlds
             public bool TryCreate(string name, int? seed, out WorldInfo world) => throw new NotSupportedException();
             public bool TryOpen(string name, out WorldInfo world) => throw new NotSupportedException();
             public bool Delete(string name) => throw new NotSupportedException();
+            public bool IsFromNewerGame(string name) => throw new NotSupportedException();
         }
 
         private CountingLibrary _worlds;

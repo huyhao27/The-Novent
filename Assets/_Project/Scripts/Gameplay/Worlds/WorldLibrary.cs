@@ -132,6 +132,12 @@ namespace Novent.Gameplay.Worlds
             return true;
         }
 
+        public bool IsFromNewerGame(string name)
+        {
+            var entry = Find(name?.Trim());
+            return entry != null && _save.IsFromNewerGame(entry.Slot);
+        }
+
         public bool Delete(string name)
         {
             if (!IsHost(nameof(Delete)))

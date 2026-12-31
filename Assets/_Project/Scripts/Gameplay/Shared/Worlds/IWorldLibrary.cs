@@ -30,6 +30,9 @@ namespace Novent.Gameplay.Shared.Worlds
         /// <summary>Asks every module to write its part, then writes the open world. False when nothing is open or not the host.</summary>
         bool SaveCurrent();
 
+        /// <summary>The world was saved by a newer build: this one can neither open nor change it.</summary>
+        bool IsFromNewerGame(string name);
+
         bool Delete(string name);
     }
 }

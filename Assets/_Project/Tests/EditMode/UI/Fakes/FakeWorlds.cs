@@ -39,6 +39,11 @@ namespace Novent.Tests.UI.Fakes
             return false;
         }
 
+        public bool IsFromNewerGame(string name)
+        {
+            return false;
+        }
+
         public bool Delete(string name)
         {
             return false;
