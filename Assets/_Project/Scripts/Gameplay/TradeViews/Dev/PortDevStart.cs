@@ -41,6 +41,7 @@ namespace Novent.Gameplay.TradeViews.Dev
                 return;
             }
             Cheat(DevCheat.ReachMilestone, _isTutorial ? GameIds.MilestoneFirstCall : GameIds.MilestoneFirstOrder);
+            Cheat(DevCheat.RepairRoom, GameIds.RoomMooring);
             Cheat(DevCheat.RepairRoom, GameIds.RoomComms);
             Cheat(DevCheat.RepairRoom, GameIds.RoomPort);
             var day = Services.Get<IDayCycleAuthority>();

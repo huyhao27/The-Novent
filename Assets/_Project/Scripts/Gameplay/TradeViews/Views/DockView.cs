@@ -59,6 +59,7 @@ namespace Novent.Gameplay.TradeViews
             PortPlacement.PlaceCard(_portrait, card, settings.PortraitAt);
             _speechLabel = kit.CreateLabel(card, settings.SpeechHeight, hasPlate: false);
             _speechLabel.SetText(speech);
+            _speechLabel.SetVisible(false);
             // On the side of the ring away from the ship's own picture.
             var textSide = _side.IsNear ? IsoView.PlaneAway : -IsoView.PlaneAway;
             _state = new NumberLabel(kit.CreateLabel(_spot + textSide * settings.DockTextShift, 0f), kit.Texts);
