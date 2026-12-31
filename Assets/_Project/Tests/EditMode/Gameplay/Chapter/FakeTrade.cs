@@ -16,6 +16,9 @@ namespace Novent.Tests.Gameplay.Chapter
         public ITradeSession Session => IsOpen ? s_open : null;
 
         public TradeStage NextStage => throw new NotSupportedException();
+        public float NextDuration => throw new NotSupportedException();
+        public int SuggestedPortions => throw new NotSupportedException();
+        public Verdict CheckTraderOxygen(out int price) => throw new NotSupportedException();
         public int Reputation => throw new NotSupportedException();
         public int Rank => throw new NotSupportedException();
         public int HighestRank => throw new NotSupportedException();

@@ -79,6 +79,30 @@ namespace Novent.Tests.Gameplay.Map
         }
 
         [Test]
+        public void BeginTrip_MooringBroken_LaysTheFirstTripFindsThatRepairIt()
+        {
+            Begin();
+
+            var found = new Dictionary<string, int>();
+            foreach (var row in MapTestContent.Database.Rows("FirstTripNode"))
+            {
+                var position = new Vector2(row.Float("PosX"), row.Float("PosZ"));
+                var node = _map.Current.Nodes.Single(n => Vector2.Distance(n.Position, position) < 1f);
+                Assert.That(node.Definition.Id, Is.EqualTo(row.Text("ResourceNodeID")));
+                foreach (var item in node.Loot)
+                {
+                    found.TryGetValue(item.ItemId, out var held);
+                    found[item.ItemId] = held + item.Quantity;
+                }
+            }
+            var mooring = MapTestContent.Database.Rooms.Get(GameIds.RoomMooring);
+            foreach (var input in MapTestContent.Database.Recipes.Get(mooring.RepairRecipeId).Inputs)
+            {
+                Assert.That(found[input.ItemId], Is.GreaterThanOrEqualTo(input.Quantity), input.ItemId);
+            }
+        }
+
+        [Test]
         public void EndTrip_RunningTrip_ForgetsEverything()
         {
             Begin();

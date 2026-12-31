@@ -24,6 +24,9 @@ namespace Novent.Gameplay.Trade
             _services = services;
         }
 
+        /// <summary>True while some portion of the menu is not yet spoken for.</summary>
+        public bool HasPortion => _state.Menu.Exists(item => item.Remaining > 0);
+
         public void Place(Ship ship, int dock)
         {
             var item = ship.Item;

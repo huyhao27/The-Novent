@@ -24,6 +24,7 @@ namespace Novent.Gameplay.DayCycle
             _access = access ?? throw new ArgumentNullException(nameof(access));
             _requests.Register<SkipPhaseRequest>(HandleSkip);
             _requests.Register<SleepRequest>(HandleSleep);
+            EventBus<RoomRepairedEvent>.Subscribe(HandleRoomRepaired);
         }
 
         public int Day { get; private set; } = 1;
@@ -103,6 +104,16 @@ namespace Novent.Gameplay.DayCycle
         {
             _requests.Unregister<SkipPhaseRequest>(HandleSkip);
             _requests.Unregister<SleepRequest>(HandleSleep);
+            EventBus<RoomRepairedEvent>.Unsubscribe(HandleRoomRepaired);
+        }
+
+        // Repairing the mooring takes the rest of the day: the trader calls that same evening (T9b).
+        private void HandleRoomRepaired(RoomRepairedEvent e)
+        {
+            if (e.RoomId == GameIds.RoomMooring && Phase is DayPhase.Morning or DayPhase.Afternoon)
+            {
+                Set(Day, DayPhase.Evening);
+            }
         }
 
         private void HandleSkip(PlayerId sender, SkipPhaseRequest request)

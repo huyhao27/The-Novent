@@ -9,6 +9,7 @@ using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.DayCycle;
+using Novent.Gameplay.Shared.Equipment;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Flow;
 using Novent.Gameplay.Shared.Input;
@@ -65,6 +66,7 @@ namespace Novent.Gameplay.Trade
             _service.IsAway = () =>
                 (Services.TryGet(out IExpedition expedition) && expedition.Current != null)
                 || (Services.TryGet(out ISceneFlow flow) && flow.Current == GameScene.MainMenu);
+            _service.Equipment = () => Services.TryGet(out IEquipment equipment) ? equipment : null;
             _service.CheckInside = () =>
                 Services.TryGet(out IStationAccess access) ? access.CheckInside() : Verdict.Ok;
             Services.Register<ITrade>(_service);

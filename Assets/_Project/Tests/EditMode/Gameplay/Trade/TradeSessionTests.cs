@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Story;
@@ -47,15 +48,123 @@ namespace Novent.Tests.Gameplay.Trade
         [Test]
         public void Open_WhenRoomsAreBrokenOrNotEvening_IsRefused()
         {
-            _rig.Crew.ArePortRoomsWorking = false;
+            _rig.Crew.IsMoored = false;
             Assert.AreEqual("trade.open.rooms", _rig.Trade.CheckOpen().Reason.Key);
-            _rig.Crew.ArePortRoomsWorking = true;
+            _rig.Crew.IsMoored = true;
             _rig.Crew.Set(1, DayPhase.Morning);
             Assert.AreEqual("trade.open.notEvening", _rig.Trade.CheckOpen().Reason.Key);
 
             _rig.OpenTutorial();
 
             Assert.IsNull(_rig.Trade.Session);
+        }
+
+        [Test]
+        public void TemporaryPort_SellsOnOneDockUntilSoldOutWithoutReputation()
+        {
+            _rig.Stock("RES-101", 12);
+            OpenTemporary(3);
+
+            Assert.AreEqual(TradeStage.Temporary, _rig.Session.Stage);
+            Assert.AreEqual(180f, _rig.Session.Duration);
+            Assert.IsTrue(_rig.Session.State.Docks[0].IsClosed);
+            Assert.IsTrue(_rig.Session.State.Docks[1].IsClosed);
+
+            var ships = new List<string>();
+            var ids = new HashSet<int>();
+            for (var order = 0; order < 3; order++)
+            {
+                Assert.IsTrue(_rig.RunUntil(() => IsFirstOrderReady));
+                var ship = _rig.Session.State.Docks[2].Ship;
+                Assert.IsTrue(ids.Add(ship.Id));
+                ships.Add(ship.TypeId);
+                _rig.DeliverFirst();
+            }
+            var session = _rig.Session;
+            _rig.RunUntil(() => _rig.Trade.Session == null, 20f);
+
+            CollectionAssert.AreEqual(new[] { "TA01", "TA02", "TA02" }, ships);
+            Assert.IsNull(_rig.Trade.Session);
+            Assert.Less(session.Time, 180f);
+            Assert.AreEqual(0, _rig.Trade.Reputation);
+            Assert.AreEqual(3, _rig.Trade.LastReport.OrdersDelivered);
+            Assert.IsTrue(_rig.Trade.LastReport.IsTemporary);
+        }
+
+        [Test]
+        public void TemporaryPort_NothingDelivered_ClosesAtThreeMinutes()
+        {
+            _rig.Stock("RES-101", 12);
+            OpenTemporary(3);
+
+            _rig.Run(179f);
+            Assert.IsNotNull(_rig.Trade.Session);
+            _rig.Run(2f);
+
+            Assert.IsNull(_rig.Trade.Session);
+            Assert.AreEqual(0, _rig.Trade.Reputation);
+        }
+
+        [Test]
+        public void TemporaryPort_OtherProductOrFourPortions_IsRefused()
+        {
+            _rig.Stock("RES-101", 40);
+            _rig.Stock("CGO-115", 1);
+            _rig.Crew.ArePortRoomsWorking = false;
+            _rig.Crew.Milestones.Add(GameIds.MilestoneFirstOrder);
+
+            _rig.Open(TradeRig.Line("CGO-101", 4));
+            _rig.Open(TradeRig.Line("CGO-115", 1));
+
+            Assert.IsNull(_rig.Trade.Session);
+        }
+
+        // The workshop is the next task: its 8 hull scraps stay in storage.
+        [TestCase(8, 0)]
+        [TestCase(16, 2)]
+        [TestCase(200, 3)]
+        public void TemporaryPort_SuggestsOnlyWhatTheNextTaskCanSpare(int scraps, int portions)
+        {
+            _rig.Crew.ArePortRoomsWorking = false;
+            var held = _rig.Storage.Count("RES-101");
+            if (held < scraps)
+            {
+                _rig.Stock("RES-101", scraps - held);
+            }
+            else if (held > scraps)
+            {
+                _rig.Storage.TryTake(new[] { new ItemAmount("RES-101", held - scraps) });
+            }
+
+            Assert.AreEqual(portions, _rig.Trade.SuggestedPortions);
+        }
+
+        [Test]
+        public void TemporaryPort_Closed_TraderSellsOneOxygenBottle()
+        {
+            _rig.Stock("RES-101", 12);
+            OpenTemporary(1);
+            Assert.IsTrue(_rig.RunUntil(() => IsFirstOrderReady));
+            _rig.DeliverFirst();
+            _rig.RunUntil(() => _rig.Trade.Session == null, 20f);
+            _rig.Storage.AddTally(100);
+            var tally = _rig.Storage.Tally;
+            _rig.Crew.Set(3, DayPhase.Sleep);
+
+            Assert.IsTrue(_rig.Trade.CheckTraderOxygen(out var price).IsOk);
+            _rig.Requests.Send(new BuyTraderOxygenRequest());
+            _rig.Requests.Send(new BuyTraderOxygenRequest());
+
+            Assert.AreEqual(35, price);
+            Assert.AreEqual(tally - 35, _rig.Storage.Tally);
+            Assert.AreEqual(1, _rig.Storage.Count(GameIds.OxygenBottle));
+            Assert.AreEqual("trade.oxygen.sold", _rig.Trade.CheckTraderOxygen(out _).Reason.Key);
+        }
+
+        private void OpenTemporary(int portions)
+        {
+            _rig.Crew.ArePortRoomsWorking = false;
+            _rig.OpenNormal(TradeRig.Line("CGO-101", portions));
         }
 
         [Test]
@@ -264,7 +373,7 @@ namespace Novent.Tests.Gameplay.Trade
             Assert.AreEqual(35, _rig.Storage.Tally);
             Assert.IsTrue(_rig.Ended[0].IsOrderDelivered);
             Assert.AreEqual(DayPhase.Sleep, _rig.Crew.Phase);
-            Assert.AreEqual(3, _rig.Trade.Reputation);
+            Assert.AreEqual(0, _rig.Trade.Reputation);
             Assert.IsEmpty(_rig.Crew.Milestones);
             Assert.AreEqual(196, _rig.Storage.Count("RES-101"));
         }

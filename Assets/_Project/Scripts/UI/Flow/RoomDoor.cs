@@ -29,7 +29,8 @@ namespace Novent.UI.Flow
                 case StationRooms.Storage:
                     return RoomScreen.Storage;
             }
-            if (!_station.IsWorking(roomId))
+            // A broken port still trades from one berth in the evening (G79).
+            if (!_station.IsWorking(roomId) && !(roomId == GameIds.RoomPort && _trade.CheckOpen().IsOk))
             {
                 return RoomScreen.Repair;
             }

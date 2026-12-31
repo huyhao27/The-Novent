@@ -7,6 +7,7 @@ using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.DayCycle;
+using Novent.Gameplay.Shared.Equipment;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Simulation;
 using Novent.Gameplay.Shared.Station;
@@ -35,6 +36,7 @@ namespace Novent.Gameplay.Trade
         private readonly MenuPlanner _planner;
         private readonly PortLayout _layout;
         private readonly List<PlayerId> _carriers = new();
+        private readonly IContentDatabase _content;
 
         private TradeSaveData _data = new();
         private TradeSession _session;
@@ -49,6 +51,7 @@ namespace Novent.Gameplay.Trade
             Func<int, ITradeRandom> professionRandom, TradeSettings settings)
         {
             _requests = requests;
+            _content = content;
             _storage = storage;
             _story = story;
             _day = day;
@@ -65,6 +68,7 @@ namespace Novent.Gameplay.Trade
             _layout = new PortLayout(_settings, _balance.InteractRange);
 
             _requests.Register<OpenTradeRequest>(HandleOpen);
+            _requests.Register<BuyTraderOxygenRequest>(HandleBuyOxygen);
             _requests.Register<TakeProductRequest>(HandleTake);
             _requests.Register<PutProductRequest>(HandlePut);
             _requests.Register<StashProductRequest>(HandleStash);
@@ -91,6 +95,9 @@ namespace Novent.Gameplay.Trade
 
         /// <summary>The station's own rule for acting at all, such as a failed trip still waiting for a choice.</summary>
         public Func<Verdict> CheckInside { get; set; }
+
+        /// <summary>The crew's tools; null without them, and then no power key counts as made.</summary>
+        public Func<IEquipment> Equipment { get; set; }
 
         public int Order => SimulationOrder.Trade;
 
@@ -122,6 +129,11 @@ namespace Novent.Gameplay.Trade
                 {
                     return TradeStage.Tutorial;
                 }
+                // Derived from the repaired rooms, no flag of its own (G79).
+                if (!_station.IsWorking(GameIds.RoomComms) || !_station.IsWorking(GameIds.RoomPort))
+                {
+                    return TradeStage.Temporary;
+                }
                 return _story.HasFlag(StoryFlags.WasteDisposed) && _story.HasFlag(StoryFlags.FabricatorCooled)
                     ? TradeStage.Stage2
                     : TradeStage.Stage1;
@@ -150,7 +162,8 @@ namespace Novent.Gameplay.Trade
             {
                 return inside;
             }
-            if (!_station.IsWorking(GameIds.RoomComms) || !_station.IsWorking(GameIds.RoomPort))
+            // An unrepaired port still has one berth (G1).
+            if (!_station.IsWorking(GameIds.RoomMooring))
             {
                 return Verdict.No("trade.open.rooms");
             }
@@ -169,6 +182,82 @@ namespace Novent.Gameplay.Trade
         public MenuPlan PlanMenu(IReadOnlyList<MenuLine> lines)
         {
             return _planner.Plan(lines, NextStage);
+        }
+
+        public float NextDuration => (float)(NextStage is TradeStage.Tutorial or TradeStage.Temporary
+            ? _settings.TemporaryDuration
+            : _balance.SessionDuration);
+
+        public int SuggestedPortions => _planner.SpareTemporaryPortions(NextRequiredMaterials());
+
+        // Sold on the report screen of a broken port's session, until the shop takes over (G86).
+        public Verdict CheckTraderOxygen(out int price)
+        {
+            var entry = OxygenEntry();
+            price = entry?.Price ?? 0;
+            if (entry == null || LastReport is not { IsTemporary: true } || _station.IsWorking(GameIds.RoomComms))
+            {
+                return Verdict.No("trade.oxygen.none");
+            }
+            if (LastReport.OxygenSold >= _balance.TraderOxygenStock)
+            {
+                return Verdict.No("trade.oxygen.sold");
+            }
+            Verdict inside = CheckInside?.Invoke() ?? Verdict.Ok;
+            if (!inside.IsOk)
+            {
+                return inside;
+            }
+            return _storage.Tally < price ? Verdict.No("storage.need-tally", price) : Verdict.Ok;
+        }
+
+        private void HandleBuyOxygen(PlayerId sender, BuyTraderOxygenRequest request)
+        {
+            if (!CheckTraderOxygen(out var price).IsOk || !_storage.TrySpendTally(price))
+            {
+                return;
+            }
+            LastReport.OxygenSold++;
+            var entry = OxygenEntry();
+            _storage.Add(entry.ItemId, entry.Quantity);
+            EventBus<ItemBoughtEvent>.Publish(new ItemBoughtEvent(entry.Id));
+            EventBus<CheckpointReachedEvent>.Publish(new CheckpointReachedEvent());
+        }
+
+        private ShopEntryDef OxygenEntry()
+        {
+            foreach (var entry in _content.ShopEntries.All)
+            {
+                if (entry.ItemId == GameIds.OxygenBottle)
+                {
+                    return entry;
+                }
+            }
+            return null;
+        }
+
+        // The next thing the chapter cannot go on without: a room to repair, or the power key (G85).
+        private IReadOnlyList<ItemAmount> NextRequiredMaterials()
+        {
+            if (_station.IsWorking(GameIds.RoomWorkshop) && !_story.HasReached(GameIds.MilestoneLinh)
+                && Equipment?.Invoke()?.Owns(GameIds.PowerKey) != true)
+            {
+                foreach (var recipe in _content.Recipes.All)
+                {
+                    if (recipe.OutputId == GameIds.PowerKey)
+                    {
+                        return recipe.Inputs;
+                    }
+                }
+            }
+            foreach (var roomId in new[] { GameIds.RoomWorkshop, GameIds.RoomComms, GameIds.RoomPort })
+            {
+                if (!_station.IsWorking(roomId))
+                {
+                    return _content.Recipes.Get(_content.Rooms.Get(roomId).RepairRecipeId).Inputs;
+                }
+            }
+            return null;
         }
 
         public void Step(float deltaTime)
@@ -200,6 +289,7 @@ namespace Novent.Gameplay.Trade
         public void Dispose()
         {
             _requests.Unregister<OpenTradeRequest>(HandleOpen);
+            _requests.Unregister<BuyTraderOxygenRequest>(HandleBuyOxygen);
             _requests.Unregister<TakeProductRequest>(HandleTake);
             _requests.Unregister<PutProductRequest>(HandlePut);
             _requests.Unregister<StashProductRequest>(HandleStash);

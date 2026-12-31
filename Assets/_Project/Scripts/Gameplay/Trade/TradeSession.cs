@@ -52,9 +52,9 @@ namespace Novent.Gameplay.Trade
 
         public float Time => (float)_state.Time;
 
-        public float Duration => (float)_state.Balance.SessionDuration;
+        public float Duration => (float)_state.Duration;
 
-        public bool IsArrivalClosed => !_state.IsTutorial && _state.Time >= _state.Balance.ArrivalWindowEnd;
+        public bool IsArrivalClosed => !_state.IsPortBroken && _state.Time >= _state.Balance.ArrivalWindowEnd;
 
         public IReadOnlyList<ITradeMenuItem> Menu => _state.Menu;
 
@@ -104,7 +104,7 @@ namespace Novent.Gameplay.Trade
         {
             get
             {
-                if (_state.Time >= _state.Balance.SessionDuration - Epsilon)
+                if (_state.Time >= _state.Duration - Epsilon)
                 {
                     return true;
                 }
@@ -119,7 +119,9 @@ namespace Novent.Gameplay.Trade
                 {
                     return _state.Stats.OrdersDelivered > 0;
                 }
-                if ((!_schedule.HasMoreArrivals && _state.Queue.Count == 0) || _state.Time >= _state.Balance.LateOrderCutoff)
+                // Temporary ships are called one at a time, so an empty port means nothing yet (G82).
+                if ((!_state.IsTemporary && !_schedule.HasMoreArrivals && _state.Queue.Count == 0)
+                    || _state.Time >= _state.Balance.LateOrderCutoff)
                 {
                     return true;
                 }
@@ -139,7 +141,7 @@ namespace Novent.Gameplay.Trade
             // The float step widened as is would drift from the table's thresholds over 300 s.
             var deltaTime = System.Math.Round((double)step, 6);
             _state.Time += deltaTime;
-            if (_state.Time >= _state.Balance.SessionDuration - Epsilon)
+            if (_state.Time >= _state.Duration - Epsilon)
             {
                 return;
             }
@@ -394,6 +396,7 @@ namespace Novent.Gameplay.Trade
             var report = new TradeReport
             {
                 Stage = _state.Stage,
+                IsTemporary = _state.IsPortBroken,
                 Goods = stats.Goods,
                 Tips = stats.Tips,
                 ServicePay = stats.ServicePay,
@@ -406,7 +409,7 @@ namespace Novent.Gameplay.Trade
                 Sold = sold,
                 Leftover = ToAmounts(leftover),
                 Lost = ToAmounts(_state.Loaded),
-                ReputationChange = stats.ReputationChange,
+                ReputationChange = _state.IsPortBroken ? 0 : stats.ReputationChange,
                 HasDisposedWaste = stats.HasDisposedWaste,
                 HasCooled = stats.HasCooled,
                 Cause = MainCause()

@@ -39,7 +39,8 @@ namespace Novent.Gameplay.Trade
             _state = state;
             _orders = orders;
             _services = services;
-            _arrivals = state.IsTutorial ? new double[] { state.Settings.TutorialArrival } : Arrivals(players);
+            _arrivals = state.IsTutorial ? new double[] { state.Settings.TutorialArrival }
+                : state.IsTemporary ? Array.Empty<double>() : Arrivals(players);
         }
 
         public bool HasMoreArrivals => _nextArrival < _arrivals.Length;
@@ -47,6 +48,7 @@ namespace Novent.Gameplay.Trade
         public void Step(double deltaTime)
         {
             Arrive();
+            CallNext();
             DockQueued();
             ExpireQueued(deltaTime);
             foreach (var dock in _state.Docks)
@@ -85,9 +87,24 @@ namespace Novent.Gameplay.Trade
                     continue;
                 }
                 var id = ++_lastShipId;
-                var isTrader = _state.IsTutorial || id % _state.Settings.TraderEvery == 1;
-                _state.Queue.Add(new Ship(id, isTrader ? _state.Balance.TutorialShip : _state.Settings.RegularShipType));
+                Enqueue(id, _state.IsTutorial || id % _state.Settings.TraderEvery == 1);
             }
+        }
+
+        // The temporary port has no timetable: the next ship comes as soon as its berth is free (G82, G83).
+        private void CallNext()
+        {
+            if (_state.IsTemporary && _state.TemporaryBerth.Ship == null && _state.Queue.Count == 0
+                && _state.Time < _state.Balance.LateOrderCutoff && _orders.HasPortion)
+            {
+                var id = ++_lastShipId;
+                Enqueue(id, id == 1);
+            }
+        }
+
+        private void Enqueue(int id, bool isTrader)
+        {
+            _state.Queue.Add(new Ship(id, isTrader ? _state.Balance.TutorialShip : _state.Settings.RegularShipType));
         }
 
         private void DockQueued()
@@ -122,7 +139,7 @@ namespace Novent.Gameplay.Trade
             {
                 return;
             }
-            if (_state.IsTutorial)
+            if (_state.IsPortBroken)
             {
                 ship.ProfessionId = ship.TypeId == RegularShip ? WreckTowing : null;
                 return;

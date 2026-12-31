@@ -26,7 +26,7 @@ namespace Novent.Gameplay.Trade
             Docks = new Dock[balance.DockCount];
             for (var i = 0; i < Docks.Length; i++)
             {
-                Docks[i] = new Dock(i, IsTutorial && i != TemporaryDock);
+                Docks[i] = new Dock(i, IsPortBroken && i != TemporaryDock);
             }
             Counter = new string[balance.CounterCapacity];
         }
@@ -54,7 +54,16 @@ namespace Novent.Gameplay.Trade
 
         public bool IsTutorial => Stage == TradeStage.Tutorial;
 
-        public bool HasMaintenance => Stage != TradeStage.Tutorial;
+        public bool IsTemporary => Stage == TradeStage.Temporary;
+
+        /// <summary>One dock, delivery only, no reputation: the tutorial and the temporary port.</summary>
+        public bool IsPortBroken => IsTutorial || IsTemporary;
+
+        public bool HasMaintenance => !IsPortBroken;
+
+        public double Duration => IsPortBroken ? Settings.TemporaryDuration : Balance.SessionDuration;
+
+        public Dock TemporaryBerth => Docks[TemporaryDock];
 
         public bool HasServices => Stage == TradeStage.Stage2;
 

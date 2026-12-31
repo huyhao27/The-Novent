@@ -13,6 +13,7 @@ namespace Novent.Tests.Gameplay.Trade
         public readonly HashSet<string> Milestones = new();
         public readonly HashSet<string> Flags = new();
         public bool ArePortRoomsWorking = true;
+        public bool IsMoored = true;
 
         public int Day { get; private set; } = 3;
 
@@ -48,7 +49,7 @@ namespace Novent.Tests.Gameplay.Trade
             Phase = phase;
         }
 
-        public bool IsWorking(string roomId) => ArePortRoomsWorking;
+        public bool IsWorking(string roomId) => roomId == GameIds.RoomMooring ? IsMoored : ArePortRoomsWorking;
 
         public Verdict CheckRepair(string roomId) => Verdict.Ok;
 

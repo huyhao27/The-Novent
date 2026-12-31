@@ -23,6 +23,11 @@ namespace Novent.Gameplay.Story
             {
                 return new TextRef("story.objective.mooring");
             }
+            // The trader calls the evening the mooring is repaired, before anything else (C1.2).
+            if (_facts.Phase == DayPhase.Evening && !story.HasReached(GameIds.MilestoneFirstOrder))
+            {
+                return new TextRef("story.objective.first-order");
+            }
             if (!story.HasReached(GameIds.MilestoneIngrid))
             {
                 return new TextRef("story.objective.ingrid");

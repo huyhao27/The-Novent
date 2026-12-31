@@ -40,7 +40,7 @@ namespace Novent.Tests.Gameplay.Autoplay
             {
                 AddTool(list, RifleUpgrade, GameIds.PlasmaRifle);
             }
-            if (_game.Story.HasReached(GameIds.MilestoneFirstOrder))
+            if (_game.Station.IsWorking(GameIds.RoomComms) && _game.Station.IsWorking(GameIds.RoomPort))
             {
                 AddTool(list, SalvageUpgrade, "TOL-606");
             }

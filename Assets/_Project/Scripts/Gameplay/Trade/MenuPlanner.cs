@@ -47,6 +47,25 @@ namespace Novent.Gameplay.Trade
             return offers;
         }
 
+        /// <summary>
+        /// Portions of the temporary port's product that leave <paramref name="reserved"/> of its material
+        /// untouched, for the next task the chapter needs (G85).
+        /// </summary>
+        public int SpareTemporaryPortions(IReadOnlyList<ItemAmount> reserved)
+        {
+            var input = _catalog.Get(_balance.TutorialProduct).Inputs[0];
+            var held = 0;
+            for (var i = 0; reserved != null && i < reserved.Count; i++)
+            {
+                if (reserved[i].ItemId == input.ItemId)
+                {
+                    held = reserved[i].Quantity;
+                }
+            }
+            var spare = (_storage.Count(input.ItemId) - held) / input.Quantity;
+            return Math.Max(0, Math.Min(_balance.TemporaryMaxOrders, spare));
+        }
+
         /// <summary>Lines with no quantity are ignored and repeated keys add up, in first-seen order.</summary>
         public static List<MenuLine> Normalize(IReadOnlyList<MenuLine> lines)
         {
@@ -117,6 +136,22 @@ namespace Novent.Gameplay.Trade
                 && (menu.Count != 1 || menu[0].ProductKey != _balance.TutorialProduct || menu[0].Quantity != 1))
             {
                 return Verdict.No("trade.menu.tutorial", _catalog.Get(_balance.TutorialProduct).Name);
+            }
+            if (stage == TradeStage.Temporary)
+            {
+                var portions = 0;
+                foreach (var line in menu)
+                {
+                    if (line.ProductKey != _balance.TutorialProduct)
+                    {
+                        return Verdict.No("trade.menu.portBroken");
+                    }
+                    portions += line.Quantity;
+                }
+                if (portions > _balance.TemporaryMaxOrders)
+                {
+                    return Verdict.No("trade.menu.tooManyPortions", _balance.TemporaryMaxOrders);
+                }
             }
             return families.Count > _balance.MaxProductTypes
                 ? Verdict.No("trade.menu.tooMany", _balance.MaxProductTypes)

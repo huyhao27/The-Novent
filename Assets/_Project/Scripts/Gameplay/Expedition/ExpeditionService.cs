@@ -125,7 +125,9 @@ namespace Novent.Gameplay.Expedition
             {
                 return Verdict.No("daycycle.time-to-sleep");
             }
-            return _day.Phase == DayPhase.Evening && !_story.HasReached(GameIds.MilestoneFirstOrder)
+            // The night is out of bounds until the first order is delivered and the workshop runs (T40).
+            return _day.Phase == DayPhase.Evening
+                && !(_story.HasReached(GameIds.MilestoneFirstOrder) && _station.IsWorking(GameIds.RoomWorkshop))
                 ? Verdict.No("expedition.night-locked")
                 : Verdict.Ok;
         }

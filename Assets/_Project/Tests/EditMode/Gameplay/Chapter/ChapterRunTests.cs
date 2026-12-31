@@ -45,39 +45,42 @@ namespace Novent.Tests.Gameplay.Chapter
             _rig.Trip(_rig.RepairCost(GameIds.RoomMooring));
             Next(GameIds.MilestoneAwake, "Khoang hãm xoay", GameIds.RoomMooring);
             _rig.Repair(GameIds.RoomMooring);
-            Next(GameIds.MilestoneMoored, "Ingrid", StationRooms.Airlock);
-
-            _rig.Rescue(GameIds.PodIngrid, _rig.RepairCost(GameIds.RoomWorkshop));
-            Assert.That(_rig.Story.HasReached(GameIds.MilestoneCinder), Is.True);
-            Next(GameIds.MilestoneIngrid, "Sửa Xưởng", GameIds.RoomWorkshop);
-            _rig.Repair(GameIds.RoomWorkshop);
-            Next(GameIds.MilestoneWorkshop, "Bộ kích nguồn", StationRooms.CryoPods);
-            Assert.That(_rig.ReadScenes(), Is.EqualTo(new[] { "C1.4", "repair-KH05" }));
-
+            // The mooring takes the day: the trader calls that evening, on a port still broken.
             Assert.That(_rig.Day.Phase, Is.EqualTo(DayPhase.Evening));
+            Next(GameIds.MilestoneMoored, "Tikko", GameIds.RoomPort);
             Assert.That(_rig.Expedition.CheckDepart().Reason.Key, Is.EqualTo("expedition.night-locked"));
+            _rig.Sell(35, true);
+            Assert.That(_rig.ReadScenes(), Is.EqualTo(new[] { "C1.8" }));
+            // The first order comes first now, so it stays the latest milestone until the chapter ends.
             _rig.Sleep();
             Assert.That((_rig.Day.Day, _rig.Day.Phase), Is.EqualTo((2, DayPhase.Morning)));
 
+            _rig.Rescue(GameIds.PodIngrid, _rig.RepairCost(GameIds.RoomWorkshop));
+            Assert.That(_rig.Story.HasReached(GameIds.MilestoneCinder), Is.True);
+            Next(GameIds.MilestoneFirstOrder, "Sửa Xưởng", GameIds.RoomWorkshop);
+            _rig.Repair(GameIds.RoomWorkshop);
+            Next(GameIds.MilestoneFirstOrder, "Bộ kích nguồn", StationRooms.Airlock);
+            Assert.That(_rig.ReadScenes(), Is.EqualTo(new[] { "C1.4", "repair-KH05" }));
+
+            _rig.Skip();
+            _rig.Sleep();
+
             _rig.Trip(Cost(PowerKeyRecipe));
-            Next(GameIds.MilestoneWorkshop, "Bộ kích nguồn", GameIds.RoomWorkshop);
+            Next(GameIds.MilestoneFirstOrder, "Bộ kích nguồn", GameIds.RoomWorkshop);
             _rig.Craft(PowerKeyRecipe);
-            Next(GameIds.MilestoneWorkshop, "Linh", StationRooms.Airlock);
+            Next(GameIds.MilestoneFirstOrder, "Linh", StationRooms.Airlock);
             _rig.Rescue(GameIds.PodLinh, _rig.RepairCost(GameIds.RoomComms));
-            Next(GameIds.MilestoneLinh, "Khoang liên lạc và Cảng", GameIds.RoomComms);
+            Next(GameIds.MilestoneFirstOrder, "Khoang liên lạc và Cảng", GameIds.RoomComms);
             _rig.Repair(GameIds.RoomComms);
-            Next(GameIds.MilestoneLinh, "Khoang liên lạc và Cảng", StationRooms.CryoPods);
+            Next(GameIds.MilestoneFirstOrder, "Khoang liên lạc và Cảng", GameIds.RoomPort);
             _rig.Sleep();
 
             _rig.Trip(_rig.RepairCost(GameIds.RoomPort));
             _rig.Repair(GameIds.RoomPort);
-            Next(GameIds.MilestoneFirstCall, "Chờ tới pha Tối", StationRooms.CryoPods);
             _rig.Skip();
-            Next(GameIds.MilestoneFirstCall, "Tikko", GameIds.RoomPort);
-            Assert.That(_rig.Shop.CheckBuy(ValveEntry).Reason.Key, Is.EqualTo("shop.after-first-order"));
-            _rig.Sell(300, true);
+            _rig.Sell(265, true);
             Next(GameIds.MilestoneFirstOrder, "Van tiết lưu", StationRooms.CryoPods);
-            Assert.That(_rig.ReadScenes(), Is.EqualTo(new[] { "C1.6", "C1.7", "C1.8" }));
+            Assert.That(_rig.ReadScenes(), Is.EqualTo(new[] { "C1.6", "C1.7" }));
             _rig.Sleep();
 
             _rig.Depart();
@@ -109,6 +112,7 @@ namespace Novent.Tests.Gameplay.Chapter
         public void EveryTripFails_NothingIsLostForGood()
         {
             _rig.Cheat(Novent.Gameplay.Shared.DevTools.DevCheat.ReachMilestone, GameIds.MilestoneFirstOrder);
+            _rig.Cheat(Novent.Gameplay.Shared.DevTools.DevCheat.RepairRoom, GameIds.RoomWorkshop);
             for (var i = 0; i < 4; i++)
             {
                 _rig.Depart();

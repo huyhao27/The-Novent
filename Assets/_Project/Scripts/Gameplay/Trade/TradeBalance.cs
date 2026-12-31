@@ -28,6 +28,8 @@ namespace Novent.Gameplay.Trade
         public readonly double PatienceVariation;
         public readonly double PostServicePatience;
         public readonly int MaxProductTypes;
+        public readonly int TemporaryMaxOrders;
+        public readonly int TraderOxygenStock;
         public readonly int CounterCapacity;
         public readonly int DockCount;
         public readonly double MaxTipRatio;
@@ -85,6 +87,8 @@ namespace Novent.Gameplay.Trade
             PatienceVariation = Number("PatienceProfile", "OrderPatienceVariation");
             PostServicePatience = Number("PatienceProfile", "PostServicePatience");
             MaxProductTypes = Whole("Menu", "MaxProductTypes");
+            TemporaryMaxOrders = Whole("TempPort", "MaxOrders");
+            TraderOxygenStock = Whole("TempPort", "OxygenStock");
             CounterCapacity = Whole("Fabricator", "OutputCapacity");
             DockCount = Whole("PortLayout", "DockCount");
             MaxTipRatio = Number("RewardProfile", "MaxTipRatio");

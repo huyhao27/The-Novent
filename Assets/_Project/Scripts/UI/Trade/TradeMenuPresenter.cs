@@ -31,6 +31,10 @@ namespace Novent.UI.Trade
 
         private bool IsTutorial => _trade.NextStage == TradeStage.Tutorial;
 
+        private bool IsTemporary => _trade.NextStage == TradeStage.Temporary;
+
+        private int TemporaryMaxOrders => (int)_content.Number("TempPort", "c1", "MaxOrders");
+
         private int MaxTypes => (int)_content.Number("Menu", "c1", "MaxProductTypes");
 
         public override void Reset()
@@ -40,6 +44,10 @@ namespace Novent.UI.Trade
             if (IsTutorial)
             {
                 _menu.Add(new MenuLine { ProductKey = TutorialProduct(), Quantity = 1 });
+            }
+            else if (IsTemporary && _trade.SuggestedPortions > 0)
+            {
+                _menu.Add(new MenuLine { ProductKey = TutorialProduct(), Quantity = _trade.SuggestedPortions });
             }
         }
 
@@ -51,7 +59,7 @@ namespace Novent.UI.Trade
         /// <summary>Puts a product on the menu, unless it is there or the menu has no room for its kind.</summary>
         public override void Activate(string id)
         {
-            if (!IsTutorial && IndexOf(id) < 0 && HasRoomFor(id))
+            if (!IsTutorial && !IsOutOfOrder(id) && IndexOf(id) < 0 && HasRoomFor(id))
             {
                 _menu.Add(new MenuLine { ProductKey = id, Quantity = 1 });
             }
@@ -73,7 +81,8 @@ namespace Novent.UI.Trade
                 return;
             }
             var line = _menu[index];
-            line.Quantity = Math.Clamp(line.Quantity + delta, 1, Math.Max(1, MaxOf(line.ProductKey)));
+            var max = IsTemporary ? Math.Min(TemporaryMaxOrders, MaxOf(line.ProductKey)) : MaxOf(line.ProductKey);
+            line.Quantity = Math.Clamp(line.Quantity + delta, 1, Math.Max(1, max));
             _menu[index] = line;
         }
 
@@ -83,7 +92,7 @@ namespace Novent.UI.Trade
             var model = new ScreenModel
             {
                 Title = Text.Get("ui.trade-menu.title"),
-                Subtitle = Text.Get("ui.trade-menu.length", Text.Number(_content.Number("TradeSession", "c1", "SessionDuration"))),
+                Subtitle = Text.Get("ui.trade-menu.length", Text.Number(_trade.NextDuration)),
                 Tally = Text.Tally(_storage.Tally),
                 EmptyText = Text.Get(IsTutorial ? "ui.trade-menu.tutorial" : "ui.trade-menu.nothing"),
                 SideTitle = Text.Get("ui.trade-menu.menu", CountTypes(), MaxTypes)
@@ -106,7 +115,8 @@ namespace Novent.UI.Trade
             foreach (var offer in _trade.Offers(_menu))
             {
                 var isListed = IndexOf(offer.ProductKey) >= 0;
-                var isBlocked = !isListed && !HasRoomFor(offer.ProductKey);
+                var isOutOfOrder = IsOutOfOrder(offer.ProductKey);
+                var isBlocked = isOutOfOrder || (!isListed && !HasRoomFor(offer.ProductKey));
                 items.Add(new ItemModel
                 {
                     Id = offer.ProductKey,
@@ -117,7 +127,8 @@ namespace Novent.UI.Trade
                     Stars = offer.Star > 0 ? offer.Star : -1,
                     Mark = isListed ? ItemMark.Enough : ItemMark.None,
                     IsLocked = isBlocked,
-                    Tooltip = isBlocked ? Text.Get("ui.trade-menu.full") : null
+                    Tooltip = isOutOfOrder ? Text.Get("ui.trade-menu.port-locked")
+                        : isBlocked ? Text.Get("ui.trade-menu.full") : null
                 });
             }
         }
@@ -179,7 +190,8 @@ namespace Novent.UI.Trade
                 details.Add(Text.Get("ui.trade-menu.income", MaxIncome()));
             }
             model.DetailBody = string.Join("\n", details);
-            model.Note = Text.Get(IsTutorial ? "ui.trade-menu.tutorial" : "ui.trade-menu.loss-warning");
+            model.Note = Text.Get(IsTutorial ? "ui.trade-menu.tutorial"
+                : IsTemporary ? "ui.trade-menu.port-broken" : "ui.trade-menu.loss-warning");
         }
 
         // Specimens of one species and quality read as one line; the crew does not know them by id.
@@ -308,6 +320,9 @@ namespace Novent.UI.Trade
         {
             return _menu.FindIndex(line => line.ProductKey == key);
         }
+
+        // Only the hull patch sells while the port is broken (G81).
+        private bool IsOutOfOrder(string productKey) => IsTemporary && productKey != TutorialProduct();
 
         private string TutorialProduct()
         {
