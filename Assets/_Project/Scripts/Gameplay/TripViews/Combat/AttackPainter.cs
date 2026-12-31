@@ -8,6 +8,7 @@ namespace Novent.Gameplay.TripViews
     public sealed class AttackPainter
     {
         private const string Dash = "Dash";
+        private const string Line = "Line";
         private const string Cone = "Cone";
 
         private readonly Vector2[] _outline = new Vector2[OutlineMath.MaxPoints];
@@ -38,7 +39,7 @@ namespace Novent.Gameplay.TripViews
         {
             return attack.Type switch
             {
-                Dash => OutlineMath.Strip(_outline, attack.Origin, attack.Origin + attack.Direction * attack.Length, attack.Width),
+                Dash or Line => OutlineMath.Strip(_outline, attack.Origin, attack.Origin + attack.Direction * attack.Length, attack.Width),
                 Cone => OutlineMath.Cone(_outline, attack.Origin, attack.Direction, attack.Radius, attack.Angle),
                 _ => OutlineMath.Circle(_outline, attack.Origin, attack.Radius)
             };

@@ -27,7 +27,7 @@ namespace Novent.Gameplay.TripViews
         {
             return attack.Type switch
             {
-                DashType => Line,
+                DashType or Line => Line,
                 ConeType => attack.Radius > ShortReach ? Cone : ConeShort,
                 _ => Circle
             };
@@ -35,11 +35,11 @@ namespace Novent.Gameplay.TripViews
 
         public static float ReachOf(in AttackView attack)
         {
-            return attack.Type == DashType ? attack.Length : attack.Radius;
+            return attack.Type is DashType or Line ? attack.Length : attack.Radius;
         }
 
         /// <summary>
-        /// The line running through a warned area. A circle closes in on the body, a cone and a charge run
+        /// The line running through a warned area. A circle closes in on the body, a cone, a charge and a stab run
         /// out; it arrives when the attack does.
         /// </summary>
         /// <returns>How many points were written.</returns>
@@ -49,6 +49,7 @@ namespace Novent.Gameplay.TripViews
             switch (attack.Type)
             {
                 case DashType:
+                case Line:
                     var side = new Vector2(-attack.Direction.y, attack.Direction.x) * (attack.Width * ArrowSide);
                     var head = attack.Length * progress;
                     var back = attack.Origin + attack.Direction * Mathf.Max(0f, head - ArrowBack);

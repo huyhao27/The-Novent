@@ -100,6 +100,17 @@ namespace Novent.Tests.Gameplay.TripViews
             Assert.That(left.Size.x * left.Size.y * 2f, Is.EqualTo(width * depth).Within(Tolerance));
         }
 
+        [Test]
+        public void Warning_OfAStab_RunsAlongItsStrip()
+        {
+            var stab = Attack("Line", 1f);
+
+            Assert.That(AttackShapes.ResultOf(stab), Is.EqualTo(AttackShapes.Line));
+            Assert.That(AttackShapes.ReachOf(stab), Is.EqualTo(6f));
+            Assert.That(AttackShapes.Warning(_points, stab, 0.5f), Is.EqualTo(3));
+            Assert.That(Vector2.Distance(_points[1], new Vector2(6f, 0f)), Is.LessThan(Tolerance));
+        }
+
         private static AttackView Attack(string type, float progress)
         {
             return new AttackView(type, Vector2.zero, Vector2.right, 6f, 1f, 4f, 60f, progress, false);
