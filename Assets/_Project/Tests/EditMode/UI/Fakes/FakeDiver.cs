@@ -9,10 +9,11 @@ namespace Novent.Tests.UI.Fakes
         public float Oxygen { get; set; } = 100f;
         public float MaxOxygen { get; set; } = 100f;
         public float OxygenDrain { get; set; } = 1f;
+        public int OxygenDrainMarks { get; set; }
         public string TowedPodId { get; set; }
 
         public PlayerId Owner => PlayerId.Local;
-        public Vector2 Position => default;
+        public Vector2 Position { get; set; }
         public bool CanInteract => true;
         public bool IsDashing => false;
         public Vector2 PreviousPosition => default;

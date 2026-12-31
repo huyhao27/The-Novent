@@ -50,6 +50,20 @@ namespace Novent.Tests.UI
             Assert.That(PortReader.StateOf(_port), Is.EqualTo(MachineState.Hot));
         }
 
+        [TestCase(null, TradeBlock.None, false, false)]
+        [TestCase(Scrap, TradeBlock.None, true, false)]
+        [TestCase(Scrap, TradeBlock.CounterFull, true, true)]
+        [TestCase(Scrap, TradeBlock.WasteFull, true, true)]
+        [TestCase(Scrap, TradeBlock.Overheated, true, true)]
+        [TestCase(null, TradeBlock.CounterFull, false, true)]
+        public void FabricatorDial_JobAndBlock_AreIndependent(string product, TradeBlock block, bool hasJob, bool isBlocked)
+        {
+            _port.JobProductKey = product;
+            _port.Block = block;
+
+            Assert.That(PortReader.FabricatorDial(_port), Is.EqualTo((hasJob, isBlocked)));
+        }
+
         [Test]
         public void CollectQueue_FinishedGoodsAndMissingMaterial_AreNotQueued()
         {

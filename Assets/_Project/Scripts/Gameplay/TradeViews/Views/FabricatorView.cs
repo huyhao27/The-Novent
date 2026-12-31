@@ -14,7 +14,6 @@ namespace Novent.Gameplay.TradeViews
         private readonly PortKit _kit;
         private readonly ISpriteView _body;
         private readonly GoodsView _job;
-        private readonly IWorldBar _progress;
         private readonly IWorldBar _heat;
         private readonly IWorldLabel _state;
         private FabricatorState? _shown;
@@ -29,7 +28,6 @@ namespace Novent.Gameplay.TradeViews
             _state = kit.CreateLabel(spot, settings.MachineTextHeight);
             _job = new GoodsView(kit);
             PortPlacement.PlaceCard(_job.Sprite, spot, new Vector2(settings.JobIconHeight, 0f));
-            _progress = kit.CreateBar(spot, settings.JobBarHeight, settings.JobBarSize);
             _heat = kit.CreateBar(PortPlacement.Beside(spot, settings.HeatBarAt.y), settings.HeatBarAt.x, settings.LevelBarSize);
         }
 
@@ -48,9 +46,6 @@ namespace Novent.Gameplay.TradeViews
             }
 
             _job.Show(session.JobProductKey);
-            _progress.SetVisible(session.JobProductKey != null);
-            _progress.SetValue(session.JobProgress);
-            _progress.SetColor(isStopped ? settings.Danger : settings.Progress);
 
             _heat.SetVisible(session.HasMaintenance);
             _heat.SetValue(session.MaxHeat > 0f ? session.Heat / session.MaxHeat : 0f);

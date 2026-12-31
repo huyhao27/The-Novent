@@ -43,7 +43,7 @@ namespace Novent.UI.Hints
                 { Target = facts => facts.NearCreature, Learned = facts => facts.Held > 0 },
             new("oxygen-half", facts => Flying(facts) && facts.OxygenRatio <= HalfOxygen) { Seconds = ReadSeconds },
             new("return", facts => Outside(facts) && facts.Home.HasValue && (CanRepair(facts) || facts.OxygenRatio <= HalfOxygen))
-                { Target = facts => facts.Home, Learned = facts => facts.Returned > 0 },
+                { Target = facts => facts.OxygenRatio > HalfOxygen ? facts.Home : null, Learned = facts => facts.Returned > 0 },
             new("dash-cost", facts => Flying(facts) && facts.Dashed > 0) { Seconds = ReadSeconds },
             new("rim", facts => Flying(facts) && facts.IsPushedByRim) { Seconds = ReadSeconds },
             new("nook", facts => Outside(facts) && facts.NearNook.HasValue)

@@ -100,7 +100,12 @@ namespace Novent.UI
 
         public bool IsOpen<T>() where T : Panel
         {
-            return _instances.TryGetValue(typeof(T), out var panel) && panel != null && panel.IsOpen;
+            return OpenPanel<T>() != null;
+        }
+
+        internal T OpenPanel<T>() where T : Panel
+        {
+            return _instances.TryGetValue(typeof(T), out var panel) && panel != null && panel.IsOpen ? (T)panel : null;
         }
 
         /// <summary>Re-checks input and pause; call once a frame, since players join and scenes load.</summary>

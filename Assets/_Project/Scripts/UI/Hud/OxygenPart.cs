@@ -1,4 +1,8 @@
 using Novent.Core;
+using Novent.Core.Events;
+using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Map;
+using Novent.UI.Map;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Gear;
 using Novent.Gameplay.Shared.Player;
@@ -40,26 +44,52 @@ namespace Novent.UI.Hud
         [Tooltip("Red border over the whole screen at the critical level.")]
         [SerializeField] private CanvasGroup _criticalFrame;
 
+        [SerializeField] private CanvasGroup _warningTriangle;
+        [SerializeField] private CanvasGroup _warningFlash;
+        [SerializeField] private ThemedImage _halfStripes;
+        [SerializeField] private RectTransform _distanceIcon;
+
         private IFlyers _flyers;
+        private ITripMap _map;
+        private PanelService _panels;
         private IGear _gear;
         private UiSettings _preferences;
         private OxygenReader _reader;
-        private Shown<int> _oxygen;
+        private Shown<(int, int)> _oxygen;
         private Shown<OxygenLevel> _level;
-        private Shown<bool> _isFast;
+        private Shown<(int?, string)> _distance;
         private Shown<int> _bottleState;
+
+        internal float LastCrossing { get; set; }
 
         protected override void OnBegin()
         {
             _flyers = Services.Get<IFlyers>();
             _gear = Services.Get<IGear>();
+            _map = Services.Get<ITripMap>();
+            _panels = Services.Get<PanelService>();
             Services.TryGet(out _preferences);
             _reader ??= new OxygenReader(Settings);
-            _reader.Reset();
+            LastCrossing = float.NegativeInfinity;
+            EventBus<OxygenWarningEvent>.Subscribe(HandleWarning);
             _oxygen.Forget();
             _level.Forget();
-            _isFast.Forget();
+            _distance.Forget();
             _bottleState.Forget();
+        }
+
+        protected override void OnEnd()
+        {
+            EventBus<OxygenWarningEvent>.Unsubscribe(HandleWarning);
+        }
+
+        private void HandleWarning(OxygenWarningEvent warning)
+        {
+            var flyer = _flyers.Local;
+            if (flyer != null && flyer.Owner == warning.Player)
+            {
+                LastCrossing = Time.unscaledTime;
+            }
         }
 
         public override void Refresh(float deltaTime)
@@ -71,21 +101,41 @@ namespace Novent.UI.Hud
             }
             _gauge.SetRatio(OxygenReader.RatioOf(flyer));
             var whole = Mathf.CeilToInt(flyer.Oxygen);
-            if (_oxygen.Changes(whole))
+            var capacity = Mathf.RoundToInt(flyer.MaxOxygen);
+            if (_oxygen.Changes((whole, capacity)))
             {
-                _number.Set(Text.Get("ui.hud.oxygen", whole, Mathf.RoundToInt(flyer.MaxOxygen)));
+                _number.Set(Text.Get("ui.hud.oxygen", whole, capacity));
             }
             var level = _reader.LevelOf(flyer);
             if (_level.Changes(level))
             {
                 ShowLevel(level);
             }
-            var isFast = _reader.IsDrainingFast(flyer);
-            if (_isFast.Changes(isFast))
+            var isMapOpen = _panels.IsOpen<WorldMapPanel>();
+            var metres = isMapOpen ? null : OxygenReader.DistanceToStation(_map.Current, flyer);
+            var marks = isMapOpen ? "" : OxygenReader.DrainMarks(flyer);
+            if (_distance.Changes((metres, marks)))
             {
-                _drain.SetOrHide(isFast ? Text.Get("ui.hud.fast-drain") : null);
+                var distance = metres.HasValue ? Text.Get("ui.hud.station-distance", metres.Value) : "";
+                var separator = metres.HasValue && marks.Length > 0 ? " " : "";
+                if (_drain != null)
+                {
+                    _drain.SetOrHide(distance + separator + marks);
+                }
+                SetActive(_distanceIcon, metres.HasValue);
             }
-            ShowBottles(flyer);
+            if (_bottles != null)
+            {
+                if (isMapOpen)
+                {
+                    SetActive(_bottles, false);
+                    _bottleState.Forget();
+                }
+                else
+                {
+                    ShowBottles(flyer);
+                }
+            }
             Blink(level);
         }
 
@@ -96,13 +146,10 @@ namespace Novent.UI.Hud
             _frame.SetSprite(s_frames[index]);
             _number.SetColor(level >= OxygenLevel.Low ? s_colors[index] : ColorRole.Text);
             _warning.SetColor(s_colors[index]);
-            _warning.SetOrHide(level switch
-            {
-                OxygenLevel.Half => Text.Get("ui.hud.oxygen-half"),
-                OxygenLevel.Low => Text.Get("ui.hud.oxygen-low"),
-                OxygenLevel.Critical => Text.Get("ui.hud.oxygen-critical"),
-                _ => null
-            });
+            var warning = OxygenReader.WarningKey(level);
+            _warning.SetOrHide(warning == null ? null : Text.Get(warning));
+            SetActive(_warningTriangle, level != OxygenLevel.Fine);
+            SetActive(_halfStripes, level == OxygenLevel.Half);
             SetActive(_lowFrame, level == OxygenLevel.Low);
             SetActive(_criticalFrame, level == OxygenLevel.Critical);
         }
@@ -121,13 +168,24 @@ namespace Novent.UI.Hud
 
         private void Blink(OxygenLevel level)
         {
-            if (level < OxygenLevel.Low)
-            {
-                return;
-            }
             var isSteady = _preferences != null && (_preferences.IsFlickerReduced || _preferences.IsMotionReduced);
-            var alpha = isSteady ? 1f : 0.65f + 0.35f * Mathf.Cos(Time.unscaledTime * Settings.WarningBlinkRate * 2f * Mathf.PI);
-            (level == OxygenLevel.Low ? _lowFrame : _criticalFrame).alpha = alpha;
+            var flash = OxygenReader.Flash(level, Time.unscaledTime - LastCrossing, isSteady);
+            if (_warningFlash != null)
+            {
+                _warningFlash.alpha = flash;
+            }
+            if (_lowFrame != null)
+            {
+                _lowFrame.alpha = 1f;
+            }
+            if (_criticalFrame != null)
+            {
+                _criticalFrame.alpha = isSteady ? 1f : Mathf.Max(0.5f, flash);
+            }
+            if (_warningTriangle != null)
+            {
+                _warningTriangle.alpha = level >= OxygenLevel.Low && !isSteady ? Mathf.Max(0.5f, flash) : 1f;
+            }
         }
     }
 }
