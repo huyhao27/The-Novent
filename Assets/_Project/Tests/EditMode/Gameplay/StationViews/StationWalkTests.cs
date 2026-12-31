@@ -36,7 +36,8 @@ namespace Novent.Tests.Gameplay.StationViews
                 _rig.Opened.Clear();
                 _rig.Step(Vector2.zero);
 
-                Assert.That(_rig.WalkTo(spot), Is.LessThan(12f), spot.RoomId);
+                var walkLimit = 12f * _rig.Numbers.JogSpeed / _rig.Numbers.WalkSpeed;
+                Assert.That(_rig.WalkTo(spot, walkLimit), Is.LessThan(walkLimit), spot.RoomId);
                 _rig.Step(Vector2.zero, true);
 
                 Assert.That(_rig.Opened, Is.EqualTo(new[] { spot.RoomId }));
@@ -57,8 +58,9 @@ namespace Novent.Tests.Gameplay.StationViews
                         continue;
                     }
                     _rig.Presence.Enter(StationSpawn.Bed);
-                    Assert.That(_rig.WalkTo(from), Is.LessThan(20f), from.RoomId);
-                    Assert.That(_rig.WalkTo(to), Is.LessThan(20f), $"{from.RoomId} to {to.RoomId}");
+                    var walkLimit = 20f * _rig.Numbers.JogSpeed / _rig.Numbers.WalkSpeed;
+                    Assert.That(_rig.WalkTo(from, walkLimit), Is.LessThan(walkLimit), from.RoomId);
+                    Assert.That(_rig.WalkTo(to, walkLimit), Is.LessThan(walkLimit), $"{from.RoomId} to {to.RoomId}");
                     _rig.Presence.Leave();
                 }
             }
@@ -110,7 +112,7 @@ namespace Novent.Tests.Gameplay.StationViews
         }
 
         [Test]
-        public void Walk_BetweenTheFarthestRooms_TakesUnderFifteenSeconds()
+        public void Run_BetweenTheFarthestRooms_TakesUnderFifteenSecondsAtFullSpeed()
         {
             var longest = 0f;
             foreach (var from in _rig.Plan.Spots)
@@ -123,7 +125,7 @@ namespace Novent.Tests.Gameplay.StationViews
             }
 
             var seconds = longest / _rig.Numbers.JogSpeed;
-            TestContext.WriteLine($"Longest walk: {longest:0.0} u, {seconds:0.0} s");
+            TestContext.WriteLine($"Longest run: {longest:0.0} u, {seconds:0.0} s");
             Assert.That(seconds, Is.InRange(5f, 15f));
         }
 

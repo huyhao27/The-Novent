@@ -44,6 +44,7 @@ namespace Novent.Gameplay.StationViews
         private StationViewsSettings _settings;
         private StationPlan _plan;
         private StationPresence _presence;
+        private StationDoors _doors;
         private IStation _station;
         private IStory _story;
         private IStationGuide _guide;
@@ -79,8 +80,15 @@ namespace Novent.Gameplay.StationViews
             _story = Services.Get<IStory>();
             _guide = Services.Get<IStationGuide>();
             _content = Services.Get<IContentDatabase>();
-            _roomCameraSize = _content.Number("StationMovement", "c1", "RoomCameraSize");
-            _roomCameraSeconds = _content.Number("StationMovement", "c1", "RoomCameraSeconds");
+            if (_content.Number("StationMovement", "c1", "DoorInPlace") == 1f)
+            {
+                _doors = new StationDoors(_plan, _content);
+            }
+            else
+            {
+                _roomCameraSize = _content.Number("StationMovement", "c1", "RoomCameraSize");
+                _roomCameraSeconds = _content.Number("StationMovement", "c1", "RoomCameraSeconds");
+            }
             _interactions = Services.Get<IInteractions>();
             _camera = Services.Get<ICameraRig>();
 
@@ -137,7 +145,7 @@ namespace Novent.Gameplay.StationViews
             // Gone to the port or outside: the picture stays until the next scene takes over.
             if (_presence.IsInside)
             {
-                Show(_plan.RoomAt(_walker.Position), Time.deltaTime);
+                Show(_presence.CurrentRoom, Time.deltaTime);
                 Frame(_roomCameraSeconds);
             }
             if (_isStale)
@@ -166,7 +174,7 @@ namespace Novent.Gameplay.StationViews
             var markers = Services.Get<IWorldMarkers>();
             var text = Services.Get<IGameText>();
             var blocks = new StationBlocks(factory, Services.Get<IVisualCatalog>(), _settings);
-            _rooms = new StationRoomViews(_plan, blocks, factory, _settings, transform);
+            _rooms = new StationRoomViews(_plan, blocks, factory, _settings, transform, _doors);
             _rooms.Repaired += HandleRoomLitUp;
             foreach (var spot in _plan.Spots)
             {
@@ -194,7 +202,8 @@ namespace Novent.Gameplay.StationViews
         {
             _presence.Enter(spawn);
             _walker.Refresh();
-            Show(_plan.RoomAt(_walker.Position), 0f);
+            _doors?.Reset();
+            Show(_presence.CurrentRoom, 0f);
             Refresh();
             Frame(0f);
             _camera.Snap();
@@ -206,7 +215,7 @@ namespace Novent.Gameplay.StationViews
             TellRoom(room);
             var space = room ?? StationLayoutSettings.Hub;
             _isStale |= space != _rooms.Current;
-            _rooms.Step(space, deltaTime, ViewComfort.Current.IsMotionReduced);
+            _rooms.Step(room, _presence.Position, deltaTime, ViewComfort.Current.IsMotionReduced);
         }
 
         private void TellRoom(string room)
@@ -224,11 +233,9 @@ namespace Novent.Gameplay.StationViews
             TellRoom(null);
         }
 
-        // Closer inside a small room; the hub and the port hall keep the wide view.
         private void Frame(float seconds)
         {
-            var isWide = _rooms.Current == StationLayoutSettings.Hub || _rooms.Current == GameIds.RoomPort;
-            var size = isWide ? _settings.CameraSize : _roomCameraSize;
+            var size = StationCameraTarget.SizeForRoom(_rooms.Current, _doors != null, _settings.CameraSize, _roomCameraSize);
             if (size != _cameraSize)
             {
                 _cameraSize = size;
@@ -294,7 +301,9 @@ namespace Novent.Gameplay.StationViews
         {
             var isHere = sign.RoomId == _rooms.Current;
             var isAtSpot = prompts.Count > 0 && prompts[0].TargetId == sign.RoomId;
-            sign.Refresh(window, ref taken, time, isHere, isAtSpot, _rooms.RoofHeightOf(sign.RoomId));
+            var door = _doors?.PositionOf(sign.RoomId);
+            var isNamed = _doors != null ? sign.RoomId == _rooms.NamedRoom : isHere || sign.IsHinted;
+            sign.Refresh(window, ref taken, time, isHere, isAtSpot, isNamed, door, _rooms.RoofHeightOf(sign.RoomId));
             if (sign.IsHinted && !isHere)
             {
                 _rooms.DrawHint(_canvas.Top, sign.RoomId);

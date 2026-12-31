@@ -3,12 +3,11 @@ using UnityEngine;
 
 namespace Novent.Gameplay.Player
 {
-    /// <summary>Speed on foot: from a walk into a jog, and the short run-up and stop around both.</summary>
+    /// <summary>Speed on foot: the selected station gait and the acceleration around it.</summary>
     public sealed class WalkGait
     {
         private readonly PlayerNumbers _numbers;
-        private Vector2 _heading;
-        private float _heldSeconds;
+        private float _runBlend;
 
         public WalkGait(PlayerNumbers numbers)
         {
@@ -21,36 +20,28 @@ namespace Novent.Gameplay.Player
         public void Stop()
         {
             Drive = Vector2.zero;
-            _heading = Vector2.zero;
-            _heldSeconds = 0f;
+            _runBlend = 0f;
         }
 
-        /// <param name="steer">Length 0-1.</param>
-        /// <param name="fixedSpeed">Speed without a walk before it; 0 = walk, then jog.</param>
-        public void Step(Vector2 steer, float fixedSpeed, float deltaTime)
+        public void Step(Vector2 steer, bool isRunHeld, float fixedSpeed, float deltaTime)
         {
-            var isMoving = steer != Vector2.zero;
-            if (isMoving)
-            {
-                var direction = steer.normalized;
-                // Turning back starts from a walk again.
-                _heldSeconds = Vector2.Dot(_heading, direction) > 0f ? _heldSeconds + deltaTime : 0f;
-                _heading = direction;
-            }
-            else
-            {
-                _heading = Vector2.zero;
-                _heldSeconds = 0f;
-            }
-            var speed = fixedSpeed > 0f ? fixedSpeed : StationSpeed();
-            var change = isMoving ? _numbers.WalkAcceleration : _numbers.WalkDeceleration;
-            Drive = Vector2.MoveTowards(Drive, steer * speed, change * deltaTime);
+            var target = fixedSpeed > 0f ? steer * fixedSpeed : StationDrive(steer, isRunHeld, deltaTime);
+            var change = target.sqrMagnitude > 1e-12f ? _numbers.WalkAcceleration : _numbers.WalkDeceleration;
+            Drive = Vector2.MoveTowards(Drive, target, change * deltaTime);
         }
 
-        private float StationSpeed()
+        private Vector2 StationDrive(Vector2 steer, bool isRunHeld, float deltaTime)
         {
-            var blend = Mathf.Clamp01((_heldSeconds - _numbers.JogDelaySeconds) / Mathf.Max(1e-4f, _numbers.JogBlendSeconds));
-            return Mathf.SmoothStep(_numbers.WalkSpeed, _numbers.JogSpeed, blend);
+            _runBlend = Mathf.MoveTowards(_runBlend, isRunHeld ? 1f : 0f,
+                deltaTime / _numbers.JogBlendSeconds);
+            var stick = steer.magnitude;
+            if (stick <= 1e-6f)
+            {
+                return Vector2.zero;
+            }
+
+            var speed = Mathf.SmoothStep(_numbers.WalkSpeed, _numbers.JogSpeed, _runBlend);
+            return steer / stick * (speed * Mathf.Lerp(stick, 1f, _runBlend));
         }
     }
 }

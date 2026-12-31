@@ -15,6 +15,7 @@ namespace Novent.Gameplay.Shared.Input
         public Vector2 AimPoint;
         public bool IsAiming;
 
+        public bool RunHeld;
         public bool DashPressed;
         public bool InteractPressed;
         public bool InteractHeld;

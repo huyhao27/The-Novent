@@ -27,5 +27,6 @@ namespace Novent.Gameplay.Shared.Input
         PreviousPage,
         NextPage,
         ResetSetting,
+        Run,
     }
 }

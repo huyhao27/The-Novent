@@ -56,7 +56,6 @@ namespace Novent.Gameplay.Player
                 DockRadius = Number("TowProfile", "ReceiptRadius"),
                 WalkSpeed = OnFoot("WalkSpeed"),
                 JogSpeed = OnFoot("MoveSpeed"),
-                JogDelaySeconds = OnFoot("JogDelaySeconds"),
                 JogBlendSeconds = OnFoot("JogBlendSeconds"),
                 PortSpeed = OnFoot("PortMoveSpeed"),
                 CarrySpeedRatio = OnFoot("CarrySpeedRatio"),

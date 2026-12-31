@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using NUnit.Framework;
 using Novent.Core.Events;
 using Novent.Gameplay.Input;
@@ -126,13 +127,13 @@ namespace Novent.Tests.Gameplay.Input
         }
 
         [Test]
-        public void Actions_EveryGameplayCommand_BoundInTheFlightMap()
+        public void Actions_EveryFlightCommand_BoundInTheFlightMap()
         {
             var flight = _actions.FindActionMap("Flight");
             foreach (InputCommand command in Enum.GetValues(typeof(InputCommand)))
             {
                 if (command is InputCommand.Submit or InputCommand.Cancel
-                    or InputCommand.PreviousPage or InputCommand.NextPage or InputCommand.ResetSetting)
+                    or InputCommand.PreviousPage or InputCommand.NextPage or InputCommand.ResetSetting or InputCommand.Run)
                 {
                     continue;
                 }
@@ -140,6 +141,20 @@ namespace Novent.Tests.Gameplay.Input
                 Assert.That(action, Is.Not.Null, command.ToString());
                 Assert.That(action.bindings.Count, Is.GreaterThan(0), command.ToString());
             }
+        }
+
+        [Test]
+        public void Actions_Run_BindsBothShiftsAndRightShoulderOnlyInWalk()
+        {
+            var walk = _actions.FindActionMap("Walk");
+            var run = walk.FindAction("Run");
+            Assert.That(run.type, Is.EqualTo(InputActionType.Button));
+            Assert.That(run.bindings.Select(binding => binding.path), Is.EquivalentTo(new[]
+            {
+                "<Keyboard>/leftShift", "<Keyboard>/rightShift", "<Gamepad>/rightShoulder"
+            }));
+            Assert.That(_actions.FindActionMap("Flight").FindAction("Run"), Is.Null);
+            Assert.That(_actions.FindActionMap("UI").FindAction("Run"), Is.Null);
         }
 
         [Test]

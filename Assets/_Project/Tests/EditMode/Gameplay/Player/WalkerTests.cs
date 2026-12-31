@@ -26,7 +26,7 @@ namespace Novent.Tests.Gameplay.Player
         }
 
         [Test]
-        public void Step_DirectionHeld_WalksThenJogs()
+        public void Step_DirectionHeld_WalksUntilRunIsHeld()
         {
             Enter(Vector2.zero);
 
@@ -34,21 +34,57 @@ namespace Novent.Tests.Gameplay.Player
             Assert.That(_walker.Velocity.magnitude, Is.EqualTo(1.4f).Within(Close));
             Assert.That(_walker.StepRate, Is.EqualTo(1.6f).Within(Close));
 
-            Walk(Vector2.one, 40);
+            Walk(Vector2.one, 100);
+            Assert.That(_walker.Velocity.magnitude, Is.EqualTo(1.4f).Within(Close));
+
+            Walk(Vector2.one, 40, isRunHeld: true);
             Assert.That(_walker.Velocity.magnitude, Is.EqualTo(2.3f).Within(Close));
             Assert.That(_walker.StepRate, Is.EqualTo(2f).Within(Close));
             Assert.That(_walker.Facing.x, Is.EqualTo(_walker.Facing.y).Within(Close));
         }
 
         [Test]
-        public void Step_TurnsBackWhileJogging_WalksAgain()
+        public void Step_TurnsBackWhileRunning_KeepsRunningUntilReleased()
         {
             Enter(Vector2.zero);
-            Walk(Vector2.right, 100);
+            Walk(Vector2.right, 30, isRunHeld: true);
 
-            Walk(Vector2.left, 25);
+            Walk(Vector2.left, 25, isRunHeld: true);
+            Assert.That(_walker.Velocity.x, Is.EqualTo(-2.3f).Within(Close));
 
+            Walk(Vector2.left, 15);
             Assert.That(_walker.Velocity.x, Is.EqualTo(-1.4f).Within(Close));
+        }
+
+        [Test]
+        public void Step_RunHeldAtRest_BlendsBeforeMovingAndFillsPartialStick()
+        {
+            var numbers = new PlayerNumbers();
+            var gait = new WalkGait(numbers);
+            gait.Step(Vector2.right * 0.5f, false, 0f, numbers.JogBlendSeconds);
+            Assert.That(gait.Drive.x, Is.EqualTo(numbers.WalkSpeed * 0.5f).Within(Close));
+
+            var halfBlend = numbers.JogBlendSeconds * 0.5f;
+            gait.Step(Vector2.zero, true, 0f, halfBlend);
+            Assert.That(gait.Drive, Is.EqualTo(Vector2.zero));
+            gait.Step(Vector2.right * 0.5f, true, 0f, halfBlend);
+            Assert.That(gait.Drive.x, Is.EqualTo(numbers.JogSpeed).Within(Close));
+
+            gait.Step(Vector2.right, false, 0f, halfBlend);
+            Assert.That(gait.Drive.x, Is.EqualTo((numbers.WalkSpeed + numbers.JogSpeed) * 0.5f).Within(Close));
+        }
+
+        [Test]
+        public void Step_StartingAndStopping_UsesTableAccelerationAndDeceleration()
+        {
+            var numbers = new PlayerNumbers();
+            var gait = new WalkGait(numbers);
+            gait.Step(Vector2.right, false, 0f, PlayerRig.Step);
+            Assert.That(gait.Drive.x, Is.EqualTo(numbers.WalkAcceleration * PlayerRig.Step).Within(Close));
+
+            gait.Step(Vector2.right, false, 0f, 1f);
+            gait.Step(Vector2.zero, false, 0f, PlayerRig.Step);
+            Assert.That(gait.Drive.x, Is.EqualTo(numbers.WalkSpeed - numbers.WalkDeceleration * PlayerRig.Step).Within(Close));
         }
 
         [Test]
@@ -144,9 +180,9 @@ namespace Novent.Tests.Gameplay.Player
             _walker.Enter(PlayerRig.Space(solids ?? Array.Empty<MapSolid>()), position, Vector2.up, pace);
         }
 
-        private void Walk(Vector2 move, int steps)
+        private void Walk(Vector2 move, int steps, bool isRunHeld = false)
         {
-            _commands.Current = new PlayerCommand { Move = move };
+            _commands.Current = new PlayerCommand { Move = move, RunHeld = isRunHeld };
             for (var i = 0; i < steps; i++)
             {
                 _walker.Step(PlayerRig.Step);
