@@ -33,10 +33,18 @@ namespace Novent.Tests.UI
         [TestCase(GameIds.RoomPort, RoomScreen.Evening)]
         public void Open_RepairableRoom_IsRepairUntilItWorks(string roomId, RoomScreen working)
         {
+            _port.OpenVerdict = Verdict.No("trade.open.notEvening");
             Assert.That(_door.Open(roomId, out _), Is.EqualTo(RoomScreen.Repair));
 
+            _port.OpenVerdict = Verdict.Ok;
             _station.Working.Add(roomId);
             Assert.That(_door.Open(roomId, out _), Is.EqualTo(working));
+        }
+
+        [Test]
+        public void Open_BrokenPortAtTradingHour_OpensTheEvening()
+        {
+            Assert.That(_door.Open(GameIds.RoomPort, out _), Is.EqualTo(RoomScreen.Evening));
         }
 
         [Test]

@@ -48,7 +48,9 @@ namespace Novent.Gameplay.Story
                 {
                     return Hint("evening", GameIds.RoomPort);
                 }
-                return isPortWorking ? Hint("first-order", GameIds.RoomPort) : Hint("sleep", StationRooms.CryoPods);
+                return _facts.IsWorking(GameIds.RoomMooring)
+                    ? Hint("first-order", GameIds.RoomPort)
+                    : Hint("sleep", StationRooms.CryoPods);
             }
             if (phase == DayPhase.Afternoon && isPortWorking && !hasFirstOrder)
             {

@@ -1,3 +1,4 @@
+using Novent.Core.Requests;
 using Novent.Core;
 using Novent.Gameplay.Shared.Storage;
 using Novent.Gameplay.Shared.Trade;
@@ -9,7 +10,8 @@ namespace Novent.UI.Trade
     {
         protected override ScreenPresenter CreatePresenter(UiText text)
         {
-            return new TradeReportPresenter(text, this, Services.Get<ITrade>(), Services.Get<IStorage>());
+            return new TradeReportPresenter(text, this, Services.Get<ITrade>(), Services.Get<IStorage>(),
+                Services.Get<IRequestChannel>());
         }
     }
 }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Novent.Core.Requests;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Storage;
 using Novent.Gameplay.Shared.Trade;
@@ -11,12 +12,15 @@ namespace Novent.UI.Trade
     {
         private readonly ITrade _trade;
         private readonly IStorage _storage;
+        private readonly IRequestChannel _requests;
 
-        public TradeReportPresenter(UiText text, IScreenHost host, ITrade trade, IStorage storage)
+        public TradeReportPresenter(
+            UiText text, IScreenHost host, ITrade trade, IStorage storage, IRequestChannel requests)
             : base(text, host)
         {
             _trade = trade;
             _storage = storage;
+            _requests = requests;
         }
 
         public override ScreenModel Build()
@@ -41,9 +45,32 @@ namespace Novent.UI.Trade
                 model.SideTitle = Text.Get("ui.trade-report.leftover");
                 AddProducts(model.Side, report.Leftover, ItemMark.None);
             }
-            model.DetailBody = RankText(report);
+            model.DetailBody = report.IsTemporary ? null : RankText(report);
             model.Note = report.Cause.IsEmpty ? null : Text.Get("ui.trade-report.cause", Text.Get(report.Cause));
+            AddOxygen(model, report);
             return model;
+        }
+
+        // The trader sells oxygen from the report until the shop opens (G86).
+        private void AddOxygen(ScreenModel model, TradeReport report)
+        {
+            var check = _trade.CheckTraderOxygen(out var price);
+            if (!report.IsTemporary || check.Reason.Key == "trade.oxygen.none")
+            {
+                return;
+            }
+            model.Secondary = new ActionModel
+            {
+                Text = Text.Get("ui.trade-report.oxygen", price),
+                Pressed = () =>
+                {
+                    _requests.Send(new BuyTraderOxygenRequest());
+                    Host.Refresh();
+                },
+                IsEnabled = check.IsOk,
+                Reason = check.IsOk ? null : Text.Get(check.Reason),
+                IsShortOfTally = check.Reason.Key == "storage.need-tally"
+            };
         }
 
         private void AddEarnings(List<ItemModel> rows, TradeReport report)
@@ -51,6 +78,10 @@ namespace Novent.UI.Trade
             Add(rows, "ui.trade-report.orders", Text.HaveNeed(report.OrdersDelivered, report.OrdersTaken));
             AddTally(rows, "ui.trade-report.goods", report.Goods);
             AddTally(rows, "ui.trade-report.tips", report.Tips);
+            if (report.IsTemporary)
+            {
+                return;
+            }
             AddTally(rows, "ui.trade-report.services", report.ServicePay);
             Add(rows, "ui.trade-report.reputation",
                 Text.Get("ui.trade-report.reputation-change", Signed(report.ReputationChange), report.ReputationAfter));

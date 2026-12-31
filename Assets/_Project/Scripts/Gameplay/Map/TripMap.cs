@@ -118,6 +118,11 @@ namespace Novent.Gameplay.Map
             _isNight = trip.IsNight;
             _usedCaches = 0;
             _belt = _builder.BuildBelt(_seed, trip.Phase);
+            // Until the mooring works every trip is the first one, with the finds that repair it (map.md 2.4.1).
+            if (!KeepsDay)
+            {
+                _builder.PlaceFirstTripNodes(_belt);
+            }
             _cinder = _builder.BuildCinder(_seed, IsHome);
             _slidingDoor = null;
             _nodes.Clear();

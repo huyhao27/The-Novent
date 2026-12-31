@@ -15,6 +15,15 @@ namespace Novent.Gameplay.Shared.Trade
         /// <summary>Stage the next session will have.</summary>
         TradeStage NextStage { get; }
 
+        /// <summary>Longest the next session lasts, s.</summary>
+        float NextDuration { get; }
+
+        /// <summary>Hull patches the temporary port's menu starts with: what the next task can spare (G85).</summary>
+        int SuggestedPortions { get; }
+
+        /// <summary>The oxygen bottle the trader sells after a broken port's session (G86).</summary>
+        Verdict CheckTraderOxygen(out int price);
+
         /// <summary>Products storage can fill at least one portion of, after the other lines of the menu.</summary>
         IReadOnlyList<ProductOffer> Offers(IReadOnlyList<MenuLine> menu = null);
 

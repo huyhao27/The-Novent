@@ -231,7 +231,9 @@ namespace Novent.Tests.Gameplay.Autoplay
 
         private bool PrepareEngine()
         {
-            if (!_game.Story.HasReached(GameIds.MilestoneFirstOrder) || _game.Station.IsWorking(GameIds.RoomEngine))
+            // The first order comes on day 1 now, so the late game is told by the rooms.
+            if (!_game.Station.IsWorking(GameIds.RoomComms) || !_game.Station.IsWorking(GameIds.RoomPort)
+                || _game.Station.IsWorking(GameIds.RoomEngine))
             {
                 return false;
             }
@@ -480,6 +482,15 @@ namespace Novent.Tests.Gameplay.Autoplay
             if (_game.Trade.NextStage == TradeStage.Tutorial)
             {
                 menu.Add(new MenuLine { ProductKey = "CGO-101", Quantity = 1 });
+                return menu;
+            }
+            // The broken port sells only what the next task can spare; with nothing spare the crew sleeps.
+            if (_game.Trade.NextStage == TradeStage.Temporary)
+            {
+                if (_game.Trade.SuggestedPortions > 0)
+                {
+                    menu.Add(new MenuLine { ProductKey = "CGO-101", Quantity = _game.Trade.SuggestedPortions });
+                }
                 return menu;
             }
             offers.Sort((a, b) => b.Price.CompareTo(a.Price));

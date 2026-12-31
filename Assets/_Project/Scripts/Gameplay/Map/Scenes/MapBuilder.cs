@@ -64,6 +64,12 @@ namespace Novent.Gameplay.Map.Scenes
             return plan == null ? BuildExample(seed, phase) : ToScene(plan, seed);
         }
 
+        /// <summary>The first trip's authored finds, from FirstTripNode: enough for the mooring in one trip.</summary>
+        public void PlaceFirstTripNodes(MapScene belt)
+        {
+            belt.Nodes = _nodes.PlaceAuthored(belt.Nodes);
+        }
+
         /// <summary>The hand-checked map with Driftlife scattered by the seed.</summary>
         public MapScene BuildExample(uint seed, DayPhase phase)
         {

@@ -47,6 +47,8 @@ namespace Novent.Tests.Gameplay.Expedition
         {
             _rig.Cheat(DevCheat.ReachMilestone, GameIds.MilestoneFirstOrder);
             _rig.Cheat(DevCheat.RepairRoom, GameIds.RoomMooring);
+            _rig.Cheat(DevCheat.RepairRoom, GameIds.RoomWorkshop);
+            _rig.Day.Set(1, DayPhase.Morning);
             _rig.Trip();
             var morning = _rig.TripModules.Trip.Seed;
             _rig.Trip();
@@ -78,6 +80,9 @@ namespace Novent.Tests.Gameplay.Expedition
             Assert.That(_rig.Expedition.Current, Is.Null);
 
             _rig.Cheat(DevCheat.ReachMilestone, GameIds.MilestoneFirstOrder);
+            _rig.Requests.Send(new StartTripRequest());
+            Assert.That(_rig.Expedition.Current, Is.Null, "the workshop is still broken");
+            _rig.Cheat(DevCheat.RepairRoom, GameIds.RoomWorkshop);
             _rig.Trip();
 
             Assert.That(_rig.TripModules.Trip.IsNight, Is.True);

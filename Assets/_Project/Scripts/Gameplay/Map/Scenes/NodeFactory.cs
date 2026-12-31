@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Novent.Gameplay.Map.Data;
 using Novent.Gameplay.Map.Generation;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.Map;
+using UnityEngine;
 
 namespace Novent.Gameplay.Map.Scenes
 {
@@ -19,6 +21,7 @@ namespace Novent.Gameplay.Map.Scenes
         private const string BossBoxContent = "SLV-112";
         private const string BossLootTable = "LT-191";
         private const string CinderBoxContent = "SLV-111";
+        private const float AuthoredReplaceDistance = 1f;
 
         // Boxes of Cinder and the tool whose blueprint is always in them until it is home.
         private static readonly Dictionary<string, string> s_cinderBoxes = new()
@@ -46,6 +49,42 @@ namespace Novent.Gameplay.Map.Scenes
         {
             Mulberry32 root = LootStream(seed);
             return points.ConvertAll(point => Create(point.Id, point.ContentId, point.Position, root));
+        }
+
+        /// <summary>
+        /// Lays FirstTripNode over the generated belt, in path order: a node within 1 u of a row is replaced, else one
+        /// is added. The loot is the row's, not rolled (web 164 datChuyenDau).
+        /// </summary>
+        public List<MapNode> PlaceAuthored(IReadOnlyList<MapNode> generated)
+        {
+            var nodes = new List<MapNode>(generated);
+            var rows = new List<ITableRow>(_content.Rows("FirstTripNode"));
+            rows.Sort((a, b) => a.Int("Order").CompareTo(b.Int("Order")));
+            foreach (ITableRow row in rows)
+            {
+                var position = new Vector2(row.Float("PosX"), row.Float("PosZ"));
+                int index = nodes.FindIndex(node => Vector2.Distance(node.Position, position) < AuthoredReplaceDistance);
+                ResourceNodeDef definition = _content.ResourceNodes.Get(row.Text("ResourceNodeID"));
+                var loot = new List<ItemAmount>();
+                foreach (string entry in row.Text("LootFixed").Split(';'))
+                {
+                    string[] parts = entry.Split(':');
+                    loot.Add(new ItemAmount(parts[0], int.Parse(parts[1], CultureInfo.InvariantCulture)));
+                }
+
+                var authored = new MapNode(index < 0 ? row.Id : nodes[index].Id, definition,
+                    index < 0 ? position : nodes[index].Position, definition.MaxDurability, loot);
+                if (index < 0)
+                {
+                    nodes.Add(authored);
+                }
+                else
+                {
+                    nodes[index] = authored;
+                }
+            }
+
+            return nodes;
         }
 
         public List<MapNode> CreateCinderBoxes(uint seed, List<CinderProp> props, Func<string, bool> isHome)

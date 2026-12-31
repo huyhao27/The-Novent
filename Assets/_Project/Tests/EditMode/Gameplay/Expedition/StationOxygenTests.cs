@@ -53,6 +53,7 @@ namespace Novent.Tests.Gameplay.Expedition
         {
             EmptyTank();
             _rig.Cheat(DevCheat.ReachMilestone, GameIds.MilestoneFirstOrder);
+            _rig.Cheat(DevCheat.RepairRoom, GameIds.RoomWorkshop);
             _rig.Day.Set(1, DayPhase.Evening);
 
             _rig.Requests.Send(new StartTripRequest());

@@ -8,6 +8,11 @@ namespace Novent.Gameplay.Shared.Trade
     {
         public int Day;
         public TradeStage Stage;
+
+        /// <summary>A broken port's session: no services, no reputation, the trader sells oxygen.</summary>
+        public bool IsTemporary;
+
+        public int OxygenSold;
         public int Goods;
         public int Tips;
         public int ServicePay;

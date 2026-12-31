@@ -33,6 +33,16 @@ namespace Novent.Tests.UI.Fakes
         public int OrdersDelivered { get; set; }
 
         public TradeStage NextStage => Stage;
+
+        public float NextDuration => 300f;
+
+        public int SuggestedPortions => 0;
+
+        public Verdict CheckTraderOxygen(out int price)
+        {
+            price = 0;
+            return Verdict.No("trade.oxygen.none");
+        }
         public int Reputation => 0;
         public int Rank => 0;
         public int HighestRank => 0;
