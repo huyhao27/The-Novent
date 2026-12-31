@@ -16,7 +16,6 @@ namespace Novent.Gameplay.Shared.Input
         public bool IsAiming;
 
         public bool DashPressed;
-        public bool BrakeHeld;
         public bool InteractPressed;
         public bool InteractHeld;
         public bool RecallHeld;

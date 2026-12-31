@@ -29,7 +29,7 @@ namespace Novent.Gameplay.Player
             {
                 Acceleration = Number("PlayerMovement", "Acceleration"),
                 Deceleration = Number("PlayerMovement", "Deceleration"),
-                BrakeDeceleration = Number("PlayerMovement", "BrakeDeceleration"),
+                ReleaseDeceleration = Number("PlayerMovement", "BrakeDeceleration"),
                 CornerCorrection = Number("PlayerMovement", "CornerCorrection"),
                 ExternalSpeedCap = Number("PlayerMovement", "ExternalForceSpeedCap"),
                 BodyRadius = Number("PlayerExtra", "BodyRadius"),

@@ -10,6 +10,9 @@ namespace Novent.Gameplay.Player
     /// </summary>
     public sealed class FlyerMotor
     {
+        // u/s: letting go slower than this stops without showing the brake (GD-172).
+        private const float BrakeShowSpeed = 1.5f;
+
         private readonly PlayerNumbers _numbers;
         private readonly PlayerSettings _settings;
 
@@ -23,6 +26,9 @@ namespace Novent.Gameplay.Player
         private int _pushSteps;
         private float _pushSeconds;
         private int _stuckSteps;
+        private bool _wasSteering;
+        private bool _isReleased;
+        private bool _showsBrake;
 
         public FlyerMotor(PlayerNumbers numbers, PlayerSettings settings)
         {
@@ -41,6 +47,11 @@ namespace Novent.Gameplay.Player
 
         public bool IsDashing => _dashSteps > 0;
 
+        /// <summary>Coasting to a stop from a speed worth showing.</summary>
+        public bool IsBraking => _showsBrake && !IsDashing && !IsPushedFromOutside;
+
+        private bool IsPushedFromOutside => _flow != Vector2.zero || _push != Vector2.zero || _rim != Vector2.zero;
+
         /// <summary>Puts the flyer somewhere at rest.</summary>
         public void Place(IMapGeometry geometry, Vector2 position)
         {
@@ -57,6 +68,7 @@ namespace Novent.Gameplay.Player
             _dashSteps = 0;
             _pushSteps = 0;
             _pushSeconds = 0f;
+            _wasSteering = _isReleased = _showsBrake = false;
         }
 
         /// <summary>Marks the start of a step in which nothing may move the flyer.</summary>
@@ -134,10 +146,26 @@ namespace Novent.Gameplay.Player
             {
                 return _dash;
             }
-            var step = control.IsBraking
-                ? FlightMath.Approach(_own, Vector2.zero, _numbers.BrakeDeceleration, deltaTime)
+            var isSteering = control.Steer != Vector2.zero;
+            if (isSteering || control.IsLocked)
+            {
+                _isReleased = _showsBrake = false;
+            }
+            else if (_wasSteering)
+            {
+                _isReleased = true;
+                _showsBrake = _own.magnitude >= BrakeShowSpeed;
+            }
+            _wasSteering = isSteering;
+
+            var step = _isReleased && !IsPushedFromOutside
+                ? FlightMath.Approach(_own, Vector2.zero, _numbers.ReleaseDeceleration, deltaTime)
                 : FlightMath.Steer(_own, control.Steer, control.MaxSpeed, _numbers, deltaTime);
             _own = step.End;
+            if (_own == Vector2.zero)
+            {
+                _isReleased = _showsBrake = false;
+            }
             return step.Average;
         }
 

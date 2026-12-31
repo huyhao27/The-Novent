@@ -99,7 +99,7 @@ namespace Novent.Gameplay.TripViews
             var isDashing = flyer.State == FlyerState.Dashing;
             // Only the local stick is known; the others push whenever they move.
             var push = isLocal && Kit.Game.Commands != null ? Kit.Game.Commands.Current.Move : way;
-            var isBraking = isLocal && Kit.Game.Commands != null && Kit.Game.Commands.Current.BrakeHeld;
+            var isBraking = flyer.IsBraking;
             var isPushing = isDashing || (flyer.State == FlyerState.Flying && !isBraking && push.sqrMagnitude > MinPush * MinPush &&
                 (isLocal || speed > Kit.Settings.Motion.IdleSpeed));
             var isBoosting = speed < CruiseSpeed || Vector2.Dot(push.normalized, way) < TurnDot;

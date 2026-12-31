@@ -105,27 +105,25 @@ namespace Novent.Tests.UI
         }
 
         [Test]
-        public void Steps_FirstTrip_LeadsThroughBothRings()
+        public void Steps_FirstTrip_LeadsFromTheRingToTheObjective()
         {
             _facts.FirstRing = new Vector2(12f, 0f);
-            _facts.SecondRing = new Vector2(19f, 0f);
             var director = new HintDirector(_memory, HintSteps.All);
 
             director.Tick(_facts, 0.1f);
             Assert.That(director.Current.Id, Is.EqualTo("move"));
 
             _facts.Position = new Vector2(12f, 0f);
-            _facts.Speed = 5f;
             director.Tick(_facts, 0.1f);
             director.Tick(_facts, 0.1f);
 
-            Assert.That(director.Current.Id, Is.EqualTo("brake"));
+            Assert.That(director.Current.Id, Is.EqualTo("objective"));
         }
 
         [Test]
         public void Steps_LowOxygen_BeatsEverythingElse()
         {
-            _facts.FirstRing = _facts.SecondRing = Vector2.one * 30f;
+            _facts.FirstRing = Vector2.one * 30f;
             _facts.IsAttackComing = true;
             _facts.OxygenRatio = 0.2f;
             var director = new HintDirector(_memory, HintSteps.All);

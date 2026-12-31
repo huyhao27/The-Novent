@@ -12,7 +12,8 @@ namespace Novent.Gameplay.Player
         public float Acceleration = 18f;
         public float ReverseMultiplier = 1.5f;
         public float Deceleration = 12f;
-        public float BrakeDeceleration = 36f;
+        /// <summary>Coasting to a stop after the keys are let go, when nothing outside is pushing.</summary>
+        public float ReleaseDeceleration = 16f;
         public float CornerCorrection = 0.25f;
         /// <summary>Cap on vents and knockback together. The open rim is not capped: it must win.</summary>
         public float ExternalSpeedCap = 12f;
