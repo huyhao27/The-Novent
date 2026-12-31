@@ -2,6 +2,7 @@ using System;
 using Novent.Core.Events;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Flow;
 
 namespace Novent.Gameplay.TripViews
@@ -15,8 +16,12 @@ namespace Novent.Gameplay.TripViews
         private readonly ISceneFlow _scenes;
         private readonly Func<INetSession> _session;
 
-        public TripFlow(ISceneFlow scenes, Func<INetSession> session)
+        private readonly Action<bool, Action> _cut;
+
+        /// <param name="cut">Plays the way out (true) or home around the scene change; null changes at once.</param>
+        public TripFlow(ISceneFlow scenes, Func<INetSession> session, Action<bool, Action> cut = null)
         {
+            _cut = cut ?? ((_, swap) => swap());
             _scenes = scenes;
             _session = session;
             EventBus<TripStartedEvent>.Subscribe(HandleStarted);
@@ -31,11 +36,24 @@ namespace Novent.Gameplay.TripViews
 
         private void HandleStarted(TripStartedEvent e)
         {
-            Move(GameScene.Station, GameScene.Expedition);
+            if (_scenes.Current == GameScene.Station)
+            {
+                _cut(true, () => Move(GameScene.Station, GameScene.Expedition));
+            }
         }
 
         private void HandleEnded(TripEndedEvent e)
         {
+            if (_scenes.Current != GameScene.Expedition)
+            {
+                return;
+            }
+            // Fainting or quitting is not a way home: no cut.
+            if (e.Result.Outcome == TripOutcome.Returned)
+            {
+                _cut(false, () => Move(GameScene.Expedition, GameScene.Station));
+                return;
+            }
             Move(GameScene.Expedition, GameScene.Station);
         }
 
