@@ -9,7 +9,7 @@ using NUnit.Framework;
 
 namespace Novent.Tests.Gameplay.Trade
 {
-    /// <summary>A full session played by a simple bot; the expected totals pin this build since GD-183, not the design demo.</summary>
+    /// <summary>A full session played by a simple bot; the expected totals pin this build since U-114 (repaired ships stay a second), not the design demo.</summary>
     public sealed class ScriptedSessionTests
     {
         private const int DisposeSteps = 125;
@@ -19,9 +19,9 @@ namespace Novent.Tests.Gameplay.Trade
 
         private enum Hold { None, Dispose, Reset, Cool, Charge, Seal }
 
-        [TestCase(7u, 3, true, 1297, 75, 22, 9, 11627)]
-        [TestCase(42u, 5, true, 1483, 84, 25, 9, 11798)]
-        [TestCase(7u, 2, false, 1389, 80, 27, 0, 11798)]
+        [TestCase(7u, 3, true, 1251, 72, 22, 6, 11675)]
+        [TestCase(42u, 5, true, 1482, 84, 25, 9, 11798)]
+        [TestCase(7u, 2, false, 1390, 80, 27, 0, 11848)]
         public void Bot_FullSession_MatchesTheDemoTotals(
             uint seed, int day, bool isStageTwo, int tally, int reputation, int delivered, int services, int steps)
         {
@@ -40,11 +40,9 @@ namespace Novent.Tests.Gameplay.Trade
             var played = Play(rig.Session);
 
             var report = rig.Session.Close();
-            Assert.AreEqual(tally, report.Tally);
-            Assert.AreEqual(reputation, report.ReputationChange);
-            Assert.AreEqual(delivered, report.OrdersDelivered);
-            Assert.AreEqual(services, report.ServicesDone);
-            Assert.AreEqual(steps, played);
+            // Compared together so one run shows every total to pin again.
+            Assert.AreEqual((tally, reputation, delivered, services, steps),
+                (report.Tally, report.ReputationChange, report.OrdersDelivered, report.ServicesDone, played));
         }
 
         private static void StockMenu(TradeRig rig)
