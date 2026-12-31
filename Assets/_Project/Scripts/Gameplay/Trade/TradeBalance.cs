@@ -63,6 +63,15 @@ namespace Novent.Gameplay.Trade
         public readonly double FirstShipRatio;
         public readonly string TutorialShip;
         public readonly string TutorialProduct;
+        public readonly int VipRewardRp;
+        public readonly int VipElonkoTally;
+        public readonly int VipTrumboTally;
+        public readonly int VipVisitGap;
+        public readonly double VipVisitStartRatio;
+        public readonly double VipVisitRangeRatio;
+        public readonly double VipVisitLeadSeconds;
+        public readonly double VipElonkoVisitSeconds;
+        public readonly double VipTrumboVisitSeconds;
 
         /// <summary>Reputation needed for port rank 1, 2, 3…</summary>
         public readonly IReadOnlyList<int> RankThresholds;
@@ -122,6 +131,15 @@ namespace Novent.Gameplay.Trade
             FirstShipRatio = RuleNumber("FirstShipArrivalRatio");
             TutorialShip = Rule("TutorialShipID").Text("Value");
             TutorialProduct = Rule("TutorialProductID").Text("Value");
+            VipRewardRp = Rule("VipRewardRP").Int("Value");
+            VipElonkoTally = Rule("VipElonkoTally").Int("Value");
+            VipTrumboTally = Rule("VipTrumboTally").Int("Value");
+            VipVisitGap = Rule("VipVisitGap").Int("Value");
+            VipVisitStartRatio = RuleNumber("VipVisitStartRatio");
+            VipVisitRangeRatio = RuleNumber("VipVisitRangeRatio");
+            VipVisitLeadSeconds = RuleNumber("VipVisitLeadSeconds");
+            VipElonkoVisitSeconds = RuleNumber("VipElonkoVisitSeconds");
+            VipTrumboVisitSeconds = RuleNumber("VipTrumboVisitSeconds");
 
             var ranks = Rule("PortRankRP").List("Value");
             var thresholds = new int[ranks.Count];

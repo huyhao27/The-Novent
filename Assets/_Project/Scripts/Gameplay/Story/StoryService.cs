@@ -7,6 +7,7 @@ using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Story;
+using Novent.Gameplay.Shared.Trade;
 
 namespace Novent.Gameplay.Story
 {
@@ -29,6 +30,7 @@ namespace Novent.Gameplay.Story
         private StationHint _hint;
         private bool _isAdviceStale = true;
         private int _adviceGrams;
+        private IVipTrade _vip;
 
         public StoryService(IContentDatabase content, IRequestChannel requests, StoryFacts facts)
         {
@@ -50,7 +52,16 @@ namespace Novent.Gameplay.Story
 
         public string CurrentMilestoneId { get; private set; }
 
-        public string PendingSceneId => _scenes.Count > 0 ? _scenes[0] : null;
+        public Func<IVipTrade> VipTrade { private get; set; }
+
+        private IVipTrade Vip => _vip ??= VipTrade?.Invoke();
+
+        public bool HasMainScenes => _scenes.Count > 0;
+
+        public bool HasBlockingVipScenes => HasReached(GameIds.MilestoneLinh)
+            ? HasMainScenes : _scenes.Exists(id => id != GameIds.MilestoneFirstOrder);
+
+        public string PendingSceneId => HasMainScenes ? _scenes[0] : Vip?.PendingSceneId;
 
         public TextRef Objective
         {
@@ -246,7 +257,16 @@ namespace Novent.Gameplay.Story
             {
                 return;
             }
-            _scenes.RemoveAt(0);
+            var vip = Vip;
+            if (HasMainScenes)
+            {
+                _scenes.RemoveAt(0);
+                vip?.MainSceneFinished();
+            }
+            else if (vip?.TryFinishScene(request.SceneId) != true)
+            {
+                return;
+            }
             Announce();
             EventBus<CheckpointReachedEvent>.Publish(new CheckpointReachedEvent());
         }

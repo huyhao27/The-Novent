@@ -13,6 +13,7 @@ using Novent.Gameplay.Shared.Gear;
 using Novent.Gameplay.Shared.Station;
 using Novent.Gameplay.Shared.Storage;
 using Novent.Gameplay.Shared.Story;
+using Novent.Gameplay.Shared.Trade;
 using Novent.Gameplay.Shared.Worlds;
 
 namespace Novent.Gameplay.Story
@@ -45,6 +46,7 @@ namespace Novent.Gameplay.Story
                 Find<IExpedition>,
                 Find<IGear>);
             _story = new StoryService(content, Services.Get<IRequestChannel>(), facts);
+            _story.VipTrade = Find<IVipTrade>;
             _triggers = new StoryTriggers(content, _story, facts, () => Services.Get<INetSession>());
             _section = new WorldSection<StorySaveData>(
                 Services.Get<SaveService>(), StorySaveData.Key, _story.Capture, _story.Restore);
