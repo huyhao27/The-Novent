@@ -158,7 +158,7 @@ namespace Novent.Tests.UI
             Assert.That(PromptText.Of(new UiText(_text), option), Is.EqualTo(expected));
         }
 
-        [TestCase("ui.hud.oxygen", "{n}/{m}", 4, 10, "4/10")]
+        [TestCase("ui.hud.oxygen", "{0} <size=45%>/{1}</size>", 4, 10, "4 <size=45%>/10</size>")]
         [TestCase("ui.port.time", "Còn {m}:{s}", 1, "04", "Còn 1:04")]
         [TestCase("ui.trade-report.orders", "Đơn giao được {a}/{b}", 2, 3, "Đơn giao được 2/3")]
         public void WebTemplates_KeepParameterNamesAndFillEverySlot(string key, string template, object first, object second, string expected)
@@ -242,7 +242,7 @@ namespace Novent.Tests.UI
         private static HashSet<string> Scan(Regex pattern)
         {
             var keys = new HashSet<string>();
-            foreach (var folder in new[] { "UI", Path.Combine("Editor", "UI") })
+            foreach (var folder in new[] { "UI", Path.Combine("Editor", "UI"), Path.Combine("Gameplay", "Shared", "Session") })
             {
                 foreach (var path in Directory.GetFiles(Path.Combine(ScriptsFolder(), folder), "*.cs", SearchOption.AllDirectories))
                 {

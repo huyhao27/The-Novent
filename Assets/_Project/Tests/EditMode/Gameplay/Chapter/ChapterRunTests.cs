@@ -50,7 +50,7 @@ namespace Novent.Tests.Gameplay.Chapter
             Next(GameIds.MilestoneMoored, "Tikko", GameIds.RoomPort);
             Assert.That(_rig.Expedition.CheckDepart().Reason.Key, Is.EqualTo("expedition.night-locked"));
             _rig.Sell(35, true);
-            Assert.That(_rig.ReadScenes(), Is.EqualTo(new[] { "C1.8" }));
+            Assert.That(_rig.ReadScenes(), Is.Empty, "nobody can read the trader before Linh");
             // The first order comes first now, so it stays the latest milestone until the chapter ends.
             _rig.Sleep();
             Assert.That((_rig.Day.Day, _rig.Day.Phase), Is.EqualTo((2, DayPhase.Morning)));
@@ -80,7 +80,7 @@ namespace Novent.Tests.Gameplay.Chapter
             _rig.Skip();
             _rig.Sell(265, true);
             Next(GameIds.MilestoneFirstOrder, "Van tiết lưu", StationRooms.CryoPods);
-            Assert.That(_rig.ReadScenes(), Is.EqualTo(new[] { "C1.6", "C1.7" }));
+            Assert.That(_rig.ReadScenes(), Is.EqualTo(new[] { StoryScenes.LinhAfterFirstOrder, "C1.7" }));
             _rig.Sleep();
 
             _rig.Depart();

@@ -98,7 +98,8 @@ namespace Novent.Tests.Gameplay.Visuals
             for (var i = 0; i < table.Count; i++)
             {
                 var id = table.Get(i, "PortraitID");
-                if (id != "ember")
+                // Ember, the player, speaks without a portrait.
+                if (id != "ember" && id != "")
                 {
                     Assert.That(s_bindings.ContainsKey((id, "default", ArtRole.Sprite)), Is.True, id);
                 }

@@ -353,6 +353,11 @@ namespace Novent.Tests.Play
                     quiet = 0;
                     yield return Tap(Key.E);
                 }
+                else if (PlayDriver.FindButton("Bỏ qua") != null || PlayDriver.FindButton("Esc Bỏ qua") != null)
+                {
+                    // The wake-up scene reads on by itself.
+                    quiet = 0;
+                }
                 else
                 {
                     quiet++;
@@ -391,6 +396,8 @@ namespace Novent.Tests.Play
         private IEnumerator Job(Action start)
         {
             start();
+            // Walking through the station is most of the run and tests nothing by itself; flying and selling keep real time.
+            Time.timeScale = SceneManager.GetActiveScene().name == "Station" ? 3f : 1f;
             for (var end = Time.realtimeSinceStartup + 180f; PlayDriver.IsBusy;)
             {
                 Assert.Less(Time.realtimeSinceStartup, end, "Took too long.\n" + PlayDriver.Status());
@@ -398,6 +405,7 @@ namespace Novent.Tests.Play
                 yield return null;
             }
 
+            Time.timeScale = 1f;
             _hands.Release();
             yield return null;
             StringAssert.DoesNotContain("no ", PlayDriver.Result + " ", PlayDriver.Status());
