@@ -65,7 +65,7 @@ namespace Novent.Gameplay.StationViews
 
             _isHinted = isHinted;
             var name = _text.Get("stationviews.name." + _roomId);
-            if (status.State != RoomState.Working)
+            if (status.Note.Key != null)
             {
                 var color = ColorUtility.ToHtmlStringRGB(_settings.StateColors[(int)status.State]);
                 name += $"\n<size={WorldLabel.FontPixels * 3 / 4}><color=#{color}>{_text.Get(status.Note)}</color></size>";

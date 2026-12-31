@@ -29,7 +29,7 @@ namespace Novent.Gameplay.StationViews
         private Bounds _plateOf;
         private MeshRenderer _renderer;
 
-        public void Build(Font font, float size, bool hasPlate)
+        public void Build(Font font, float size, bool hasPlate, TextAnchor anchor = TextAnchor.MiddleCenter)
         {
             _size = size;
             _renderer = gameObject.AddComponent<MeshRenderer>();
@@ -40,8 +40,8 @@ namespace Novent.Gameplay.StationViews
             _text.font = font;
             _text.fontSize = FontPixels;
             _text.characterSize = size * PixelsPerUnit / FontPixels;
-            _text.anchor = TextAnchor.MiddleCenter;
-            _text.alignment = TextAlignment.Center;
+            _text.anchor = anchor;
+            _text.alignment = anchor == TextAnchor.MiddleLeft ? TextAlignment.Left : TextAlignment.Center;
             transform.rotation = MarkerPlacement.Rotation;
             if (hasPlate)
             {
@@ -100,7 +100,14 @@ namespace Novent.Gameplay.StationViews
 
         private void OnDestroy()
         {
-            Destroy(_plateMesh);
+            if (Application.isPlaying)
+            {
+                Destroy(_plateMesh);
+            }
+            else
+            {
+                DestroyImmediate(_plateMesh);
+            }
         }
 
         public void SetText(string text)

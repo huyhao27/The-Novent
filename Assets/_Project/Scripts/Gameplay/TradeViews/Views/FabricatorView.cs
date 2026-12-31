@@ -14,7 +14,6 @@ namespace Novent.Gameplay.TradeViews
         private readonly PortKit _kit;
         private readonly ISpriteView _body;
         private readonly IWorldBar _heat;
-        private readonly IWorldLabel _state;
         private FabricatorState? _shown;
 
         public FabricatorView(PortKit kit, IPortLayout layout)
@@ -24,31 +23,25 @@ namespace Novent.Gameplay.TradeViews
             var spot = layout.Fabricator;
             _body = kit.CreateScenery(new Vector2(1.2f, 1.2f), 1.2f);
             _body.SetPosition(spot);
-            _state = kit.CreateLabel(spot, settings.MachineTextHeight);
-            _heat = kit.CreateBar(PortPlacement.Beside(spot, settings.HeatBarAt.y), settings.HeatBarAt.x, settings.LevelBarSize);
+            _heat = kit.CreateBar(PortPlacement.Beside(spot, settings.HeatBarAt.y), settings.HeatBarAt.x,
+                settings.LevelBarSize, hasGaugeFrame: true);
         }
 
         public void Refresh(ITradeSession session)
         {
             var settings = _kit.Settings;
             var state = PortReadings.Fabricator(session);
-            var isStopped = PortReadings.IsStopped(state);
-            var color = isStopped ? settings.Danger : state == FabricatorState.Hot ? settings.Warning : settings.Text;
             if (state != _shown)
             {
                 _shown = state;
                 _body.Show(Id, state == FabricatorState.Overheated ? HotState : VisualStates.Default);
-                _state.SetText(_kit.Texts.Get(PortReadings.TextOf(state)));
-                _state.SetColor(color);
             }
-
-            // While it works the HUD's dial stands here and shows the product and what blocks it.
-            _state.SetVisible(session.JobProductKey == null);
 
             _heat.SetVisible(session.HasMaintenance);
             _heat.SetValue(session.MaxHeat > 0f ? session.Heat / session.MaxHeat : 0f);
+            _heat.SetThreshold(session.MaxHeat > 0f ? session.HeatWarning / session.MaxHeat : 0f);
             _heat.SetColor(session.IsOverheated ? settings.Danger
-                : session.Heat >= session.HeatWarning ? settings.Warning : settings.Text);
+                : session.Heat >= session.HeatWarning ? settings.Warning : settings.HeatGlow);
         }
     }
 }

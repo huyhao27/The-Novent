@@ -13,12 +13,16 @@ namespace Novent.Editor.UI
     internal static class UiPortHudBuilder
     {
         private const string DockCardWidget = "DockCard";
-        private const float LeftColumn = 58f;
-        private const float EdgeOffset = 32f;
+        private const string MenuRowWidget = "PortMenuRow";
+        private const string QueueItemWidget = "PortQueueItem";
+        private const float LeftColumn = 96f;
+        private const float EdgeOffset = 54f;
 
         public static void Build(UiKit kit)
         {
             kit.SaveWidget(BuildDockCard(kit));
+            kit.SaveWidget(BuildMenuRow(kit));
+            kit.SaveWidget(BuildQueueItem(kit));
             var draft = UiPanelDraft.StartOverlay<PortHudPanel>(kit, PanelLayer.Hud);
             var parts = new List<Object>();
             UiHudBuilder.Prompts(kit, UiHudBuilder.Part<PromptPart>(kit, draft, parts, "Prompts"));
@@ -34,51 +38,55 @@ namespace Novent.Editor.UI
 
         private static void Clock(UiKit kit, RectTransform part)
         {
-            var column = UiNodes.At(part, "Column", UiNodes.TopLeft, LeftColumn, 32f, 420f, 100f);
-            UiNodes.Column(column, 2f);
+            var column = UiNodes.At(part, "Column", UiNodes.TopLeft, LeftColumn, EdgeOffset, 192f, 64f);
+            kit.Paint(column, "PanelSub_Small", ColorRole.HudBack);
+            UiNodes.Column(column, 2f, 12);
+            UiNodes.Hug(column, true, true);
             UiHudBuilder.Fill(part,
-                "_time", kit.Write(UiNodes.Item(column, "Time"), TextStyle.Title, ColorRole.Text),
+                "_time", kit.Write(UiNodes.Item(column, "Time"), TextStyle.Heading, ColorRole.Text, TextAnchor.MiddleLeft, false),
                 "_closed", kit.Write(UiNodes.Item(column, "Closed"), TextStyle.Strong, ColorRole.Warning));
         }
 
         private static void Tally(UiKit kit, RectTransform part)
         {
-            var column = UiNodes.At(part, "Column", UiNodes.TopRight, LeftColumn, 32f, 420f, 130f);
-            UiNodes.Column(column, 2f);
+            var column = UiNodes.At(part, "Balance", UiNodes.TopRight, LeftColumn, EdgeOffset, 124f, 64f);
+            kit.Paint(column, "PanelSub_Small", ColorRole.HudBack);
+            UiNodes.Row(column, 20f, 12, TextAnchor.MiddleRight);
+            UiNodes.Hug(column, true, true);
             UiHudBuilder.Fill(part,
-                "_tally", kit.Write(UiNodes.Item(column, "Tally"), TextStyle.Title, ColorRole.Text, TextAnchor.MiddleRight),
-                "_reputation", kit.Write(UiNodes.Item(column, "Reputation"), TextStyle.Small, ColorRole.TextSecondary, TextAnchor.MiddleRight),
-                "_gain", kit.Write(UiNodes.Item(column, "Gain"), TextStyle.Strong, ColorRole.Good, TextAnchor.MiddleRight),
-                "_waiting", kit.Write(UiNodes.Item(column, "Waiting"), TextStyle.Strong, ColorRole.Warning, TextAnchor.MiddleRight));
+                "_gain", kit.Write(UiNodes.Item(column, "Gain"), TextStyle.Strong, ColorRole.Good, TextAnchor.MiddleRight, false),
+                "_waiting", kit.Write(UiNodes.Item(column, "Waiting"), TextStyle.Strong, ColorRole.Warning, TextAnchor.MiddleRight, false),
+                "_tally", kit.Write(UiNodes.Item(column, "Tally"), TextStyle.Heading, ColorRole.Text, TextAnchor.MiddleRight, false));
         }
 
         private static void Docks(UiKit kit, RectTransform part)
         {
             const int maxDocks = 4;
-            var column = UiNodes.At(part, "Cards", UiNodes.TopRight, LeftColumn, 180f, 320f, 760f);
-            UiNodes.Column(column, 14f);
             var cards = new List<Object>();
             for (var i = 0; i < maxDocks; i++)
             {
-                cards.Add(kit.Add<DockCard>(column, DockCardWidget, "Dock" + (i + 1)));
+                cards.Add(kit.Add<DockCard>(part, DockCardWidget, "Dock" + (i + 1)));
             }
             UiHudBuilder.Fill(part, "_cards", cards);
         }
 
         private static RectTransform BuildDockCard(UiKit kit)
         {
-            var root = UiNodes.Root(DockCardWidget, 320f, 150f);
-            kit.Paint(root, "PanelSub_Small", ColorRole.HudBack);
-            UiNodes.Column(root, 6f, 18);
-            var dock = kit.Write(UiNodes.Item(root, "Dock"), TextStyle.Small, ColorRole.TextSecondary, TextAnchor.MiddleLeft, false);
-            var order = UiNodes.Item(root, "Order");
+            var root = UiNodes.Root(DockCardWidget, 300f, 144f);
+            UiNodes.Column(root, 8f);
+            var orderPanel = UiNodes.Item(root, "Order Panel");
+            kit.Paint(orderPanel, "PanelSub_Small", ColorRole.HudBack);
+            UiNodes.Column(orderPanel, 4f, 12);
+            var dock = kit.Write(UiNodes.Item(orderPanel, "Dock"), TextStyle.Small, ColorRole.TextSecondary, TextAnchor.MiddleLeft, false);
+            var order = UiNodes.Item(orderPanel, "Order");
             UiNodes.Row(order, 10f);
-            var icon = kit.Picture(UiNodes.Item(order, "Icon", 48f, 48f));
+            var icon = kit.Picture(UiNodes.Item(order, "Icon", 68f, 68f));
             var product = kit.Write(UiNodes.Item(order, "Product", grows: true), TextStyle.Strong, ColorRole.Text, TextAnchor.MiddleLeft);
-            var patience = kit.Add<UiGauge>(root, UiWidgetBuilder.PatienceBar, "Patience");
-            UiNodes.Size((RectTransform)patience.transform, 160f, 30f);
+            var patience = kit.Add<UiGauge>(orderPanel, UiWidgetBuilder.PatienceBar, "Patience");
+            UiNodes.Size((RectTransform)patience.transform, 0f, 28f);
             var service = UiNodes.Item(root, "Service");
-            UiNodes.Column(service, 4f);
+            kit.Paint(service, "PanelSub_Small", ColorRole.HudBack);
+            UiNodes.Column(service, 4f, 12);
             var line = UiNodes.Item(service, "Line");
             UiNodes.Row(line, 10f);
             var title = kit.Write(UiNodes.Item(line, "Title", grows: true), TextStyle.Small, ColorRole.Text, TextAnchor.MiddleLeft, false);
@@ -88,7 +96,7 @@ namespace Novent.Editor.UI
             UiNodes.Size((RectTransform)servicePatience.transform, 160f, 30f);
             var progress = UiHudBuilder.SlimBar(kit, UiNodes.Item(service, "Progress", height: 14f), ColorRole.Accent);
             UiFields.Set(root.gameObject.AddComponent<DockCard>(),
-                "_theme", kit.Theme, "_dock", dock, "_icon", icon, "_product", product, "_patience", patience,
+                "_theme", kit.Theme, "_orderPanel", orderPanel, "_dock", dock, "_icon", icon, "_product", product, "_patience", patience,
                 "_service", service, "_serviceTitle", title, "_servicePay", pay, "_serviceStatus", status,
                 "_servicePatience", servicePatience, "_serviceProgress", progress);
             return root;
@@ -96,35 +104,66 @@ namespace Novent.Editor.UI
 
         private static void Menu(UiKit kit, RectTransform part)
         {
-            var box = UiNodes.At(part, "Box", UiNodes.BottomLeft, LeftColumn, EdgeOffset, 380f, 300f);
+            var box = UiNodes.At(part, "Box", UiNodes.BottomLeft, LeftColumn, EdgeOffset, 294f, 240f);
             kit.Paint(box, "PanelSub_Small", ColorRole.HudBack);
             UiNodes.Column(box, 6f, 18, TextAnchor.LowerLeft);
             UiNodes.Hug(box, false, true);
-            kit.WriteKey(UiNodes.Item(box, "Title"), "ui.port.menu", TextStyle.Strong, ColorRole.Text);
             var rows = UiNodes.Item(box, "Rows");
             UiNodes.Column(rows, 2f);
-            UiHudBuilder.Fill(part, "_list", kit.List(rows, UiItemBuilder.LineOnNavy));
+            UiHudBuilder.Fill(part, "_list", kit.List(rows, MenuRowWidget));
+        }
+
+        private static RectTransform BuildMenuRow(UiKit kit)
+        {
+            var row = UiNodes.Root(MenuRowWidget, 258f, 64f);
+            UiNodes.Size(row, 0f, 64f);
+            UiNodes.Row(row, 8f);
+            var icon = kit.Picture(UiNodes.Item(row, "Icon", 56f, 56f));
+            var names = UiNodes.Item(row, "Names", grows: true);
+            UiNodes.Column(names, 0f);
+            var title = kit.Write(UiNodes.Item(names, "Title"), TextStyle.Body, ColorRole.Text, TextAnchor.MiddleLeft);
+            var subtitle = kit.Write(UiNodes.Item(names, "Subtitle"), TextStyle.Small, ColorRole.TextSecondary);
+            var amount = kit.Write(UiNodes.Item(row, "Amount", 62f), TextStyle.Strong, ColorRole.Text,
+                TextAnchor.MiddleRight, false);
+            UiFields.Set(row.gameObject.AddComponent<UiItem>(), "_theme", kit.Theme, "_icon", icon, "_title", title,
+                "_subtitle", subtitle, "_value", amount, "_group", row.gameObject.AddComponent<CanvasGroup>());
+            return row;
+        }
+
+        private static RectTransform BuildQueueItem(UiKit kit)
+        {
+            var icon = UiNodes.Root(QueueItemWidget, 32f, 32f);
+            UiNodes.Size(icon, 32f, 32f);
+            var picture = kit.Picture(UiNodes.Fill(icon, "Product"));
+            UiFields.Set(icon.gameObject.AddComponent<UiItem>(), "_theme", kit.Theme, "_icon", picture);
+            return icon;
         }
 
         private static void Fabricator(UiKit kit, RectTransform part)
         {
-            var box = UiNodes.At(part, "Box", UiNodes.BottomLeft, LeftColumn + 396f, EdgeOffset, 580f, 220f);
+            var box = UiNodes.At(part, "Box", UiNodes.BottomLeft, 480f, EdgeOffset, 314f, 188f);
             kit.Paint(box, "PanelSub_Small", ColorRole.HudBack);
-            UiNodes.Row(box, 44f, 20, TextAnchor.UpperLeft);
+            UiNodes.Column(box, 4f, 16, TextAnchor.UpperLeft);
             UiNodes.Hug(box, false, true);
-            var left = UiNodes.Item(box, "Work", grows: true);
-            UiNodes.Column(left, 8f);
-            kit.WriteKey(UiNodes.Item(left, "Title"), "ui.port.fabricator", TextStyle.Strong, ColorRole.Text);
-            var state = kit.Write(UiNodes.Item(left, "State"), TextStyle.Body, ColorRole.Text);
-            var job = UiHudBuilder.SlimBar(kit, UiNodes.Item(left, "Job", height: 14f), ColorRole.Accent);
-            // Side by side: a taller card would cover the machines at the bottom of the room.
-            var lists = UiNodes.Item(left, "Lists");
-            UiNodes.Row(lists, 12f, 0, TextAnchor.UpperLeft);
-            var queue = IconColumn(kit, lists, "Queue", "ui.port.queue");
-            var counter = IconColumn(kit, lists, "Counter", "ui.port.counter");
-            var stash = kit.Write(UiNodes.Item(left, "Stash"), TextStyle.Small, ColorRole.TextSecondary);
-            UiHudBuilder.Fill(part, "_state", state, "_job", job, "_queue", queue, "_counter", counter, "_stash", stash,
-                "_heat", Gauge(kit, box, "Heat", "Icon_Heat"), "_waste", Gauge(kit, box, "Waste", "Icon_Waste"));
+            var header = UiNodes.Item(box, "Header");
+            UiNodes.Row(header, 6f);
+            kit.WriteKey(UiNodes.Item(header, "Title", grows: true), "ui.port.fabricator", TextStyle.Strong, ColorRole.Text);
+            var state = kit.Write(UiNodes.Item(header, "State"), TextStyle.Small, ColorRole.Text, TextAnchor.MiddleRight, false);
+            var jobRow = UiNodes.Item(box, "Job", height: 40f);
+            UiNodes.Row(jobRow, 12f);
+            var product = kit.Picture(UiNodes.Item(jobRow, "Product", 40f, 40f));
+            var job = UiHudBuilder.SlimBar(kit, UiNodes.Item(jobRow, "Progress", height: 14f, grows: true), ColorRole.Text);
+            var heat = Gauge(kit, box, "Heat", "ui.port.heat");
+            var waste = Gauge(kit, box, "Waste", "ui.port.waste");
+            var queueRow = UiNodes.Item(box, "Queue", height: 32f);
+            UiNodes.Row(queueRow, 4f);
+            kit.WriteKey(UiNodes.Item(queueRow, "Title", 92f), "ui.port.queue", TextStyle.Small, ColorRole.Text);
+            var icons = UiNodes.Item(queueRow, "Icons", grows: true);
+            UiNodes.Row(icons, 2f);
+            var queue = kit.List(icons, QueueItemWidget);
+            var more = kit.Write(UiNodes.Item(queueRow, "More"), TextStyle.Small, ColorRole.Text, TextAnchor.MiddleRight, false);
+            UiHudBuilder.Fill(part, "_state", state, "_job", job, "_jobRow", jobRow, "_jobProduct", product,
+                "_queue", queue, "_queueMore", more, "_heat", heat, "_waste", waste);
             Dial(kit, part);
         }
 
@@ -144,27 +183,21 @@ namespace Novent.Editor.UI
             UiHudBuilder.Fill(part, "_dialArea", part, "_dial", gauge, "_dialProduct", product, "_dialTheme", kit.Theme, "_blockedBadge", blocked);
         }
 
-        private static UiItemList IconColumn(UiKit kit, Transform parent, string name, string titleKey)
+        private static UiGauge Gauge(UiKit kit, Transform parent, string name, string labelKey)
         {
-            var column = UiNodes.Item(parent, name, grows: true);
-            UiNodes.Column(column, 4f);
-            kit.WriteKey(UiNodes.Item(column, "Title"), titleKey, TextStyle.Small, ColorRole.TextSecondary);
-            return Icons(kit, column, "Icons");
-        }
-
-        private static UiItemList Icons(UiKit kit, Transform parent, string name)
-        {
-            var row = UiNodes.Item(parent, name, height: UiItemBuilder.SmallSlotSize.y);
-            UiNodes.Row(row, 6f);
-            return kit.List(row, UiItemBuilder.SmallSlot);
-        }
-
-        private static UiGauge Gauge(UiKit kit, Transform parent, string name, string icon)
-        {
-            var gauge = kit.Add<UiGauge>(parent, UiWidgetBuilder.VerticalGauge, name);
-            UiNodes.Size((RectTransform)gauge.transform, 48f, 150f);
-            kit.Paint(UiNodes.At(gauge.transform, "Icon", UiNodes.Top, 0f, -2f, 30f, 30f), icon, ColorRole.Clear);
-            return gauge;
+            var row = UiNodes.Item(parent, name, height: 28f);
+            UiNodes.Row(row, 8f);
+            kit.WriteKey(UiNodes.Item(row, "Title", 98f), labelKey, TextStyle.Small, ColorRole.Text);
+            var bar = UiNodes.Item(row, "Bar", 68f, 14f);
+            kit.Paint(bar, null, ColorRole.Border);
+            var fill = UiNodes.Fill(bar, "Fill");
+            var image = kit.PaintFill(fill, null, ColorRole.Text, Image.FillMethod.Horizontal);
+            var threshold = UiNodes.At(bar, "Warning", UiNodes.Center, 0f, 0f, 3f, 20f);
+            kit.Paint(threshold, null, ColorRole.TextSecondary);
+            var value = kit.Write(UiNodes.Item(row, "Value", grows: true), TextStyle.Small, ColorRole.Text,
+                TextAnchor.MiddleRight, false);
+            return UiFields.Set(row.gameObject.AddComponent<UiGauge>(), "_fill", image,
+                "_fillSkin", fill.GetComponent<ThemedImage>(), "_threshold", threshold, "_value", value);
         }
 
         private static void Board(UiKit kit, RectTransform part)

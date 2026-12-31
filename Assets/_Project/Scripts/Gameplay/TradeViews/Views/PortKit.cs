@@ -49,17 +49,18 @@ namespace Novent.Gameplay.TradeViews
             return sprite;
         }
 
-        public IWorldLabel CreateLabel(Vector2 plane, float height)
+        public IWorldLabel CreateLabel(Vector2 plane, float height, bool hasPlate = true,
+            TextAnchor anchor = TextAnchor.MiddleCenter)
         {
-            var label = Markers.CreateLabel(Root, Settings.TextSize);
+            var label = Markers.CreateLabel(Root, Settings.TextSize, hasPlate, anchor);
             label.SetColor(Settings.Text);
             label.SetPosition(plane, height);
             return label;
         }
 
-        public IWorldBar CreateBar(Vector2 plane, float height, Vector2 size)
+        public IWorldBar CreateBar(Vector2 plane, float height, Vector2 size, bool hasGaugeFrame = false)
         {
-            var bar = Markers.CreateBar(Root, size);
+            var bar = Markers.CreateBar(Root, size, hasGaugeFrame);
             bar.SetPosition(plane, height);
             return bar;
         }

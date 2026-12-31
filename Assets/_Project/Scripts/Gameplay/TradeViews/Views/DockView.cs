@@ -31,8 +31,6 @@ namespace Novent.Gameplay.TradeViews
         private readonly ShipMotion _motion = new();
         private readonly ISpriteView _ship;
         private readonly ISpriteView _portrait;
-        private readonly OrderCard _order;
-        private readonly ServiceCard _service;
         private readonly IWorldLabel _speechLabel;
         private readonly NumberLabel _state;
         private string _shownType;
@@ -57,9 +55,7 @@ namespace Novent.Gameplay.TradeViews
             _portrait.SetScale(settings.PortraitScale);
             var card = CardOf(layout, index, settings);
             PortPlacement.PlaceCard(_portrait, card, settings.PortraitAt);
-            _order = new OrderCard(kit, card);
-            _service = new ServiceCard(kit, card);
-            _speechLabel = kit.CreateLabel(card, settings.SpeechHeight);
+            _speechLabel = kit.CreateLabel(card, settings.SpeechHeight, hasPlate: false);
             _speechLabel.SetText(speech);
             // On the side of the ring away from the ship's own picture.
             var textSide = _side.IsNear ? IsoView.PlaneAway : -IsoView.PlaneAway;
@@ -101,8 +97,6 @@ namespace Novent.Gameplay.TradeViews
 
             var ship = dock.Ship;
             ShowShip(ship);
-            _order.Show(ship?.Order);
-            _service.Refresh(ship?.State == ShipState.Undocking ? null : ship);
             _speechLabel.SetVisible(!string.IsNullOrEmpty(_speech) && PortReadings.IsSayingGoodbye(session, ship));
         }
 

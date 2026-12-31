@@ -129,6 +129,20 @@ namespace Novent.Gameplay.Shared.Stage
             AddQuad(first);
         }
 
+        public void AddDisc(Vector3 center, float radius, Color color)
+        {
+            var first = Vertices.Count;
+            AddPoint(center, color);
+            foreach (var point in s_glowCircle)
+            {
+                AddPoint(center + (IsoView.Right * point.x + IsoView.Up * point.y) * radius, color);
+            }
+            for (var i = 0; i < s_glowCircle.Length; i++)
+            {
+                AddTriangle(first, first + i + 1, first + (i + 1) % s_glowCircle.Length + 1);
+            }
+        }
+
         /// <summary>A round light fading to nothing at its edge.</summary>
         public void AddGlow(Vector3 center, float radius, Color color)
         {
