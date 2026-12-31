@@ -378,6 +378,26 @@ namespace Novent.Tests.Gameplay.Trade
             Assert.AreEqual(196, _rig.Storage.Count("RES-101"));
         }
 
+        [TestCase(false, 5f)]
+        [TestCase(true, 1f)]
+        public void Tutorial_Delivered_ShipStaysForItsPicturesAndTheClockWaits(bool hasLinh, float stay)
+        {
+            if (hasLinh)
+            {
+                _rig.Crew.Milestones.Add(GameIds.MilestoneLinh);
+            }
+            _rig.OpenTutorial();
+            Assert.IsTrue(_rig.RunUntil(() => IsFirstOrderReady));
+            _rig.DeliverFirst();
+            var ship = _rig.Session.Docks[2].Ship;
+            Assert.AreEqual(ShipState.Served, ship.State);
+            Assert.AreEqual(stay, ship.TimeLeft, 0.1f);
+
+            var before = _rig.Session.Time;
+            _rig.Run(0.5f);
+            Assert.AreEqual(hasLinh ? 0.5f : 0f, _rig.Session.Time - before, 0.05f);
+        }
+
         [Test]
         public void LateCutoff_NoShipIsCalledToADockAfterIt()
         {

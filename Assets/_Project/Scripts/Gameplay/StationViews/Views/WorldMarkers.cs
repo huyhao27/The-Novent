@@ -16,21 +16,22 @@ namespace Novent.Gameplay.StationViews
             _font = font != null ? font : Resources.GetBuiltinResource<Font>(BuiltinFont);
         }
 
-        public IWorldLabel CreateLabel(Transform parent, float size, bool hasPlate = false)
+        public IWorldLabel CreateLabel(Transform parent, float size, bool hasPlate = false,
+            TextAnchor anchor = TextAnchor.MiddleCenter)
         {
             var go = new GameObject("Label");
             go.transform.SetParent(parent, false);
             var label = go.AddComponent<WorldLabel>();
-            label.Build(_font, size, hasPlate);
+            label.Build(_font, size, hasPlate, anchor);
             return label;
         }
 
-        public IWorldBar CreateBar(Transform parent, Vector2 size)
+        public IWorldBar CreateBar(Transform parent, Vector2 size, bool hasGaugeFrame = false)
         {
             var go = new GameObject("Bar");
             go.transform.SetParent(parent, false);
             var bar = go.AddComponent<WorldBar>();
-            bar.Build(size);
+            bar.Build(size, hasGaugeFrame);
             return bar;
         }
     }

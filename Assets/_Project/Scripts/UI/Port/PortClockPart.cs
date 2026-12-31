@@ -21,12 +21,17 @@ namespace Novent.UI.Port
 
         protected override void Animate(ITradeSession session, float deltaTime)
         {
-            var left = Mathf.Max(0f, session.Duration - session.Time);
-            if (_seconds.Changes(Mathf.CeilToInt(left)))
+            var left = SecondsLeft(session.Duration, session.Time);
+            if (_seconds.Changes(left))
             {
                 _time.Set(Text.Get("ui.port.time", Text.ClockMinutes(left), Text.ClockSeconds(left)));
                 _time.SetColor(left <= Settings.TradeLastSeconds ? ColorRole.Danger : ColorRole.Text);
             }
+        }
+
+        public static int SecondsLeft(float duration, float time)
+        {
+            return Mathf.Max(0, Mathf.CeilToInt(duration - time));
         }
 
         protected override void Rebuild(ITradeSession session)

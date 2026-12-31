@@ -266,7 +266,7 @@ namespace Novent.Gameplay.Trade
         }
 
         public float NextDuration => (float)(NextStage is TradeStage.Tutorial or TradeStage.Temporary
-            ? _settings.TemporaryDuration
+            ? _balance.TemporaryDuration
             : _balance.SessionDuration);
 
         public int SuggestedPortions => _planner.SpareTemporaryPortions(NextRequiredMaterials());
@@ -407,7 +407,10 @@ namespace Novent.Gameplay.Trade
                 return;
             }
             var state = new SessionState(_balance, _settings, _catalog, _layout, _data,
-                _random(_day.Day), _serviceRandom(_day.Day), _professionRandom(_day.Day), stage);
+                _random(_day.Day), _serviceRandom(_day.Day), _professionRandom(_day.Day), stage)
+            {
+                HasInterpreter = _story.HasReached(GameIds.MilestoneLinh)
+            };
             _session = new TradeSession(state, menu, plan.FromStock, _net().Players.Count);
             _vip.StartSession(_net().WorldSeed, state);
             _data.isSessionOpen = true;

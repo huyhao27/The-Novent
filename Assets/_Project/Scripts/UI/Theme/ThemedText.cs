@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Novent.Core;
 using Novent.UI.Hud;
 using Novent.UI.Menu;
@@ -11,6 +12,9 @@ namespace Novent.UI.Theme
     [ExecuteAlways]
     public sealed class ThemedText : MonoBehaviour
     {
+        // Only beside an amount, or after "đủ"; in a sentence the word stays (tachTien in ui/hinh-vat.mjs of web 164).
+        private static readonly Regex s_tallyWord = new(@"(?<=(?:\d|đủ) )Tally\b|\bTally(?= \d)");
+
         [SerializeField] private UiTheme _theme;
         [SerializeField] private TextStyle _style = TextStyle.Body;
         [SerializeField] private ColorRole _color = ColorRole.Text;
@@ -62,10 +66,21 @@ namespace Novent.UI.Theme
         public void Set(string text)
         {
             text ??= string.Empty;
+            var sprites = _theme != null ? _theme.TallySprites : null;
+            if (sprites != null && sprites.GetSpriteIndexFromName("TALLY") >= 0 && text.Contains("Tally"))
+            {
+                Label.spriteAsset = sprites;
+                text = FormatTally(text, true);
+            }
             if (Label.text != text)
             {
                 Label.text = text;
             }
+        }
+
+        public static string FormatTally(string text, bool hasCoin)
+        {
+            return hasCoin ? s_tallyWord.Replace(text, "<sprite name=\"TALLY\">") : text;
         }
 
         /// <summary>Same, and hides the object while there is nothing to say.</summary>

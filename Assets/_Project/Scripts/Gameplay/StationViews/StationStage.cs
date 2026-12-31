@@ -18,6 +18,7 @@ using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.Shared.Station;
 using Novent.Gameplay.Shared.StationViews;
 using Novent.Gameplay.Shared.Story;
+using Novent.Gameplay.Shared.Trade;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 
@@ -57,6 +58,7 @@ namespace Novent.Gameplay.StationViews
         private StationDoors _doors;
         private IStation _station;
         private IStory _story;
+        private ITrade _trade;
         private IStationGuide _guide;
         private IContentDatabase _content;
         private IInteractions _interactions;
@@ -90,6 +92,7 @@ namespace Novent.Gameplay.StationViews
             _plan = new StationPlan(_layout != null ? _layout.Settings : new StationLayoutSettings());
             _station = Services.Get<IStation>();
             _story = Services.Get<IStory>();
+            _trade = Services.Get<ITrade>();
             _guide = Services.Get<IStationGuide>();
             _content = Services.Get<IContentDatabase>();
             if (_content.Number("StationMovement", "c1", "DoorInPlace") == 1f)
@@ -266,10 +269,11 @@ namespace Novent.Gameplay.StationViews
             _isStale = false;
             _rooms.Refresh(_station, _story);
             var hintedRoom = _guide.Hint.RoomId;
+            var canOpenTrade = _trade.CheckOpen().IsOk;
             for (var i = 0; i < _signs.Count; i++)
             {
                 var roomId = _plan.Spots[i].RoomId;
-                _signs[i].SetStatus(RoomStatus.Read(roomId, _station, _story, _content), roomId == hintedRoom);
+                _signs[i].SetStatus(RoomStatus.Read(roomId, _station, _story, _content, canOpenTrade), roomId == hintedRoom);
             }
             foreach (var resident in _plan.Residents)
             {

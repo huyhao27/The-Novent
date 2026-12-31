@@ -85,7 +85,7 @@ namespace Novent.Editor.UI
             draft.Header(false, "ui.close");
             draft.Show("_tabs", draft.ScrollList(draft.Box("Tabs", 58f, UiPanelDraft.Top, 267f, FullHeight, false), UiItemBuilder.PlainRow));
             draft.Show("_items", draft.ScrollList(draft.Box("Items", 341f, UiPanelDraft.Top, 460f, FullHeight, false), UiItemBuilder.PlainRow));
-            Detail(kit, draft, 817f, 1045f, FullHeight, UiItemBuilder.LineOnCream);
+            Detail(kit, draft, 817f, 1045f, FullHeight, UiItemBuilder.LineOnCream, hasPicture: true);
             draft.Save();
         }
 
@@ -334,12 +334,17 @@ namespace Novent.Editor.UI
             return picture;
         }
 
-        private static void Detail(UiKit kit, UiPanelDraft draft, float x, float width, float height, string lineWidget, bool hasPair = false)
+        private static void Detail(UiKit kit, UiPanelDraft draft, float x, float width, float height, string lineWidget, bool hasPair = false,
+            bool hasPicture = false)
         {
             var box = draft.Box("Detail", x, UiPanelDraft.Top, width, height, true);
             kit.Scroll(UiNodes.Fill(box, "Scroll", Padding, Padding, 14f, Padding), out var content);
             UiNodes.Column(content, 12f);
             draft.Show("_detailIcon", kit.Picture(UiNodes.Item(content, "Icon", height: 160f)));
+            if (hasPicture)
+            {
+                draft.Show("_picture", kit.Picture(UiNodes.Item(content, "Picture", height: 460f)));
+            }
             if (hasPair)
             {
                 UpgradePair(kit, draft, content);

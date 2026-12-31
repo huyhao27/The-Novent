@@ -1,7 +1,10 @@
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Trade;
+using Novent.Gameplay.Trade;
 using Novent.Tests.UI.Fakes;
 using Novent.UI.Port;
+using Novent.UI.Screens;
+using Novent.UI.Theme;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -27,6 +30,73 @@ namespace Novent.Tests.UI
         public void LevelOf_Ratio_GivesTheColourStep(float left, float max, PatienceLevel expected)
         {
             Assert.That(PortReader.LevelOf(left, max), Is.EqualTo(expected));
+        }
+
+        [TestCase(0f, 0f)]
+        [TestCase(0.01f, 0.0625f)]
+        [TestCase(0.51f, 0.5625f)]
+        [TestCase(1.1f, 1f)]
+        public void SegmentedPatience_RoundsUpToAVisibleStep(float ratio, float expected)
+        {
+            Assert.That(PortReader.SegmentedPatience(ratio), Is.EqualTo(expected));
+        }
+
+        [TestCase(ShipState.Docking, true, false)]
+        [TestCase(ShipState.Waiting, false, false)]
+        [TestCase(ShipState.Waiting, true, true)]
+        [TestCase(ShipState.Undocking, true, false)]
+        public void HasDockCard_NeedsAMooredShipWithAnOrder(ShipState state, bool hasOrder, bool expected)
+        {
+            var ship = new Ship(1, "TA02") { State = state, Order = hasOrder ? new Order(1, 0, null, 20d) : null };
+            Assert.That(PortReader.HasDockCard(ship), Is.EqualTo(expected));
+        }
+
+        [TestCase(TradeStage.Tutorial, ShipState.Docking, 0d, TraderBubble.Visit)]
+        [TestCase(TradeStage.Tutorial, ShipState.Served, 5d, TraderBubble.Pay)]
+        [TestCase(TradeStage.Tutorial, ShipState.Served, 3d, TraderBubble.Drawing)]
+        [TestCase(TradeStage.Temporary, ShipState.Served, 1d, TraderBubble.Pay)]
+        [TestCase(TradeStage.Tutorial, ShipState.Undocking, 1d, TraderBubble.Goodbye)]
+        public void Bubble_FollowsTheShip(TradeStage stage, ShipState state, double left, TraderBubble expected)
+        {
+            Assert.That(TraderBubbles.Of(stage, new Ship(1, "TA01") { State = state, Timer = left }, 3f), Is.EqualTo(expected));
+        }
+
+        [TestCase(0.25f, TraderBubble.Wait)]
+        [TestCase(0.26f, TraderBubble.Ask)]
+        public void Bubble_WaitingShip_LooksAtItsPatience(float patience, TraderBubble expected)
+        {
+            var ship = new Ship(1, "TA01") { State = ShipState.Waiting, Order = new Order(1, 0, null, 20d) { Left = 20d * patience } };
+            Assert.That(TraderBubbles.Of(TradeStage.Tutorial, ship, 3f), Is.EqualTo(expected));
+        }
+
+        [TestCase(1, "1/1", null)]
+        [TestCase(0, "0/1", "Hết suất")]
+        public void RowFor_ShowsIconAndRemainingOfLimit(int remaining, string value, string subtitle)
+        {
+            var row = PortMenuPart.RowFor(new FakeOrder(Scrap, remaining: remaining), new UiText(ShippedContent.Text()));
+            Assert.That(row.IconId, Is.EqualTo(Scrap));
+            Assert.That(row.Value, Is.EqualTo(value));
+            Assert.That(row.Subtitle, Is.EqualTo(subtitle));
+        }
+
+        [TestCase("Tally 35", "<sprite name=\"TALLY\"> 35")]
+        [TestCase("+35 Tally", "+35 <sprite name=\"TALLY\">")]
+        [TestCase("Cần 20 Tally", "Cần 20 <sprite name=\"TALLY\">")]
+        [TestCase("Kiếm Tally để mua Van tiết lưu", "Kiếm Tally để mua Van tiết lưu")]
+        [TestCase("Chưa đủ Tally", "Chưa đủ <sprite name=\"TALLY\">")]
+        [TestCase("Tally 35", "<sprite name=\"TALLY\"> 35")]
+        public void FormatTally_PreservesTheAmountAndFallsBackToText(string amount, string withCoin)
+        {
+            Assert.That(ThemedText.FormatTally(amount, true), Is.EqualTo(withCoin));
+            Assert.That(ThemedText.FormatTally(amount, false), Is.EqualTo(amount));
+        }
+
+        [TestCase(300f, 0f, 300)]
+        [TestCase(300f, 299.75f, 1)]
+        [TestCase(300f, 301f, 0)]
+        public void SecondsLeft_RoundsUpAndStopsAtZero(float duration, float time, int expected)
+        {
+            Assert.That(PortClockPart.SecondsLeft(duration, time), Is.EqualTo(expected));
         }
 
         [Test]

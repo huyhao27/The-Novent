@@ -128,6 +128,7 @@ namespace Novent.Gameplay.TradeViews
             PortSky.Draw(_canvas.Back, window, _canvas.Comfort.IsMotionReduced ? 0f : time, _settings);
             _painting?.Draw(_canvas, _trade.Session, window, time);
             DrawDocks(_trade.Session);
+            _counter.Draw(_canvas.UnderActors);
             _light.Draw(_canvas, window, time, Time.deltaTime, _walker.Position, _body.IsActive);
             DrawRing(time);
             _canvas.End(_camera);

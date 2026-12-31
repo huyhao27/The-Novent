@@ -35,9 +35,6 @@ namespace Novent.Gameplay.Trade
         /// <summary>Seconds after opening at which the tutorial ship arrives.</summary>
         public float TutorialArrival = 2f;
 
-        /// <summary>Longest the tutorial or a temporary session lasts, s (G51, G82): web 164 SO_TAM.tempDuration.</summary>
-        public float TemporaryDuration = 180f;
-
         /// <summary>Every n-th ship, starting with the first, is the tutorial trader (placeholder mix).</summary>
         public int TraderEvery = 4;
 
