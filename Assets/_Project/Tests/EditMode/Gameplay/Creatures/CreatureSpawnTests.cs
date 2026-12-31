@@ -17,7 +17,7 @@ namespace Novent.Tests.Gameplay.Creatures
         [SetUp]
         public void SetUp()
         {
-            _world = new CreatureTestWorld();
+            _world = new CreatureTestWorld(useProjectTables: true);
             _world.AddPlayer(55f, 35f);
         }
 
