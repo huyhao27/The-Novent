@@ -24,6 +24,7 @@ namespace Novent.Gameplay.Visuals
 
         private static readonly string[] s_spine = { "song1", "song2", "song3", "dau" };
         private static readonly int s_stride = Animator.StringToHash("Stride");
+        private static readonly int s_once = Animator.StringToHash("Once");
         private static readonly int s_alpha = Shader.PropertyToID("_Alpha");
         private static readonly int s_color = Shader.PropertyToID("_Color");
 
@@ -50,6 +51,8 @@ namespace Novent.Gameplay.Visuals
         private Vector2 _hips = new Vector2(-1f, -1f);
         private string _toolId;
         private string _clip;
+        private float _clipLength;
+        private float _clipTime;
         private bool _isToolInUse;
         private bool _isSeenThrough;
         private bool _isVisible = true;
@@ -267,11 +270,18 @@ namespace Novent.Gameplay.Visuals
             }
         }
 
+        // A re-enabled Animator starts over at its default state.
+        private void OnEnable()
+        {
+            _clip = null;
+        }
+
         private void Update()
         {
             var delta = Time.deltaTime;
             Turn(delta);
             Play();
+            Hold(delta);
             Fade(delta);
         }
 
@@ -330,6 +340,16 @@ namespace Novent.Gameplay.Visuals
             }
 
             _clip = clip;
+            var found = Array.Find(Body.runtimeAnimatorController.animationClips, item => item.name == clip);
+            _clipLength = found != null ? found.length : 1f;
+            _clipTime = 0f;
+        }
+
+        // Just short of 1: the clips loop, and 1 would be their first frame again.
+        private void Hold(float delta)
+        {
+            _clipTime += delta;
+            Body.SetFloat(s_once, Mathf.Min(_clipTime / _clipLength, 0.999f));
         }
 
         // After the clip: the spine, the head and the tool (which hangs off the root) turn to the aim.

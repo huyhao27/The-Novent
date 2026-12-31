@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Stage;
+using Novent.Gameplay.Shared.Visuals;
 using Novent.Gameplay.Visuals;
 using UnityEditor;
 using UnityEditor.Animations;
@@ -23,6 +24,8 @@ namespace Novent.Editor.Art
         private const string Built = Source + "Built/";
         private const string PrefabPath = Built + "Viet3D.prefab";
         private const string ScenePath = "Assets/_Project/Scenes/Dev/Viet3D_Trial.unity";
+        private const string CatalogPath = "Assets/_Project/Resources/VisualCatalog.asset";
+        private const string InGameMenu = "Novent/Art/Viet 3D In Game";
 
         // glTFast imports every clip looping.
         private static readonly string[] s_once =
@@ -60,8 +63,50 @@ namespace Novent.Editor.Art
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             UnityEngine.Object.DestroyImmediate(root);
             BuildScene(prefab);
+            PutInGame(prefab);
             AssetDatabase.SaveAssets();
             Debug.Log($"Viet 3D trial built: {PrefabPath}, {ScenePath}. Press Play in the scene.");
+        }
+
+        // The switch back to the 2D sheets: a prefab override on Viet in the catalog, or none.
+        [MenuItem(InGameMenu)]
+        private static void ToggleInGame()
+        {
+            var isOn = IsInGame();
+            var prefab = isOn ? null : AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            if (!isOn && prefab == null)
+            {
+                Debug.LogError($"No {PrefabPath}; run Novent/Art/Build Viet 3D (trial) first.");
+                return;
+            }
+
+            PutInGame(prefab);
+            AssetDatabase.SaveAssets();
+        }
+
+        [MenuItem(InGameMenu, true)]
+        private static bool ShowInGame()
+        {
+            Menu.SetChecked(InGameMenu, IsInGame());
+            return true;
+        }
+
+        private static bool IsInGame()
+        {
+            return Catalog().TryGet(VisualIds.CharacterViet, VisualStates.Default, out var entry) && entry.Prefab != null;
+        }
+
+        private static void PutInGame(GameObject prefab)
+        {
+            var catalog = Catalog();
+            catalog.SetPrefabOverride(VisualIds.CharacterViet, prefab);
+            EditorUtility.SetDirty(catalog);
+        }
+
+        private static VisualCatalog Catalog()
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<VisualCatalog>(CatalogPath);
+            return catalog != null ? catalog : throw new InvalidOperationException($"No catalog at {CatalogPath}.");
         }
 
         private static Animator Suit(Transform parent, string file, string name, Shader toon)
@@ -81,6 +126,7 @@ namespace Novent.Editor.Art
         {
             var controller = AnimatorController.CreateAnimatorControllerAtPath(Built + name + ".controller");
             controller.AddParameter("Stride", AnimatorControllerParameterType.Float);
+            controller.AddParameter("Once", AnimatorControllerParameterType.Float);
             var clips = AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<AnimationClip>().ToArray();
             if (clips.Length == 0)
             {
@@ -88,16 +134,17 @@ namespace Novent.Editor.Art
             }
 
             var machine = controller.layers[0].stateMachine;
-            foreach (var source in clips)
+            // The states point at the clips inside the file: copies of them weighed tens of MB as text.
+            foreach (var clip in clips)
             {
-                var clip = UnityEngine.Object.Instantiate(source);
-                clip.name = source.name;
-                var settings = AnimationUtility.GetAnimationClipSettings(clip);
-                settings.loopTime = !s_once.Contains(clip.name) && !clip.name.StartsWith("Fire_") && !clip.name.StartsWith("Release_");
-                AnimationUtility.SetAnimationClipSettings(clip, settings);
-                AssetDatabase.AddObjectToAsset(clip, controller);
                 var state = machine.AddState(clip.name);
                 state.motion = clip;
+                // The file's clips all loop; one played once is placed by the code, which stops at its end.
+                if (s_once.Contains(clip.name) || clip.name.StartsWith("Fire_") || clip.name.StartsWith("Release_"))
+                {
+                    state.timeParameterActive = true;
+                    state.timeParameter = "Once";
+                }
                 // A walk is placed by the distance walked, not by time.
                 if (clip.name == "Walk" || clip.name == "Run")
                 {

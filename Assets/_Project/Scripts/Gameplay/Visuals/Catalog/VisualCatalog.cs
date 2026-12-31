@@ -52,6 +52,17 @@ namespace Novent.Gameplay.Visuals
             _table = null;
         }
 
+        /// <summary>For Editor tools: draws an id from a prefab by hand override; null takes the override away.</summary>
+        public void SetPrefabOverride(string id, GameObject prefab)
+        {
+            _overrides.RemoveAll(row => row.Id == id && row.State == VisualStates.Default);
+            if (prefab != null)
+            {
+                _overrides.Add(new VisualRow { Id = id, State = VisualStates.Default, Entry = { Prefab = prefab } });
+            }
+            _table = null;
+        }
+
         private void OnValidate()
         {
             _table = null;
