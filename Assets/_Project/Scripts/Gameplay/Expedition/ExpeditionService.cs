@@ -22,7 +22,7 @@ namespace Novent.Gameplay.Expedition
     /// The life of a trip: departure, moving between spaces, and the three ways it ends. It knows the
     /// modules that take part only as ITripParticipant.
     /// </summary>
-    public sealed class ExpeditionService : IExpedition, ISimulationSystem, IDisposable
+    public sealed class ExpeditionService : IExpedition, ISyncedStationOxygen, ISimulationSystem, IDisposable
     {
         private readonly IRequestChannel _requests;
         private readonly IDayCycleAuthority _day;
@@ -33,9 +33,12 @@ namespace Novent.Gameplay.Expedition
         private readonly WaysHome _waysHome;
         private readonly TripCrew _crew;
         private readonly uint _firstTripSeed;
+        private readonly StationOxygen _oxygen;
+        private INetSession _session;
 
         private readonly List<ITripParticipant> _participants = new();
         private readonly HashSet<PlayerId> _outOfOxygen = new();
+        private readonly HashSet<PlayerId> _readyToDepart = new();
         private int _tripIndex;
         private bool _isReturning;
         private bool _hasRescued;
@@ -60,6 +63,16 @@ namespace Novent.Gameplay.Expedition
             _waysHome = waysHome ?? throw new ArgumentNullException(nameof(waysHome));
             _crew = crew ?? throw new ArgumentNullException(nameof(crew));
             _firstTripSeed = FirstTripSeed(content);
+            var pumpSeconds = content.Number("StationOxygen", "KH02", "PumpFullSeconds");
+            if (!(pumpSeconds > 0f) || float.IsInfinity(pumpSeconds))
+            {
+                throw new InvalidOperationException("StationOxygen.KH02.PumpFullSeconds must be finite and positive.");
+            }
+            _oxygen = new StationOxygen(_crew, pumpSeconds, Capacity);
+            FollowSession();
+
+            _requests.Register<PumpOxygenRequest>(HandlePump);
+            EventBus<EquipmentChangedEvent>.Subscribe(HandleEquipmentChanged);
 
             _requests.Register<StartTripRequest>(HandleStart);
             _requests.Register<EndTripRequest>(HandleEnd);
@@ -67,6 +80,7 @@ namespace Novent.Gameplay.Expedition
             EventBus<TripSceneChangedEvent>.Subscribe(HandleSceneChanged);
             EventBus<OxygenDepletedEvent>.Subscribe(HandleOxygenDepleted);
             EventBus<DayStartedEvent>.Subscribe(HandleDayStarted);
+            EventBus<DayPhaseChangedEvent>.Subscribe(HandlePhaseChanged);
             EventBus<PodDeliveredEvent>.Subscribe(HandlePodDelivered);
         }
 
@@ -78,7 +92,24 @@ namespace Novent.Gameplay.Expedition
 
         public int Order => SimulationOrder.Expedition;
 
-        public bool IsRunning => Current != null;
+        public bool IsRunning
+        {
+            get
+            {
+                FollowSession();
+                return _crew.IsHost && (Current != null || _oxygen.HasPumps);
+            }
+        }
+
+        private float Capacity => _equipment.StatsOf(PlayerId.Local).MaxOxygen;
+
+        public float PumpFullSeconds => _oxygen.PumpFullSeconds;
+
+        public StationOxygenState OxygenOf(PlayerId player) => _oxygen.Of(player);
+
+        public void ApplySnapshot(IReadOnlyList<StationOxygenState> snapshot) => _oxygen.ApplySnapshot(snapshot);
+
+        public Verdict CheckPump(bool departWhenFull) => departWhenFull ? CheckDepart() : _access.CheckInside();
 
         public Verdict CheckDepart()
         {
@@ -122,6 +153,11 @@ namespace Novent.Gameplay.Expedition
         /// </summary>
         public void Step(float deltaTime)
         {
+            if (Current == null)
+            {
+                StepPumps(deltaTime);
+                return;
+            }
             Elapsed += deltaTime;
             if (_crew.TryGetLocalPosition(out var position))
             {
@@ -141,6 +177,8 @@ namespace Novent.Gameplay.Expedition
         {
             return new ExpeditionSaveData
             {
+                Oxygen = _oxygen.Capture(),
+                FlyingProfiles = Current == null ? null : CaptureFlyingProfiles(),
                 TripIndex = _tripIndex,
                 IsTripRunning = Current != null,
                 LastResult = LastResult ?? new TripResult()
@@ -155,8 +193,10 @@ namespace Novent.Gameplay.Expedition
                 // Another world was opened over a running trip; it goes away without any outcome.
                 Clear();
             }
+            _readyToDepart.Clear();
+            _oxygen.Restore(data?.Oxygen, Capacity);
             _tripIndex = data?.TripIndex ?? 0;
-            LastResult = data == null || data.LastResult.Outcome == TripOutcome.None ? null : data.LastResult;
+            LastResult = data?.LastResult is { Outcome: not TripOutcome.None } ? data.LastResult : null;
             if (LastResult != null)
             {
                 // JsonUtility writes a missing text as "".
@@ -165,6 +205,13 @@ namespace Novent.Gameplay.Expedition
             }
             if (data is { IsTripRunning: true })
             {
+                var abandoned = _oxygen.Capture();
+                foreach (var profile in data.FlyingProfiles ?? new List<string> { _crew.ProfileOf(_crew.Session.LocalPlayer) })
+                {
+                    abandoned.RemoveAll(tank => tank.Profile == profile);
+                    abandoned.Add(new SavedOxygen { Profile = profile, HasAmount = true, Amount = 0f });
+                }
+                _oxygen.Restore(abandoned, Capacity);
                 LastResult = new TripResult { Outcome = TripOutcome.Abandoned, TripIndex = _tripIndex };
                 _day.CompletePhase();
                 EventBus<NoticePostedEvent>.Publish(new NoticePostedEvent(
@@ -174,12 +221,16 @@ namespace Novent.Gameplay.Expedition
 
         public void Dispose()
         {
+            _session.PlayerLeft -= HandlePlayerLeft;
+            EventBus<EquipmentChangedEvent>.Unsubscribe(HandleEquipmentChanged);
+            _requests.Unregister<PumpOxygenRequest>(HandlePump);
             _requests.Unregister<StartTripRequest>(HandleStart);
             _requests.Unregister<EndTripRequest>(HandleEnd);
             _requests.Unregister<KeepItemRequest>(HandleKeep);
             EventBus<TripSceneChangedEvent>.Unsubscribe(HandleSceneChanged);
             EventBus<OxygenDepletedEvent>.Unsubscribe(HandleOxygenDepleted);
             EventBus<DayStartedEvent>.Unsubscribe(HandleDayStarted);
+            EventBus<DayPhaseChangedEvent>.Unsubscribe(HandlePhaseChanged);
             EventBus<PodDeliveredEvent>.Unsubscribe(HandlePodDelivered);
         }
 
@@ -200,12 +251,158 @@ namespace Novent.Gameplay.Expedition
             throw new KeyNotFoundException("GameRule.csv has no FirstTripSeed.");
         }
 
-        private void HandleStart(PlayerId sender, StartTripRequest request)
+        private void FollowSession()
         {
-            if (!CheckDepart().IsOk)
+            var current = _crew.Session;
+            if (ReferenceEquals(_session, current))
             {
                 return;
             }
+            if (_session != null)
+            {
+                _session.PlayerLeft -= HandlePlayerLeft;
+                _oxygen.StopAll();
+                _readyToDepart.Clear();
+            }
+            _session = current;
+            _session.PlayerLeft += HandlePlayerLeft;
+        }
+
+        private void HandlePlayerLeft(PlayerId player)
+        {
+            _readyToDepart.Remove(player);
+            if (!_crew.IsHost)
+            {
+                return;
+            }
+            if (Current != null)
+            {
+                _outOfOxygen.Remove(player);
+                _oxygen.RecordTripEnd(player, 0f);
+                SaveOxygen();
+            }
+            else if (_oxygen.Stop(player))
+            {
+                SaveOxygen();
+            }
+        }
+
+        private void HandleEquipmentChanged(EquipmentChangedEvent e)
+        {
+            if (_crew.IsHost)
+            {
+                _oxygen.SetCapacity(Capacity);
+            }
+        }
+
+        private List<string> CaptureFlyingProfiles()
+        {
+            var profiles = new List<string>();
+            foreach (var player in _crew.Players)
+            {
+                profiles.Add(_crew.ProfileOf(player));
+            }
+            return profiles;
+        }
+
+        private void HandlePump(PlayerId sender, PumpOxygenRequest request)
+        {
+            FollowSession();
+            if (!_crew.IsHost || !IsCrewMember(sender))
+            {
+                return;
+            }
+            if (request.IsPumping)
+            {
+                if (Current == null && CheckPump(request.DepartWhenFull).IsOk)
+                {
+                    _oxygen.Start(sender, request.DepartWhenFull);
+                }
+            }
+            else
+            {
+                if (request.DepartWhenFull)
+                {
+                    _readyToDepart.Remove(sender);
+                }
+                if (_oxygen.Stop(sender))
+                {
+                    SaveOxygen();
+                }
+            }
+        }
+
+        private void StepPumps(float seconds)
+        {
+            if (!CheckPump(false).IsOk)
+            {
+                _oxygen.StopAll();
+                _readyToDepart.Clear();
+                SaveOxygen();
+                return;
+            }
+            var completed = false;
+            foreach (var player in _crew.Players)
+            {
+                if (_oxygen.Advance(player, seconds, out var departWhenFull))
+                {
+                    completed = true;
+                    if (departWhenFull && CheckDepart().IsOk)
+                    {
+                        _readyToDepart.Add(player);
+                    }
+                }
+            }
+            if (completed)
+            {
+                SaveOxygen();
+                if (_readyToDepart.Count > 0)
+                {
+                    TryStart();
+                }
+            }
+        }
+
+        private static void SaveOxygen()
+        {
+            EventBus<CheckpointReachedEvent>.Publish(new CheckpointReachedEvent());
+        }
+
+        private bool IsCrewMember(PlayerId sender)
+        {
+            foreach (var player in _crew.Players)
+            {
+                if (player == sender)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void HandleStart(PlayerId sender, StartTripRequest request)
+        {
+            if (_crew.IsHost && IsCrewMember(sender) && CheckDepart().IsOk && _oxygen.Of(sender).IsFull)
+            {
+                _readyToDepart.Add(sender);
+                TryStart();
+            }
+        }
+
+        private void TryStart()
+        {
+            if (Current != null || !CheckDepart().IsOk)
+            {
+                return;
+            }
+            foreach (var player in _crew.Players)
+            {
+                if (!_oxygen.Of(player).IsFull)
+                {
+                    return;
+                }
+            }
+            _readyToDepart.Clear();
             _tripIndex++;
             LastResult = null;
             Elapsed = 0f;
@@ -278,8 +475,14 @@ namespace Novent.Gameplay.Expedition
             }
         }
 
+        private void HandlePhaseChanged(DayPhaseChangedEvent e)
+        {
+            _readyToDepart.Clear();
+        }
+
         private void HandleDayStarted(DayStartedEvent e)
         {
+            _readyToDepart.Clear();
             LastResult = null;
         }
 
@@ -317,7 +520,11 @@ namespace Novent.Gameplay.Expedition
             var bottlesLeft = new int[players.Count];
             for (var i = 0; i < players.Count; i++)
             {
-                var cargo = _crew.CargoOf(players[i]);
+                var player = players[i];
+                _oxygen.RecordTripEnd(player, outcome == TripOutcome.Returned && !_outOfOxygen.Contains(player)
+                    ? _crew.OxygenOf(player)
+                    : 0f);
+                var cargo = _crew.CargoOf(player);
                 if (cargo != null)
                 {
                     TripLoot.Record(result, cargo);

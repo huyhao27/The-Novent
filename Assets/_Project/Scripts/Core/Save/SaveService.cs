@@ -11,7 +11,7 @@ namespace Novent.Core.Save
     public sealed class SaveService
     {
         /// <summary>Bump when a saved shape changes, and add the step to Migrate.</summary>
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
 
         private readonly ISaveStore _store;
         private readonly Dictionary<string, string> _sections = new();
@@ -141,9 +141,11 @@ namespace Novent.Core.Save
 
         private static void Migrate(SaveFile file)
         {
-            // Add one block per version step (1 → 2, 2 → 3 …): it rewrites the entries whose shape
-            // changed and bumps file.version, so an old save walks forward one step at a time.
-            file.version = CurrentVersion;
+            if (file.version == 1)
+            {
+                // The new fields are optional. Missing tank amounts load at full capacity.
+                file.version = 2;
+            }
         }
 
         [Serializable]

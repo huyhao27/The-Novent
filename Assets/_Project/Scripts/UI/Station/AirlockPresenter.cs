@@ -21,6 +21,11 @@ namespace Novent.UI.Station
         private readonly IRequestChannel _requests;
         private readonly Func<PlayerId> _player;
         private readonly Func<bool> _isNiamh;
+        private readonly IStationOxygen _oxygen;
+        private readonly Func<bool> _isTapToHold;
+        private readonly Func<IReadOnlyList<PlayerId>> _players;
+        private bool _hasDepartureIntent;
+        private bool _isPumping;
         private readonly ItemPicker _picker = new();
 
         // 0 = the player has not picked a slot; then the first empty one is used.
@@ -34,7 +39,8 @@ namespace Novent.UI.Station
             IDayCycle day,
             IExpedition expedition,
             IRequestChannel requests,
-            Func<PlayerId> player, Func<bool> isNiamh)
+            Func<PlayerId> player, Func<bool> isNiamh, IStationOxygen oxygen, Func<bool> isTapToHold,
+            Func<IReadOnlyList<PlayerId>> players)
             : base(text, host)
         {
             _equipment = equipment;
@@ -44,11 +50,18 @@ namespace Novent.UI.Station
             _requests = requests;
             _player = player;
             _isNiamh = isNiamh;
+            _oxygen = oxygen;
+            _isTapToHold = isTapToHold;
+            _players = players;
         }
+
+        public bool IsPumping => _isPumping;
 
         public override void Reset()
         {
             _slot = 0;
+            _isPumping = false;
+            _hasDepartureIntent = false;
             _picker.Clear();
         }
 
@@ -111,17 +124,93 @@ namespace Novent.UI.Station
             _picker.Mark(model.Items);
             AddSlots(model.Side, loadout);
             AddSuit(model.Lines);
+            var players = _players();
+            for (var i = 0; i < players.Count; i++)
+            {
+                var player = players[i];
+                if (player != _player() && _oxygen.OxygenOf(player).IsPumping)
+                {
+                    model.Lines.Add(new ItemModel
+                    {
+                        Id = player.ToString(),
+                        Title = Text.Get("ui.airlock.pumping", i + 1)
+                    });
+                }
+            }
             model.Stepper = Bottles();
 
             var verdict = _expedition.CheckDepart();
+            var tank = _oxygen.OxygenOf(_player());
+            if (tank.IsFull)
+            {
+                _isPumping = false;
+            }
+            var tap = _isTapToHold();
             model.Primary = new ActionModel
             {
-                Text = Text.Get(isNight ? "ui.airlock.go-night" : "ui.airlock.go"),
+                Text = Text.Get(tank.IsFull ? (isNight ? "ui.airlock.go-night" : "ui.airlock.go")
+                    : _isPumping && tap ? "ui.airlock.stop-pump"
+                    : tap ? "ui.airlock.tap-pump" : "ui.airlock.hold-pump"),
                 IsEnabled = verdict.IsOk,
                 Reason = Text.Reason(verdict),
-                Pressed = () => _requests.Send(new StartTripRequest())
+                Pressed = tank.IsFull ? Ready : TogglePump,
+                PointerHeld = !tank.IsFull && !tap ? StartPump : null,
+                PointerReleased = !tank.IsFull && !tap ? StopPump : null
             };
             return model;
+        }
+
+        public void StopPump()
+        {
+            if (!_isPumping)
+            {
+                return;
+            }
+            if (_oxygen.OxygenOf(_player()).IsFull)
+            {
+                _isPumping = false;
+                return;
+            }
+            CancelDeparture();
+            Host.Refresh();
+        }
+
+        public void CancelDeparture()
+        {
+            if (_hasDepartureIntent)
+            {
+                _hasDepartureIntent = false;
+                _isPumping = false;
+                _requests.Send(new PumpOxygenRequest { DepartWhenFull = true });
+            }
+        }
+
+        private void Ready()
+        {
+            _hasDepartureIntent = true;
+            _requests.Send(new StartTripRequest());
+        }
+
+        private void StartPump()
+        {
+            if (_isPumping)
+            {
+                return;
+            }
+            _isPumping = true;
+            _hasDepartureIntent = true;
+            _requests.Send(new PumpOxygenRequest { IsPumping = true, DepartWhenFull = true });
+            Host.Refresh();
+        }
+
+        private void TogglePump()
+        {
+            if (_isPumping)
+            {
+                StopPump();
+                return;
+            }
+            StartPump();
         }
 
         private void AddSlots(List<ItemModel> slots, IReadOnlyList<string> loadout)

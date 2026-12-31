@@ -9,15 +9,18 @@ namespace Novent.Net
     /// INetSession over a running NetworkManager. Player ids are NGO client ids wrapped in PlayerId,
     /// so the host is always PlayerId(0) like in OfflineSession.
     /// </summary>
-    public sealed class NgoSession : INetSession, IDisposable
+    public sealed class NgoSession : INetSession, IPlayerProfiles, IDisposable
     {
         private readonly NetworkManager _network;
         private readonly List<PlayerId> _players = new();
 
-        public NgoSession(NetworkManager network, int worldSeed)
+        private readonly Dictionary<ulong, string> _profiles;
+
+        public NgoSession(NetworkManager network, int worldSeed, Dictionary<ulong, string> profiles = null)
         {
             _network = network ?? throw new ArgumentNullException(nameof(network));
             WorldSeed = worldSeed;
+            _profiles = profiles;
             _network.OnConnectionEvent += HandleConnectionEvent;
             if (_network.IsServer)
             {
@@ -35,6 +38,11 @@ namespace Novent.Net
         public IReadOnlyList<PlayerId> Players => _players;
 
         public int WorldSeed { get; }
+
+        public string ProfileOf(PlayerId player)
+        {
+            return _profiles != null && _profiles.TryGetValue(player.Value, out var profile) ? profile : player.ToString();
+        }
 
         public event Action<PlayerId> PlayerJoined;
 
@@ -88,6 +96,7 @@ namespace Novent.Net
             {
                 PlayerLeft?.Invoke(player);
             }
+            _profiles?.Remove(player.Value);
         }
     }
 }

@@ -21,7 +21,7 @@ namespace Novent.Tests.Gameplay.Chapter
         public Vector2 Facing => Vector2.right;
         public FlyerState State => FlyerState.Flying;
         public bool IsInvulnerable => false;
-        public float Oxygen => 100f;
+        public float Oxygen { get; set; } = 100f;
         public float MaxOxygen => 330f;
         public float OxygenDrain => 1f;
         public float DashCooldownRemaining => 0f;

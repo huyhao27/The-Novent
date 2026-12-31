@@ -41,7 +41,7 @@ namespace Novent.UI
 
         public bool TakesInput => _takesInput && _layer == PanelLayer.Screen;
 
-        public bool PausesGame => _pausesGame && _layer == PanelLayer.Screen;
+        public virtual bool PausesGame => _pausesGame && _layer == PanelLayer.Screen;
 
         /// <summary>The service that owns this instance; null until PanelService created it.</summary>
         protected PanelService Panels { get; private set; }

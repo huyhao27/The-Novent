@@ -29,6 +29,21 @@ namespace Novent.Gameplay.Expedition
 
         public IReadOnlyList<PlayerId> Players => _session().Players;
 
+        public bool IsHost => _session().IsHost;
+
+        public INetSession Session => _session();
+
+        public string ProfileOf(PlayerId player)
+        {
+            return (_session() as IPlayerProfiles)?.ProfileOf(player) ?? player.ToString();
+        }
+
+        public float? OxygenOf(PlayerId player)
+        {
+            var flyers = _flyers();
+            return flyers != null && flyers.TryGet(player, out var flyer) ? flyer.Oxygen : null;
+        }
+
         public int WorldSeed => _session().WorldSeed;
 
         public MapScene Scene => _map()?.Current;

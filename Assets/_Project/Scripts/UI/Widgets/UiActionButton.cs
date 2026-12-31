@@ -1,13 +1,15 @@
+using System;
 using Novent.UI.Screens;
 using Novent.UI.Theme;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Novent.UI.Widgets
 {
     /// <summary>A button that shows why it cannot be pressed.</summary>
     [RequireComponent(typeof(Button))]
-    public sealed class UiActionButton : MonoBehaviour
+    public sealed class UiActionButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
     {
         [SerializeField] private ThemedText _label;
 
@@ -24,6 +26,9 @@ namespace Novent.UI.Widgets
         private Button _button;
         private ActionModel _action;
         private IScreenHost _host;
+        private Action _releaseHold;
+        private int _releaseFrame = -1;
+        private bool _isHoldPress;
 
         public bool IsUsable => gameObject.activeInHierarchy && _action != null && _action.IsEnabled;
 
@@ -62,8 +67,48 @@ namespace Novent.UI.Widgets
             }
         }
 
+        public void OnPointerDown(PointerEventData e)
+        {
+            if (e.button != PointerEventData.InputButton.Left || !IsUsable || _action.PointerHeld == null)
+            {
+                return;
+            }
+            _isHoldPress = true;
+            _releaseHold = _action.PointerReleased;
+            _action.PointerHeld();
+        }
+
+        public void OnPointerUp(PointerEventData e)
+        {
+            if (e.button == PointerEventData.InputButton.Left && _isHoldPress)
+            {
+                _isHoldPress = false;
+                _releaseFrame = Time.frameCount;
+                ReleaseHold();
+            }
+        }
+
+        public void OnPointerExit(PointerEventData e) => ReleaseHold();
+
+        private void OnDisable()
+        {
+            _isHoldPress = false;
+            ReleaseHold();
+        }
+
+        private void ReleaseHold()
+        {
+            var release = _releaseHold;
+            _releaseHold = null;
+            release?.Invoke();
+        }
+
         private void HandleClicked()
         {
+            if (_releaseFrame == Time.frameCount)
+            {
+                return;
+            }
             _action?.Pressed?.Invoke();
             _host?.Refresh();
         }

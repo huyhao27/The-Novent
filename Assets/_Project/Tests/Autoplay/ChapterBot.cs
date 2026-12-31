@@ -303,7 +303,19 @@ namespace Novent.Tests.Gameplay.Autoplay
             _shopping.SetMissing(_goals.Missing());
             _life.Visit(StationRooms.Airlock);
             Assert.That(_game.Expedition.CheckDepart().IsOk, $"Cannot depart: {_game.Expedition.CheckDepart().Reason}");
-            _game.Send(new StartTripRequest());
+            if (!_game.Oxygen.OxygenOf(PlayerId.Local).IsFull)
+            {
+                _game.Send(new PumpOxygenRequest { IsPumping = true, DepartWhenFull = true });
+                var steps = (int)Math.Ceiling(_game.Oxygen.PumpFullSeconds / _game.Simulation.StepSeconds);
+                for (var i = 0; i < steps && _game.Expedition.Current == null; i++)
+                {
+                    _game.Step(default);
+                }
+            }
+            else
+            {
+                _game.Send(new StartTripRequest());
+            }
             _game.Step(default);
             Assert.That(_game.Expedition.Current, Is.Not.Null, "The trip did not start.");
 

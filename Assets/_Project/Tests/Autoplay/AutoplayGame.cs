@@ -96,6 +96,7 @@ namespace Novent.Tests.Gameplay.Autoplay
         public IShop Shop => Services.Get<IShop>();
         public IDayCycle Day => Services.Get<IDayCycle>();
         public IExpedition Expedition => Services.Get<IExpedition>();
+        public IStationOxygen Oxygen => Services.Get<IStationOxygen>();
         public ITripMap Map => Services.Get<ITripMap>();
         public ICreatures Creatures => Services.Get<ICreatures>();
         public IGear Gear => Services.Get<IGear>();
