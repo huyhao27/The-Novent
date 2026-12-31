@@ -1,15 +1,21 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using Novent.Core;
+using Novent.Core.Session;
 using Novent.Editor.Play;
 using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Expedition;
+using Novent.Gameplay.Shared.Gear;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
+using Novent.Gameplay.Shared.Station;
 using Novent.Gameplay.Shared.Storage;
+using Novent.Gameplay.Shared.Trade;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -30,11 +36,14 @@ namespace Novent.Tests.Play
         private static readonly Vector2 s_bed = new(-6.4f, 8.9f);
         private static readonly Vector2 s_airlock = new(5.86f, 4.32f);
         private static readonly Vector2 s_pump = new(3.6f, 3.2f);
+        private static readonly Vector2 s_mooring = new(-5.9f, -5f);
+        private static readonly Vector2 s_port = new(2.68f, -3.23f);
 
         private KeyHands _hands;
         private string _saves;
         private string _kept;
         private int _picture;
+        private string _folder;
 
         private static DayPhase Phase => Services.Get<IDayCycle>().Phase;
 
@@ -49,7 +58,14 @@ namespace Novent.Tests.Play
                 Directory.Move(_saves, _kept);
             }
 
-            Directory.CreateDirectory(Pictures);
+            _folder = Path.Combine(Pictures, TestContext.CurrentContext.Test.MethodName.Split('_')[0]);
+            if (Directory.Exists(_folder))
+            {
+                Directory.Delete(_folder, true);
+            }
+
+            Directory.CreateDirectory(_folder);
+            _picture = 0;
             _hands = new KeyHands();
             PlayDriver.Hands = _hands;
         }
@@ -57,8 +73,15 @@ namespace Novent.Tests.Play
         [TearDown]
         public void TearDown()
         {
+            Time.timeScale = 1f;
             PlayDriver.Stop();
             PlayDriver.Hands = null;
+            // A player leaves by the menu, which ends the session; the next test would go on in this one's.
+            if (Services.TryGet<ISessionLauncher>(out var launcher))
+            {
+                launcher.Leave();
+            }
+
             _hands.Dispose();
             if (Directory.Exists(_saves))
             {
@@ -73,7 +96,96 @@ namespace Novent.Tests.Play
 
         [UnityTest]
         [Timeout(900000)]
-        public IEnumerator FirstDay_FromTheMenu_ReachesTheNextMorning()
+        public IEnumerator FirstDay_FromTheMenu_RepairsSellsAndSleeps()
+        {
+            yield return NewWorld();
+
+            yield return Depart("morning");
+            yield return GatherFor("RPR-KH04");
+            yield return Look("gathered");
+            yield return GoHome();
+            Assert.AreEqual(DayPhase.Afternoon, Phase);
+
+            yield return Pump();
+            yield return RepairMooring();
+            Assert.AreEqual(DayPhase.Evening, Phase, "Repairing the mooring takes the rest of the day.");
+
+            yield return SellToTikko();
+            Assert.AreEqual(35, Services.Get<IStorage>().Tally);
+
+            yield return Sleep();
+            Assert.AreEqual(2, Services.Get<IDayCycle>().Day);
+            Assert.AreEqual(DayPhase.Morning, Phase);
+            yield return Look("next-morning");
+        }
+
+        [UnityTest]
+        [Timeout(900000)]
+        public IEnumerator LaterDays_ReloadedAndLost_KeepWhatTheyShould()
+        {
+            yield return NewWorld();
+            // The way here is the other test; this one starts at the mooring.
+            foreach (var input in Services.Get<IContentDatabase>().Recipes.Get("RPR-KH04").Inputs)
+            {
+                Services.Get<IStorageAuthority>().Add(input.ItemId, input.Quantity);
+            }
+
+            yield return RepairMooring();
+            yield return Sleep();
+            Assert.AreEqual(2, Services.Get<IDayCycle>().Day);
+
+            yield return Depart("day-2-morning");
+            yield return Job(() => PlayDriver.Gather(null, 2));
+            var taken = Taken();
+            TestContext.WriteLine($"taken {taken}, {PlayDriver.Status()}");
+            Assert.Greater(taken, 0);
+            yield return GoHome();
+            var stored = Services.Get<IStorage>().Items.Values.Sum();
+
+            yield return Tap(Key.Escape);
+            yield return Wait(0.5f);
+            yield return Look("pause");
+            yield return Click("Về màn mở đầu");
+            yield return Look("leave");
+            yield return Click("Về màn mở đầu");
+            yield return Until(() => PlayDriver.FindButton("Chơi tiếp") != null, "the menu", LoadSeconds);
+            yield return Look("menu-again");
+            yield return Click("Chơi tiếp");
+            yield return AtStation();
+            Assert.AreEqual((2, DayPhase.Afternoon), (Services.Get<IDayCycle>().Day, Phase));
+            Assert.AreEqual(stored, Services.Get<IStorage>().Items.Values.Sum(), "The storage after loading.");
+
+            yield return Pump();
+            yield return Depart("day-2-afternoon");
+            Assert.AreEqual(taken, Taken(), "What was brought home is gone for the day, also after loading.");
+            yield return GoHome();
+            yield return Sleep();
+
+            yield return Pump();
+            yield return Depart("day-3-morning");
+            Assert.AreEqual(0, Taken(), "A new day fills the map again.");
+            yield return Job(() => PlayDriver.Gather(null, 1));
+            yield return LoseTheTrip();
+            Assert.AreEqual((3, DayPhase.Afternoon), (Services.Get<IDayCycle>().Day, Phase));
+            Assert.AreEqual(0f, Tank().Amount, "A lost trip leaves an empty tank.");
+
+            yield return Pump();
+            yield return Depart("day-3-afternoon");
+            Assert.AreEqual(0, Taken(), "A lost trip takes nothing off the map.");
+            yield return GoHome();
+        }
+
+        private static int Taken()
+        {
+            return Services.Get<ITripMap>().Current.Nodes.Count(node => node.IsDone);
+        }
+
+        private static StationOxygenState Tank()
+        {
+            return Services.Get<IStationOxygen>().OxygenOf(Services.Get<INetSession>().LocalPlayer);
+        }
+
+        private IEnumerator NewWorld()
         {
             SceneManager.LoadScene("MainMenu");
             yield return Until(() => PlayDriver.FindButton("Thế giới mới") != null, "the menu", LoadSeconds);
@@ -81,31 +193,119 @@ namespace Novent.Tests.Play
             yield return Click("Thế giới mới");
             yield return Look("new-world");
             yield return Click("Tạo");
+            yield return AtStation();
+        }
+
+        private IEnumerator AtStation()
+        {
             yield return Until(() => SceneManager.GetActiveScene().name == "Station" && Services.TryGet<IWalker>(out _), "the station", LoadSeconds);
             yield return Wait(3f);
-            yield return Look("wake-up");
+            yield return Look("station");
             yield return Talk();
+        }
 
-            yield return Depart("morning");
-            yield return Job(() => PlayDriver.Gather(null, 4));
-            yield return Look("gathered");
-            yield return GoHome();
-            Assert.AreEqual(DayPhase.Afternoon, Phase);
-            Assert.Greater(Services.Get<IStorage>().Items.Count, 0, "Nothing came home.");
-            yield return Look("home");
+        // Only what a room asks for, whatever lies nearest first.
+        private IEnumerator GatherFor(string recipeId)
+        {
+            var needs = Services.Get<IContentDatabase>().Recipes.Get(recipeId).Inputs;
+            for (var round = 0; round < 16; round++)
+            {
+                var cargo = Services.Get<IGear>().Cargo;
+                string missing = null;
+                foreach (var need in needs)
+                {
+                    if (cargo.Items.Where(item => item.ItemId == need.ItemId).Sum(item => item.Quantity) < need.Quantity)
+                    {
+                        missing = need.ItemId;
+                    }
+                }
 
-            yield return Job(() => PlayDriver.Use(s_pump.x, s_pump.y, "pump-oxygen"));
-            var tank = Services.Get<IStationOxygen>().OxygenOf(Services.Get<Core.Session.INetSession>().LocalPlayer);
-            Assert.IsTrue(tank.IsFull, $"The pump left {tank.Amount} of {tank.Capacity}.");
-            yield return Depart("afternoon");
+                if (missing == null)
+                {
+                    yield break;
+                }
+
+                yield return Job(() => PlayDriver.Gather(missing, 1));
+            }
+
+            Assert.Fail("One trip did not bring enough.\n" + PlayDriver.Status());
+        }
+
+        private IEnumerator Pump()
+        {
+            if (!Tank().IsFull)
+            {
+                yield return Job(() => PlayDriver.Use(s_pump.x, s_pump.y, "pump-oxygen"));
+            }
+
+            Assert.IsTrue(Tank().IsFull, $"The pump left {Tank().Amount} of {Tank().Capacity}.");
+        }
+
+        private IEnumerator RepairMooring()
+        {
+            yield return Job(() => PlayDriver.Use(s_mooring.x, s_mooring.y, "room", GameIds.RoomMooring));
+            yield return Wait(0.5f);
+            yield return Look("repair");
+            yield return Click("Sửa");
+            yield return Until(() => Services.Get<IStation>().IsWorking(GameIds.RoomMooring), "the repair", 5f);
             yield return Wait(2f);
-            yield return GoHome();
-            Assert.AreEqual(DayPhase.Evening, Phase);
+            yield return Look("repaired");
+            if (PlayDriver.FindButton("Esc") != null && PlayDriver.FindButton("Tiếp E") == null)
+            {
+                yield return Tap(Key.Escape);
+            }
 
-            yield return Sleep();
-            Assert.AreEqual(2, Services.Get<IDayCycle>().Day);
-            Assert.AreEqual(DayPhase.Morning, Phase);
-            yield return Look("next-morning");
+            yield return Talk();
+        }
+
+        private IEnumerator SellToTikko()
+        {
+            yield return Job(() => PlayDriver.Use(s_port.x, s_port.y, "room", GameIds.RoomPort));
+            yield return Wait(0.5f);
+            yield return Look("evening");
+            yield return Click("Giờ giao thương");
+            yield return Look("trade-menu");
+            yield return Click("Mở bán");
+            yield return Click("Mở bán");
+            var trade = Services.Get<ITrade>();
+            yield return Until(() => trade.Session != null && SceneManager.GetActiveScene().name == "Port", "the port", LoadSeconds);
+            yield return Until(() => trade.Session.Counter.Any(key => key != null), "the product", 60f);
+            yield return Look("port");
+            var slot = trade.Session.Counter.ToList().FindIndex(key => key != null);
+            yield return Job(() => PlayDriver.Use(trade.Layout.Counter(slot).x, trade.Layout.Counter(slot).y, TradeInteractionKinds.Take));
+            yield return Until(() => trade.Session.Docks.Any(dock => dock.Ship?.Order != null), "the ship", 60f);
+            var berth = trade.Session.Docks.First(dock => dock.Ship?.Order != null).Index;
+            yield return Job(() => PlayDriver.Use(trade.Layout.Dock(berth).x, trade.Layout.Dock(berth).y, TradeInteractionKinds.Deliver));
+            yield return Wait(0.5f);
+            yield return Look("delivered");
+            yield return Until(() => trade.Session == null && SceneManager.GetActiveScene().name == "Station", "the way back", 60f);
+            yield return Wait(2f);
+            yield return Look("trade-report");
+            yield return Click("Tiếp tục");
+            yield return Talk();
+        }
+
+        // Waits outside until the tank is empty, ten times as fast.
+        private IEnumerator LoseTheTrip()
+        {
+            Time.timeScale = 10f;
+            yield return Until(() => PlayDriver.FindButton("Giữ món này") != null || PlayDriver.FindButton("Tiếp tục") != null, "the end of the Oxygen", 120f);
+            Time.timeScale = 1f;
+            yield return Wait(1f);
+            yield return Look("lost");
+            if (PlayDriver.FindButton("Giữ món này") != null)
+            {
+                yield return Click("Giữ món này");
+                yield return Look("kept");
+            }
+
+            yield return Until(() => SceneManager.GetActiveScene().name == "Station", "the station", LoadSeconds);
+            if (PlayDriver.FindButton("Tiếp tục") != null)
+            {
+                yield return Click("Tiếp tục");
+            }
+
+            yield return Talk();
         }
 
         private IEnumerator Depart(string name)
@@ -116,6 +316,8 @@ namespace Novent.Tests.Play
             yield return Click("Sẵn sàng");
             yield return Until(() => Services.Get<ITripMap>().Current != null && Services.Get<IFlyers>().Local != null, "the trip", LoadSeconds);
             yield return Wait(3f);
+            TestContext.WriteLine($"{name}: seed {Services.Get<IExpedition>().Current.Seed}, "
+                + $"{Services.Get<ITripMap>().Current.Nodes.Count} nodes, {Taken()} taken");
             yield return Look("trip-" + name);
         }
 
@@ -218,7 +420,7 @@ namespace Novent.Tests.Play
 
         private IEnumerator Look(string name)
         {
-            ScreenCapture.CaptureScreenshot($"{Pictures}/{++_picture:00}-{name}.png");
+            ScreenCapture.CaptureScreenshot($"{_folder}/{++_picture:00}-{name}.png");
             yield return null;
             yield return null;
         }

@@ -125,6 +125,9 @@ namespace Novent.Editor.UI
             var row = UiNodes.At(draft.Frame, "Items", UiNodes.Center, 0f, -10f, cards * size.x + (cards - 1) * spacing, size.y);
             UiNodes.Grid(row, size, new Vector2(spacing, 0f));
             draft.Show("_items", kit.List(row, UiItemBuilder.LargeCard));
+            var foot = UiNodes.At(draft.Frame, "Repair", UiNodes.Bottom, 0f, 60f, 300f, 60f);
+            UiNodes.Row(foot, 0f, 0, TextAnchor.MiddleCenter);
+            draft.Show("_secondary", kit.AddAction(foot, UiWidgetBuilder.Secondary, "Secondary"));
             draft.Save();
         }
 

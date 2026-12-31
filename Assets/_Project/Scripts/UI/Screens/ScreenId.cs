@@ -12,6 +12,7 @@ namespace Novent.UI.Screens
         TradeMenu,
         Sleep,
         Loading,
-        HowToPlay
+        HowToPlay,
+        RepairPort
     }
 }

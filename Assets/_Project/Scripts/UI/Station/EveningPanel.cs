@@ -1,6 +1,7 @@
 using Novent.Core;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Expedition;
+using Novent.Gameplay.Shared.Station;
 using Novent.Gameplay.Shared.Storage;
 using Novent.Gameplay.Shared.Trade;
 using Novent.UI.Screens;
@@ -17,7 +18,8 @@ namespace Novent.UI.Station
                 Services.Get<IDayCycle>(),
                 Services.Get<ITrade>(),
                 Services.Get<IExpedition>(),
-                Services.Get<IStorage>());
+                Services.Get<IStorage>(),
+                Services.Get<IStation>());
         }
     }
 }

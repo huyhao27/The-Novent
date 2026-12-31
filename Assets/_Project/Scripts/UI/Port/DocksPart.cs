@@ -27,8 +27,10 @@ namespace Novent.UI.Port
         {
             for (var i = 0; i < _cards.Length; i++)
             {
-                SetActive(_cards[i], i < session.Docks.Count);
-                if (i < session.Docks.Count)
+                // A free dock has nothing to say.
+                var isShown = i < session.Docks.Count && (session.Docks[i].Ship != null || TradeCardReadings.DockTextKey(session.Docks[i]) != null);
+                SetActive(_cards[i], isShown);
+                if (isShown)
                 {
                     _cards[i].Show(session.Docks[i], Text, _servicePay);
                 }

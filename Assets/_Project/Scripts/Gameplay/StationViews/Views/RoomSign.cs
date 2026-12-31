@@ -74,6 +74,13 @@ namespace Novent.Gameplay.StationViews
             _name.SetText(name);
         }
 
+        public void Hide()
+        {
+            _name.SetVisible(false);
+            _arrow.SetVisible(false);
+            _badge.SetVisible(false);
+        }
+
         /// <param name="window">Names stay on it, clear of the bar at its top.</param>
         /// <param name="taken">Where the name of the walker's own room is on screen; the others keep off it.</param>
         /// <param name="roofHeight">Of this room, seen from where the walker is.</param>

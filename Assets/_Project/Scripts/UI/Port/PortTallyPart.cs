@@ -41,6 +41,8 @@ namespace Novent.UI.Port
                     _gainLeft = Settings.TallyGainSeconds;
                 }
             }
+            // A broken port's sessions count for nothing here (G84).
+            SetActive(_reputation, session.Stage is not (TradeStage.Tutorial or TradeStage.Temporary));
             if (_shownReputation.Changes(session.Stats.ReputationChange))
             {
                 var change = session.Stats.ReputationChange;

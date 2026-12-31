@@ -184,16 +184,13 @@ namespace Novent.Editor.Play
             var geometry = Geometry();
             var isFlying = Services.Get<ITripMap>().Current != null;
             var ways = new GridPathfinder(geometry, isFlying ? FlyerRadius : WalkerRadius, isFlying ? 0.5f : 0.125f);
-            if (!ways.SetTarget(target))
-            {
-                s_result = "no way to " + target;
-                yield break;
-            }
+            // Without a way over the grid, as in the open port, it walks straight there.
+            var hasWay = ways.SetTarget(target);
             var best = float.MaxValue;
             var bestAt = Time.time;
             while (TryGetActor(out var actor) && Vector2.Distance(actor.Position, target) > reach)
             {
-                var left = ways.DistanceFrom(actor.Position);
+                var left = hasWay ? ways.DistanceFrom(actor.Position) : Vector2.Distance(actor.Position, target);
                 if (left < best - 0.2f)
                 {
                     best = left;
@@ -205,7 +202,7 @@ namespace Novent.Editor.Play
                     yield break;
                 }
                 var distance = Vector2.Distance(actor.Position, target);
-                if (distance < 1.5f || !ways.TryGetDirection(actor.Position, out var direction))
+                if (!hasWay || distance < 1.5f || !ways.TryGetDirection(actor.Position, out var direction))
                 {
                     direction = (target - actor.Position).normalized;
                 }
@@ -215,7 +212,7 @@ namespace Novent.Editor.Play
 
         private static IEnumerator<PlayerCommand> GoAndUse(Vector2 place, string kind, string id)
         {
-            for (var way = GoTo(place, 0.6f); !Offers(kind, id) && way.MoveNext();)
+            for (var way = GoTo(place, 0.3f); !Offers(kind, id) && way.MoveNext();)
             {
                 yield return way.Current;
             }

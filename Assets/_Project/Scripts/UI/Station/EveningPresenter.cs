@@ -1,6 +1,7 @@
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Expedition;
+using Novent.Gameplay.Shared.Station;
 using Novent.Gameplay.Shared.Storage;
 using Novent.Gameplay.Shared.Trade;
 using Novent.UI.Screens;
@@ -18,16 +19,19 @@ namespace Novent.UI.Station
         private readonly ITrade _trade;
         private readonly IExpedition _expedition;
         private readonly IStorage _storage;
+        private readonly IStation _station;
         private readonly ItemPicker _picker = new();
 
         public EveningPresenter(
-            UiText text, IScreenHost host, IDayCycle day, ITrade trade, IExpedition expedition, IStorage storage)
+            UiText text, IScreenHost host, IDayCycle day, ITrade trade, IExpedition expedition, IStorage storage,
+            IStation station)
             : base(text, host)
         {
             _day = day;
             _trade = trade;
             _expedition = expedition;
             _storage = storage;
+            _station = station;
         }
 
         public override void Reset()
@@ -56,14 +60,18 @@ namespace Novent.UI.Station
 
         public override ScreenModel Build()
         {
-            var isTutorial = _trade.NextStage == TradeStage.Tutorial;
             var model = new ScreenModel
             {
                 Title = Text.Get("ui.evening.title"),
                 Subtitle = Text.Get("ui.day-phase", _day.Day, Text.Get("daycycle.phase." + _day.Phase)),
                 Tally = Text.Tally(_storage.Tally)
             };
-            model.Items.Add(Card(Trade, Text.Get(isTutorial ? "ui.evening.trade-tutorial" : "ui.evening.trade-body")));
+            model.Items.Add(Card(Trade, Text.Get(_trade.NextStage switch
+            {
+                TradeStage.Tutorial => "ui.evening.trade-tutorial",
+                TradeStage.Temporary => "ui.evening.trade-temporary",
+                _ => "ui.evening.trade-body"
+            })));
             model.Items.Add(Card(Night, Text.Get("ui.evening.night-body")));
             model.Items.Add(Card(Sleep, Text.Get("ui.evening.sleep-body", _day.Day + 1)));
             if (_picker.Id == null)
@@ -72,6 +80,17 @@ namespace Novent.UI.Station
                 _picker.Select(model.Items.Find(card => !card.IsLocked)?.Id);
             }
             _picker.Mark(model.Items);
+            // In the evening the port's own spot opens this screen, not the repair.
+            if (!_station.IsWorking(GameIds.RoomPort))
+            {
+                model.Secondary = new ActionModel
+                {
+                    Text = Text.Get("ui.evening.repair-port"),
+                    IsEnabled = true,
+                    Pressed = () => Host.Open(ScreenId.RepairPort)
+                };
+            }
+
             return model;
         }
 

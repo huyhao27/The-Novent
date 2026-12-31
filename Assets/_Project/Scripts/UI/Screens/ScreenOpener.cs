@@ -1,4 +1,5 @@
 using System;
+using Novent.Gameplay.Shared.Common;
 using Novent.UI.Menu;
 using Novent.UI.Station;
 using Novent.UI.Trade;
@@ -38,6 +39,9 @@ namespace Novent.UI.Screens
                     break;
                 case ScreenId.Loading:
                     panels.Open<LoadingPanel>();
+                    break;
+                case ScreenId.RepairPort:
+                    panels.Open<RepairPanel>(panel => panel.ShowRoom(GameIds.RoomPort));
                     break;
                 case ScreenId.HowToPlay:
                     panels.Open<HowToPlayPanel>();

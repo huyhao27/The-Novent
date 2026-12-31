@@ -10,6 +10,7 @@ using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Interaction;
 using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Simulation;
@@ -327,6 +328,13 @@ namespace Novent.Gameplay.StationViews
             var isHere = sign.RoomId == _rooms.Current;
             var isAtSpot = prompts.Count > 0 && prompts[0].TargetId == sign.RoomId;
             var door = _doors?.PositionOf(sign.RoomId);
+            // A screen over the station lets the picture through; names would lie under its words.
+            if (Services.TryGet<IGameInput>(out var input) && input.Context != InputContext.Walk)
+            {
+                sign.Hide();
+                return;
+            }
+
             var isNamed = _doors != null ? sign.RoomId == _rooms.NamedRoom || (sign.IsHinted && !isHere) : isHere || sign.IsHinted;
             // The prompt says where one is and hangs in the same place.
             sign.Refresh(window, ref taken, time, isHere, isAtSpot, isNamed && !isAtSpot, door, _rooms.RoofHeightOf(sign.RoomId));
