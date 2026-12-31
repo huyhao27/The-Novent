@@ -8,6 +8,8 @@ namespace Novent.Gameplay.Shared.Visuals
         public const string CorridorBuoy = "CorridorBuoy";
         public const string CharacterViet = "Character/Viet";
         public const string CharacterNiamh = "Character/Niamh";
+        public const string CharacterJonas = "Character/Jonas";
+        public const string CharacterMei = "Character/Mei";
         public const string PortraitPrefix = "Portrait/";
         public const string BossPartPrefix = "BS-1/";
         public const string KeelFloor = "KeelFloor";
