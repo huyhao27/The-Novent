@@ -143,19 +143,34 @@ namespace Novent.Tests.Gameplay.TripViews
         }
 
         [Test]
-        public void At_ManyLampsOnOneSpot_StayUnderTheGainAndKeepTheirColour()
+        public void At_WellLitSpot_ShowsThePictureNotTheLampColour()
         {
-            var settings = new LightSettings();
-            var map = new LightMap(settings) { Base = Color.white * 0.5f };
-            for (var i = 0; i < 4; i++)
-            {
-                map.Lights.Add(new PointLight { Radius = 4f, Strength = 1f, Color = new Color(1f, 0.5f, 0.25f) });
-            }
+            var map = new LightMap(new LightSettings()) { Base = new Color(0.85f, 0.75f, 0.76f) };
+            map.Lights.Add(new PointLight { Radius = 4f, Strength = 1f, Color = new Color(1f, 0.7f, 0.42f) });
 
             var light = map.At(Vector2.zero);
 
-            Assert.That(light.r, Is.LessThanOrEqualTo(settings.MaxGain));
-            Assert.That(light.g / light.r, Is.LessThan(0.7f));
+            Assert.That((light.r, light.g, light.b), Is.EqualTo((1f, 1f, 1f)));
+        }
+
+        [Test]
+        public void At_LampAboveFullStrength_BurnsUpToTheGain()
+        {
+            var settings = new LightSettings();
+            var map = new LightMap(settings) { Base = Color.white };
+            var lamp = new PointLight { Radius = 4f, Strength = 1.2f, Color = Color.white, IsFloorOnly = true };
+            map.Lights.Add(lamp);
+            // The web build dodges with (1.2 - 1) / 2 at the middle of the pool: 1 / (1 - 0.1).
+            Assert.That(map.At(Vector2.zero).r, Is.EqualTo(1f / 0.9f).Within(1e-4f));
+
+            lamp.Strength = 9f;
+            map.Lights.Add(lamp);
+            Assert.That(map.At(Vector2.zero).r, Is.EqualTo(settings.MaxGain).Within(1e-4f));
+
+            map.Lights.Clear();
+            lamp.IsFlash = true;
+            map.Lights.Add(lamp);
+            Assert.That(map.At(Vector2.zero).r, Is.EqualTo(1f));
         }
 
         [Test]

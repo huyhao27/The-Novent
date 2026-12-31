@@ -353,7 +353,8 @@ namespace Novent.Gameplay.Shared.Stage
                     Position = position, Height = lamp.Height, Radius = lamp.Radius, Color = color,
                     Strength = lamp.Strength * level * share * gain,
                     Room = lamp.Id.EndsWith(WayOutMark, System.StringComparison.Ordinal) ? null : room,
-                    IsHanging = lamp.Flicker.Kind == LightFlickerKind.Flash && lamp.ShadowStrength <= 0f
+                    IsHanging = lamp.Flicker.Kind == LightFlickerKind.Flash && lamp.ShadowStrength <= 0f,
+                    IsFlash = lamp.Flicker.Kind == LightFlickerKind.Flash
                 });
             }
         }
