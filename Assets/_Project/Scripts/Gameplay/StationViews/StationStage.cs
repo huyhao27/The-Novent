@@ -177,7 +177,6 @@ namespace Novent.Gameplay.StationViews
             _light.Draw(_canvas, _rooms, window, time, Time.deltaTime, _walker.Position, _presence.IsInside);
             DrawPeople(time);
             DrawSigns(window, time);
-            DrawRing(time);
             _canvas.End(_camera);
         }
 
@@ -332,23 +331,13 @@ namespace Novent.Gameplay.StationViews
             var isHere = sign.RoomId == _rooms.Current;
             var isAtSpot = prompts.Count > 0 && prompts[0].TargetId == sign.RoomId;
             var door = _doors?.PositionOf(sign.RoomId);
-            var isNamed = _doors != null ? sign.RoomId == _rooms.NamedRoom : isHere || sign.IsHinted;
+            var isNamed = _doors != null ? sign.RoomId == _rooms.NamedRoom || (sign.IsHinted && !isHere) : isHere || sign.IsHinted;
             sign.Refresh(window, ref taken, time, isHere, isAtSpot, isNamed, door, _rooms.RoofHeightOf(sign.RoomId));
-            if (sign.IsHinted && !isHere)
+            // With doors in place the name at the door is the mark.
+            if (_doors == null && sign.IsHinted && !isHere)
             {
                 _rooms.DrawHint(_canvas.Top, sign.RoomId);
             }
-        }
-
-        private void DrawRing(float time)
-        {
-            var prompts = _interactions.Prompts;
-            if (!_presence.IsInside || prompts.Count == 0 || prompts[0].Kind == InteractionKinds.Talk)
-            {
-                return;
-            }
-            var pulse = _canvas.Comfort.IsMotionReduced ? 0f : _settings.SpotPulse.x * Mathf.Sin(time * _settings.SpotPulse.y);
-            _canvas.Top.AddGroundRing(prompts[0].Position, _settings.SpotRadius + pulse, _settings.SpotRingWidth, _settings.SpotColor);
         }
 
         private void HandleRoomLitUp(string roomId)

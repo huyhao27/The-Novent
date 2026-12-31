@@ -26,7 +26,6 @@ namespace Novent.Gameplay.StationViews
         private readonly StationViewsSettings _settings;
         private readonly IGameText _text;
         private readonly IWorldLabel _name;
-        private readonly IWorldLabel _note;
         private readonly ISpriteView _badge;
         private readonly ISpriteView _arrow;
         private RoomStatus _status;
@@ -43,9 +42,8 @@ namespace Novent.Gameplay.StationViews
             _wallHeight = wallHeight;
             _settings = settings;
             _text = text;
-            _name = markers.CreateLabel(parent, settings.SignSize);
-            _name.SetText(text.Get("stationviews.name." + _roomId));
-            _note = markers.CreateLabel(parent, settings.NoteSize);
+            _name = markers.CreateLabel(parent, settings.SignSize, hasPlate: true);
+            _name.SetColor(settings.SignColor);
             _badge = factory.CreateSprite(parent);
             _arrow = factory.CreateSprite(parent);
             _arrow.Show(TargetArt, VisualStates.Default);
@@ -66,9 +64,14 @@ namespace Novent.Gameplay.StationViews
             }
 
             _isHinted = isHinted;
-            _note.SetText(_text.Get(status.Note));
-            _note.SetColor(_settings.StateColors[(int)status.State]);
-            _name.SetColor(isHinted ? _settings.HintColor : _settings.SignColor);
+            var name = _text.Get("stationviews.name." + _roomId);
+            if (status.State != RoomState.Working)
+            {
+                var color = ColorUtility.ToHtmlStringRGB(_settings.StateColors[(int)status.State]);
+                name += $"\n<size={WorldLabel.FontPixels * 3 / 4}><color=#{color}>{_text.Get(status.Note)}</color></size>";
+            }
+
+            _name.SetText(name);
         }
 
         /// <param name="window">Names stay on it, clear of the bar at its top.</param>
@@ -81,15 +84,13 @@ namespace Novent.Gameplay.StationViews
             var place = isWalkerHere ? _backWall : _center;
             var height = (isWalkerHere ? _wallHeight : roofHeight) + _settings.SignHeight;
             _name.SetVisible(isNamed);
-            _note.SetVisible(isNamed && _status.State != RoomState.Working);
             if (isNamed)
             {
                 var namePlace = door ?? place;
                 var nameHeight = door.HasValue ? _wallHeight + _settings.SignHeight : height;
                 Keep(window, isWalkerHere && !door.HasValue, ref taken, ref namePlace, ref nameHeight);
-                _name.SetPosition(namePlace, nameHeight + _settings.NoteGap);
-                _note.SetPosition(namePlace, nameHeight);
-                if (!door.HasValue)
+                _name.SetPosition(namePlace, nameHeight + _settings.NoteGap * 0.5f);
+                if (!door.HasValue || !isWalkerHere)
                 {
                     place = namePlace;
                     height = nameHeight;

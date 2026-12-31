@@ -145,7 +145,7 @@ namespace Novent.Editor.UI
         {
             const int steps = 20;
             var low = ScreenFrame(part, "LowFrame", 16f);
-            kit.Paint((RectTransform)low.transform, "Focus", ColorRole.Warning, true);
+            DashedCorners(kit, low.transform);
             var critical = ScreenFrame(part, "CriticalFrame", 0f);
             StripedEdges(kit, critical.transform);
 
@@ -175,20 +175,22 @@ namespace Novent.Editor.UI
             var alerts = UiNodes.At(part, "Alerts", UiNodes.BottomLeft, SideMargin, EdgeMargin + 410f, 440f, 110f);
             UiNodes.Column(alerts, 10f, 0, TextAnchor.LowerLeft, false);
             var bottles = kit.Write(UiNodes.Item(alerts, "Bottles", 440f), TextStyle.Small, ColorRole.Text);
-            var warning = Alert(kit, alerts, out var triangle);
+            var warning = Alert(kit, alerts, out var triangle, out var sign);
             Fill(part, "_gauge", gauge, "_frame", frame, "_number", number, "_warning", warning, "_drain", distance,
-                "_bottles", bottles, "_lowFrame", low, "_criticalFrame", critical, "_warningTriangle", triangle, "_warningFlash", flashGroup);
+                "_bottles", bottles, "_lowFrame", low, "_criticalFrame", critical, "_warningTriangle", triangle, "_warningSign", sign, "_warningFlash", flashGroup);
         }
 
         // At half a tank only the sign shows; the words come with the low level.
-        private static ThemedText Alert(UiKit kit, Transform parent, out CanvasGroup card)
+        private static ThemedText Alert(UiKit kit, Transform parent, out CanvasGroup card, out CanvasGroup sign)
         {
             var rect = UiNodes.Item(parent, "Warning");
             kit.Paint(rect, "PanelSub_Small", ColorRole.HudBack);
             UiNodes.Row(rect, 12f, 14);
             UiNodes.Hug(rect, true, true);
-            kit.Paint(UiNodes.Item(rect, "Sign", 34f, 34f), "Badge_Warning", ColorRole.Clear);
-            var text = kit.Write(UiNodes.Item(rect, "Text"), TextStyle.Button, ColorRole.Warning, TextAnchor.MiddleLeft, false);
+            var picture = UiNodes.Item(rect, "Sign", 34f, 34f);
+            kit.Paint(picture, "Badge_Warning", ColorRole.Clear);
+            sign = picture.gameObject.AddComponent<CanvasGroup>();
+            var text = kit.Write(UiNodes.Item(rect, "Text"), TextStyle.Button, ColorRole.Text, TextAnchor.MiddleLeft, false);
             card = rect.gameObject.AddComponent<CanvasGroup>();
             rect.gameObject.SetActive(false);
             return text;
@@ -199,6 +201,29 @@ namespace Novent.Editor.UI
             var rect = UiNodes.Fill(part, name, inset, inset, inset, inset);
             rect.gameObject.SetActive(false);
             return rect.gameObject.AddComponent<CanvasGroup>();
+        }
+
+        private static void DashedCorners(UiKit kit, Transform parent)
+        {
+            const float width = 10f;
+            foreach (var corner in new[] { UiNodes.TopLeft, UiNodes.TopRight, UiNodes.BottomLeft, UiNodes.BottomRight })
+            {
+                var node = UiNodes.At(parent, "Corner", corner, 0f, 0f, 0f, 0f);
+                // Drawn for the upper left one and mirrored into the others.
+                node.localScale = new Vector3(corner.x > 0.5f ? -1f : 1f, corner.y > 0.5f ? 1f : -1f, 1f);
+                foreach (var isUpright in new[] { false, true })
+                {
+                    var line = UiNodes.At(node, isUpright ? "Down" : "Along", UiNodes.TopLeft, 0f, 0f, isUpright ? 180f : 320f, width);
+                    if (isUpright)
+                    {
+                        line.localRotation = Quaternion.Euler(0f, 0f, -90f);
+                        line.anchoredPosition = new Vector2(width, 0f);
+                    }
+
+                    kit.Paint(line, UiTheme.DashSprite, ColorRole.Warning, true);
+                    line.GetComponent<Image>().type = Image.Type.Tiled;
+                }
+            }
         }
 
         private static void StripedEdges(UiKit kit, Transform parent)
@@ -241,17 +266,16 @@ namespace Novent.Editor.UI
         {
             const int slotCount = 4;
             const float slotSize = 96f;
-            const float gap = 16f;
+            const float gap = 8f;
             var row = UiNodes.At(part, "Slots", UiNodes.Bottom, 0f, EdgeMargin, slotCount * slotSize + (slotCount - 1) * gap, slotSize);
             UiNodes.Row(row, gap);
-            var group = row.gameObject.AddComponent<CanvasGroup>();
             var slots = new List<Object>();
             for (var i = 0; i < slotCount; i++)
             {
                 slots.Add(kit.Add<BeltSlot>(row, UiWidgetBuilder.BeltSlot, "Slot" + (i + 1)));
             }
             var toolName = kit.Write(UiNodes.At(part, "ToolName", UiNodes.Bottom, 0f, EdgeMargin + 130f, 600f, 32f), TextStyle.Strong, ColorRole.Text, TextAnchor.MiddleCenter);
-            Fill(part, "_slots", slots, "_toolName", toolName, "_group", group);
+            Fill(part, "_slots", slots, "_toolName", toolName);
         }
 
         private static void Minimap(UiKit kit, RectTransform part)
@@ -432,10 +456,10 @@ namespace Novent.Editor.UI
             // Time runs on under the map, so the tank stays in sight.
             var oxygen = UiNodes.At(draft.Frame, "Oxygen", UiNodes.TopLeft, 860f, 20f, 562f, 76f);
             UiNodes.Row(oxygen, 24f, 0, TextAnchor.MiddleRight);
-            var warning = Alert(kit, oxygen, out var triangle);
+            var warning = Alert(kit, oxygen, out var triangle, out var sign);
             var number = kit.Write(UiNodes.Item(oxygen, "Number"), TextStyle.Number, ColorRole.Oxygen, TextAnchor.MiddleRight, false);
             var tank = UiFields.Set(oxygen.gameObject.AddComponent<OxygenPart>(), "_config", kit.Hud, "_number", number,
-                "_warning", warning, "_warningTriangle", triangle);
+                "_warning", warning, "_warningTriangle", triangle, "_warningSign", sign);
             var keys = UiNodes.At(draft.Frame, "Keys", UiNodes.BottomLeft, UiPanelDraft.Margin, 10f, 1464f, 40f);
             UiNodes.Row(keys, 10f, 0, TextAnchor.MiddleLeft);
             UiMenuBuilder.KeyHint(kit, keys, "ui.map.zoom", "ui.key.Wheel", "ui.key.Plus", "ui.key.Minus");

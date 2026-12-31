@@ -9,7 +9,8 @@ namespace Novent.Gameplay.Shared.StationViews
     public interface IWorldMarkers
     {
         /// <param name="size">Height of a capital letter line in u.</param>
-        IWorldLabel CreateLabel(Transform parent, float size);
+        /// <param name="hasPlate">Stands on a navy plate, for names over a bright picture.</param>
+        IWorldLabel CreateLabel(Transform parent, float size, bool hasPlate = false);
 
         /// <param name="size">Width and height on screen in u. A bar taller than wide fills upwards.</param>
         IWorldBar CreateBar(Transform parent, Vector2 size);

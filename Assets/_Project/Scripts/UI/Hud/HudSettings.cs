@@ -23,7 +23,6 @@ namespace Novent.UI.Hud
         public float ToolNameSeconds = 2f;
         public float ZoneNameSeconds = 2f;
         public float ObjectiveSeconds = 6f;
-        public float BeltIdleSeconds = 4f;
         public float ToastSeconds = 3f;
         public float TallyGainSeconds = 1.5f;
 
@@ -31,7 +30,6 @@ namespace Novent.UI.Hud
         public float TradeLastSeconds = 10f;
 
         [Header("Layout")]
-        [Range(0f, 1f)] public float BeltIdleAlpha = 0.6f;
         [Min(1)] public int MaxToasts = 3;
         [Min(1)] public int MaxMenuRows = 5;
 

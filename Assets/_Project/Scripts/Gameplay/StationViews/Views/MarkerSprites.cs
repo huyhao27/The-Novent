@@ -6,6 +6,21 @@ namespace Novent.Gameplay.StationViews
     public static class MarkerSprites
     {
         private static Sprite s_white;
+        private static Material s_material;
+
+        /// <summary>Of these sprites, for meshes with coloured corners that lie among them.</summary>
+        public static Material Material
+        {
+            get
+            {
+                if (s_material == null)
+                {
+                    s_material = new Material(Shader.Find("Sprites/Default")) { hideFlags = HideFlags.HideAndDontSave };
+                }
+
+                return s_material;
+            }
+        }
 
         public static SpriteRenderer Create(string name, Transform parent, int sortingOrder)
         {

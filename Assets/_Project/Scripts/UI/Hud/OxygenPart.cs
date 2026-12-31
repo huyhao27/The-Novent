@@ -44,7 +44,9 @@ namespace Novent.UI.Hud
         [Tooltip("Red border over the whole screen at the critical level.")]
         [SerializeField] private CanvasGroup _criticalFrame;
 
+        [Tooltip("The card with the sign and the words.")]
         [SerializeField] private CanvasGroup _warningTriangle;
+        [SerializeField] private CanvasGroup _warningSign;
         [SerializeField] private CanvasGroup _warningFlash;
         [SerializeField] private RectTransform _distanceIcon;
 
@@ -151,7 +153,6 @@ namespace Novent.UI.Hud
                 _frame.SetSprite(s_frames[index]);
             }
             _number.SetColor(level == OxygenLevel.Critical ? ColorRole.Text : ColorRole.Oxygen);
-            _warning.SetColor(s_colors[index]);
             var warning = OxygenReader.WarningKey(level);
             _warning.SetOrHide(warning == null ? null : Text.Get(warning));
             SetActive(_warningTriangle, level != OxygenLevel.Fine);
@@ -181,7 +182,8 @@ namespace Novent.UI.Hud
             }
             if (_lowFrame != null)
             {
-                _lowFrame.alpha = 1f;
+                // ui-nhip in ui/kieu.mjs of web 164: two steps in 0.66 s.
+                _lowFrame.alpha = isSteady || Mathf.Repeat(Time.unscaledTime, 0.66f) < 0.33f ? 1f : 0.45f;
             }
             if (_criticalFrame != null)
             {
@@ -189,7 +191,11 @@ namespace Novent.UI.Hud
             }
             if (_warningTriangle != null)
             {
-                _warningTriangle.alpha = level >= OxygenLevel.Low && !isSteady ? Mathf.Max(0.5f, flash) : 1f;
+                _warningTriangle.alpha = 1f;
+            }
+            if (_warningSign != null)
+            {
+                _warningSign.alpha = level >= OxygenLevel.Low && !isSteady ? Mathf.Max(0.5f, flash) : 1f;
             }
         }
     }

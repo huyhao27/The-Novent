@@ -16,6 +16,8 @@ namespace Novent.UI.Theme
         /// <summary>A plain white ring for round gauges; made by the prefab builder.</summary>
         public const string NeedleSprite = "Needle";
 
+        public const string DashSprite = "Dash";
+
         public const string StripeSprite = "Stripe";
 
         public const string RingSprite = "Ring";

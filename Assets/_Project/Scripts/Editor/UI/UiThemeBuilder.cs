@@ -19,6 +19,7 @@ namespace Novent.Editor.UI
         private const int FlatSize = 8;
         private const int RingSize = 128;
         private const int StripeSize = 32;
+        private const int DashSize = 30;
         private const float RingThickness = 12f;
 
         public static UiTheme Build()
@@ -111,6 +112,7 @@ namespace Novent.Editor.UI
             sprites[UiTheme.FlatSprite] = Shape(UiTheme.FlatSprite, FlatSize, (x, y) => 1f);
             sprites[UiTheme.RingSprite] = Shape(UiTheme.RingSprite, RingSize, RingAlpha);
             sprites[UiTheme.StripeSprite] = Shape(UiTheme.StripeSprite, StripeSize, (x, y) => (x + y) % StripeSize < StripeSize / 2 ? 1f : 0f);
+            sprites[UiTheme.DashSprite] = Shape(UiTheme.DashSprite, DashSize, (x, y) => x < DashSize * 2f / 3f ? 1f : 0f);
             sprites[UiTheme.NeedleSprite] = Shape(UiTheme.NeedleSprite, RingSize, NeedleAlpha);
             return sprites;
         }

@@ -105,25 +105,11 @@ namespace Novent.Gameplay.StationViews
 
         public Color SignColor = new(0.93f, 0.9f, 1f);
 
-        public Color HintColor = new(1f, 0.72f, 0.3f);
-
         [Tooltip("One per RoomState: Working, Broken, Repairable, Locked.")]
         public Color[] StateColors =
         {
             new(0.62f, 0.9f, 0.72f), new(1f, 0.56f, 0.46f), new(0.6f, 0.95f, 0.66f), new(0.76f, 0.72f, 0.86f)
         };
-
-        [Tooltip("Ring under the spot of the current prompt.")]
-        public Color SpotColor = new(1f, 0.72f, 0.3f, 0.9f);
-
-        [Tooltip("Radius in u of that ring.")]
-        public float SpotRadius = 0.45f;
-
-        [Tooltip("Line width in u of that ring.")]
-        public float SpotRingWidth = 0.06f;
-
-        [Tooltip("How far in u the ring breathes, and how fast in radians per second.")]
-        public Vector2 SpotPulse = new(0.05f, 8f);
 
         [Tooltip("Bob of the arrow over the room to go to: height in u, radians per second.")]
         public Vector2 HintBob = new(0.12f, 4f);

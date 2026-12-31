@@ -202,15 +202,17 @@ namespace Novent.Editor.UI
         private static RectTransform BuildBeltSlot(UiKit kit)
         {
             var root = UiNodes.Root(BeltSlot, 96f, 96f);
+            // The empty slot's picture is only a dashed line.
+            kit.Paint(UiNodes.Fill(root, "Back", 10f, 10f, 10f, 14f), null, ColorRole.Panel);
             var frame = kit.Paint(UiNodes.Fill(root, "Frame"), "SlotTool_Normal", ColorRole.Cell);
-            var icon = kit.Picture(UiNodes.Fill(root, "Icon", 16f, 18f, 16f, 18f));
+            var icon = kit.Picture(UiNodes.Fill(root, "Icon", 8f, 8f, 8f, 10f));
             var cooldown = UiNodes.Fill(root, "Cooldown", 8f, 8f, 8f, 8f);
             var fill = kit.PaintFill(cooldown, null, ColorRole.HudBack, Image.FillMethod.Vertical);
             var gauge = UiFields.Set(cooldown.gameObject.AddComponent<UiGauge>(), "_fill", fill);
             var cap = UiNodes.At(root, "Key", UiNodes.TopLeft, -6f, -10f, 32f, 34f);
             kit.Paint(cap, "KeyCap_Short", ColorRole.Cream);
             var key = kit.Write(UiNodes.Fill(cap, "Text", bottom: 4f), TextStyle.Key, ColorRole.Ink, TextAnchor.MiddleCenter, false);
-            var ammo = kit.Write(UiNodes.At(root, "Ammo", UiNodes.Bottom, 0f, -28f, 96f, 26f), TextStyle.Small, ColorRole.Text, TextAnchor.MiddleCenter, false);
+            var ammo = kit.Write(UiNodes.At(root, "Ammo", UiNodes.BottomRight, 10f, 16f, 60f, 30f), TextStyle.Button, ColorRole.Ink, TextAnchor.MiddleRight, false);
             var level = kit.Write(UiNodes.At(root, "Level", UiNodes.TopRight, 8f, 4f, 30f, 28f), TextStyle.Strong, ColorRole.Accent, TextAnchor.MiddleRight, false);
             UiNodes.Size(root, 96f, 96f);
             UiFields.Set(root.gameObject.AddComponent<BeltSlot>(),

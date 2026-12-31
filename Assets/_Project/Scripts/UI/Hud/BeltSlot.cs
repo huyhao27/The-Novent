@@ -64,8 +64,9 @@ namespace Novent.UI.Hud
             }
             if (_ammoLeft.Changes(ammo))
             {
-                _ammo.SetOrHide(ammo >= 0 ? ammo + "/" + capacity : null);
-                _ammo.SetColor(ammo == 0 ? ColorRole.Danger : ColorRole.Text);
+                _ammo.SetOrHide(ammo >= 0 ? ammo.ToString() : null);
+                // Shown on the slot in use only, which is cream.
+                _ammo.SetColor(ammo == 0 ? ColorRole.Danger : ColorRole.Ink);
             }
         }
     }
