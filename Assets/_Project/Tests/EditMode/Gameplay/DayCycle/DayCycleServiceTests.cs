@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Novent.Core.Events;
+using Novent.Core.Session;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Events;
 using Novent.Tests.Gameplay.Chapter;
@@ -37,6 +38,28 @@ namespace Novent.Tests.Gameplay.DayCycle
 
             Assert.That(_rig.Day.Phase, Is.EqualTo(DayPhase.Sleep));
             Assert.That(_rig.Expedition.CheckDepart().Reason.Key, Is.EqualTo("daycycle.time-to-sleep"));
+        }
+
+        [Test]
+        public void Skip_TwoPlayersRequestTheSameAfternoon_StopsAtEvening()
+        {
+            _rig.Day.Set(1, DayPhase.Afternoon);
+            var request = new SkipPhaseRequest { Day = 1, Phase = DayPhase.Afternoon };
+
+            _rig.Requests.Deliver(new PlayerId(1), request);
+            _rig.Requests.Deliver(new PlayerId(2), request);
+
+            Assert.That(_rig.Day.Phase, Is.EqualTo(DayPhase.Evening));
+        }
+
+        [Test]
+        public void Skip_RequestFromAnEarlierDay_IsRefused()
+        {
+            _rig.Day.Set(2, DayPhase.Afternoon);
+
+            _rig.Requests.Deliver(new PlayerId(1), new SkipPhaseRequest { Day = 1, Phase = DayPhase.Afternoon });
+
+            Assert.That(_rig.Day.Phase, Is.EqualTo(DayPhase.Afternoon));
         }
 
         [Test]

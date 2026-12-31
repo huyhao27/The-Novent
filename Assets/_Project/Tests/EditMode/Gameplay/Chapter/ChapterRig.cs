@@ -237,7 +237,7 @@ namespace Novent.Tests.Gameplay.Chapter
 
         public void Sleep() => Requests.Send(new SleepRequest());
 
-        public void Skip() => Requests.Send(new SkipPhaseRequest());
+        public void Skip() => Requests.Send(new SkipPhaseRequest { Day = Day.Day, Phase = Day.Phase });
 
         public void Craft(string recipeId, int count = 1, bool canRefineMissing = false)
         {

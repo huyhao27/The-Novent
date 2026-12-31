@@ -19,6 +19,9 @@ namespace Novent.Net
         private const string LogPrefix = "[Net]";
         // The largest real request is a trade menu, far below this; anything bigger is a broken client.
         private const int MaxJsonLength = 8192;
+        private const int MaxTypeNameLength = 512;
+        private const int RequestHeaderSize = 3 * sizeof(uint);
+        private const int MaxRequestSize = RequestHeaderSize + (MaxTypeNameLength + MaxJsonLength) * sizeof(char);
 
         private readonly NetworkManager _network;
         private readonly RequestChannel _requests;
@@ -32,6 +35,7 @@ namespace Novent.Net
             if (_network.IsServer)
             {
                 _network.CustomMessagingManager.RegisterNamedMessageHandler(MessageName, HandleRequest);
+                _network.OnClientDisconnectCallback += HandleClientDisconnected;
             }
             else
             {
@@ -66,18 +70,30 @@ namespace Novent.Net
             }
             // Null once the NetworkManager has shut down; its handlers went with it.
             _network.CustomMessagingManager?.UnregisterNamedMessageHandler(MessageName);
+            _network.OnClientDisconnectCallback -= HandleClientDisconnected;
         }
 
         private void HandleRequest(ulong senderId, FastBufferReader reader)
         {
-            reader.ReadValueSafe(out uint serial);
-            reader.ReadValueSafe(out string typeName);
-            reader.ReadValueSafe(out string json);
-            if (json.Length > MaxJsonLength)
+            var size = reader.Length - reader.Position;
+            if (size < RequestHeaderSize || size > MaxRequestSize)
             {
-                Debug.LogWarning($"{LogPrefix} Request from client {senderId} dropped: too large.");
+                Debug.LogWarning($"{LogPrefix} Request from client {senderId} dropped: invalid size.");
                 return;
             }
+
+            reader.ReadValueSafe(out uint serial);
+            var stringsStart = reader.Position;
+            if (!TrySkipString(reader, MaxTypeNameLength) || !TrySkipString(reader, MaxJsonLength) ||
+                reader.Position != reader.Length)
+            {
+                Debug.LogWarning($"{LogPrefix} Request from client {senderId} dropped: invalid string data.");
+                return;
+            }
+
+            reader.Seek(stringsStart);
+            reader.ReadValueSafe(out string typeName);
+            reader.ReadValueSafe(out string json);
             // Serials only grow and messages arrive in order, so one number per client is enough.
             if (_lastSerials.TryGetValue(senderId, out var last) && serial <= last)
             {
@@ -86,6 +102,31 @@ namespace Novent.Net
             }
             _lastSerials[senderId] = serial;
             _requests.DeliverJson(new PlayerId(senderId), typeName, json);
+        }
+
+        private static bool TrySkipString(FastBufferReader reader, int maxLength)
+        {
+            if (!reader.TryBeginRead(sizeof(uint)))
+            {
+                return false;
+            }
+
+            // NGO stores a uint character count followed by UTF-16 code units. Bound the count
+            // before multiplying because the string reader computes its byte count as an int.
+            reader.ReadValueSafe(out uint length);
+            var remainingChars = (reader.Length - reader.Position) / sizeof(char);
+            if (length > maxLength || length > remainingChars)
+            {
+                return false;
+            }
+
+            reader.Seek(reader.Position + (int)length * sizeof(char));
+            return true;
+        }
+
+        private void HandleClientDisconnected(ulong clientId)
+        {
+            _lastSerials.Remove(clientId);
         }
     }
 }
