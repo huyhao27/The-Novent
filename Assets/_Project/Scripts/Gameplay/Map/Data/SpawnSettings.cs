@@ -18,6 +18,10 @@ namespace Novent.Gameplay.Map.Data
         public int BeaconColumnGap;
         public CreaturePlacementRules CreaturePlacement;
 
+        /// <summary>Ore the depths near the station must hold together, so a bay can be repaired in a day.</summary>
+        public List<string> RequiredNodeDepths;
+        public List<(string ContentId, int Count)> RequiredNodes;
+
         /// <summary>Smallest and largest group per species id.</summary>
         public Dictionary<string, (int Min, int Max)> GroupSizes;
 

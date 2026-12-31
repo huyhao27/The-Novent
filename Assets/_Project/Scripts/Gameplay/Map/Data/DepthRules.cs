@@ -10,6 +10,9 @@ namespace Novent.Gameplay.Map.Data
         public double HazardChunkRatio;
         public int CacheCount;
 
+        /// <summary>Extra ore nodes as a share of the depth's ore, added after everything else.</summary>
+        public double OreBonus;
+
         /// <summary>Share of each chunk type, by type name.</summary>
         public Dictionary<string, double> TypeWeights;
 
