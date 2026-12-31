@@ -16,6 +16,7 @@ namespace Novent.UI.Menu
         private readonly RectTransform _viewport;
         private readonly RectTransform _art;
         private readonly TMP_FontAsset _font;
+        private readonly TMP_FontAsset _boldFont;
         private readonly UiSettings _settings;
         private Vector2 _lastSize;
 
@@ -31,6 +32,7 @@ namespace Novent.UI.Menu
             var themed = backdrop != null ? backdrop.GetComponent<ThemedImage>() : null;
             Theme = themed != null ? themed.Theme : null;
             _font = Theme != null ? Theme.Text(TextStyle.Body).Font : null;
+            _boldFont = Theme != null ? Theme.Text(TextStyle.Title).Font : null;
             if (legacy != null)
             {
                 legacy.gameObject.SetActive(false);
@@ -73,12 +75,13 @@ namespace Novent.UI.Menu
             TextAlignmentOptions alignment, bool isBold = false)
         {
             var text = Rect(parent, name, bounds.x, bounds.y, bounds.width, bounds.height).gameObject.AddComponent<TextMeshProUGUI>();
-            if (_font != null)
+            var font = isBold && _boldFont != null ? _boldFont : _font;
+            if (font != null)
             {
-                text.font = _font;
+                text.font = font;
             }
             text.fontSize = _settings.TextSize(size);
-            text.fontStyle = isBold ? FontStyles.Bold : FontStyles.Normal;
+            text.fontStyle = isBold && _boldFont == null ? FontStyles.Bold : FontStyles.Normal;
             text.alignment = alignment;
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.color = Paper;

@@ -9,11 +9,11 @@ namespace Novent.Tests.UI
 {
     public sealed class CreateWorldPanelTests
     {
-        [TestCase(0, VisualIds.CharacterViet, "Việt", "▽", "MENU_Poster_Viet", 70)]
-        [TestCase(1, VisualIds.CharacterNiamh, "Niamh", "◇", "MENU_Poster_Niamh", 521)]
-        [TestCase(2, VisualIds.CharacterJonas, "Jonas", "○", "MENU_Poster_Jonas", 972)]
-        [TestCase(3, VisualIds.CharacterMei, "Mei", "□", "MENU_Poster_Mei", 1423)]
-        public void Card_HasTheWebOrderPosterAndSelectedOffset(int index, string id, string name, string glyph, string poster, float x)
+        [TestCase(0, VisualIds.CharacterViet, "Việt", 3, "MENU_Poster_Viet", 70)]
+        [TestCase(1, VisualIds.CharacterNiamh, "Niamh", 4, "MENU_Poster_Niamh", 521)]
+        [TestCase(2, VisualIds.CharacterJonas, "Jonas", 32, "MENU_Poster_Jonas", 972)]
+        [TestCase(3, VisualIds.CharacterMei, "Mei", 4, "MENU_Poster_Mei", 1423)]
+        public void Card_HasTheWebOrderPosterAndSelectedOffset(int index, string id, string name, int corners, string poster, float x)
         {
             var text = new UiText(ShippedContent.Text());
             var cards = new List<ItemModel>();
@@ -25,7 +25,7 @@ namespace Novent.Tests.UI
             Assert.That(cards[index].IsSelected, Is.True);
             Assert.That(cards.FindAll(card => card.IsSelected).Count, Is.EqualTo(1));
             Assert.That(CharacterCards.Title(text, index), Is.EqualTo(name));
-            Assert.That(CharacterCards.Glyph(index), Is.EqualTo(glyph));
+            Assert.That(CharacterCards.Sign(index).Corners, Is.EqualTo(corners));
             Assert.That(CharacterCards.Poster(index), Is.EqualTo(poster));
             Assert.That(bounds.x, Is.EqualTo(x));
             Assert.That(bounds.width, Is.EqualTo(427));

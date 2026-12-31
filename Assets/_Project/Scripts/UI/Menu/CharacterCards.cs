@@ -8,7 +8,8 @@ namespace Novent.UI.Menu
     public static class CharacterCards
     {
         private static readonly string[] s_labels = { "viet", "niamh", "jonas", "mei" };
-        private static readonly string[] s_glyphs = { "▽", "◇", "○", "□" };
+        // The sign on each suit, corner by corner from the middle: triangle, diamond, ring, square.
+        private static readonly (int Corners, float Turn)[] s_signs = { (3, -90f), (4, 90f), (32, 0f), (4, 45f) };
         private static readonly string[] s_posters = { "MENU_Poster_Viet", "MENU_Poster_Niamh", "MENU_Poster_Jonas", "MENU_Poster_Mei" };
         private static readonly string[] s_standing = { "ILL_Standing_Viet", "ILL_Standing_Niamh", "ILL_Standing_Jonas", "ILL_Standing_Mei" };
 
@@ -18,7 +19,7 @@ namespace Novent.UI.Menu
 
         public static string Title(UiText text, int index) => text.Get("ui.character." + s_labels[index]);
 
-        public static string Glyph(int index) => s_glyphs[index];
+        public static (int Corners, float Turn) Sign(int index) => s_signs[index];
 
         public static void Add(List<ItemModel> cards, UiText text, string selected)
         {

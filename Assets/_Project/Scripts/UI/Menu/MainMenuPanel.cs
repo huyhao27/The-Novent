@@ -97,8 +97,7 @@ namespace Novent.UI.Menu
             MenuCanvas.Image(frame, "Divider", new Rect(223, 387, 617, 3), null, MenuCanvas.Paper);
             _selection = MenuCanvas.Rect(frame, "Selection", 250, 462, 520, 58);
             MenuCanvas.Image(_selection, "Sweep", new Rect(-63, 5, 420, 45), null, new Color32(54, 58, 104, 150));
-            var arrow = _canvas.Label(_selection, "Arrow", new Rect(-41, 0, 38, 52), "▸", 34, TextAlignmentOptions.MidlineLeft);
-            arrow.color = MenuCanvas.Accent;
+            MenuSign.Add(_selection, "Arrow", new Vector2(-27, 27), 11f, 3, 0f, 0f, MenuCanvas.Accent);
             var stroke = UiIcons.Find(_canvas.Theme, "MENU_OrangeStroke");
             _stroke = MenuCanvas.Image(_selection, "Underline", new Rect(0, 47, 200, 18), stroke,
                 stroke != null ? Color.white : MenuCanvas.Accent);

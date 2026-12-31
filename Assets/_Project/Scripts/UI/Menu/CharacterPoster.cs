@@ -3,6 +3,7 @@ using UnityEngine.UI;
 
 namespace Novent.UI.Menu
 {
+    [RequireComponent(typeof(CanvasRenderer))]
     internal sealed class CharacterPoster : MaskableGraphic
     {
         private const int Points = 32;

@@ -3,6 +3,7 @@ using UnityEngine.UI;
 
 namespace Novent.UI.Menu
 {
+    [RequireComponent(typeof(CanvasRenderer))]
     internal sealed class MenuGlowGraphic : MaskableGraphic
     {
         private const int Sides = 16;

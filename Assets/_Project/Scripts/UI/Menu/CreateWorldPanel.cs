@@ -115,8 +115,21 @@ namespace Novent.UI.Menu
             var border = MenuCanvas.Rect(root, "Neon", 0, 0, bounds.width, bounds.height).gameObject.AddComponent<CharacterPoster>();
             border.Bind(null, true);
             _borders[index] = border;
-            var name = CharacterCards.Title(_text, index) + " " + CharacterCards.Glyph(index);
-            _canvas.Label(root, "Name", new Rect(4, 557, bounds.width - 8, 60), name, 38, TextAlignmentOptions.Center, true);
+            _canvas.Label(root, "Name", new Rect(4, 557, bounds.width - 8, 60), CharacterCards.Title(_text, index), 38, TextAlignmentOptions.Center, true);
+            AddSign(root, index);
+        }
+
+        // Drawn, because the font has no such letters. The name moves left to keep the pair in the middle.
+        private static void AddSign(RectTransform card, int index)
+        {
+            const float radius = 13f;
+            const float gap = 12f;
+            var name = card.Find("Name").GetComponent<TextMeshProUGUI>();
+            var middle = card.rect.width / 2f;
+            var width = name.preferredWidth;
+            name.rectTransform.anchoredPosition += new Vector2(-(gap / 2f + radius), 0f);
+            var (corners, turn) = CharacterCards.Sign(index);
+            MenuSign.Add(card, "Sign", new Vector2(middle + width / 2f + gap / 2f, 587f), radius, corners, turn, 3f, MenuCanvas.Paper);
         }
 
         private MenuButton MakeButton(string name, Rect bounds, string text, string spriteName, Color fill, Color ink)
