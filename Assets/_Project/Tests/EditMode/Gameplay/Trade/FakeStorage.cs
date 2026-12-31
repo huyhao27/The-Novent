@@ -19,8 +19,12 @@ namespace Novent.Tests.Gameplay.Trade
 
         public void Add(string itemId, int quantity) => _items[itemId] = Count(itemId) + quantity;
 
-        public bool TryTake(IReadOnlyList<ItemAmount> items)
+        public bool TryTake(IReadOnlyList<ItemAmount> items, int tally = 0)
         {
+            if (tally < 0 || Tally < tally)
+            {
+                return false;
+            }
             foreach (var item in items)
             {
                 if (Count(item.ItemId) < item.Quantity)
@@ -32,6 +36,7 @@ namespace Novent.Tests.Gameplay.Trade
             {
                 _items[item.ItemId] = Count(item.ItemId) - item.Quantity;
             }
+            Tally -= tally;
             return true;
         }
 

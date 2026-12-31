@@ -25,6 +25,6 @@ namespace Novent.Gameplay.Shared.Equipment
 
         FlyerStats StatsOf(PlayerId player);
 
-        Verdict CheckUpgrade(string upgradeId);
+        Verdict CheckUpgrade(string upgradeId, bool canRefineMissing = false);
     }
 }

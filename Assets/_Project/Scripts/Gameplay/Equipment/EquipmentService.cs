@@ -11,6 +11,7 @@ using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Station;
 using Novent.Gameplay.Shared.Storage;
+using Novent.Gameplay.Shared.Story;
 
 namespace Novent.Gameplay.Equipment
 {
@@ -26,6 +27,7 @@ namespace Novent.Gameplay.Equipment
         private readonly IMaterialPlanner _planner;
         private readonly IStation _station;
         private readonly IStationAccess _access;
+        private readonly IStory _story;
         private readonly FlyerStatsTable _statsTable;
         private readonly Func<INetSession> _session;
         private readonly int _maxBottlesPerTrip;
@@ -34,6 +36,7 @@ namespace Novent.Gameplay.Equipment
         private readonly Dictionary<PlayerId, PlayerKit> _kits = new();
         private readonly List<string> _selectable = new();
         private FlyerStats _stats;
+        private bool _isUpgrading;
 
         public EquipmentService(
             IContentDatabase content,
@@ -42,6 +45,7 @@ namespace Novent.Gameplay.Equipment
             IMaterialPlanner planner,
             IStation station,
             IStationAccess access,
+            IStory story,
             FlyerStatsTable statsTable,
             Func<INetSession> session)
         {
@@ -51,6 +55,7 @@ namespace Novent.Gameplay.Equipment
             _planner = planner ?? throw new ArgumentNullException(nameof(planner));
             _station = station ?? throw new ArgumentNullException(nameof(station));
             _access = access ?? throw new ArgumentNullException(nameof(access));
+            _story = story ?? throw new ArgumentNullException(nameof(story));
             _statsTable = statsTable ?? throw new ArgumentNullException(nameof(statsTable));
             _session = session ?? throw new ArgumentNullException(nameof(session));
             _maxBottlesPerTrip = (int)content.Number("OxygenConsumable", GameIds.OxygenBottle, "MaxCarryPerTrip");
@@ -93,21 +98,27 @@ namespace Novent.Gameplay.Equipment
             return _stats;
         }
 
-        public Verdict CheckUpgrade(string upgradeId)
+        public Verdict CheckUpgrade(string upgradeId, bool canRefineMissing = false)
         {
             if (upgradeId == null || !_content.Upgrades.TryGet(upgradeId, out var upgrade))
             {
                 return Verdict.No("equipment.not-owned");
             }
-            var level = LevelOf(upgrade.TargetId);
-            if (level >= upgrade.ToLevel)
-            {
-                return Verdict.No("equipment.already-upgraded");
-            }
+            return CheckUpgrade(upgrade, canRefineMissing, out _);
+        }
+
+        private Verdict CheckUpgrade(UpgradeDef upgrade, bool canRefineMissing, out MaterialPlan cost)
+        {
+            cost = null;
             var access = _access.CheckInside();
             if (!access.IsOk)
             {
                 return access;
+            }
+            var level = LevelOf(upgrade.TargetId);
+            if (level >= upgrade.ToLevel)
+            {
+                return Verdict.No("equipment.already-upgraded");
             }
             if (level != upgrade.FromLevel)
             {
@@ -117,11 +128,24 @@ namespace Novent.Gameplay.Equipment
             {
                 return Verdict.No("workshop.broken");
             }
+            if (upgrade.IsToolPurchase)
+            {
+                var blueprint = _content.Equipment.Get(upgrade.TargetId).BlueprintId;
+                if (blueprint != null && _storage.Count(blueprint) == 0)
+                {
+                    return Verdict.No("workshop.need-blueprint");
+                }
+                if (blueprint == null && !_story.HasReached(GameIds.MilestoneFirstOrder))
+                {
+                    return Verdict.No("equipment.after-first-sale");
+                }
+            }
             if (_storage.Tally < upgrade.Price)
             {
                 return Verdict.No("storage.need-tally", upgrade.Price);
             }
-            return Cost(upgrade).IsAffordable ? Verdict.Ok : Verdict.No("storage.not-enough");
+            cost = _planner.Plan(_content.Recipes.Get(upgrade.CostRecipeId).Inputs, 1, canRefineMissing);
+            return cost.IsAffordable ? Verdict.Ok : Verdict.No("storage.not-enough");
         }
 
         public void Grant(string toolId)
@@ -256,24 +280,36 @@ namespace Novent.Gameplay.Equipment
             }
         }
 
-        private MaterialPlan Cost(UpgradeDef upgrade)
-        {
-            return _planner.Plan(_content.Recipes.Get(upgrade.CostRecipeId).Inputs, 1, true);
-        }
-
         private void HandleUpgrade(PlayerId sender, UpgradeRequest request)
         {
-            if (!CheckUpgrade(request.UpgradeId).IsOk)
+            if (!_session().IsHost || _isUpgrading || request.UpgradeId == null
+                || !_content.Upgrades.TryGet(request.UpgradeId, out var upgrade)
+                || !CheckUpgrade(upgrade, request.CanRefineMissing, out var cost).IsOk)
             {
                 return;
             }
-            var upgrade = _content.Upgrades.Get(request.UpgradeId);
-            if (_storage.TryTake(Cost(upgrade).Taken) && _storage.TrySpendTally(upgrade.Price))
+
+            // Storage change listeners run synchronously, before this level has been applied.
+            _isUpgrading = true;
+            try
             {
+                if (!_storage.TryTake(cost.Taken, upgrade.Price))
+                {
+                    return;
+                }
+                var buyerKit = upgrade.IsToolPurchase ? KitOf(sender) : null;
                 SetLevel(upgrade.TargetId, upgrade.ToLevel);
+                if (buyerKit != null && _selectable.Contains(upgrade.TargetId))
+                {
+                    buyerKit.PlaceInFreeSlot(upgrade.TargetId);
+                }
                 _stats = _statsTable.Read(LevelOf);
                 Announce();
                 SaveSoon();
+            }
+            finally
+            {
+                _isUpgrading = false;
             }
         }
 

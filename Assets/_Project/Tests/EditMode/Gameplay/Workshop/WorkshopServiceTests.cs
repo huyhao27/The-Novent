@@ -1,4 +1,3 @@
-using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.DevTools;
 using Novent.Tests.Gameplay.Chapter;
@@ -37,7 +36,7 @@ namespace Novent.Tests.Gameplay.Workshop
             Assert.That(Reason(Plate, 0), Is.EqualTo("workshop.count-too-low"));
             Assert.That(Reason(Plate, 100), Is.EqualTo("workshop.count-too-high"));
             Assert.That(Reason(Plate), Is.EqualTo("storage.not-enough"));
-            Assert.That(Reason(StasisGun), Is.EqualTo("workshop.need-blueprint"));
+            Assert.That(Reason(StasisGun), Is.EqualTo("workshop.not-craftable"));
 
             _rig.Dispose();
             _rig = new ChapterRig();
@@ -55,21 +54,27 @@ namespace Novent.Tests.Gameplay.Workshop
             Assert.That(_rig.Storage.Count("COM-101"), Is.EqualTo(2));
         }
 
-        [Test]
-        public void Craft_ToolFromBlueprintAndRaw_IsOwnedOnce()
+        [TestCase("RCP-211", "TOL-605")]
+        [TestCase("RCP-212", "TOL-606")]
+        [TestCase(StasisGun, GameIds.StasisGun)]
+        [TestCase("RCP-214", GameIds.PlasmaRifle)]
+        public void Craft_PurchaseRecipeFromBlueprintAndMaterials_IsRejected(string recipeId, string toolId)
         {
+            _rig.Sell(1000, true);
             _rig.Give(
-                new ItemAmount("BPR-111", 1), new ItemAmount("RES-101", 9), new ItemAmount("RES-102", 9),
-                new ItemAmount("RES-103", 9), new ItemAmount("RES-104", 9));
+                new ItemAmount("BPR-111", 1), new ItemAmount("BPR-112", 1),
+                new ItemAmount("COM-101", 9), new ItemAmount("COM-102", 9),
+                new ItemAmount("COM-103", 9), new ItemAmount("COM-104", 9));
 
-            Assert.That(Reason(StasisGun, 2), Is.EqualTo("workshop.one-tool-only"));
-            _rig.Craft(StasisGun, 1, true);
+            _rig.Craft(recipeId, 1, true);
 
-            Assert.That(_rig.Equipment.Owns(GameIds.StasisGun), Is.True);
-            Assert.That(_rig.Equipment.LoadoutOf(PlayerId.Local), Has.Member(GameIds.StasisGun));
-            Assert.That(_rig.Storage.Count("BPR-111"), Is.EqualTo(1), "the blueprint is not used up");
-            Assert.That(Reason(StasisGun), Is.EqualTo("workshop.already-owned"));
-            Assert.That(_rig.Workshop.MaxCraftable(StasisGun, true), Is.Zero);
+            Assert.That(_rig.Equipment.Owns(toolId), Is.False);
+            Assert.That(_rig.Storage.Count("COM-101"), Is.EqualTo(9));
+            Assert.That(_rig.Storage.Count("COM-102"), Is.EqualTo(9));
+            Assert.That(_rig.Storage.Count("COM-103"), Is.EqualTo(9));
+            Assert.That(_rig.Storage.Count("COM-104"), Is.EqualTo(9));
+            Assert.That(Reason(recipeId), Is.EqualTo("workshop.not-craftable"));
+            Assert.That(_rig.Workshop.MaxCraftable(recipeId, true), Is.Zero);
         }
 
         [TestCase(0, 0)]

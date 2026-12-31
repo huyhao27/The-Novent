@@ -9,6 +9,7 @@ using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.Equipment;
 using Novent.Gameplay.Shared.Station;
 using Novent.Gameplay.Shared.Storage;
+using Novent.Gameplay.Shared.Story;
 using Novent.Gameplay.Shared.Worlds;
 
 namespace Novent.Gameplay.Equipment
@@ -20,7 +21,7 @@ namespace Novent.Gameplay.Equipment
         private static readonly Type[] s_required =
         {
             typeof(IContentDatabase), typeof(IContentFiles), typeof(IRequestChannel), typeof(SaveService),
-            typeof(IStorageAuthority), typeof(IMaterialPlanner), typeof(IStation), typeof(IStationAccess)
+            typeof(IStorageAuthority), typeof(IMaterialPlanner), typeof(IStation), typeof(IStationAccess), typeof(IStory)
         };
 
         [NonSerialized] private EquipmentService _equipment;
@@ -38,6 +39,7 @@ namespace Novent.Gameplay.Equipment
                 Services.Get<IMaterialPlanner>(),
                 Services.Get<IStation>(),
                 Services.Get<IStationAccess>(),
+                Services.Get<IStory>(),
                 FlyerStatsTable.Load(content, Services.Get<IContentFiles>()),
                 () => Services.Get<INetSession>());
             _section = new WorldSection<EquipmentSaveData>(

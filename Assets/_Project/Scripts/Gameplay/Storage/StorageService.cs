@@ -53,8 +53,12 @@ namespace Novent.Gameplay.Storage
             Announce();
         }
 
-        public bool TryTake(IReadOnlyList<ItemAmount> items)
+        public bool TryTake(IReadOnlyList<ItemAmount> items, int tally = 0)
         {
+            if (tally < 0 || Tally < tally)
+            {
+                return false;
+            }
             // Summed first: the same id may be listed twice.
             _needed.Clear();
             for (var i = 0; i < items.Count; i++)
@@ -85,7 +89,8 @@ namespace Novent.Gameplay.Storage
                     _items.Remove(pair.Key);
                 }
             }
-            if (_needed.Count > 0)
+            Tally -= tally;
+            if (_needed.Count > 0 || tally > 0)
             {
                 Announce();
             }

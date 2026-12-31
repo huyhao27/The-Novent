@@ -20,12 +20,14 @@ namespace Novent.UI.Station
         private const string Tools = "tools";
         private const string Upgrades = "upgrades";
         private const string NotEnough = "storage.not-enough";
+        private const string NeedTally = "storage.need-tally";
 
         private static readonly string[] s_tabs = { Refine, Craft, Tools, Upgrades };
 
         private readonly IWorkshop _workshop;
         private readonly IEquipment _equipment;
         private readonly IStorage _storage;
+        private readonly IMaterialPlanner _planner;
         private readonly IContentDatabase _content;
         private readonly IRequestChannel _requests;
         private readonly ItemPicker _picker = new();
@@ -38,6 +40,7 @@ namespace Novent.UI.Station
             IWorkshop workshop,
             IEquipment equipment,
             IStorage storage,
+            IMaterialPlanner planner,
             IContentDatabase content,
             IRequestChannel requests)
             : base(text, host)
@@ -45,6 +48,7 @@ namespace Novent.UI.Station
             _workshop = workshop;
             _equipment = equipment;
             _storage = storage;
+            _planner = planner;
             _content = content;
             _requests = requests;
         }
@@ -248,22 +252,35 @@ namespace Novent.UI.Station
         private ItemModel UpgradeRow(string targetId)
         {
             var row = new ItemModel { Id = targetId, IconId = IconOf(targetId), Title = TargetName(targetId) };
-            if (!IsAvailable(targetId))
-            {
-                row.Value = Text.Get("ui.workshop.not-owned");
-                row.Mark = ItemMark.Locked;
-                return row;
-            }
             var next = NextUpgrade(targetId);
             if (next == null)
             {
-                row.Value = Text.Get("ui.workshop.max-level");
+                row.Value = Text.Get(UnavailableLabel(targetId));
+                row.Mark = IsTool(targetId) && !_equipment.Owns(targetId) ? ItemMark.Locked : ItemMark.None;
                 return row;
             }
-            var isOk = _equipment.CheckUpgrade(next.Id).IsOk;
             row.Subtitle = next.Effect;
-            row.Value = Text.Get(isOk ? "ui.enough" : "ui.missing");
-            row.Mark = isOk ? ItemMark.Enough : ItemMark.Missing;
+            var verdict = _equipment.CheckUpgrade(next.Id);
+            if (verdict.IsOk)
+            {
+                row.Value = Text.Get("ui.enough");
+                row.Mark = ItemMark.Enough;
+            }
+            else if (CanRefine(next, verdict))
+            {
+                row.Value = Text.Get("ui.workshop.enough-refined");
+                row.Mark = ItemMark.Warning;
+            }
+            else if (verdict.Reason.Key is NotEnough or NeedTally)
+            {
+                row.Value = Text.Get("ui.missing");
+                row.Mark = ItemMark.Missing;
+            }
+            else
+            {
+                row.Subtitle = Text.Reason(verdict);
+                row.Mark = ItemMark.Locked;
+            }
             return row;
         }
 
@@ -272,9 +289,9 @@ namespace Novent.UI.Station
             model.DetailIconId = IconOf(targetId);
             model.DetailTitle = TargetName(targetId);
             var next = NextUpgrade(targetId);
-            if (next == null || !IsAvailable(targetId))
+            if (next == null)
             {
-                model.DetailBody = Text.Get(IsAvailable(targetId) ? "ui.workshop.max-level" : "ui.workshop.not-owned");
+                model.DetailBody = Text.Get(UnavailableLabel(targetId));
                 return;
             }
             model.DetailBody = next.Effect;
@@ -289,22 +306,62 @@ namespace Novent.UI.Station
                 Mark = _storage.Tally >= next.Price ? ItemMark.Enough : ItemMark.Missing
             });
             var verdict = _equipment.CheckUpgrade(next.Id);
+            var canRefine = CanRefine(next, verdict);
+            var action = next.IsToolPurchase ? "ui.workshop.buy-tool" : "ui.workshop.upgrade";
             model.Primary = new ActionModel
             {
-                Text = Text.Get("ui.workshop.upgrade"),
+                Text = Text.Get(action),
                 IsEnabled = verdict.IsOk,
-                Reason = Text.Reason(verdict),
-                IsShortOfTally = !verdict.IsOk && _storage.Tally < next.Price,
-                Pressed = () => Upgrade(next)
+                Reason = canRefine ? Text.Get("ui.workshop.enough-refined") : Text.Reason(verdict),
+                IsShortOfTally = !verdict.IsOk && verdict.Reason.Key == NeedTally,
+                Pressed = () => Upgrade(next, false)
             };
+            if (canRefine)
+            {
+                model.Secondary = new ActionModel
+                {
+                    Text = Text.Get("ui.workshop.craft-missing"),
+                    Pressed = () => AskToRefine(next, action)
+                };
+            }
         }
 
-        private void Upgrade(UpgradeDef upgrade)
+        private bool CanRefine(UpgradeDef upgrade, Verdict verdict)
         {
-            _requests.Send(new UpgradeRequest { UpgradeId = upgrade.Id });
+            return !verdict.IsOk && verdict.Reason.Key == NotEnough && _equipment.CheckUpgrade(upgrade.Id, true).IsOk;
+        }
+
+        private void AskToRefine(UpgradeDef upgrade, string action)
+        {
+            if (!CanRefine(upgrade, _equipment.CheckUpgrade(upgrade.Id)))
+            {
+                Host.Refresh();
+                return;
+            }
+            var plan = _planner.Plan(_content.Recipes.Get(upgrade.CostRecipeId).Inputs, 1, true);
+            Host.Confirm(new ConfirmModel
+            {
+                Title = Text.Get(upgrade.IsToolPurchase ? "ui.workshop.refine-buy-title" : "ui.workshop.refine-upgrade-title",
+                    TargetName(upgrade.TargetId)),
+                Body = Text.Get("ui.workshop.refine-first", MaterialLines.List(Text, plan.Refined)) + "\n"
+                    + Text.Get("ui.workshop.refine-cost", MaterialLines.List(Text, plan.Taken)) + "\n"
+                    + Text.Tally(upgrade.Price),
+                AcceptText = Text.Get(action),
+                Accepted = () =>
+                {
+                    Upgrade(upgrade, true);
+                    Host.Refresh();
+                }
+            });
+        }
+
+        private void Upgrade(UpgradeDef upgrade, bool canRefineMissing)
+        {
+            _requests.Send(new UpgradeRequest { UpgradeId = upgrade.Id, CanRefineMissing = canRefineMissing });
             if (_equipment.LevelOf(upgrade.TargetId) >= upgrade.ToLevel)
             {
-                Host.Notify(new TextRef("ui.workshop.upgraded", TargetName(upgrade.TargetId)));
+                var notice = upgrade.IsToolPurchase ? "ui.workshop.tool-bought" : "ui.workshop.upgraded";
+                Host.Notify(new TextRef(notice, TargetName(upgrade.TargetId)));
             }
         }
 
@@ -326,10 +383,9 @@ namespace Novent.UI.Station
             return UiIcons.OfTool(id, _equipment.LevelOf(id));
         }
 
-        // Suit parts are always there; only tools can be missing.
-        private bool IsAvailable(string targetId)
+        private string UnavailableLabel(string targetId)
         {
-            return !IsTool(targetId) || _equipment.Owns(targetId);
+            return IsTool(targetId) && !_equipment.Owns(targetId) ? "ui.workshop.not-owned" : "ui.workshop.max-level";
         }
 
         private string TargetName(string targetId)
