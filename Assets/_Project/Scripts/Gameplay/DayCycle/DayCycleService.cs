@@ -107,7 +107,7 @@ namespace Novent.Gameplay.DayCycle
 
         private void HandleSkip(PlayerId sender, SkipPhaseRequest request)
         {
-            if (CheckSkip().IsOk)
+            if (request.Day == Day && request.Phase == Phase && CheckSkip().IsOk)
             {
                 CompletePhase();
             }

@@ -22,8 +22,9 @@ namespace Novent.UI.Station
 
         private void SkipPhase()
         {
-            var from = Services.Get<IDayCycle>().Phase;
-            Services.Get<IRequestChannel>().Send(new SkipPhaseRequest());
+            var day = Services.Get<IDayCycle>();
+            var from = day.Phase;
+            Services.Get<IRequestChannel>().Send(new SkipPhaseRequest { Day = day.Day, Phase = from });
             // Not read back from the game: a guest's answer comes later than the banner.
             Panels.Open<PhaseBannerPanel>(banner => banner.Show(from, from + 1));
         }
