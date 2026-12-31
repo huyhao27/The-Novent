@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 
@@ -15,6 +16,10 @@ namespace Novent.Gameplay.TripViews
         private const string RoomCoreArtId = VisualIds.BossPartPrefix + "Core";
         // Enough to bring a glow in front of the painted lamp it belongs to, u.
         private const float GlowNearer = 2f;
+        private const string TrumboSignArtId = "PORT_Sign";
+        private const string TrumboSignState = "trumbo";
+        // On the back wall of the berth: CHO_BANG in render/canh-vip.mjs of web 164.
+        private static readonly Vector2 s_trumboSign = new(-0.2f, 41.2f);
 
         private readonly List<ISpriteView> _pictures = new();
         private readonly List<Lamp> _lamps = new();
@@ -75,6 +80,10 @@ namespace Novent.Gameplay.TripViews
                         AddDeadLamps(piece);
                     }
                 }
+            }
+            if (Scene.Id == SceneIds.Belt && Kit.Game.VipTrade is { HasTrumboSign: true })
+            {
+                Add(TrumboSignArtId, TrumboSignState, s_trumboSign.ToWorld(), Kit.SceneryTint(Scene.Id, s_trumboSign));
             }
             foreach (var mark in Scene.Marks)
             {

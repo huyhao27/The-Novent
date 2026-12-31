@@ -28,7 +28,8 @@ namespace Novent.Tests.Gameplay.Trade
             {
                 rig.Crew.Milestones.Add(GameIds.MilestoneLinh);
             }
-            Open(rig);
+            // A broken port sells three portions at most (U-110).
+            Open(rig, portWorks ? 20 : 3);
             rig.Trade.Step(300f);
             Assert.That(rig.Trade.PendingSceneId, Is.Null);
             Assert.That(rig.Trade.TryQueueBeforeSleep(), Is.False);
@@ -331,10 +332,10 @@ namespace Novent.Tests.Gameplay.Trade
             rig.Trade.Step(300f);
         }
 
-        private static void Open(TradeRig rig)
+        private static void Open(TradeRig rig, int portions = 20)
         {
             rig.Stock("CGO-101", 20);
-            rig.OpenNormal(TradeRig.Line("CGO-101", 20));
+            rig.OpenNormal(TradeRig.Line("CGO-101", portions));
             Assert.That(rig.Session, Is.Not.Null);
         }
 

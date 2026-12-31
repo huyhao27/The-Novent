@@ -54,6 +54,7 @@ namespace Novent.Gameplay.TradeViews
         private ServiceMarks _marks;
         private IVipTrade _vip;
         private IWorldLabel _vipSpeech;
+        private VipShipView _vipShip;
         private IGameText _texts;
         private string _shownVipLine;
 
@@ -98,6 +99,7 @@ namespace Novent.Gameplay.TradeViews
             _walker.Refresh();
             var session = _trade.Session;
             RefreshVipSpeech();
+            _vipShip.Refresh();
             if (session == null)
             {
                 // Closed: the picture stays as it was until the station scene takes over.
@@ -143,6 +145,7 @@ namespace Novent.Gameplay.TradeViews
             var kit = new PortKit(factory, Services.Get<IWorldMarkers>(), texts, _settings, transform, _painting != null);
             _vipSpeech = kit.CreateLabel(_vipSpeechPlace, _settings.SpeechHeight);
             _vipSpeech.SetVisible(false);
+            _vipShip = new VipShipView(kit, layout, _vip);
 
             PortRoomView.Build(kit, layout);
             _fabricator = new FabricatorView(kit, layout);
