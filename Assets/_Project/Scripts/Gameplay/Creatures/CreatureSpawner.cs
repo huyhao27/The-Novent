@@ -26,8 +26,12 @@ namespace Novent.Gameplay.Creatures
             var stats = species.Definition.Stats;
             var random = root.Fork(site.Id);
             var count = site.Count > 0 ? site.Count : random.Range(stats.MinGroupSize, stats.MaxGroupSize + 1);
+            if (site.Lost >= count)
+            {
+                return;
+            }
             var group = new CreatureGroup(site.Id, species, site.Position) { Confinement = confinement };
-            for (var i = 0; i < count; i++)
+            for (var i = site.Lost; i < count; i++)
             {
                 group.Add(Create(space, group, count, $"{site.Id}:{i}", root.Fork($"{site.Id}:{i}")));
             }

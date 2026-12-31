@@ -32,6 +32,12 @@ namespace Novent.Gameplay.Map
         private readonly RimCurrent _rim;
         private readonly Dictionary<string, MapNode> _nodes = new();
 
+        private readonly HashSet<string> _seen = new();
+
+        // What is kept, and what becomes kept if the running trip ends at home.
+        private MapDaySaveData _day = new();
+        private MapDaySaveData _carried;
+        private bool _isNight;
         private MapScene _belt;
         private MapScene _cinder;
         private uint _seed;
@@ -56,6 +62,10 @@ namespace Novent.Gameplay.Map
             _doors = new CinderDoors(equipment, story);
             _rim = new RimCurrent(builder.Rim, builder.Shore, stepSeconds);
             EventBus<BossDefeatedEvent>.Subscribe(HandleBossDefeated);
+            EventBus<CreatureCapturedEvent>.Subscribe(HandleCreatureCaptured);
+            EventBus<CreatureDiedEvent>.Subscribe(HandleCreatureDied);
+            EventBus<TripEndedEvent>.Subscribe(HandleTripEnded);
+            EventBus<DayStartedEvent>.Subscribe(HandleDayStarted);
         }
 
         public MapScene Current { get; private set; }
@@ -74,16 +84,38 @@ namespace Novent.Gameplay.Map
         /// <summary>False once the crew used as many caches as a trip allows.</summary>
         public bool HasCacheUsesLeft => _usedCaches < _builder.CacheUseLimit;
 
+        public ISet<string> Seen => _seen;
+
         private bool IsInBelt => Current != null && Current == _belt;
+
+        // Until the mooring room works the map is the first one, fully stocked, on every trip.
+        private bool KeepsDay => _station.IsWorking(GameIds.RoomMooring);
+
+        public MapDaySaveData Capture()
+        {
+            return _day;
+        }
+
+        /// <param name="data">Null for a new world and for a save made before the map was kept.</param>
+        public void Restore(MapDaySaveData data)
+        {
+            _day = data ?? new MapDaySaveData();
+            _carried = null;
+        }
 
         public void Dispose()
         {
             EventBus<BossDefeatedEvent>.Unsubscribe(HandleBossDefeated);
+            EventBus<CreatureCapturedEvent>.Unsubscribe(HandleCreatureCaptured);
+            EventBus<CreatureDiedEvent>.Unsubscribe(HandleCreatureDied);
+            EventBus<TripEndedEvent>.Unsubscribe(HandleTripEnded);
+            EventBus<DayStartedEvent>.Unsubscribe(HandleDayStarted);
         }
 
         public void BeginTrip(TripContext trip)
         {
             _seed = trip.Seed;
+            _isNight = trip.IsNight;
             _usedCaches = 0;
             _belt = _builder.BuildBelt(_seed, trip.Phase);
             _cinder = _builder.BuildCinder(_seed, IsHome);
@@ -96,6 +128,7 @@ namespace Novent.Gameplay.Map
                 AddToCinder(_builder.BuildLeftBossLoot(_seed, IsHome));
             }
 
+            ApplyDay();
             Current = _belt;
             _rim.Reset();
         }
@@ -107,6 +140,7 @@ namespace Novent.Gameplay.Map
 
         public void EndTrip()
         {
+            _carried = Current != null && KeepsDay ? Snapshot() : null;
             Current = null;
             _belt = null;
             _cinder = null;
@@ -158,6 +192,7 @@ namespace Novent.Gameplay.Map
                 if (!beacon.IsKnown && beacon.IsActive && IsAnyoneNear(flyers, beacon.Position))
                 {
                     beacon.IsKnown = true;
+                    _seen.Add(beacon.Id);
                     EventBus<BeaconFoundEvent>.Publish(new BeaconFoundEvent(beacon.Id));
                 }
             }
@@ -355,6 +390,155 @@ namespace Novent.Gameplay.Map
             }
 
             return false;
+        }
+
+        private void ApplyDay()
+        {
+            _carried = null;
+            if (!KeepsDay || _day.Seed != _seed)
+            {
+                _day = new MapDaySaveData { Seed = _seed };
+            }
+
+            _seen.Clear();
+            _seen.UnionWith(_day.Seen);
+            var taken = new HashSet<string>(_day.Taken);
+            foreach (MapNode node in _nodes.Values)
+            {
+                node.IsDone |= taken.Contains(node.Id);
+            }
+
+            foreach (SavedLeftover saved in _day.Leftovers)
+            {
+                if (_nodes.TryGetValue(saved.NodeId, out MapNode node))
+                {
+                    node.Leftovers.Add(new NodeLeftover(new ItemAmount(saved.ItemId, saved.Quantity), saved.Position));
+                }
+            }
+
+            foreach (MapScene scene in new[] { _belt, _cinder })
+            {
+                foreach (OxygenCachePoint cache in scene.Caches)
+                {
+                    cache.IsUsed |= taken.Contains(cache.Id);
+                }
+
+                foreach (BeaconPoint beacon in scene.Beacons)
+                {
+                    beacon.IsKnown |= _seen.Contains(beacon.Id);
+                }
+
+                foreach (CreatureSite site in scene.Creatures)
+                {
+                    foreach (SavedLoss loss in _day.Losses)
+                    {
+                        if (loss.SiteId == site.Id && loss.IsNight == _isNight)
+                        {
+                            site.Lost = loss.Count;
+                        }
+                    }
+                }
+            }
+        }
+
+        private MapDaySaveData Snapshot()
+        {
+            var day = new MapDaySaveData { Seed = _seed, Seen = new List<string>(_seen) };
+            foreach (MapNode node in _nodes.Values)
+            {
+                // The boss's loot is remembered by the story, not by the day.
+                if (!node.IsDone || node.Id == MapBuilder.BossLootNodeId)
+                {
+                    continue;
+                }
+
+                day.Taken.Add(node.Id);
+                foreach (NodeLeftover left in node.Leftovers)
+                {
+                    if (left.Item.Quantity > 0)
+                    {
+                        day.Leftovers.Add(new SavedLeftover
+                        {
+                            NodeId = node.Id,
+                            ItemId = left.Item.ItemId,
+                            Quantity = left.Item.Quantity,
+                            Position = left.Position
+                        });
+                    }
+                }
+            }
+
+            day.Losses.AddRange(_day.Losses.FindAll(loss => loss.IsNight != _isNight));
+            foreach (MapScene scene in new[] { _belt, _cinder })
+            {
+                foreach (OxygenCachePoint cache in scene.Caches)
+                {
+                    if (cache.IsUsed)
+                    {
+                        day.Taken.Add(cache.Id);
+                    }
+                }
+
+                foreach (CreatureSite site in scene.Creatures)
+                {
+                    if (site.Lost > 0)
+                    {
+                        day.Losses.Add(new SavedLoss { SiteId = site.Id, IsNight = _isNight, Count = site.Lost });
+                    }
+                }
+            }
+
+            return day;
+        }
+
+        private void HandleCreatureCaptured(CreatureCapturedEvent e)
+        {
+            CountLost(e.CreatureId);
+        }
+
+        private void HandleCreatureDied(CreatureDiedEvent e)
+        {
+            CountLost(e.CreatureId);
+        }
+
+        // A creature's id is its site's id, a colon and its number in the group.
+        private void CountLost(string creatureId)
+        {
+            int cut = creatureId.LastIndexOf(':');
+            if (Current == null || cut < 0)
+            {
+                return;
+            }
+
+            string siteId = creatureId.Substring(0, cut);
+            foreach (CreatureSite site in Current.Creatures)
+            {
+                if (site.Id == siteId)
+                {
+                    site.Lost++;
+                }
+            }
+        }
+
+        private void HandleTripEnded(TripEndedEvent e)
+        {
+            if (e.Result.Outcome == TripOutcome.Returned && _carried != null)
+            {
+                _day = _carried;
+            }
+
+            _carried = null;
+        }
+
+        private void HandleDayStarted(DayStartedEvent e)
+        {
+            _day = new MapDaySaveData();
+            _seen.Clear();
+            if (KeepsDay)
+            {
+                EventBus<NoticePostedEvent>.Publish(
+                    new NoticePostedEvent(new TextRef("map.new-day"), NoticeKind.Info));
+            }
         }
 
         private bool IsHome(string itemId)

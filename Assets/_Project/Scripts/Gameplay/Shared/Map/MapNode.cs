@@ -30,5 +30,22 @@ namespace Novent.Gameplay.Shared.Map
 
         /// <summary>Taken, opened or broken this trip.</summary>
         public bool IsDone { get; set; }
+
+        /// <summary>Loot of this node still floating beside it.</summary>
+        public List<NodeLeftover> Leftovers { get; } = new();
+    }
+
+    /// <summary>One stack a node dropped. Quantity 0 once picked up.</summary>
+    public sealed class NodeLeftover
+    {
+        public NodeLeftover(ItemAmount item, Vector2 position)
+        {
+            Item = item;
+            Position = position;
+        }
+
+        public ItemAmount Item { get; set; }
+
+        public Vector2 Position { get; set; }
     }
 }

@@ -43,6 +43,25 @@ namespace Novent.Tests.Gameplay.Expedition
         }
 
         [Test]
+        public void Start_MooringRepaired_OneMapADayAndAnotherAfterSleeping()
+        {
+            _rig.Cheat(DevCheat.ReachMilestone, GameIds.MilestoneFirstOrder);
+            _rig.Cheat(DevCheat.RepairRoom, GameIds.RoomMooring);
+            _rig.Trip();
+            var morning = _rig.TripModules.Trip.Seed;
+            _rig.Trip();
+            Assert.That(_rig.TripModules.Trip.Seed, Is.EqualTo(morning));
+            _rig.Trip();
+            Assert.That(_rig.TripModules.Trip.Seed, Is.EqualTo(morning));
+
+            _rig.Sleep();
+            _rig.Trip();
+
+            Assert.That(_rig.TripModules.Trip.Seed, Is.Not.EqualTo(morning));
+            Assert.That(morning, Is.Not.EqualTo(47u));
+        }
+
+        [Test]
         public void Start_Twice_IsRefused()
         {
             _rig.Depart();

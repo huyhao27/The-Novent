@@ -21,5 +21,8 @@ namespace Novent.Gameplay.Shared.Map
 
         /// <summary>Animals in the group; 0 = roll from the species' group size.</summary>
         public int Count { get; }
+
+        /// <summary>Animals of this group already caught or killed today.</summary>
+        public int Lost { get; set; }
     }
 }

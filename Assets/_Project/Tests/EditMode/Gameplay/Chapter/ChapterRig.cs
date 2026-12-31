@@ -64,7 +64,7 @@ namespace Novent.Tests.Gameplay.Chapter
             _waysHome = new WaysHome(() => Map, Requests, RecallNumbers.Load(s_files));
             Expedition = Own(new ExpeditionService(
                 Content, Requests, Day, Story, Access, Equipment, new TripLoot(Content, Storage, Equipment), _waysHome,
-                new TripCrew(() => Session, () => Map, () => Flyers, () => Gear)));
+                new TripCrew(() => Session, () => Map, () => Flyers, () => Gear), Station));
             TripModules = new FakeTripModules(this);
             Expedition.AddParticipant(TripModules);
 

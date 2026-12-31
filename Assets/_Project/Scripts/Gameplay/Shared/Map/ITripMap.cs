@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Novent.Gameplay.Shared.Common;
 using UnityEngine;
 
@@ -17,6 +18,9 @@ namespace Novent.Gameplay.Shared.Map
         /// Valid after RimPush of the same step; 1 anywhere else.
         /// </summary>
         float RimInputFactor => 1f;
+
+        /// <summary>Ids of the marks the crew knows today. Always the same set; screens may add to it.</summary>
+        ISet<string> Seen { get; }
 
         bool TryGetScene(string sceneId, out MapScene scene);
 
