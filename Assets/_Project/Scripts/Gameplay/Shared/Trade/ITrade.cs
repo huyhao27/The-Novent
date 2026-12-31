@@ -15,8 +15,8 @@ namespace Novent.Gameplay.Shared.Trade
         /// <summary>Stage the next session will have.</summary>
         TradeStage NextStage { get; }
 
-        /// <summary>Products storage can fill at least one portion of.</summary>
-        IReadOnlyList<ProductOffer> Offers();
+        /// <summary>Products storage can fill at least one portion of, after the other lines of the menu.</summary>
+        IReadOnlyList<ProductOffer> Offers(IReadOnlyList<MenuLine> menu = null);
 
         /// <summary>What opening with this menu takes from storage, or why it cannot.</summary>
         MenuPlan PlanMenu(IReadOnlyList<MenuLine> lines);

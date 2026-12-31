@@ -109,7 +109,7 @@ namespace Novent.Tests.Gameplay.Audio
             return Verdict.Ok;
         }
 
-        public IReadOnlyList<ProductOffer> Offers()
+        public IReadOnlyList<ProductOffer> Offers(IReadOnlyList<MenuLine> menu = null)
         {
             return Array.Empty<ProductOffer>();
         }

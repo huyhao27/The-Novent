@@ -2,7 +2,10 @@
 plus one paintings.json per place, ready for Novent > Art > Rebuild Painted Places.
 
 usage: python export_paintings.py <unpacked demo> <output folder>
-The demo folder must hold chu/anh/bang-anh.json, chu/du-lieu/greybox-map.json and the pictures in hinh/anh/canh.
+The demo folder must hold chu/anh/bang-anh.json, chu/du-lieu/greybox-map.json and the pictures in hinh/anh/canh
+and hinh/anh/cua.
+Pieces for screens wider than 16:9 go to "widePieces", apart from "pieces": a reader that does not know them must not
+draw them. Take them in order; one is shown when width / height > widerThan, inserted into pieces at insertAt.
 Pictures already in the output folder that are no longer used are listed, not deleted.
 """
 import glob
@@ -23,6 +26,12 @@ LAYERS = {'ngoai': 'Outside', 'san': 'Floor', 'L1': 'Standing', 'sang': 'Glow', 
 
 def place_name(room):
     return room.replace('-da-sua', '-repaired').replace('-hong', '-broken').replace('CINDER-NGOAI', 'CINDER-OUTSIDE')
+
+
+def unnumbered(key):
+    """room|layer|number|label without the number, which shifts whenever the painter adds or removes a piece."""
+    room, layer, _, label = key.split('|', 3)
+    return room, layer, label
 
 
 def is_wall(room, label):
@@ -82,6 +91,14 @@ def main(demo, out):
     profiles = {row['LayerID']: row for row in maps['LayerVisualProfile']}
 
     rooms = [(key, entry) for key, entry in table['images'].items() if entry.get('type') == 'room']
+    # Parts of the round airlock gate move on their own and belong to no layer; the game animates them itself.
+    loose = [key for key, entry in rooms if 'lop' not in entry]
+    if loose:
+        print('left out, no layer:', ', '.join(loose))
+    rooms = [(key, entry) for key, entry in rooms if 'lop' in entry]
+    missing = sorted({entry['file'] for _, entry in rooms if not os.path.exists(f"{demo}/hinh/anh/{entry['file']}")})
+    if missing:
+        sys.exit(f'{len(missing)} pictures of the table are missing in {demo}/hinh/anh: ' + ', '.join(missing[:10]))
     jobs = {}
     for _, entry in rooms:
         layer = entry['lop']
@@ -95,6 +112,8 @@ def main(demo, out):
         done = dict(zip(jobs, pool.map(convert, jobs.values())))
 
     places = {}
+    wide = {}
+    keys = {}
     for key, entry in rooms:
         if done[entry['out']] is None:
             continue
@@ -105,21 +124,38 @@ def main(demo, out):
         place['replaces'] += entry.get('thay') or []
         frame = entry.get('nhip') or [0, 1, 0]
         label = key.split('|')[-1]
-        place['pieces'].append({
+        piece = {
             'name': label, 'file': entry['out'], 'layer': LAYERS[entry['lop']], 'at': entry['at'],
             # u from the spot "at" to the top left corner: right, down.
             'corner': [round(offset[i] / px - entry['anchor'][i] / entry['pxPerU'], 4) for i in (0, 1)],
             'size': [round(side / px, 4) for side in size],
             'item': entry.get('mon', 0), 'foot': entry.get('foot') or [], 'height': entry.get('h', 0), 'isWall': is_wall(entry['room'], label),
             'show': {'own': 'Own', 'shared': 'Shared'}.get(entry.get('show'), 'Always'), 'sharedWith': entry.get('shared', ''),
-            'door': entry.get('door', ''), 'frame': frame[0], 'frames': frame[1], 'frameSeconds': frame[2], 'blinkSeconds': entry.get('chop', 0)})
+            'door': entry.get('door', ''), 'frame': frame[0], 'frames': frame[1], 'frameSeconds': frame[2], 'blinkSeconds': entry.get('chop', 0)}
+        if 'rongHon' in entry:
+            wide.setdefault(place_name(entry['room']), []).append((entry, piece))
+        else:
+            place['pieces'].append(piece)
+            keys[id(piece)] = key
     for i, area in enumerate(table['vung']):
         if f'VG{i + 1}' in places:
             places[f'VG{i + 1}']['outlines'] = [{'corners': [c for p in ring for c in p]} for ring in area['vong']]
     for name, place in places.items():
         # The table lists the top layer first; the game draws from the bottom up.
         place['pieces'].reverse()
-        for piece in place['pieces']:
+        order = [keys[id(piece)] for piece in place['pieces']]
+        for entry, piece in wide.get(name, []):
+            # As in the demo: right above the piece it names, else floor pieces at the bottom and the rest on top.
+            if 'sau' in entry:
+                spots = [i for i, key in enumerate(order) if key and unnumbered(key) == unnumbered(entry['sau'])]
+                if len(spots) != 1:
+                    sys.exit(f"{name}: {piece['name']} goes above {entry['sau']}, found {len(spots)} times")
+                spot = spots[0] + 1
+            else:
+                spot = 0 if entry['lop'] == 'san' else len(order)
+            order.insert(spot, None)
+            place.setdefault('widePieces', []).append({**piece, 'widerThan': entry['rongHon'], 'insertAt': spot})
+        for piece in place['pieces'] + place.get('widePieces', []):
             piece['foot'] = [c for p in piece['foot'] for c in p]
         os.makedirs(f'{out}/{name}', exist_ok=True)
         with open(f'{out}/{name}/paintings.json', 'w', encoding='utf-8', newline='\n') as f:

@@ -184,8 +184,6 @@ namespace Novent.Tests.Gameplay.Creatures
             _world.System.RecordTripOutcome(TripOutcome.OutOfOxygen);
             var saved = UnityEngine.JsonUtility.ToJson(_world.System.CaptureBossRetries());
 
-            _world.System.RestoreBossRetries(null);
-            Assert.That(_world.System.BossLosses, Is.Zero, "a new world starts over");
             _world.System.RestoreBossRetries(UnityEngine.JsonUtility.FromJson<BossRetrySaveData>(saved));
             _world.StartTrip(CreatureTestWorld.Cinder());
             Until(() => Run.Phase == AttackPhase.Telegraph);

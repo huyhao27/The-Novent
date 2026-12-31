@@ -16,6 +16,14 @@ namespace Novent.Gameplay.Map.Data
         public List<(string SpeciesId, int Count)> StationGroups;
         public (double Min, double Max) StationDistance;
 
+        /// <summary>Inside this distance of the airlock at most EmberGroupMax small Driftmoth groups stay.</summary>
+        public double EmberRadius;
+        public int EmberGroupMax;
+        public int EmberGroupSize;
+
+        /// <summary>Near groups thin out from EmberRadius to here, u.</summary>
+        public double FullDistance;
+
         /// <summary>Half of the fan in front of the airlock the station groups stand in, degrees.</summary>
         public double StationFanDegrees;
 

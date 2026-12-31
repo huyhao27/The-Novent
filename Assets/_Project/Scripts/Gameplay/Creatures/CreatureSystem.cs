@@ -122,9 +122,9 @@ namespace Novent.Gameplay.Creatures
             _wasFightingAtTripEnd = false;
         }
 
-        internal BossRetrySaveData CaptureBossRetries() => new() { Losses = BossLosses };
+        public BossRetrySaveData CaptureBossRetries() => new() { Losses = BossLosses };
 
-        internal void RestoreBossRetries(BossRetrySaveData data)
+        public void RestoreBossRetries(BossRetrySaveData data)
         {
             BossLosses = data?.Losses ?? 0;
             _wasFightingAtTripEnd = false;

@@ -10,7 +10,7 @@ namespace Novent.Tests.UI
     public class PortReaderTests
     {
         private const string Scrap = "CGO-101";
-        private const string Cable = "CGO-102";
+        private const string Cable = "CGO-115";
 
         private FakePort _port;
 

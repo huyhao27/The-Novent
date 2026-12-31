@@ -70,6 +70,7 @@ namespace Novent.Tests.Gameplay.Map
 
             Assert.That(_map.Current.Id, Is.EqualTo(SceneIds.Belt));
             Assert.That(_map.Current.Spawn, Is.EqualTo(new Vector2(0f, 36f)));
+            Assert.That(_map.Current.AirlockPoint, Is.EqualTo(_map.Current.Spawn));
             Assert.That(_map.Current.ReturnArea.Value.Contains(new Vector2(-3f, 36f)), Is.True);
             Assert.That(_map.TryGetScene(SceneIds.Cinder, out MapScene cinder), Is.True);
             Assert.That(cinder.ReturnArea, Is.Null);

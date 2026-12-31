@@ -68,7 +68,6 @@ namespace Novent.Gameplay.Input
             _frame.IsAiming = projector != null
                 && projector.TryGetPointerOnPlane(input.PointerPosition, out _frame.AimPoint);
 
-            _frame.BrakeHeld = input.IsHeld(InputCommand.Brake);
             _isFireStale |= isMapOpen;
             _frame.FireHeld = Held(input, InputCommand.Attack, ref _isFireStale);
             _frame.InteractHeld = Held(input, InputCommand.Interact, ref _isInteractStale);

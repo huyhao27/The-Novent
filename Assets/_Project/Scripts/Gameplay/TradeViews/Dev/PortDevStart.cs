@@ -28,7 +28,7 @@ namespace Novent.Gameplay.TradeViews.Dev
         [Tooltip("Menu of a normal evening; the materials are given for free.")]
         [SerializeField] private MenuLine[] _menu =
         {
-            new() { ProductKey = "CGO-101", Quantity = 6 }, new() { ProductKey = "CGO-102", Quantity = 6 }
+            new() { ProductKey = "CGO-101", Quantity = 6 }, new() { ProductKey = "CGO-115", Quantity = 6 }
         };
         [Tooltip("The only menu the tutorial accepts.")]
         [SerializeField] private MenuLine[] _tutorialMenu = { new() { ProductKey = "CGO-101", Quantity = 1 } };

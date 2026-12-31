@@ -21,5 +21,8 @@ namespace Novent.Gameplay.Shared.Stage
 
         /// <summary>A spark in the air: a wide halo and no pool on the floor.</summary>
         public bool IsHanging;
+
+        /// <summary>A flash lights the floor but never burns it out.</summary>
+        public bool IsFlash;
     }
 }

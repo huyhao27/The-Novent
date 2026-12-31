@@ -88,6 +88,29 @@ namespace Novent.Tests.Gameplay.Map
                 expected["beacons"]);
         }
 
+        [TestCase(DayPhase.Morning)]
+        [TestCase(DayPhase.Afternoon)]
+        [TestCase(DayPhase.Evening)]
+        public void BuildBeltAndExample_ManySeeds_KeepDriftlifeAwayFromTheAirlock(DayPhase phase)
+        {
+            for (uint seed = 1; seed <= 30; seed++)
+            {
+                foreach (MapScene scene in new[]
+                         {
+                             MapTestContent.Builder.BuildBelt(seed, phase), MapTestContent.Builder.BuildExample(seed, phase)
+                         })
+                {
+                    float Distance(CreatureSite group) => Vector2.Distance(group.Position, scene.AirlockPoint.Value);
+                    Assert.That(scene.Creatures.Where(group => Distance(group) < 40f), Is.Empty, $"seed {seed}");
+                    // The group that teaches catching waits just outside.
+                    Assert.That(
+                        scene.Creatures.Any(group => group.SpeciesId == "DL-G01" && group.Id.StartsWith("EMBER:", StringComparison.Ordinal)
+                            && Distance(group) >= 43.9f && Distance(group) <= 48.1f),
+                        Is.True, $"seed {seed}");
+                }
+            }
+        }
+
         private static DayPhase PhaseOf(JToken map)
         {
             return (string)map["phase"] == "Morning" ? DayPhase.Morning : DayPhase.Evening;

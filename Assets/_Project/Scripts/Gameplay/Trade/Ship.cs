@@ -24,6 +24,9 @@ namespace Novent.Gameplay.Trade
         /// <summary>Seconds spent queued outside.</summary>
         public double Waited { get; set; }
 
+        /// <summary>Picked and reserved when the ship is called to a dock.</summary>
+        public MenuItem Item { get; set; }
+
         public Order Order { get; set; }
 
         public ShipService Service { get; set; }

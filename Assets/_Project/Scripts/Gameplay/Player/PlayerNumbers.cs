@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace Novent.Gameplay.Player
 {
     /// <summary>
@@ -10,7 +12,8 @@ namespace Novent.Gameplay.Player
         public float Acceleration = 18f;
         public float ReverseMultiplier = 1.5f;
         public float Deceleration = 12f;
-        public float BrakeDeceleration = 36f;
+        /// <summary>Coasting to a stop after the keys are let go, when nothing outside is pushing.</summary>
+        public float ReleaseDeceleration = 16f;
         public float CornerCorrection = 0.25f;
         /// <summary>Cap on vents and knockback together. The open rim is not capped: it must win.</summary>
         public float ExternalSpeedCap = 12f;
@@ -31,6 +34,11 @@ namespace Novent.Gameplay.Player
         public float CriticalWarningRatio = 0.1f;
         /// <summary>Share of the tank that bottles may give back in one trip.</summary>
         public float BottleRestoreRatio = 0.25f;
+
+        // OxygenDistance (x = u from the airlock, y = drain multiplier), OxygenHudRule
+        public Vector2[] OxygenByDistance = { new(80f, 1f), new(240f, 1.1f), new(480f, 1.25f) };
+        public float OneMarkMultiplier = 1.1f;
+        public float TwoMarkMultiplier = 1.2f;
 
         // TowProfile
         public float TowAttachRange = 1.5f;

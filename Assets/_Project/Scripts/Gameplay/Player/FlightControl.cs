@@ -7,7 +7,8 @@ namespace Novent.Gameplay.Player
     {
         /// <summary>Direction, length 0–1.</summary>
         public Vector2 Steer;
-        public bool IsBraking;
+        /// <summary>Stunned or knocked out of control: letting go does not count.</summary>
+        public bool IsLocked;
         /// <summary>u/s.</summary>
         public float MaxSpeed;
         /// <summary>Vents, u/s.</summary>

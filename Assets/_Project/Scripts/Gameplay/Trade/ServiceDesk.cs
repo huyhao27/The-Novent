@@ -29,7 +29,7 @@ namespace Novent.Gameplay.Trade
                 : _state.Balance.PostServiceChance;
             if (_state.HasServices && _state.Random.Value() < chance)
             {
-                ship.Service = _maker.Make(ship.Dock, timing);
+                ship.Service = _maker.Make(ship.Dock, timing, ship.Item.Product.ProductId) ?? ship.Service;
             }
         }
 

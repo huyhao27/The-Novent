@@ -78,7 +78,7 @@ namespace Novent.Tests.UI.Fakes
             return OpenVerdict;
         }
 
-        public IReadOnlyList<ProductOffer> Offers()
+        public IReadOnlyList<ProductOffer> Offers(IReadOnlyList<MenuLine> menu = null)
         {
             return OfferList;
         }

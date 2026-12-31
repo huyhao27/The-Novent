@@ -13,6 +13,10 @@ namespace Novent.Gameplay.Shared.Stage
         private const float HaloRadius = 0.55f;
         private const float HaloStrength = 0.7f;
         private const float HangingHaloRadius = 0.8f;
+        // The part of a lamp above full strength: its pool, its spot round the bulb and how much of it counts.
+        private const float BurnRadius = 0.75f;
+        private const float CoreRadius = 0.4f;
+        private const float BurnShare = 0.5f;
 
         private readonly LightSettings _settings;
 
@@ -48,41 +52,40 @@ namespace Novent.Gameplay.Shared.Stage
                 }
             }
 
+            var burn = Color.clear;
             for (var i = 0; i < Lights.Count; i++)
             {
                 var lamp = Lights[i];
                 var offset = plane - lamp.Position;
-                var share = lamp.IsHanging ? 0f : Falloff(offset.sqrMagnitude / (lamp.Radius * lamp.Radius));
-                if (!lamp.IsFloorOnly)
-                {
-                    var halo = lamp.Radius * (lamp.IsHanging ? HangingHaloRadius : HaloRadius);
-                    share += (lamp.IsHanging ? 1f : HaloStrength) * Falloff(IsoView.ToScreen(offset, -lamp.Height).sqrMagnitude / (halo * halo));
-                }
+                var onFloor = lamp.IsHanging ? 2f : offset.sqrMagnitude / (lamp.Radius * lamp.Radius);
+                var haloRadius = lamp.Radius * (lamp.IsHanging ? HangingHaloRadius : HaloRadius);
+                var onBulb = lamp.IsFloorOnly ? 2f : IsoView.ToScreen(offset, -lamp.Height).sqrMagnitude / (haloRadius * haloRadius);
 
                 // Most lamps are too far away; asking for the room last saves the most time.
-                if (share <= 0f || (lamp.Room != null && !IsInside(lamp.Room, plane)))
+                if ((onFloor >= 1f && onBulb >= 1f) || (lamp.Room != null && !IsInside(lamp.Room, plane)))
                 {
                     continue;
                 }
 
-                light += lamp.Color * (lamp.Strength * share);
+                light += lamp.Color * (Falloff(onFloor) * Mathf.Min(1f, lamp.Strength)
+                    + Falloff(onBulb) * Mathf.Min(1f, lamp.Strength * (lamp.IsHanging ? 1f : HaloStrength)));
+                var extra = (lamp.Strength - 1f) * BurnShare;
+                if (extra > 0f)
+                {
+                    var core = lamp.Radius * CoreRadius;
+                    var spot = lamp.IsFlash ? 0f : Falloff(onFloor / (BurnRadius * BurnRadius));
+                    burn += lamp.Color * (extra * (spot + Falloff(onBulb * haloRadius * haloRadius / (core * core))));
+                }
             }
 
-            return Soften(light);
+            return new Color(Gain(light.r, burn.r), Gain(light.g, burn.g), Gain(light.b, burn.b), 1f);
         }
 
-        // Overlapping lamps close in on the strongest gain without a flat patch, and keep their colour.
-        private Color Soften(Color light)
+        // Each channel stops at "as painted" on its own, as in the web build: a well-lit spot shows the colours of
+        // the picture, not the colour of the lamp. Only what a lamp has above full strength brightens further.
+        private float Gain(float light, float burn)
         {
-            var strongest = light.maxColorComponent;
-            if (strongest <= 1f)
-            {
-                return light;
-            }
-
-            var room = _settings.MaxGain - 1f;
-            var scale = (1f + room * (1f - Mathf.Exp((1f - strongest) / room))) / strongest;
-            return new Color(light.r * scale, light.g * scale, light.b * scale, 1f);
+            return Mathf.Min(1f, light) * Mathf.Min(_settings.MaxGain, 1f / Mathf.Max(0.01f, 1f - burn));
         }
 
         private static float Falloff(float squaredShare)

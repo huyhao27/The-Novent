@@ -158,9 +158,9 @@ namespace Novent.Gameplay.Trade
             return _day.Phase == DayPhase.Evening ? Verdict.Ok : Verdict.No("trade.open.notEvening");
         }
 
-        public IReadOnlyList<ProductOffer> Offers()
+        public IReadOnlyList<ProductOffer> Offers(IReadOnlyList<MenuLine> menu = null)
         {
-            return _planner.Offers();
+            return _planner.Offers(menu);
         }
 
         public MenuPlan PlanMenu(IReadOnlyList<MenuLine> lines)
