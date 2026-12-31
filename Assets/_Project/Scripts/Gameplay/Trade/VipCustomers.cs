@@ -38,6 +38,8 @@ namespace Novent.Gameplay.Trade
             _data = data;
             _data.elonko ??= new VipCustomerSaveData();
             _data.trumbo ??= new VipCustomerSaveData();
+            // A save file has no null: "no scene" comes back as an empty text, which would keep the crew from sleeping.
+            _data.vipSceneId = string.IsNullOrEmpty(_data.vipSceneId) ? null : _data.vipSceneId;
             CloseSession();
         }
 
