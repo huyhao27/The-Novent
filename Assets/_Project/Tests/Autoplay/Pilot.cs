@@ -237,7 +237,8 @@ namespace Novent.Tests.Gameplay.Autoplay
             {
                 var attack = creatures[i].Attack;
                 if (!attack.HasValue || attack.Value.IsActive || attack.Value.Progress < DodgeAt
-                    || Vector2.Distance(attack.Value.Origin, flyer.Position) > Mathf.Max(attack.Value.Length, attack.Value.Radius) + 0.6f)
+                    || Vector2.Distance(attack.Value.Origin, flyer.Position) > Mathf.Max(attack.Value.Length, attack.Value.Radius) + 0.6f
+                    || IsBesideStrip(attack.Value, flyer.Position))
                 {
                     continue;
                 }
@@ -247,6 +248,14 @@ namespace Novent.Tests.Gameplay.Autoplay
                 command.InteractHeld = false;
                 return;
             }
+        }
+
+        // Already out of the marked ground: a dash would only cost Oxy.
+        private static bool IsBesideStrip(in AttackView attack, Vector2 position)
+        {
+            var offset = position - attack.Origin;
+            var across = Mathf.Abs(offset.x * attack.Direction.y - offset.y * attack.Direction.x);
+            return attack.Radius <= 0f && attack.Angle <= 0f && across > attack.Width / 2f + 0.8f;
         }
 
         private Vector2 DodgeDirection(in AttackView attack, Vector2 position)
