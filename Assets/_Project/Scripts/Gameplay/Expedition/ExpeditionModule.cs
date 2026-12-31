@@ -44,7 +44,8 @@ namespace Novent.Gameplay.Expedition
             var content = Services.Get<IContentDatabase>();
             var requests = Services.Get<IRequestChannel>();
             var equipment = Services.Get<IEquipmentAuthority>();
-            _waysHome = new WaysHome(Find<ITripMap>, requests, RecallNumbers.Load(Services.Get<IContentFiles>()));
+            _waysHome = new WaysHome(Find<ITripMap>, requests, RecallNumbers.Load(Services.Get<IContentFiles>()),
+                new RoundDoor(DoorNumbers.Load(Services.Get<IContentFiles>())));
             _expedition = new ExpeditionService(
                 content,
                 requests,

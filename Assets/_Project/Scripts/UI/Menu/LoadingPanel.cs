@@ -15,6 +15,8 @@ namespace Novent.UI.Menu
     /// </summary>
     public sealed class LoadingPanel : Panel
     {
+        private const string PicturePath = "Splash/tai";
+
         [SerializeField] private ThemedText _message;
         [SerializeField] private RectTransform _spinner;
         [SerializeField] private Button _cancel;
@@ -29,6 +31,7 @@ namespace Novent.UI.Menu
         private void Awake()
         {
             _cancel.onClick.AddListener(Leave);
+            ShowPicture();
         }
 
         private void Update()
@@ -70,6 +73,24 @@ namespace Novent.UI.Menu
         {
             Leave();
             return true;
+        }
+
+        // The picture covers any window shape: it grows past the narrower side instead of leaving bars.
+        private void ShowPicture()
+        {
+            var texture = Resources.Load<Texture2D>(PicturePath);
+            if (texture == null)
+            {
+                return;
+            }
+            var picture = new GameObject("Picture", typeof(RectTransform)).AddComponent<RawImage>();
+            picture.transform.SetParent(transform, false);
+            picture.transform.SetAsFirstSibling();
+            picture.texture = texture;
+            picture.raycastTarget = false;
+            var fit = picture.gameObject.AddComponent<AspectRatioFitter>();
+            fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            fit.aspectRatio = (float)texture.width / texture.height;
         }
 
         private void HandleFailed(SessionError error)

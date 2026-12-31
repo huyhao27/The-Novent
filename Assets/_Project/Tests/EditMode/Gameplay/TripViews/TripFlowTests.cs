@@ -60,6 +60,23 @@ namespace Novent.Tests.Gameplay.TripViews
             Assert.That(_scenes.Requested, Is.Null);
         }
 
+        [TestCase(TripOutcome.Returned, true)]
+        [TestCase(TripOutcome.OutOfOxygen, false)]
+        [TestCase(TripOutcome.Abandoned, false)]
+        public void TripEnded_OnlyAWayHomeIsCut(TripOutcome outcome, bool isCut)
+        {
+            _flow.Dispose();
+            var cuts = 0;
+            var session = new OfflineSession(1);
+            _flow = new TripFlow(_scenes, () => session, (_, swap) => cuts++);
+            _scenes.Current = GameScene.Expedition;
+
+            EventBus<TripEndedEvent>.Publish(new TripEndedEvent(new TripResult { Outcome = outcome }));
+
+            Assert.That(cuts, Is.EqualTo(isCut ? 1 : 0));
+            Assert.That(_scenes.Requested, Is.EqualTo(isCut ? (GameScene?)null : GameScene.Station));
+        }
+
         private sealed class FakeScenes : ISceneFlow
         {
             public GameScene? Current { get; set; }

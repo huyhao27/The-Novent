@@ -24,6 +24,7 @@ namespace Novent.Gameplay.TripViews
             views.Add(new DoorView(kit));
             views.Add(new SceneryView(kit));
             views.Add(new CorridorView(kit));
+            views.Add(new RoundDoorView(kit));
             views.Add(new PocketView(kit));
             views.Add(new PortalView(kit));
             views.Add(new NodeView(kit));
