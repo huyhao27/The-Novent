@@ -1,3 +1,6 @@
+using System;
+using Novent.Gameplay.Shared.Common;
+
 namespace Novent.Gameplay.Shared.Content
 {
     /// <summary>UpgradeLevel.csv.</summary>
@@ -22,6 +25,9 @@ namespace Novent.Gameplay.Shared.Content
         public int FromLevel { get; }
 
         public int ToLevel { get; }
+
+        public bool IsToolPurchase => FromLevel == 0 && ToLevel == 1
+            && TargetId.StartsWith(GameIds.ToolPrefix, StringComparison.Ordinal);
 
         public string CostRecipeId { get; }
 

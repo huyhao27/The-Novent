@@ -57,7 +57,7 @@ namespace Novent.Tests.Gameplay.Chapter
             Access = new StationAccess(() => Expedition, () => Trade);
             Station = Own(new StationService(Content, Requests, Storage, Planner, Story, Access));
             Equipment = Own(new EquipmentService(
-                Content, Requests, Storage, Planner, Station, Access, FlyerStatsTable.Load(Content, s_files), () => Session));
+                Content, Requests, Storage, Planner, Station, Access, Story, FlyerStatsTable.Load(Content, s_files), () => Session));
             Workshop = Own(new WorkshopService(Content, Requests, Storage, Planner, Station, Access, Equipment));
             Shop = Own(new ShopService(Content, Requests, Storage, Station, Access, Story));
             Day = Own(new DayCycleService(Requests, Access));

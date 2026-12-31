@@ -136,7 +136,7 @@ namespace Novent.Tests.Gameplay.Map
             return default;
         }
 
-        public Verdict CheckUpgrade(string upgradeId)
+        public Verdict CheckUpgrade(string upgradeId, bool canRefineMissing = false)
         {
             return Verdict.Ok;
         }

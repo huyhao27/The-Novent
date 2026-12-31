@@ -21,6 +21,6 @@ namespace Novent.Tests.Gameplay.Gear.Fakes
         public IReadOnlyList<string> LoadoutOf(PlayerId player) => Loadout;
         public int BottlesOf(PlayerId player) => Bottles;
         public FlyerStats StatsOf(PlayerId player) => new() { CargoGrams = CargoGrams };
-        public Verdict CheckUpgrade(string upgradeId) => Verdict.Ok;
+        public Verdict CheckUpgrade(string upgradeId, bool canRefineMissing = false) => Verdict.Ok;
     }
 }

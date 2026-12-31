@@ -8,8 +8,8 @@ namespace Novent.Gameplay.Shared.Storage
     {
         void Add(string itemId, int quantity);
 
-        /// <summary>Takes all or nothing.</summary>
-        bool TryTake(IReadOnlyList<ItemAmount> items);
+        /// <summary>Takes all items and the Tally cost together, or leaves both unchanged.</summary>
+        bool TryTake(IReadOnlyList<ItemAmount> items, int tally = 0);
 
         void AddSpecimen(Specimen specimen);
 

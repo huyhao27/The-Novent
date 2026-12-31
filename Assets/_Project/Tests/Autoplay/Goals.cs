@@ -7,9 +7,9 @@ namespace Novent.Tests.Gameplay.Autoplay
     /// <summary>What to build next in chapter 1, in the order the story opens it, counted in raw materials.</summary>
     internal sealed class Goals
     {
-        private const string SalvageRecipe = "RCP-212";
+        private const string SalvageUpgrade = "UPG-SVC-1";
         private const string KeyRecipe = "RCP-205";
-        private const string RifleRecipe = "RCP-214";
+        private const string RifleUpgrade = "UPG-RIF-1";
         private const int PlannedAhead = 3;
 
         private readonly AutoplayGame _game;
@@ -27,7 +27,7 @@ namespace Novent.Tests.Gameplay.Autoplay
             }
         }
 
-        /// <summary>Recipes still ahead, soonest first.</summary>
+        /// <summary>Recipe and upgrade IDs still ahead, soonest first.</summary>
         public List<string> Ahead()
         {
             var list = new List<string>();
@@ -36,13 +36,13 @@ namespace Novent.Tests.Gameplay.Autoplay
             AddTool(list, KeyRecipe, GameIds.PowerKey);
             AddRoom(list, GameIds.RoomComms);
             AddRoom(list, GameIds.RoomPort);
-            if (_game.Storage.Count("BPR-112") > 0 || _game.Equipment.Owns(GameIds.PlasmaRifle))
+            if (_game.Storage.Count("BPR-112") > 0)
             {
-                AddTool(list, RifleRecipe, GameIds.PlasmaRifle);
+                AddTool(list, RifleUpgrade, GameIds.PlasmaRifle);
             }
-            if (_game.Story.HasReached(GameIds.MilestoneFirstCall))
+            if (_game.Story.HasReached(GameIds.MilestoneFirstOrder))
             {
-                AddTool(list, SalvageRecipe, "TOL-606");
+                AddTool(list, SalvageUpgrade, "TOL-606");
             }
             AddRoom(list, GameIds.RoomEngine);
             return list;
@@ -74,9 +74,9 @@ namespace Novent.Tests.Gameplay.Autoplay
         public int Surplus(string itemId)
         {
             var left = _game.Storage.Count(itemId);
-            foreach (var recipeId in Ahead())
+            foreach (var goalId in Ahead())
             {
-                if (Raw(recipeId).TryGetValue(itemId, out var need))
+                if (Raw(goalId).TryGetValue(itemId, out var need))
                 {
                     left -= need;
                 }
@@ -94,9 +94,10 @@ namespace Novent.Tests.Gameplay.Autoplay
             return stock;
         }
 
-        private Dictionary<string, int> Raw(string recipeId)
+        private Dictionary<string, int> Raw(string goalId)
         {
             var total = new Dictionary<string, int>();
+            var recipeId = _game.Content.Upgrades.TryGet(goalId, out var upgrade) ? upgrade.CostRecipeId : goalId;
             foreach (var input in _game.Content.Recipes.Get(recipeId).Inputs)
             {
                 if (input.ItemId != GameIds.Valve && input.ItemId != GameIds.BossCore)
@@ -129,11 +130,11 @@ namespace Novent.Tests.Gameplay.Autoplay
             }
         }
 
-        private void AddTool(List<string> list, string recipeId, string toolId)
+        private void AddTool(List<string> list, string goalId, string toolId)
         {
             if (!_game.Equipment.Owns(toolId))
             {
-                list.Add(recipeId);
+                list.Add(goalId);
             }
         }
     }

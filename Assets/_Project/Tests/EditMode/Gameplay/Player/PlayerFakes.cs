@@ -194,7 +194,7 @@ namespace Novent.Tests.Gameplay.Player
             return Stats;
         }
 
-        public Verdict CheckUpgrade(string upgradeId)
+        public Verdict CheckUpgrade(string upgradeId, bool canRefineMissing = false)
         {
             return Verdict.Ok;
         }

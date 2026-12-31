@@ -4,6 +4,7 @@ using System.Text;
 using Novent.Core.Events;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Equipment;
 using Novent.Gameplay.Shared.Events;
@@ -173,26 +174,49 @@ namespace Novent.Tests.Gameplay.Autoplay
 
         private bool CraftNext()
         {
-            foreach (var recipeId in _goals.Ahead())
+            foreach (var goalId in _goals.Ahead())
             {
-                var recipe = _game.Content.Recipes.Get(recipeId);
+                if (_game.Content.Upgrades.TryGet(goalId, out var upgrade))
+                {
+                    if (TryBuyTool(upgrade))
+                    {
+                        return true;
+                    }
+                    continue;
+                }
+                var recipe = _game.Content.Recipes.Get(goalId);
                 if (!recipe.IsWorkshopRecipe)
                 {
                     // Never spend what the next room needs on a tool.
-                    if (recipeId != "RPR-ENG1")
+                    if (goalId != "RPR-ENG1")
                     {
                         return false;
                     }
                     continue;
                 }
-                if (_game.Workshop.CheckCraft(recipeId, 1, true).IsOk)
+                if (_game.Workshop.CheckCraft(goalId, 1, true).IsOk)
                 {
-                    Craft(recipeId, 1, true);
+                    Craft(goalId, 1, true);
                     Tell("crafted " + recipe.OutputId);
                     return true;
                 }
             }
             return false;
+        }
+
+        private bool TryBuyTool(UpgradeDef upgrade)
+        {
+            var canRefine = !_game.Equipment.CheckUpgrade(upgrade.Id).IsOk;
+            if (canRefine && !_game.Equipment.CheckUpgrade(upgrade.Id, true).IsOk)
+            {
+                return false;
+            }
+            _life.Visit(GameIds.RoomWorkshop);
+            _game.Send(new UpgradeRequest { UpgradeId = upgrade.Id, CanRefineMissing = canRefine });
+            _game.Step(default);
+            Assert.That(_game.Equipment.LevelOf(upgrade.TargetId), Is.EqualTo(upgrade.ToLevel), $"{upgrade.Id} was not bought.");
+            Tell("bought " + upgrade.TargetId);
+            return true;
         }
 
         private void Craft(string recipeId, int count, bool canRefine)

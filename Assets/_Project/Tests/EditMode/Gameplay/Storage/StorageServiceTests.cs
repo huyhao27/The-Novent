@@ -1,5 +1,8 @@
+using System.Collections.Generic;
+using Novent.Core.Events;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.DevTools;
+using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Storage;
 using Novent.Tests.Gameplay.Chapter;
 using NUnit.Framework;
@@ -35,6 +38,25 @@ namespace Novent.Tests.Gameplay.Storage
             Assert.That(_rig.Storage.TryTake(new[] { new ItemAmount("RES-101", 2), new ItemAmount("RES-101", 2) }), Is.False);
             Assert.That(_rig.Storage.TryTake(new[] { new ItemAmount("RES-101", 2), new ItemAmount("RES-101", 1) }), Is.True);
             Assert.That(_rig.Storage.Items, Is.Empty);
+        }
+
+        [Test]
+        public void TryTake_ItemsAndTally_PublishesOnlyAfterBothAreTaken()
+        {
+            _rig.Give(new ItemAmount("COM-101", 2));
+            _rig.Storage.AddTally(150);
+            var changes = new List<(int items, int tally)>();
+            EventBus<StorageChangedEvent>.Subscribe(_ => changes.Add((_rig.Storage.Count("COM-101"), _rig.Storage.Tally)));
+            var cost = new[] { new ItemAmount("COM-101", 2) };
+
+            Assert.That(_rig.Storage.TryTake(cost, 151), Is.False);
+            Assert.That(_rig.Storage.TryTake(new[] { new ItemAmount("COM-101", 3) }, 150), Is.False);
+            Assert.That(changes, Is.Empty);
+            Assert.That(_rig.Storage.Count("COM-101"), Is.EqualTo(2));
+            Assert.That(_rig.Storage.Tally, Is.EqualTo(150));
+
+            Assert.That(_rig.Storage.TryTake(cost, 150), Is.True);
+            Assert.That(changes, Is.EqualTo(new[] { (0, 0) }));
         }
 
         [Test]

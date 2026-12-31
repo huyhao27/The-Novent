@@ -18,6 +18,7 @@ namespace Novent.UI.Station
                 Services.Get<IWorkshop>(),
                 Services.Get<IEquipment>(),
                 Services.Get<IStorage>(),
+                Services.Get<IMaterialPlanner>(),
                 Services.Get<IContentDatabase>(),
                 Services.Get<IRequestChannel>());
         }

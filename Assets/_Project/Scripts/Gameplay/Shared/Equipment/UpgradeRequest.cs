@@ -6,5 +6,6 @@ namespace Novent.Gameplay.Shared.Equipment
     public struct UpgradeRequest
     {
         public string UpgradeId;
+        public bool CanRefineMissing;
     }
 }
