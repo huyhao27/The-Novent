@@ -49,10 +49,8 @@ namespace Novent.Gameplay.StationViews
                 }
             }
             _roofs = new RoomRoofs(plan, settings);
-            if (_doors == null)
-            {
-                _paintings = new PaintedRoomStage(_library, parent);
-            }
+            // shortcut: a painting still swaps whole at the door, until paintings can be cut along the roofs like web 164.
+            _paintings = new PaintedRoomStage(_library, parent);
         }
 
         /// <summary>A room was repaired around the walker.</summary>
@@ -66,7 +64,7 @@ namespace Novent.Gameplay.StationViews
         private string RoofReference => _doors != null ? StationLayoutSettings.Hub : Current;
 
         /// <summary>The current room is a painting; everything gray is hidden.</summary>
-        public bool IsPainted => _paintings?.Shown != null;
+        public bool IsPainted => _paintings.Shown != null;
 
         /// <summary>The look of the current room by its id in SceneLight.csv, e.g. KH05-hong.</summary>
         public string Look { get; private set; }
@@ -102,10 +100,8 @@ namespace Novent.Gameplay.StationViews
                 {
                     lit = room;
                 }
-                if (_paintings != null)
-                {
-                    _library.Request(room.Look.PaintingOf(isRepaired));
-                }
+                // So that walking through a door does not wait for the disk.
+                _library.Request(room.Look.PaintingOf(isRepaired));
             }
             ShowCurrent();
             if (lit != null)
@@ -146,7 +142,7 @@ namespace Novent.Gameplay.StationViews
         public void Draw(StationCanvas canvas, in ViewWindow window, float time, float deltaTime)
         {
             var comfort = canvas.Comfort;
-            _paintings?.Refresh(window, time, deltaTime, comfort.HasLights, comfort.IsMotionReduced, comfort.IsFlickerReduced);
+            _paintings.Refresh(window, time, deltaTime, comfort.HasLights, comfort.IsMotionReduced, comfort.IsFlickerReduced);
             if (IsPainted)
             {
                 // Roofs next door and leaking pipes are in the paintings.
@@ -179,7 +175,7 @@ namespace Novent.Gameplay.StationViews
         /// <summary>Something painted stands between the camera and this person.</summary>
         public bool Hides(Vector2 person)
         {
-            return Cover.Hides(_paintings?.Shown, person);
+            return Cover.Hides(_paintings.Shown, person);
         }
 
         public void AddCasters(PlaceLighting lighting)
@@ -197,7 +193,7 @@ namespace Novent.Gameplay.StationViews
 
         public void Dispose()
         {
-            _paintings?.Dispose();
+            _paintings.Dispose();
         }
 
         private void ShowCurrent()
@@ -213,11 +209,6 @@ namespace Novent.Gameplay.StationViews
                 return;
             }
             Look = room.Look.IdOf(room.IsRepaired);
-            if (_paintings == null)
-            {
-                return;
-            }
-
             _paintings.Show(room.Look.PaintingOf(room.IsRepaired), !_isCut);
             if (IsPainted)
             {
