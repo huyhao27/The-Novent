@@ -10,7 +10,6 @@ namespace Novent.Gameplay.Trade
     public sealed class OrderDesk
     {
         private const double Epsilon = 1e-9;
-        private const double RepairedStaySeconds = 1d; // G34b: web 164 SO_TAM.lanhGiay.
 
         private readonly SessionState _state;
         private readonly ServiceDesk _services;
@@ -108,7 +107,9 @@ namespace Novent.Gameplay.Trade
             {
                 return true;
             }
-            ship.Timer = _state.IsTutorial ? _state.Balance.TutorialStay : RepairedStaySeconds;
+            ship.Timer = !_state.IsTutorial ? _state.Balance.RepairedStay
+                : _state.HasInterpreter ? _state.Balance.TutorialStay
+                : _state.Balance.TutorialPayBubble + _state.Balance.TutorialPictureBubble;
             return true;
         }
 

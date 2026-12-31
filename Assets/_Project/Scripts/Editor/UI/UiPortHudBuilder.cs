@@ -62,12 +62,21 @@ namespace Novent.Editor.UI
         private static void Docks(UiKit kit, RectTransform part)
         {
             const int maxDocks = 4;
+            var bubbles = new List<Object>();
+            for (var i = 0; i < maxDocks; i++)
+            {
+                var bubble = UiNodes.At(part, "Bubble" + (i + 1), UiNodes.Center, 0f, 0f, 240f, 132f);
+                bubble.pivot = UiNodes.TopLeft;
+                var picture = bubble.gameObject.AddComponent<RawImage>();
+                picture.raycastTarget = false;
+                bubbles.Add(picture);
+            }
             var cards = new List<Object>();
             for (var i = 0; i < maxDocks; i++)
             {
                 cards.Add(kit.Add<DockCard>(part, DockCardWidget, "Dock" + (i + 1)));
             }
-            UiHudBuilder.Fill(part, "_cards", cards);
+            UiHudBuilder.Fill(part, "_cards", cards, "_bubbles", bubbles);
         }
 
         private static RectTransform BuildDockCard(UiKit kit)

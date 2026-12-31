@@ -2,8 +2,12 @@ using System;
 using Novent.Core;
 using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.Trade;
+using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Story;
 using Novent.UI.Hud;
+using Novent.UI.Theme;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Novent.UI.Port
 {
@@ -12,7 +16,15 @@ namespace Novent.UI.Port
     {
         [SerializeField] private DockCard[] _cards = Array.Empty<DockCard>();
 
+        [Tooltip("Pictures a trader speaks in until Linh is there, one per dock.")]
+        [SerializeField] private RawImage[] _bubbles = Array.Empty<RawImage>();
+
+        // From the dock ring to the upper left corner of a bubble: its tail ends beside the ship (oBong in web 164).
+        private static readonly Vector2 s_bubbleOffset = new(-100f, 127f);
+
         private int _servicePay;
+        private float _drawingSeconds;
+        private bool _isTranslated;
         private RectTransform _area;
 
         protected override void OnBegin()
@@ -20,6 +32,14 @@ namespace Novent.UI.Port
             base.OnBegin();
             _area = (RectTransform)transform;
             _servicePay = (int)Services.Get<IContentDatabase>().Number("RewardProfile", "c1", "ServiceBaseReward");
+            _drawingSeconds = (float)Services.Get<IContentDatabase>().Number("TempPort", "c1", "TutorialPictureBubble");
+            _isTranslated = Services.TryGet<IStory>(out var story) && story.HasReached(GameIds.MilestoneLinh);
+            var sheet = UiIcons.Find(null, TraderBubbles.SheetId);
+            foreach (var bubble in _bubbles)
+            {
+                bubble.texture = sheet != null ? sheet.texture : null;
+                SetActive(bubble, false);
+            }
             foreach (var card in _cards)
             {
                 card.Forget();
@@ -41,6 +61,24 @@ namespace Novent.UI.Port
                     _cards[i].Show(dock, Text, _servicePay);
                     _cards[i].Place(_area.rect, point, dock.Index);
                 }
+                if (i < _bubbles.Length)
+                {
+                    ShowBubble(_bubbles[i], session.Stage, dock);
+                }
+            }
+        }
+
+        private void ShowBubble(RawImage bubble, TradeStage stage, ITradeDock dock)
+        {
+            var point = Vector2.zero;
+            var isShown = !_isTranslated && bubble.texture != null && dock?.Ship != null && Trade.Layout != null
+                && ScreenAnchor.TryProject(_area, Trade.Layout.Dock(dock.Index), 1f, out point);
+            SetActive(bubble, isShown);
+            if (isShown)
+            {
+                var row = (int)TraderBubbles.Of(stage, dock.Ship, _drawingSeconds);
+                bubble.uvRect = new Rect(0f, 1f - (row + 1f) / TraderBubbles.Count, 1f, 1f / TraderBubbles.Count);
+                bubble.rectTransform.anchoredPosition = point + s_bubbleOffset;
             }
         }
     }

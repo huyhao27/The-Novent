@@ -51,6 +51,24 @@ namespace Novent.Tests.UI
             Assert.That(PortReader.HasDockCard(ship), Is.EqualTo(expected));
         }
 
+        [TestCase(TradeStage.Tutorial, ShipState.Docking, 0d, TraderBubble.Visit)]
+        [TestCase(TradeStage.Tutorial, ShipState.Served, 5d, TraderBubble.Pay)]
+        [TestCase(TradeStage.Tutorial, ShipState.Served, 3d, TraderBubble.Drawing)]
+        [TestCase(TradeStage.Temporary, ShipState.Served, 1d, TraderBubble.Pay)]
+        [TestCase(TradeStage.Tutorial, ShipState.Undocking, 1d, TraderBubble.Goodbye)]
+        public void Bubble_FollowsTheShip(TradeStage stage, ShipState state, double left, TraderBubble expected)
+        {
+            Assert.That(TraderBubbles.Of(stage, new Ship(1, "TA01") { State = state, Timer = left }, 3f), Is.EqualTo(expected));
+        }
+
+        [TestCase(0.25f, TraderBubble.Wait)]
+        [TestCase(0.26f, TraderBubble.Ask)]
+        public void Bubble_WaitingShip_LooksAtItsPatience(float patience, TraderBubble expected)
+        {
+            var ship = new Ship(1, "TA01") { State = ShipState.Waiting, Order = new Order(1, 0, null, 20d) { Left = 20d * patience } };
+            Assert.That(TraderBubbles.Of(TradeStage.Tutorial, ship, 3f), Is.EqualTo(expected));
+        }
+
         [TestCase(1, "1/1", null)]
         [TestCase(0, "0/1", "Hết suất")]
         public void RowFor_ShowsIconAndRemainingOfLimit(int remaining, string value, string subtitle)

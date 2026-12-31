@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
@@ -72,7 +73,7 @@ namespace Novent.Gameplay.Trade
 
         public string JobProductKey => _fabricator.Job?.Key;
 
-        public float JobProgress => (float)System.Math.Min(1d, _fabricator.Progress);
+        public float JobProgress => (float)Math.Min(1d, _fabricator.Progress);
 
         public int JobSlot => _fabricator.JobSlot;
 
@@ -139,8 +140,12 @@ namespace Novent.Gameplay.Trade
         public void Step(float step)
         {
             // The float step widened as is would drift from the table's thresholds over 300 s.
-            var deltaTime = System.Math.Round((double)step, 6);
-            _state.Time += deltaTime;
+            var deltaTime = Math.Round((double)step, 6);
+            // The clock stands still while the trader explains himself in pictures (GD-166).
+            if (_state.HasInterpreter || !_state.IsTutorial || !Array.Exists(_state.Docks, dock => dock.Ship?.State == ShipState.Served))
+            {
+                _state.Time += deltaTime;
+            }
             if (_state.Time >= _state.Duration - Epsilon)
             {
                 return;
@@ -298,7 +303,7 @@ namespace Novent.Gameplay.Trade
             {
                 return false;
             }
-            _state.Waste = System.Math.Max(0d, _state.Waste - _state.Balance.WasteRemovedPerCycle);
+            _state.Waste = Math.Max(0d, _state.Waste - _state.Balance.WasteRemovedPerCycle);
             _state.Stats.HasDisposedWaste = true;
             return true;
         }
@@ -449,7 +454,7 @@ namespace Novent.Gameplay.Trade
                 key = "trade.cause.counter";
                 seconds = stats.CounterStopSeconds;
             }
-            return seconds >= 1d ? new TextRef(key, (int)System.Math.Floor(seconds + 0.5d)) : default;
+            return seconds >= 1d ? new TextRef(key, (int)Math.Floor(seconds + 0.5d)) : default;
         }
 
         private void StopWork(PlayerId player, bool hasLeft)

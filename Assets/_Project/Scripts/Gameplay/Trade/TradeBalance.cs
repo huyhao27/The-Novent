@@ -30,6 +30,17 @@ namespace Novent.Gameplay.Trade
         public readonly int MaxProductTypes;
         public readonly int TemporaryMaxOrders;
         public readonly int TraderOxygenStock;
+
+        /// <summary>Longest the tutorial or a temporary session lasts, s (G51, G82).</summary>
+        public readonly double TemporaryDuration;
+
+        /// <summary>Index of the one berth of a broken port (G80).</summary>
+        public readonly int TemporaryDock;
+
+        /// <summary>Seconds a ship shows its mended hull before it leaves (G34b).</summary>
+        public readonly double RepairedStay;
+        public readonly double TutorialPayBubble;
+        public readonly double TutorialPictureBubble;
         public readonly int CounterCapacity;
         public readonly int DockCount;
         public readonly double MaxTipRatio;
@@ -98,6 +109,11 @@ namespace Novent.Gameplay.Trade
             MaxProductTypes = Whole("Menu", "MaxProductTypes");
             TemporaryMaxOrders = Whole("TempPort", "MaxOrders");
             TraderOxygenStock = Whole("TempPort", "OxygenStock");
+            TemporaryDuration = Number("TempPort", "SessionDuration");
+            TemporaryDock = Whole("TempPort", "DockNumber") - 1;
+            RepairedStay = Number("TempPort", "RepairedShipStay");
+            TutorialPayBubble = Number("TempPort", "TutorialPayBubble");
+            TutorialPictureBubble = Number("TempPort", "TutorialPictureBubble");
             CounterCapacity = Whole("Fabricator", "OutputCapacity");
             DockCount = Whole("PortLayout", "DockCount");
             MaxTipRatio = Number("RewardProfile", "MaxTipRatio");
