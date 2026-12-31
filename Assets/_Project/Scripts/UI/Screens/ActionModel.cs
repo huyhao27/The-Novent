@@ -17,5 +17,7 @@ namespace Novent.UI.Screens
         /// <summary>Loses something for good: drawn as the warning button.</summary>
         public bool IsDangerous;
         public Action Pressed;
+        public Action PointerHeld;
+        public Action PointerReleased;
     }
 }

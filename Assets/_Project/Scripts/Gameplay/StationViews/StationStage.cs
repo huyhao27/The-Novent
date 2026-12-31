@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using Novent.Core;
 using Novent.Core.Events;
+using Novent.Core.Requests;
+using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Content;
@@ -33,6 +35,9 @@ namespace Novent.Gameplay.StationViews
 
         [Tooltip("Novent/Shape Decal: roofs, light, shadows and effects.")]
         [SerializeField] private Shader _shapeShader;
+
+        [Tooltip("Interaction point for the manual Oxygen pump beside the outer airlock door.")]
+        [SerializeField] private Transform _oxygenPumpPoint;
 
         private readonly List<RoomSign> _signs = new();
         private readonly List<ResidentView> _residents = new();
@@ -80,7 +85,11 @@ namespace Novent.Gameplay.StationViews
             _camera = Services.Get<ICameraRig>();
 
             var walker = Services.Get<IWalker>();
-            _presence = new StationPresence(_plan, walker, _interactions, new StationInteractions(_plan, _station));
+            var stationInteractions = _oxygenPumpPoint == null
+                ? new StationInteractions(_plan, _station)
+                : new StationInteractions(_plan, _station, Services.Get<IStationOxygen>(),
+                    Services.Get<IRequestChannel>(), new Vector2(_oxygenPumpPoint.position.x, _oxygenPumpPoint.position.z));
+            _presence = new StationPresence(_plan, walker, _interactions, stationInteractions);
             BuildViews(walker);
             _camera.Follow(_view);
             Enter(Services.Get<StationArrival>().Next);

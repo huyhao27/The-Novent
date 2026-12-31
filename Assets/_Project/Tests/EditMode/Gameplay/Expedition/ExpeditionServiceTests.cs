@@ -149,6 +149,9 @@ namespace Novent.Tests.Gameplay.Expedition
             Assert.That(_rig.Storage.Count("RES-101"), Is.EqualTo(1));
             Assert.That(_rig.Storage.Specimens, Is.Empty);
             Assert.That(_rig.Expedition.CheckDepart().IsOk, Is.True);
+            Assert.That(_rig.Expedition.OxygenOf(PlayerId.Local).Amount, Is.Zero);
+            _rig.Requests.Send(new StartTripRequest());
+            Assert.That(_rig.Expedition.Current, Is.Null);
         }
 
         [Test]

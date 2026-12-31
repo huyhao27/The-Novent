@@ -60,10 +60,14 @@ namespace Novent.Gameplay.Expedition
             Services.Get<ISimulation>().Add(_expedition);
             Services.Get<IInteractions>().AddProvider(_waysHome);
             Services.Register<IExpedition>(_expedition);
+            Services.Register<IStationOxygen>(_expedition);
+            Services.Register<ISyncedStationOxygen>(_expedition);
         }
 
         public void Uninstall()
         {
+            Services.Unregister<ISyncedStationOxygen>();
+            Services.Unregister<IStationOxygen>();
             Services.Unregister<IExpedition>();
             if (_expedition == null)
             {

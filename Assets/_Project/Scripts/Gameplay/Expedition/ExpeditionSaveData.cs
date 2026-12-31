@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Novent.Gameplay.Shared.Expedition;
 
 namespace Novent.Gameplay.Expedition
@@ -9,6 +10,10 @@ namespace Novent.Gameplay.Expedition
         public const string Key = "expedition";
 
         public int TripIndex;
+
+        public List<SavedOxygen> Oxygen;
+
+        public List<string> FlyingProfiles;
 
         /// <summary>Saved while the crew was out. Loading such a world counts the trip as lost.</summary>
         public bool IsTripRunning;

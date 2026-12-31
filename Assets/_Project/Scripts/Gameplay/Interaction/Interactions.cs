@@ -36,6 +36,7 @@ namespace Novent.Gameplay.Interaction
         private bool _isHolding;
         private InteractionOption _holdOption;
         private IInteractionProvider _holdProvider;
+        private IProgressiveHold _progressiveHold;
         private int _holdSteps;
         private float _holdProgress;
 
@@ -287,12 +288,27 @@ namespace Novent.Gameplay.Interaction
                 _holdProvider = _owners[index];
                 _holdSteps = 0;
                 _holdProgress = 0f;
+                if (_holdProvider is IProgressiveHold progressive && progressive.OwnsProgress(option))
+                {
+                    _progressiveHold = progressive;
+                    progressive.BeginHold(Actor, option);
+                }
                 return;
             }
         }
 
         private void Advance(float deltaTime)
         {
+            if (_progressiveHold != null)
+            {
+                _holdProgress = _progressiveHold.ReadProgress(Actor, _holdOption);
+                if (_holdProgress >= 1f)
+                {
+                    EndHold();
+                }
+                return;
+            }
+
             // Counted in whole steps so a 2 s hold is exactly 100 steps, with no float drift.
             var needed = Math.Max(1, (int)Math.Round(_holdOption.HoldSeconds / deltaTime));
             _holdSteps++;
@@ -312,9 +328,16 @@ namespace Novent.Gameplay.Interaction
 
         private void EndHold()
         {
+            var progressive = _progressiveHold;
             _isHolding = false;
             _holdProvider = null;
+            _progressiveHold = null;
             _holdProgress = 0f;
+            if (progressive != null)
+            {
+                _isLocked[(int)_holdOption.Button] = true;
+                progressive.EndHold(Actor, _holdOption);
+            }
         }
     }
 }

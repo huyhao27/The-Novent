@@ -146,6 +146,14 @@ namespace Novent.Tests.Gameplay.Chapter
 
         public void Depart()
         {
+            foreach (var player in Session.Players)
+            {
+                if (!Expedition.OxygenOf(player).IsFull)
+                {
+                    Requests.Deliver(player, new PumpOxygenRequest { IsPumping = true });
+                    Expedition.Step(Expedition.PumpFullSeconds);
+                }
+            }
             Requests.Send(new StartTripRequest());
             Step(FakeTripMap.Outside);
         }

@@ -25,6 +25,7 @@ using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Gear;
 using Novent.Gameplay.Shared.Hazards;
+using Novent.Gameplay.Shared.Storage;
 using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Interaction;
 using Novent.Gameplay.Shared.Map;
@@ -159,6 +160,11 @@ namespace Novent.Tests.Gameplay.Map
             Assert.That(Services.Get<IExpedition>().Current, Is.Null);
             Assert.That(Map.Current, Is.Null);
 
+            Requests.Send(new StartTripRequest());
+            Assert.That(Map.Current, Is.Null, "an empty tank cannot depart");
+            var oxygen = Services.Get<IStationOxygen>();
+            Requests.Send(new PumpOxygenRequest { IsPumping = true });
+            Step(Mathf.CeilToInt(oxygen.PumpFullSeconds / Services.Get<ISimulation>().StepSeconds));
             StartTrip();
             Assert.That(Map.Current.Id, Is.EqualTo(SceneIds.Belt));
             Assert.That(Services.Get<IExpedition>().Current.TripIndex, Is.EqualTo(2));
@@ -172,6 +178,25 @@ namespace Novent.Tests.Gameplay.Map
 
             Assert.That(Services.TryGet<ITripMap>(out _), Is.False);
             Assert.That(EventBus<BossDefeatedEvent>.SubscriberCount, Is.Zero);
+        }
+
+        [Test]
+        public void Station_BottleAndCacheRequests_CannotRestoreTheTank()
+        {
+            StartTrip();
+            var cache = Map.Current.Caches[0];
+            Requests.Send(new EndTripRequest { Outcome = TripOutcome.Abandoned });
+            var storage = Services.Get<IStorageAuthority>();
+            storage.Add(GameIds.OxygenBottle, 1);
+            var cacheUses = 0;
+            EventBus<CacheUsedEvent>.Subscribe(_ => cacheUses++);
+
+            Requests.Send(new UseBottleRequest());
+            Requests.Send(new UseCacheRequest { CacheId = cache.Id });
+
+            Assert.That(Services.Get<IStationOxygen>().OxygenOf(PlayerId.Local).Amount, Is.Zero);
+            Assert.That(storage.Count(GameIds.OxygenBottle), Is.EqualTo(1));
+            Assert.That(cacheUses, Is.Zero);
         }
 
         private static ITripMap Map => Services.Get<ITripMap>();
