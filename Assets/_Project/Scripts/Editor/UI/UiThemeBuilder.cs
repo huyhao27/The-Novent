@@ -4,6 +4,7 @@ using Novent.UI.Theme;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TextCore;
 
 namespace Novent.Editor.UI
 {
@@ -16,6 +17,8 @@ namespace Novent.Editor.UI
         private const string ThemePath = UiAssets.ConfigFolder + "/UiTheme.asset";
         private const string ShapeFolder = UiAssets.ConfigFolder + "/Shapes";
         private const string FilePrefix = "UI_";
+        private const string CoinPicture = "Assets/_Project/Art/Placeholder/Items/Icons/TALLY_Coin_Icon.png";
+        private const string CoinPath = UiAssets.ConfigFolder + "/TallySprites.asset";
         private const int FlatSize = 8;
         private const int RingSize = 128;
         private const int StripeSize = 32;
@@ -29,9 +32,44 @@ namespace Novent.Editor.UI
             WriteFonts(serialized.FindProperty("_textStyles"));
             WriteSprites(serialized.FindProperty("_sprites"), CollectSprites());
             GiveTheWakeUpItsPicture(serialized.FindProperty("_iconAliases"));
+            serialized.FindProperty("_tallySprites").objectReferenceValue = BuildCoin();
             serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(theme);
             return theme;
+        }
+
+        // The coin that stands for the word Tally beside an amount.
+        private static TMP_SpriteAsset BuildCoin()
+        {
+            var picture = AssetDatabase.LoadAssetAtPath<Texture2D>(CoinPicture);
+            var asset = AssetDatabase.LoadAssetAtPath<TMP_SpriteAsset>(CoinPath);
+            if (picture == null || asset != null)
+            {
+                return asset;
+            }
+            asset = ScriptableObject.CreateInstance<TMP_SpriteAsset>();
+            AssetDatabase.CreateAsset(asset, CoinPath);
+            asset.spriteSheet = picture;
+            var metrics = new GlyphMetrics(picture.width, picture.height, 0f, picture.height * 0.82f, picture.width);
+            var glyph = new TMP_SpriteGlyph(0, metrics, new GlyphRect(0, 0, picture.width, picture.height), 1f, 0);
+            asset.spriteGlyphTable.Add(glyph);
+            asset.spriteCharacterTable.Add(new TMP_SpriteCharacter(0xFFFE, glyph) { name = "TALLY" });
+            var material = new Material(Shader.Find("TextMeshPro/Sprite")) { name = "TallySprites Material", mainTexture = picture };
+            asset.material = material;
+            AssetDatabase.AddObjectToAsset(material, asset);
+            using (var saved = new SerializedObject(asset))
+            {
+                saved.FindProperty("m_Version").stringValue = "1.1.0";
+                var face = saved.FindProperty("m_FaceInfo");
+                face.FindPropertyRelative("m_PointSize").floatValue = picture.height;
+                face.FindPropertyRelative("m_Scale").floatValue = 1f;
+                face.FindPropertyRelative("m_LineHeight").floatValue = picture.height;
+                face.FindPropertyRelative("m_AscentLine").floatValue = picture.height * 0.82f;
+                saved.ApplyModifiedPropertiesWithoutUndo();
+            }
+            asset.UpdateLookupTables();
+            EditorUtility.SetDirty(asset);
+            return asset;
         }
 
         // A theme saved before the hibernation picture existed still shows the broken room; any other choice is kept.
