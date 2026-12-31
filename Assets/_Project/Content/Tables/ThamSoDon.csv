@@ -1,12 +1,15 @@
 Table,RowID,Field,Value,Status,Note
-OxygenProfile,oxy_lv0,OxygenCapacity,330,REFERENCE,
-OxygenProfile,oxy_lv1,OxygenCapacity,450,REFERENCE,
+OxygenProfile,oxy_lv0,OxygenCapacity,360,LOCKED,GD-179. Trước là 330
+OxygenProfile,oxy_lv1,OxygenCapacity,480,LOCKED,GD-179. Trước là 450
 OxygenProfile,oxy_lv0,BaseConsumption,1,REFERENCE,
 CargoStats,cargo_lv0,CapacityKg,30,PROTOTYPE,
 CargoStats,cargo_lv1,CapacityKg,40,PROTOTYPE,
 PlayerMovement,thruster_lv0,MaxMoveSpeed,4.8,PROTOTYPE,Lead giảm 20% ngày 2026-12-25. Trước là 6
 PlayerMovement,thruster_lv1,MaxMoveSpeed,5.2,PROTOTYPE,Lead giảm 20% ngày 2026-12-25. Trước là 6.5
 SuitStats,suit_lv1,CombatOxyDamageMultiplier,0.9,PROPOSED,
+SuitStats,suit_lv1,DistanceOxyReduction,0.5,PROPOSED,GD-179. Phần hao thêm do đi xa được bớt. 0 là không bớt
+OxygenHudRule,c1,OneMarkMultiplier,1.1,PROPOSED,GD-179. Tổng hệ số hao từ mức này thì HUD hiện một dấu
+OxygenHudRule,c1,TwoMarkMultiplier,1.2,PROPOSED,GD-179. Từ mức này thì hiện hai dấu
 OxygenConsumable,CON-101,RestoreAmount,40,REFERENCE,
 OxygenConsumable,CON-101,MaxCarryPerTrip,2,REFERENCE,
 OxygenCache,cache_c1,RestoreAmount,60,PROTOTYPE,
@@ -14,9 +17,11 @@ OxygenCache,cache_c1,UseDuration,2,PROPOSED,
 OxygenCache,cache_c1,UseLimitPerTrip,4,PROPOSED,Tổng số điểm mỗi chuyến: hai ở khu Giữa và hai ở khu Xa. Mỗi điểm chỉ dùng một lần
 SpawnProfile,c1_day,ResourceMarkerFillRatio,0.25,PROPOSED,Bản cũ 0.4. Giảm để túi không đầy trước khi Oxy có nghĩa
 SpawnProfile,c1_day,CreatureMarkerFillRatio,0.69,PROPOSED,GD-125. Bản cũ 0.44
-SpawnProfile,c1_day,DensityMultiplierNear,0.8,PROPOSED,Nhân cả hai tỷ lệ trên cho chunk động ở khu Gần. Không nhân chunk neo như Ember Mooring
+SpawnProfile,c1_day,DensityMultiplierNear,0.8,PROPOSED,Nhân cả hai tỷ lệ trên cho chunk động ở khu Gần. Không nhân chunk cố định như Ember Doorstep
 SpawnProfile,c1_day,DensityMultiplierMid,0.8,PROPOSED,Như trên. Khu Giữa
 SpawnProfile,c1_day,DensityMultiplierFar,1.05,PROPOSED,Như trên. Khu Xa
+SpawnProfile,c1_day,OreBonusNear,0,PROPOSED,Rải xong thì thêm số node SLV-102 của khu nhân hệ số này (map.md 3.6); 0 là không thêm (GDM 2026-12-30). Khu Gần
+SpawnProfile,c1_day,OreBonusMid,0,PROPOSED,Như trên. Khu Giữa
 SpawnProfile,c1_day,HazardChunkRatio,0.3,REFERENCE,Mức chung cho dải chưa chia khu. Vành đai ngoài dùng ba dòng theo khu dưới đây
 SpawnProfile,c1_day,HazardChunkRatioNear,0.1,PROPOSED,Phần chunk động có hazard ở khu Gần. Không tính hazard của cụm mốc
 SpawnProfile,c1_day,HazardChunkRatioMid,0.3,PROPOSED,Phần chunk động có hazard ở khu Giữa. Không tính hazard của cụm mốc
@@ -40,28 +45,42 @@ SpawnScalingProfile,c1_2p,ResourceMultiplier,1.3,REFERENCE,
 SpawnScalingProfile,c1_2p,CreatureMultiplier,1.3,REFERENCE,
 CombatScalingProfile,regular_2p,CaptureResistanceScale,1.15,PROTOTYPE,
 CombatScalingProfile,boss_2p,BossHPScale,1.6,PROTOTYPE,Áp cho cả neo và lõi
-BossDefinition,BS-1,MaxHP,75,PROPOSED,Độ bền lõi. Không hiện thanh
+BossDefinition,BS-1,MaxHP,72,PROPOSED,Độ bền lõi. Không hiện thanh. Mỗi nấc 18 là 6 phát Tether hoặc 2 phát Rifle cấp 1
 BossDefinition,BS-1,ResetDelay,10,REFERENCE,
-BossPart,BS-1-NEO,PartHP,24,PROPOSED,Mỗi neo. Có 3 neo
+BossDefinition,BS-1,RetryTelegraphStep,0.05,PROPOSED,GD-164. Giây cộng vào thời gian báo của mọi đòn trong trận sau mỗi lần thua. Luật 72a
+BossDefinition,BS-1,RetryTelegraphMax,0.25,PROPOSED,GD-164. Trần của phần cộng thêm. Đạt sau 5 lần thua. GD-167 nâng từ 0.2
 BossPart,BS-1-NEO,PartCount,3,LOCKED,Số neo. LOCKED D-C1-09. Vị trí ở greybox-map.json: NEO-N NEO-S NEO-E của khoang C6
 BossPart,BS-1-NEO,HitboxRadius,0.6,PROPOSED,Bán kính trúng đạn. Lấy số tạm của bản web
-BossPart,BS-1-LOI,VulnerableDurationA,2.5,PROPOSED,Sau mỗi cú lao trượt
-BossPart,BS-1-LOI,VulnerableDurationB,6,PROPOSED,Khi dụ vào vùng phóng điện
-BossPart,BS-1-LOI,HitboxRadius,1.0,PROPOSED,Bán kính trúng đạn khi lõi lộ. Tâm trùng tâm thân. Bằng nửa bề rộng đường lao
-BossPhase,BS-1-P1,AttackInterval,4,PROPOSED,Pha neo. Quét 8 Oxy
-BossPhase,BS-1-P1,OxyDamage,8,REFERENCE,
-BossPhase,BS-1-P2,AttackInterval,6,PROPOSED,Pha lõi. Lao 10 Oxy
-BossPhase,BS-1-P2,OxyDamage,10,REFERENCE,
-BossPhase,BS-1-P2,BaitInterval,18,PROPOSED,Lõi năng lượng phòng sẵn sàng phóng lại
-BossPhase,BS-1-P1,AvailableAttackSetID,scrapmaw_p1,REFERENCE,Bộ đòn pha neo. combat-driftlife.md 2.12 và TBD-15
-BossPhase,BS-1-P1,SummonCreatureID,DL-G04,REFERENCE,Gọi Sting Krill. combat-driftlife.md 2.12. Có thể bỏ
-BossPhase,BS-1-P1,SummonCount,2,REFERENCE,
-BossPhase,BS-1-P1,SummonInterval,20,REFERENCE,
-BossPhase,BS-1-P1,SummonCap,3,REFERENCE,Số con sống tối đa
+BossPart,BS-1-LOI,HitboxRadius,1.6,PROPOSED,Bán kính trúng đạn khi lõi lộ. Tâm trùng tâm thân. GD-167: to theo hình phase 2
+BossPart,BS-1-LOI-NAC,CrackStages,4,PROPOSED,GD-148. Số nấc rạn của lõi. Rạn một nấc thì vỏ khép ngay và sát thương thừa bị bỏ
+BossPart,BS-1-LOI-NAC,VulnerableDuration,5,PROPOSED,GD-164. Giây lộ lõi tính từ lúc đầu chạm vách
+BossPart,BS-1-XT,PartHP,27,PROPOSED,GD-148. Độ bền mỗi xúc tu. 9 phát Tether trúng
 BossPhase,BS-1-P2,TransitionDuration,2,REFERENCE,Chuyển sang pha lõi. Không ra đòn
 BossPhase,BS-1-P2,TransitionInvulnerability,2,REFERENCE,Giây miễn sát thương
-BossPhase,BS-1-P2,AvailableAttackSetID,scrapmaw_p2,REFERENCE,Bộ đòn pha lõi. combat-driftlife.md 2.12 và TBD-15
+BossPhase,BS-1-P2,BodyRadius,2.0,PROPOSED,GD-167. Bán kính thân lúc rời tổ. Vệt lao rộng theo thân. Trên 2.0 thì có cú đâm vướng trụ mà không lộ lõi
+BossPhase,BS-1-P2,ReboundDistance,2.8,PROPOSED,GD-164. Sau cú đâm vách hay trụ thì dội ngược ra bấy nhiêu u. Vướng trụ hay vách thì dừng
+BossPhase,BS-1-P2,ReboundDuration,0.3,PROPOSED,GD-164. Giây dội ngược. Nằm trong giờ lộ lõi
 BossPhase,BS-1-P2,MovementProfileID,BS-1-P2,PROPOSED,Di chuyển giữa hai cú lao
+BossPhase,BS-1-P1-N3,AttackInterval,3,PROPOSED,GD-148. Còn 3 neo. Giây từ đầu lượt này tới đầu lượt sau. Lượt dài hơn thì chờ xong
+BossPhase,BS-1-P1-N3,AvailableAttackSetID,scrapmaw_p1_open,PROPOSED,GD-148. Đòn mở lượt
+BossPhase,BS-1-P1-N2,AttackInterval,3.4,PROPOSED,GD-148. Còn 2 neo
+BossPhase,BS-1-P1-N2,AvailableAttackSetID,scrapmaw_p1_open,PROPOSED,GD-148. Đòn mở lượt
+BossPhase,BS-1-P1-N2,FollowUpAttackSetID,scrapmaw_p1_follow_1,PROPOSED,GD-148. Đòn nối. Đánh hết theo thứ tự
+BossPhase,BS-1-P1-N2,TransitionDuration,1.5,PROPOSED,GD-148. Neo vừa vỡ: hủy đòn đang ra và nghỉ bấy nhiêu giây
+BossPhase,BS-1-P1-N1,AttackInterval,3.8,PROPOSED,GD-148. Còn 1 neo
+BossPhase,BS-1-P1-N1,AvailableAttackSetID,scrapmaw_p1_open,PROPOSED,GD-148. Đòn mở lượt
+BossPhase,BS-1-P1-N1,FollowUpAttackSetID,scrapmaw_p1_follow_2,PROPOSED,GD-148. Đòn nối. Đánh hết theo thứ tự
+BossPhase,BS-1-P1-N1,TransitionDuration,1.5,PROPOSED,GD-148. Như trên
+BossPhase,BS-1-P2-LOI,AttackInterval,5,PROPOSED,GD-148. Pha lõi. Lượt dài hơn thì chờ xong
+BossPhase,BS-1-P2-LOI,BaitInterval,12,PROPOSED,GD-148. Thay 18 của BS-1-P2. Giây lõi năng lượng phòng nạp lại
+BossPhase,BS-1-P2-LOI,AvailableAttackSetID,scrapmaw_p2_open,PROPOSED,GD-148. Đòn mở lượt
+BossPhase,BS-1-P2-LOI,FollowUpAttackSetID,scrapmaw_p2_wall,PROPOSED,GD-164. Đòn nối. Cú cuối đâm vách
+BossPhase,BS-1-P2-LOI,ClosingAttackSetID,scrapmaw_p2_close,PROPOSED,GD-148. Đòn khép. Ra ngay khi cửa sổ A đóng
+BossPhase,BS-1-P2-LOI-NUA,AttackInterval,5,PROPOSED,GD-148. Pha lõi khi lõi còn từ nửa trở xuống
+BossPhase,BS-1-P2-LOI-NUA,BaitInterval,12,PROPOSED,GD-148. Giây lõi năng lượng phòng nạp lại
+BossPhase,BS-1-P2-LOI-NUA,AvailableAttackSetID,scrapmaw_p2_open,PROPOSED,GD-148. Đòn mở lượt
+BossPhase,BS-1-P2-LOI-NUA,FollowUpAttackSetID,scrapmaw_p2_wall_2,PROPOSED,GD-164. Đòn nối. Cú cuối đâm vách
+BossPhase,BS-1-P2-LOI-NUA,ClosingAttackSetID,scrapmaw_p2_close,PROPOSED,GD-148. Đòn khép
 TradeSession,c1,SessionDuration,300,REFERENCE,
 TradeSession,c1,ArrivalWindowEnd,225,REFERENCE,
 TradeSession,c1,LateOrderAcceptanceCutoff,270,PROPOSED,
@@ -82,8 +101,7 @@ Fabricator,c1,OutputCapacity,3,REFERENCE,
 PortLayout,c1,DockCount,3,LOCKED,
 StationMovement,c1,MoveSpeed,2.3,PROPOSED,Tốc độ chạy nhẹ trong trạm sau khi giữ hướng một lúc. Trước là 3 (GD-124)
 StationMovement,c1,WalkSpeed,1.4,PROPOSED,Tốc độ đi bộ lúc mới bước. Trước là 1.8 (GD-124)
-StationMovement,c1,JogDelaySeconds,1,PROPOSED,Giữ hướng chừng này giây thì bắt đầu chạy nhẹ. Đổi hướng quá 90 độ thì về đi bộ (GD-119)
-StationMovement,c1,JogBlendSeconds,0.5,PROPOSED,Giây tăng từ đi bộ lên chạy nhẹ (GD-119)
+StationMovement,c1,JogBlendSeconds,0.3,PROPOSED,Giây chuyển giữa đi bộ và chạy (GD-161)
 StationMovement,c1,PortMoveSpeed,4.75,PROPOSED,Tốc độ chạy ở Cảng trong giờ giao thương. Ở 4 thì sim giảm tới 9.8% số khách. Ở 4.75 giảm nhiều nhất 4.3% (GD-119)
 StationMovement,c1,CarrySpeedRatio,0.85,PROPOSED,Nhân tốc độ ở Cảng khi bưng thùng (GD-119)
 StationMovement,c1,Acceleration,16.7,PROPOSED,Đạt tốc độ đi trong 0.18 giây (GD-119)
@@ -93,6 +111,14 @@ StationMovement,c1,WalkCadence,1.6,PROPOSED,Bước đôi mỗi giây ở WalkSp
 StationMovement,c1,StrideCadence,2,PROPOSED,Bước đôi mỗi giây từ MoveSpeed trở lên. Chỉ là hình (GD-124)
 StationMovement,c1,FootContactLength,0.5,PROPOSED,Quãng một bàn chân nằm trên sàn. Chỉ là hình (GD-119)
 StationMovement,c1,RoomCameraSize,5.1,PROPOSED,Cỡ khung camera khi đứng trong phòng nhỏ. Trung tâm và Cảng dùng Camera.Size. Trước là 4.2 (GD-119)
+StationMovement,c1,DoorInPlace,1,PROPOSED,Công tắc cửa mở đóng tại chỗ (GD-146). 1 là cả trạm liền một khối (từ bản 133). 0 là đổi cảnh cả phòng như bản 131
+StationMovement,c1,DoorNameDistance,2.5,PROPOSED,Hiện tên phòng trên cửa khi tới gần chừng này u. Đang dựng thử cửa Xưởng (GD-146)
+StationMovement,c1,DoorNameHideDistance,2.7,PROPOSED,Tên đang hiện thì xa quá chừng này u mới ẩn. Đệm để đứng ở ngưỡng không nhấp nháy (GD-146)
+StationMovement,c1,DoorOpenDistance,1.8,PROPOSED,Tới gần cửa chừng này u thì phòng bên mở nóc (GD-146)
+StationMovement,c1,DoorCloseDistance,2.4,PROPOSED,Đi xa cửa quá chừng này u thì phòng phía sau đóng lại. Ở giữa giữ trạng thái cũ (GD-146)
+StationMovement,c1,DoorFadeSeconds,0.35,PROPOSED,Giây mờ nóc khi mở đóng. Quay lại giữa chừng thì đảo chiều từ độ đang có (GD-146)
+StationMovement,c1,DoorFadeByDistance,0,PROPOSED,0 là mờ theo giờ. 1 là độ mờ theo khoảng cách giữa hai ngưỡng mở và đóng (GD-146)
+StationMovement,c1,DoorPreloadDistance,3.5,PROPOSED,Tới gần cửa chừng này u thì xin trước hình phòng bên (GD-146)
 StationMovement,c1,RoomCameraSeconds,0.9,PROPOSED,Giây đổi cỡ khung khi qua cửa. Bật Giảm chuyển động thì đổi ngay (GD-119)
 RewardProfile,c1,MaxTipRatio,0.25,PROPOSED,Trần tip theo giá hàng. Nhân phần kiên nhẫn còn lại
 RewardProfile,c1,ServiceBaseReward,20,PROPOSED,
@@ -136,3 +162,40 @@ PowerSocket,c1,HoldDuration,1.5,PROPOSED,Giây giữ E ở trụ cắm nguồn �
 PowerSocket,c1,UseRange,1.6,PROPOSED,Khoảng cách tới giữa trụ thì thao tác được. Trụ là vật cản nên không đứng sát hơn 0.8 u (GD-121)
 PowerSocket,c1,SlideDelay,0.8,PROPOSED,Giây từ lúc kích xong tới lúc hai cánh cửa bắt đầu trượt: hồ quang 0.3 rồi sóng sáng 0.5 (GD-121)
 PowerSocket,c1,SlideDuration,0.4,PROPOSED,Giây hai cánh trượt hết sang hai bên. Trượt được nửa thì cửa hết chặn (GD-121)
+TempPort,c1,MaxOrders,3,PROPOSED,Suất tối đa một tối Cảng chạy tạm. tram-va-cang.md G81 (GD-166)
+TempPort,c1,OxygenStock,1,PROPOSED,Số bình CON-101 Tikko bán mỗi tối Cảng chạy tạm. Giá theo ShopEntry (GD-166)
+ExtractionProfile,extract_c1,DoorX,1.62,PROTOTYPE,Tâm cửa tròn - giữa vòng đáp cũ (GD-208)
+ExtractionProfile,extract_c1,DoorZ,34.56,PROTOTYPE,Như trên (GD-208)
+ExtractionProfile,extract_c1,DoorOpenRange,7,PROTOTYPE,Vào trong thì cánh mở (GD-208)
+ExtractionProfile,extract_c1,DoorCloseRange,9,PROTOTYPE,Ra khỏi thì khép (GD-208)
+ExtractionProfile,extract_c1,DoorOpenSeconds,0.6,PROTOTYPE,Cánh mở hay khép (GD-208)
+ExtractionProfile,extract_c1,DoorEnterRadius,1.2,PROTOTYPE,Ở trong vòng này thì tính giờ về trạm (GD-208)
+ExtractionProfile,extract_c1,DoorEnterHold,0.4,PROTOTYPE,Ở quá ngần này thì về trạm (GD-208)
+ExtractionProfile,extract_c1,DoorEnterMaxSpeed,3,PROTOTYPE,Chỉ tính giờ khi bay chậm hơn: bay ngang hết tốc 4 -8 u/s qua tâm mất 0 -5 giây - không có ngưỡng này thì bị hút (GD-208)
+ExtractionProfile,extract_c1,DoorRearmRange,3,PROTOTYPE,Đầu chuyến cửa chưa nhận cho tới khi người xa quá ngần này (GD-208)
+ExtractionProfile,extract_c1,DoorMarkHideRange,6,PROTOTYPE,Dấu chỉ đường về tắt khi còn cách cửa ngần này (GD-208)
+ExtractionProfile,extract_c1,DoorLeanRange,8,PROTOTYPE,Màn chạm: đang về và còn trong tầm này thì khung nhích về phía cửa (GD-208)
+ExtractionProfile,extract_c1,DoorLeanOut,9,PROTOTYPE,Ra khỏi thì trả khung (GD-208)
+ExtractionProfile,extract_c1,DoorLeanTop,340,PROTOTYPE,Tâm giếng không cao hơn ngần này trên màn (px ảo - khung cao 1080) (GD-208)
+ExtractionProfile,extract_c1,DoorLeanBottom,460,PROTOTYPE,Tâm giếng cách đáy màn ít nhất ngần này (GD-208)
+ExtractionProfile,extract_c1,DoorFootTop,360,PROTOTYPE,Lúc dời khung - chân người không cao hơn ngần này (GD-208)
+ExtractionProfile,extract_c1,DoorFootBottom,366,PROTOTYPE,Chân người cách đáy màn ít nhất ngần này (GD-208)
+ExtractionProfile,extract_c1,DoorLeanSeconds,0.6,PROTOTYPE,Nhích hết ngần này (GD-208)
+ExtractionProfile,extract_c1,GuideLampSpacing,3,PROTOTYPE,Đèn dẫn cách nhau. Trước là phao cách 6 (GD-208)
+ExtractionProfile,extract_c1,GuideWaveSpeed,9,PROTOTYPE,Sóng sáng chạy về cửa (GD-208)
+ExtractionProfile,extract_c1,GuideWaveGap,6,PROTOTYPE,Các đợt sáng cách nhau (GD-208)
+BossPart,BS-1-NEO,PartHP,24,PROPOSED,Mỗi neo. Có 3 neo
+BossPart,BS-1-LOI,VulnerableDurationA,2.5,PROPOSED,Sau mỗi cú lao trượt
+BossPart,BS-1-LOI,VulnerableDurationB,6,PROPOSED,Khi dụ vào vùng phóng điện
+BossPhase,BS-1-P1,AttackInterval,4,PROPOSED,Pha neo. Quét 8 Oxy
+BossPhase,BS-1-P1,OxyDamage,8,REFERENCE,
+BossPhase,BS-1-P2,AttackInterval,6,PROPOSED,Pha lõi. Lao 10 Oxy
+BossPhase,BS-1-P2,OxyDamage,10,REFERENCE,
+BossPhase,BS-1-P2,BaitInterval,18,PROPOSED,Lõi năng lượng phòng sẵn sàng phóng lại
+BossPhase,BS-1-P1,AvailableAttackSetID,scrapmaw_p1,REFERENCE,Bộ đòn pha neo. combat-driftlife.md 2.12 và TBD-15
+BossPhase,BS-1-P1,SummonCreatureID,DL-G04,REFERENCE,Gọi Sting Krill. combat-driftlife.md 2.12. Có thể bỏ
+BossPhase,BS-1-P1,SummonCount,2,REFERENCE,
+BossPhase,BS-1-P1,SummonInterval,20,REFERENCE,
+BossPhase,BS-1-P1,SummonCap,3,REFERENCE,Số con sống tối đa
+BossPhase,BS-1-P2,AvailableAttackSetID,scrapmaw_p2,REFERENCE,Bộ đòn pha lõi. combat-driftlife.md 2.12 và TBD-15
+StationMovement,c1,JogDelaySeconds,1,PROPOSED,Giữ hướng chừng này giây thì bắt đầu chạy nhẹ. Đổi hướng quá 90 độ thì về đi bộ (GD-119)

@@ -45,7 +45,7 @@ namespace Novent.Gameplay.Player
         public float JogSpeed = 2.3f;
         /// <summary>A direction held this long turns the walk into a jog.</summary>
         public float JogDelaySeconds = 1f;
-        public float JogBlendSeconds = 0.5f;
+        public float JogBlendSeconds = 0.3f;
         public float PortSpeed = 4.75f;
         public float CarrySpeedRatio = 0.85f;
         public float WalkAcceleration = 16.7f;
