@@ -692,6 +692,15 @@
             "id": "92d1c085-53e0-44da-b9b3-cfd2ca3ecba6",
             "actions": [
                 {
+                    "name": "Run",
+                    "type": "Button",
+                    "id": "222d95ee-3177-42ce-8fba-7b7c216504be",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": true
+                },
+                {
                     "name": "Move",
                     "type": "Value",
                     "id": "b43c1f92-74dd-4650-9532-c52f343e9bc6",
@@ -783,6 +792,39 @@
                 }
             ],
             "bindings": [
+                {
+                    "name": "",
+                    "id": "a17c7ca6-1d58-46b2-aece-93b57c0bd5fa",
+                    "path": "<Keyboard>/leftShift",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "Run",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "a5381fe9-785c-4092-a352-aa90e623459e",
+                    "path": "<Keyboard>/rightShift",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "Run",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "c853bbcb-b903-49a8-9ce2-fd9e0efe85eb",
+                    "path": "<Gamepad>/rightShoulder",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Gamepad",
+                    "action": "Run",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
                 {
                     "name": "WASD",
                     "id": "40eabd62-4a69-4c8b-a81f-c39111f88665",

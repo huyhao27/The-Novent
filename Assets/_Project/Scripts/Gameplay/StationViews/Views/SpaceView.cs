@@ -52,7 +52,7 @@ namespace Novent.Gameplay.StationViews
 
         public string Id => _space.Id;
 
-        /// <summary>A corridor is always there; rooms and the hub are shown one at a time.</summary>
+        /// <summary>Rooms and the hub have roofs; corridors connect them.</summary>
         public bool IsRoom => _space.Rim != null;
 
         public void SetVisible(bool isVisible)

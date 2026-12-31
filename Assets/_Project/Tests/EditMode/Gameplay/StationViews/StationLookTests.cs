@@ -73,20 +73,17 @@ namespace Novent.Tests.Gameplay.StationViews
         }
 
         [Test]
-        public void Fade_WalkingOn_GivesWayInItsTime()
+        public void Roofs_ApproachingAWorkshopDoor_OpensItBeforeLeavingTheHub()
         {
-            var fade = new SpaceFade();
-            fade.Show("hub");
-            Assert.That(fade.ShareOf("hub"), Is.EqualTo(1f));
+            const string room = GameIds.RoomWorkshop;
+            var doors = new StationDoors(_plan, StationRig.Content);
+            var door = doors.PositionOf(room);
+            doors.Step(null, _plan.Space(StationLayoutSettings.Hub).Plan.Center, 0f, false);
+            doors.Step(null, door, 0.175f, false);
 
-            fade.Show("KH05");
-            fade.Step(0.1f, 0.4f);
-            Assert.That(fade.ShareOf("KH05"), Is.EqualTo(0.25f).Within(0.001f));
-            Assert.That(fade.ShareOf("hub"), Is.EqualTo(0.75f).Within(0.001f));
-            Assert.That(fade.ShareOf("KH01"), Is.Zero);
-
-            fade.Step(0f, 0f);
-            Assert.That(fade.ShareOf("hub"), Is.Zero);
+            Assert.That(doors.CurrentRoom, Is.Null);
+            Assert.That(doors.ShareOf(room), Is.EqualTo(0.5f).Within(0.001f));
+            Assert.That(doors.ShareOf(StationLayoutSettings.Hub), Is.EqualTo(1f));
         }
 
         [Test]
@@ -100,12 +97,12 @@ namespace Novent.Tests.Gameplay.StationViews
         }
 
         [Test]
-        public void Roofs_WhileInTheHub_CoverEveryRoomButTheHub()
+        public void Roofs_FarFromAllDoors_CoverEveryRoomButTheHub()
         {
-            var fade = new SpaceFade();
-            fade.Show(StationLayoutSettings.Hub);
+            var doors = new StationDoors(_plan, StationRig.Content);
+            doors.Step(null, _plan.Space(StationLayoutSettings.Hub).Plan.Center, 0f, false);
             var all = new ShapeBatch();
-            new RoomRoofs(_plan, _settings).Draw(all, StationLayoutSettings.Hub, fade);
+            new RoomRoofs(_plan, _settings).Draw(all, StationLayoutSettings.Hub, doors.ShareOf);
             Assert.That(all.Vertices, Is.Not.Empty);
             foreach (var color in all.Colors)
             {

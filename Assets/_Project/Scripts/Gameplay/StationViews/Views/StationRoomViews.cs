@@ -9,14 +9,14 @@ using UnityEngine;
 namespace Novent.Gameplay.StationViews
 {
     /// <summary>
-    /// All spaces of the station: shows the one the walker is in, the rest as roofs, and knows which look
-    /// each has. A room with a painting is drawn by that; without one it stays a gray-box.
+    /// Builds all rooms on one plan and shows their roofs around the local walker.
     /// </summary>
     public sealed class StationRoomViews : IDisposable
     {
         private readonly StationPlan _plan;
         private readonly StationViewsSettings _settings;
         private readonly SpaceFade _fade = new();
+        private readonly StationDoors _doors;
         private readonly RoomRoofs _roofs;
         private readonly List<Room> _rooms = new();
         private readonly List<SpaceView> _ways = new();
@@ -24,14 +24,17 @@ namespace Novent.Gameplay.StationViews
         private readonly PaintedRoomStage _paintings;
         private readonly List<ShadowCaster> _paintedCasters = new();
         private PaintedPlace _castersOf;
+        private readonly Func<string, float> _shareOf;
 
         // The first picture of the station comes at once, every later one fades in.
         private bool _isCut = true;
 
         public StationRoomViews(StationPlan plan, StationBlocks blocks, IVisualFactory factory, StationViewsSettings settings,
-            Transform parent)
+            Transform parent, StationDoors doors)
         {
             _plan = plan;
+            _doors = doors;
+            _shareOf = ShareOf;
             _settings = settings;
             foreach (var space in plan.Spaces)
             {
@@ -46,17 +49,24 @@ namespace Novent.Gameplay.StationViews
                 }
             }
             _roofs = new RoomRoofs(plan, settings);
-            _paintings = new PaintedRoomStage(_library, parent);
+            if (_doors == null)
+            {
+                _paintings = new PaintedRoomStage(_library, parent);
+            }
         }
 
         /// <summary>A room was repaired around the walker.</summary>
         public event Action<string> Repaired;
 
         /// <summary>The room the walker is in, or the hub.</summary>
-        public string Current => _fade.Current;
+        public string Current { get; private set; }
+
+        public string NamedRoom => _doors?.NamedRoom;
+
+        private string RoofReference => _doors != null ? StationLayoutSettings.Hub : Current;
 
         /// <summary>The current room is a painting; everything gray is hidden.</summary>
-        public bool IsPainted => _paintings.Shown != null;
+        public bool IsPainted => _paintings?.Shown != null;
 
         /// <summary>The look of the current room by its id in SceneLight.csv, e.g. KH05-hong.</summary>
         public string Look { get; private set; }
@@ -92,8 +102,10 @@ namespace Novent.Gameplay.StationViews
                 {
                     lit = room;
                 }
-                // So that walking through a door does not wait for the disk.
-                _library.Request(room.Look.PaintingOf(isRepaired));
+                if (_paintings != null)
+                {
+                    _library.Request(room.Look.PaintingOf(isRepaired));
+                }
             }
             ShowCurrent();
             if (lit != null)
@@ -102,19 +114,28 @@ namespace Novent.Gameplay.StationViews
             }
         }
 
-        /// <param name="spaceId">The space the walker is in.</param>
-        public void Step(string spaceId, float deltaTime, bool isMotionReduced)
+        public void Step(string roomId, Vector2 position, float deltaTime, bool isMotionReduced)
         {
+            var spaceId = roomId ?? StationLayoutSettings.Hub;
             if (spaceId != Current)
             {
                 _isCut = Current == null;
-                _fade.Show(spaceId);
+                Current = spaceId;
                 ShowCurrent();
             }
-            _fade.Step(deltaTime, isMotionReduced ? 0f : _settings.FadeSeconds);
+
+            if (_doors != null)
+            {
+                _doors.Step(roomId, position, deltaTime, isMotionReduced);
+            }
+            else
+            {
+                _fade.Show(spaceId);
+                _fade.Step(deltaTime, isMotionReduced ? 0f : _settings.FadeSeconds);
+            }
             foreach (var room in _rooms)
             {
-                room.View.SetVisible(!IsPainted && _fade.ShareOf(room.View.Id) > 0f);
+                room.View.SetVisible(!IsPainted && ShareOf(room.View.Id) > 0f);
             }
             foreach (var way in _ways)
             {
@@ -125,17 +146,17 @@ namespace Novent.Gameplay.StationViews
         public void Draw(StationCanvas canvas, in ViewWindow window, float time, float deltaTime)
         {
             var comfort = canvas.Comfort;
-            _paintings.Refresh(window, time, deltaTime, comfort.HasLights, comfort.IsMotionReduced, comfort.IsFlickerReduced);
+            _paintings?.Refresh(window, time, deltaTime, comfort.HasLights, comfort.IsMotionReduced, comfort.IsFlickerReduced);
             if (IsPainted)
             {
                 // Roofs next door and leaking pipes are in the paintings.
                 return;
             }
-            _roofs.Draw(canvas.Floor, Current, _fade);
+            _roofs.Draw(canvas.Floor, RoofReference, _shareOf);
             foreach (var steam in _plan.Steam)
             {
                 var room = Find(steam.SpaceId);
-                var share = _fade.ShareOf(steam.SpaceId);
+                var share = ShareOf(steam.SpaceId);
                 if (share > 0f && !room.IsRepaired)
                 {
                     SteamPainter.Draw(canvas.Floor, steam, comfort.IsMotionReduced ? 0f : time, share, _settings);
@@ -143,20 +164,22 @@ namespace Novent.Gameplay.StationViews
             }
         }
 
+        private float ShareOf(string spaceId) => _doors?.ShareOf(spaceId) ?? _fade.ShareOf(spaceId);
+
         public void DrawHint(ShapeBatch batch, string roomId)
         {
-            _roofs.DrawHint(batch, roomId, Current);
+            _roofs.DrawHint(batch, roomId, RoofReference);
         }
 
         public float RoofHeightOf(string roomId)
         {
-            return _roofs.HeightOf(roomId, Current);
+            return _roofs.HeightOf(roomId, RoofReference);
         }
 
         /// <summary>Something painted stands between the camera and this person.</summary>
         public bool Hides(Vector2 person)
         {
-            return Cover.Hides(_paintings.Shown, person);
+            return Cover.Hides(_paintings?.Shown, person);
         }
 
         public void AddCasters(PlaceLighting lighting)
@@ -174,7 +197,7 @@ namespace Novent.Gameplay.StationViews
 
         public void Dispose()
         {
-            _paintings.Dispose();
+            _paintings?.Dispose();
         }
 
         private void ShowCurrent()
@@ -190,6 +213,11 @@ namespace Novent.Gameplay.StationViews
                 return;
             }
             Look = room.Look.IdOf(room.IsRepaired);
+            if (_paintings == null)
+            {
+                return;
+            }
+
             _paintings.Show(room.Look.PaintingOf(room.IsRepaired), !_isCut);
             if (IsPainted)
             {

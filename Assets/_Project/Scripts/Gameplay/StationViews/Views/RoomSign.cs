@@ -8,8 +8,7 @@ using UnityEngine;
 namespace Novent.Gameplay.StationViews
 {
     /// <summary>
-    /// A room's name and state while the walker is in it or has to go there, the arrow over the place to
-    /// go, and from afar only a mark in the colour of its state.
+    /// A room's name and state near its door, plus the existing guidance markers.
     /// </summary>
     public sealed class RoomSign
     {
@@ -76,18 +75,25 @@ namespace Novent.Gameplay.StationViews
         /// <param name="taken">Where the name of the walker's own room is on screen; the others keep off it.</param>
         /// <param name="roofHeight">Of this room, seen from where the walker is.</param>
         /// <param name="isWalkerAtSpot">The prompt is up, so the arrow has done its work.</param>
-        public void Refresh(in ViewWindow window, ref Vector2? taken, float time, bool isWalkerHere, bool isWalkerAtSpot, float roofHeight)
+        public void Refresh(in ViewWindow window, ref Vector2? taken, float time, bool isWalkerHere,
+            bool isWalkerAtSpot, bool isNamed, Vector2? door, float roofHeight)
         {
             var place = isWalkerHere ? _backWall : _center;
             var height = (isWalkerHere ? _wallHeight : roofHeight) + _settings.SignHeight;
-            var isNamed = isWalkerHere || _isHinted;
             _name.SetVisible(isNamed);
             _note.SetVisible(isNamed && _status.State != RoomState.Working);
             if (isNamed)
             {
-                Keep(window, isWalkerHere, ref taken, ref place, ref height);
-                _name.SetPosition(place, height + _settings.NoteGap);
-                _note.SetPosition(place, height);
+                var namePlace = door ?? place;
+                var nameHeight = door.HasValue ? _wallHeight + _settings.SignHeight : height;
+                Keep(window, isWalkerHere && !door.HasValue, ref taken, ref namePlace, ref nameHeight);
+                _name.SetPosition(namePlace, nameHeight + _settings.NoteGap);
+                _note.SetPosition(namePlace, nameHeight);
+                if (!door.HasValue)
+                {
+                    place = namePlace;
+                    height = nameHeight;
+                }
             }
             var hasArrow = _isHinted && !isWalkerAtSpot;
             _arrow.SetVisible(hasArrow);
@@ -98,7 +104,7 @@ namespace Novent.Gameplay.StationViews
                     (isWalkerHere ? _settings.SignHeight : height + _settings.NoteGap) + _settings.NoteGap * 1.5f + bob);
             }
 
-            var hasBadge = !isWalkerHere && !_isHinted && _status.State != RoomState.Working;
+            var hasBadge = !isWalkerHere && !_isHinted && !isNamed && _status.State != RoomState.Working;
             _badge.SetVisible(hasBadge);
             if (hasBadge)
             {

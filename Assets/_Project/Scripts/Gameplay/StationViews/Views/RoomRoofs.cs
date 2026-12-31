@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Common;
@@ -30,11 +31,11 @@ namespace Novent.Gameplay.StationViews
             _farFirst.Sort((a, b) => DepthOf(b).CompareTo(DepthOf(a)));
         }
 
-        public void Draw(ShapeBatch batch, string current, SpaceFade fade)
+        public void Draw(ShapeBatch batch, string current, Func<string, float> shareOf)
         {
             foreach (var space in _farFirst)
             {
-                var share = fade.ShareOf(space.Id);
+                var share = shareOf(space.Id);
                 if (share < 1f)
                 {
                     Draw(batch, space.Rim.Points, HeightOf(space.Id, current), 1f - share, share > 0f ? FadeLift : 0f);

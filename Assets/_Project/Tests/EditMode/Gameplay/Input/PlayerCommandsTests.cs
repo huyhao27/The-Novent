@@ -79,6 +79,24 @@ namespace Novent.Tests.Gameplay.Input
         }
 
         [Test]
+        public void Sample_Run_FollowsHoldOnlyInWalk()
+        {
+            _input.Held.Add(InputCommand.Run);
+            Assert.That(SampleAndStep().RunHeld, Is.False);
+
+            _input.Context = InputContext.Walk;
+            Assert.That(SampleAndStep().RunHeld, Is.True);
+            _commands.Step(0.02f);
+            Assert.That(_commands.Current.RunHeld, Is.True);
+
+            _input.Context = InputContext.UI;
+            Assert.That(SampleAndStep().RunHeld, Is.False);
+            _input.Context = InputContext.Walk;
+            _input.Held.Clear();
+            Assert.That(SampleAndStep().RunHeld, Is.False);
+        }
+
+        [Test]
         public void Step_DigitBetweenSteps_DeliveredExactlyOnce()
         {
             _input.Context = InputContext.Walk;

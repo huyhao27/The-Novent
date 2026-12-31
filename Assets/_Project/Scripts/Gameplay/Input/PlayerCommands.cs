@@ -64,6 +64,7 @@ namespace Novent.Gameplay.Input
             }
 
             _frame.Move = ToPlane(isMapTurning ? Vector2.zero : input.Move, projector != null ? projector.YawDegrees : 0f);
+            _frame.RunHeld = input.Context == InputContext.Walk && input.IsHeld(InputCommand.Run);
             _frame.AimPoint = default;
             _frame.IsAiming = projector != null
                 && projector.TryGetPointerOnPlane(input.PointerPosition, out _frame.AimPoint);

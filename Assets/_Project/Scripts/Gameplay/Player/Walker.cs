@@ -102,8 +102,9 @@ namespace Novent.Gameplay.Player
                 Velocity = Vector2.zero;
                 return;
             }
-            var steer = Vector2.ClampMagnitude(_commands.Current.Move, 1f);
-            _gait.Step(steer, FixedSpeed(), deltaTime);
+            var command = _commands.Current;
+            var steer = Vector2.ClampMagnitude(command.Move, 1f);
+            _gait.Step(steer, command.RunHeld, FixedSpeed(), deltaTime);
             if (steer != Vector2.zero)
             {
                 Facing = Turn(Facing, steer, _numbers.WalkTurnSpeed * deltaTime);

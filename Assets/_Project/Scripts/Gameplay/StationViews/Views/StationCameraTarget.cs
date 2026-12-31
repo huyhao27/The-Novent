@@ -1,4 +1,5 @@
 using Novent.Gameplay.Shared.Cameras;
+using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 
@@ -35,6 +36,13 @@ namespace Novent.Gameplay.StationViews
         }
 
         public Vector2 LookAhead => Vector2.zero;
+
+        public static float SizeForRoom(string room, bool isInPlace, float stationSize, float roomSize)
+        {
+            return isInPlace || room == StationLayoutSettings.Hub || room == GameIds.RoomPort
+                ? stationSize
+                : roomSize;
+        }
 
         /// <param name="speaker">Where the one who speaks stands; null = nobody in sight.</param>
         public void Listen(Vector2? speaker, bool isPortraitLeft)

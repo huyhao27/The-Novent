@@ -1,6 +1,7 @@
 using System;
 using Novent.Gameplay.Shared.Interaction;
 using Novent.Gameplay.Shared.Player;
+using UnityEngine;
 
 namespace Novent.Gameplay.StationViews
 {
@@ -21,6 +22,10 @@ namespace Novent.Gameplay.StationViews
         }
 
         public bool IsInside { get; private set; }
+
+        public Vector2 Position => _walker.Position;
+
+        public string CurrentRoom => IsInside ? _plan.RoomAt(Position) : null;
 
         /// <summary>Also moves a walker already inside, e.g. to the bed when a new day starts.</summary>
         public void Enter(StationSpawn spawn)

@@ -66,13 +66,23 @@ namespace Novent.Gameplay.Shared.StationViews
 
             // A held simulation keeps the last velocity; without this the body runs on the spot behind a dialogue.
             var speed = _simulation.IsPaused ? 0f : _walker.Velocity.magnitude;
-            var isJogging = speed > _jogFrom;
+            var pose = PoseAt(speed, _jogFrom);
             if (_steps.Step(speed, _walker.StepRate * _cadence, Time.deltaTime))
             {
-                EventBus<FootstepEvent>.Publish(new FootstepEvent(isJogging));
+                EventBus<FootstepEvent>.Publish(new FootstepEvent(pose == CharacterPose.Jog));
             }
             _body.SetStride(_steps.Phase);
-            _body.SetPose(!StepCounter.IsWalking(speed) ? CharacterPose.Idle : isJogging ? CharacterPose.Jog : CharacterPose.Walk);
+            _body.SetPose(pose);
+        }
+
+        public static CharacterPose PoseAt(float speed, float jogFrom)
+        {
+            if (!StepCounter.IsWalking(speed))
+            {
+                return CharacterPose.Idle;
+            }
+
+            return speed > jogFrom ? CharacterPose.Jog : CharacterPose.Walk;
         }
     }
 }

@@ -1,3 +1,4 @@
+using Novent.Gameplay.Shared.StationViews;
 using Novent.Gameplay.Shared.Visuals;
 using Novent.Gameplay.Visuals;
 using NUnit.Framework;
@@ -19,6 +20,15 @@ namespace Novent.Tests.Gameplay.Visuals
         public void ClipOf_State_NamesTheClip(CharacterSuit suit, CharacterPose pose, string tool, bool isInUse, string expected)
         {
             Assert.That(ModelPose.ClipOf(suit, pose, tool, isInUse), Is.EqualTo(expected));
+        }
+
+        [TestCase(0f, "Stand")]
+        [TestCase(1.4f, "Walk")]
+        [TestCase(2.3f, "Run")]
+        public void ClipOf_StationSpeed_PlaysTheCorrespondingClip(float speed, string clip)
+        {
+            var pose = WalkerView.PoseAt(speed, (1.4f + 2.3f) * 0.5f);
+            Assert.That(ModelPose.ClipOf(CharacterSuit.Station, pose, null, false), Is.EqualTo(clip));
         }
 
         // Yaw about +y: from +z to +x is +90.
