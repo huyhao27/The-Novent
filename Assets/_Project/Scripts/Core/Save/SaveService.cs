@@ -169,7 +169,7 @@ namespace Novent.Core.Save
             }
             if (file.version == 2)
             {
-                // UI settings migrate the optional character id from their legacy boolean on load.
+                // Trade starts with both VIP guests unmet; UI settings read the character from their legacy boolean on load.
                 file.version = 3;
             }
         }

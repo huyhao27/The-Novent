@@ -8,6 +8,7 @@ using Novent.Gameplay.Shared.Equipment;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Station;
 using Novent.Gameplay.Shared.Storage;
+using Novent.Gameplay.Shared.Trade;
 using Novent.Gameplay.Shared.Workshop;
 
 namespace Novent.Gameplay.Workshop
@@ -25,6 +26,13 @@ namespace Novent.Gameplay.Workshop
         private readonly IStation _station;
         private readonly IStationAccess _access;
         private readonly IEquipmentAuthority _equipment;
+
+        public Func<IVipTrade> VipTrade { private get; set; }
+
+        public bool IsRecipeUnlocked(string recipeId)
+        {
+            return !VipOrder.IsSpecialRecipe(recipeId) || VipTrade?.Invoke()?.IsRecipeUnlocked(recipeId) == true;
+        }
 
         public WorkshopService(
             IContentDatabase content,
@@ -68,6 +76,11 @@ namespace Novent.Gameplay.Workshop
             {
                 return Verdict.No("workshop.count-too-high", MaxBatch);
             }
+            if (VipOrder.IsSpecialRecipe(recipeId))
+            {
+                return count != 1 ? Verdict.No("workshop.one-special-order")
+                    : VipTrade().PlanCraft(recipeId).IsAffordable ? Verdict.Ok : Verdict.No("storage.not-enough");
+            }
             if (_content.Equipment.TryGet(recipe.OutputId, out var tool))
             {
                 if (_equipment.Owns(tool.Id))
@@ -90,6 +103,10 @@ namespace Novent.Gameplay.Workshop
 
         public MaterialPlan PlanCraft(string recipeId, int count, bool canRefineMissing)
         {
+            if (VipOrder.IsSpecialRecipe(recipeId) && TryGetRecipe(recipeId, out _))
+            {
+                return VipTrade().PlanCraft(recipeId);
+            }
             var inputs = TryGetRecipe(recipeId, out var recipe) ? recipe.Inputs : Array.Empty<ItemAmount>();
             return _planner.Plan(inputs, Math.Clamp(count, 0, MaxBatch), canRefineMissing);
         }
@@ -99,6 +116,10 @@ namespace Novent.Gameplay.Workshop
             if (!TryGetRecipe(recipeId, out var recipe))
             {
                 return 0;
+            }
+            if (VipOrder.IsSpecialRecipe(recipeId))
+            {
+                return VipTrade().PlanCraft(recipeId).IsAffordable ? 1 : 0;
             }
             var most = MaxBatch;
             if (_content.Equipment.TryGet(recipe.OutputId, out var tool))
@@ -130,7 +151,8 @@ namespace Novent.Gameplay.Workshop
         {
             recipe = null;
             return recipeId != null && _content.Recipes.TryGet(recipeId, out recipe)
-                && recipe.IsWorkshopRecipe && recipe.OutputId != null;
+                && recipe.IsWorkshopRecipe && recipe.OutputId != null
+                && IsRecipeUnlocked(recipeId);
         }
 
         private bool KnowsHowToMake(EquipmentDef tool)
@@ -140,19 +162,32 @@ namespace Novent.Gameplay.Workshop
 
         private void HandleCraft(PlayerId sender, CraftRequest request)
         {
-            if (!CheckCraft(request.RecipeId, request.Count, request.CanRefineMissing).IsOk
-                || !_storage.TryTake(PlanCraft(request.RecipeId, request.Count, request.CanRefineMissing).Taken))
+            if (!CheckCraft(request.RecipeId, request.Count, request.CanRefineMissing).IsOk)
             {
                 return;
             }
             var recipe = _content.Recipes.Get(request.RecipeId);
-            if (_content.Equipment.TryGet(recipe.OutputId, out _))
+            if (VipOrder.IsSpecialRecipe(recipe.Id))
             {
-                _equipment.Grant(recipe.OutputId);
+                if (!VipTrade().TryCraft(recipe.Id))
+                {
+                    return;
+                }
             }
             else
             {
-                _storage.Add(recipe.OutputId, request.Count);
+                if (!_storage.TryTake(PlanCraft(request.RecipeId, request.Count, request.CanRefineMissing).Taken))
+                {
+                    return;
+                }
+                if (_content.Equipment.TryGet(recipe.OutputId, out _))
+                {
+                    _equipment.Grant(recipe.OutputId);
+                }
+                else
+                {
+                    _storage.Add(recipe.OutputId, request.Count);
+                }
             }
             EventBus<ItemCraftedEvent>.Publish(new ItemCraftedEvent(recipe.Id, recipe.OutputId, request.Count));
             EventBus<CheckpointReachedEvent>.Publish(new CheckpointReachedEvent());

@@ -11,6 +11,7 @@ using Novent.Gameplay.Shared.Interaction;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Simulation;
+using Novent.Gameplay.Shared.Trade;
 using Novent.Gameplay.Shared.Visuals;
 
 namespace Novent.Gameplay.TripViews
@@ -34,6 +35,7 @@ namespace Novent.Gameplay.TripViews
             Catalog = Services.Get<IVisualCatalog>();
             Camera = Services.Get<ICameraRig>();
             Pool = Services.Get<PoolService>();
+            VipTrade = Services.TryGet<IVipTrade>(out var vip) ? vip : null;
             Interactions = Services.TryGet<IInteractions>(out var interactions) ? interactions : null;
             Commands = Services.TryGet<IPlayerCommands>(out var commands) ? commands : null;
         }
@@ -65,6 +67,9 @@ namespace Novent.Gameplay.TripViews
         public ICameraRig Camera { get; }
 
         public PoolService Pool { get; }
+
+        /// <summary>Null in scenes without the port.</summary>
+        public IVipTrade VipTrade { get; }
 
         /// <summary>Null when nothing can be used here; only effects read it.</summary>
         public IInteractions Interactions { get; }
