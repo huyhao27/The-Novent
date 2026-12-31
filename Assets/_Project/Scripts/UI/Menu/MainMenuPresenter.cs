@@ -9,6 +9,8 @@ namespace Novent.UI.Menu
     {
         private const string Continue = "continue";
         private const string New = "new";
+        private const string Worlds = "worlds";
+        private const string Join = "join";
         private const string How = "how";
         private const string Settings = "settings";
         private const string Quit = "quit";
@@ -57,7 +59,10 @@ namespace Novent.UI.Menu
                     model.Items.Add(ContinueCard(world));
                 }
                 Add(model, New, "ui.menu.new", _summary == null ? Unreadable(world.Name) : null);
+                Add(model, Worlds);
             }
+            // Not in the web menu, which has one world and no co-op.
+            Add(model, Join);
             Add(model, How);
             Add(model, Settings);
             Add(model, Quit);
@@ -89,6 +94,12 @@ namespace Novent.UI.Menu
                     break;
                 case New:
                     Host.Open(ScreenId.CreateWorld);
+                    break;
+                case Worlds:
+                    Host.Open(ScreenId.Worlds);
+                    break;
+                case Join:
+                    Host.Open(ScreenId.JoinWorld);
                     break;
                 case How:
                     Host.Open(ScreenId.HowToPlay);
