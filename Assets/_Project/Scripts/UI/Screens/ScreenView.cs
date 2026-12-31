@@ -18,6 +18,7 @@ namespace Novent.UI.Screens
         [SerializeField] private ThemedText _title;
         [SerializeField] private ThemedText _subtitle;
         [SerializeField] private ThemedText _tally;
+        [SerializeField] private UiGauge _capacity;
         [SerializeField] private Button _close;
 
         [Header("Lists")]
@@ -105,6 +106,12 @@ namespace Novent.UI.Screens
             Set(_title, model.Title);
             Set(_subtitle, model.Subtitle);
             Set(_tally, model.Tally);
+            if (_capacity != null)
+            {
+                _capacity.SetVisible(model.CapacityText != null);
+                _capacity.SetRatio(model.CapacityRatio);
+                _capacity.SetText(model.CapacityText);
+            }
             if (_close != null)
             {
                 _close.gameObject.SetActive(model.CanClose);

@@ -43,7 +43,7 @@ namespace Novent.Tests.UI.Fakes
 
         public IReadOnlyList<Specimen> Specimens => BagSpecimens;
 
-        public int Bottles => 0;
+        public int Bottles { get; set; }
 
         public IFlyer Local { get; set; }
 

@@ -11,7 +11,6 @@ namespace Novent.Gameplay.TradeViews
         private readonly GoodsView _goods;
         private readonly IWorldLabel _name;
         private readonly IWorldBar _patience;
-        private readonly NumberLabel _seconds;
         private string _key;
 
         public OrderCard(PortKit kit, Vector2 berth)
@@ -24,13 +23,11 @@ namespace Novent.Gameplay.TradeViews
             _name = kit.CreateLabel(berth, settings.OrderNameHeight);
             _patience = kit.CreateBar(PortPlacement.Beside(berth, settings.PatienceBarAt.y), settings.PatienceBarAt.x,
                 settings.PatienceBarSize);
-            _seconds = new NumberLabel(
-                kit.CreateLabel(PortPlacement.Beside(berth, settings.PatienceTextAt.y), settings.PatienceTextAt.x), kit.Texts);
         }
 
-        /// <param name="patience">Seconds left; 0 with patienceMax 0 hides the clock.</param>
-        public void Show(string productKey, float patience, float patienceMax)
+        public void Show(ITradeOrder order)
         {
+            var productKey = order?.ProductKey;
             _goods.Show(productKey);
             _name.SetVisible(productKey != null);
             if (productKey != _key)
@@ -42,24 +39,13 @@ namespace Novent.Gameplay.TradeViews
                 }
             }
 
-            var hasClock = patienceMax > 0f;
-            _patience.SetVisible(hasClock);
-            if (!hasClock)
+            var patience = TradeCardReadings.OrderPatience(order);
+            _patience.SetVisible(patience.HasValue);
+            if (patience.HasValue)
             {
-                _seconds.Hide();
-                return;
+                _patience.SetValue(patience.Value);
+                _patience.SetColor(_kit.Settings.PatienceColor(patience.Value));
             }
-            var share = patience / patienceMax;
-            var color = _kit.Settings.PatienceColor(share);
-            _patience.SetValue(share);
-            _patience.SetColor(color);
-            _seconds.Show("tradeviews.seconds", Mathf.CeilToInt(patience));
-            _seconds.SetColor(color);
-        }
-
-        public void Hide()
-        {
-            Show(null, 0f, 0f);
         }
     }
 }

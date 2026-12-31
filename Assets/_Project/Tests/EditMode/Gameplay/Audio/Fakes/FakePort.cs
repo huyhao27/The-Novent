@@ -33,6 +33,8 @@ namespace Novent.Tests.Gameplay.Audio
 
         public int Index => 0;
 
+        public bool IsClosed => false;
+
         public bool NeedsReset => false;
 
         public TradeStage NextStage => Stage;

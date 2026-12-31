@@ -11,6 +11,8 @@ namespace Novent.UI.Screens
         public string Title;
         public string Subtitle;
         public string Tally;
+        public string CapacityText;
+        public float CapacityRatio;
 
         public List<ItemModel> Tabs = new();
         public List<ItemModel> Items = new();

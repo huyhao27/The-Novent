@@ -28,6 +28,7 @@ namespace Novent.UI.Menu
         public const int NormalScale = 100;
 
         private const int OldLargeScale = 125;
+        private const float MinimumTextSize = 20f;
 
         private static readonly int[] s_scales = { 90, NormalScale, 110, OldLargeScale };
         private static readonly float[] s_dustShares = { 0.4f, 1f, 1.6f };
@@ -53,6 +54,15 @@ namespace Novent.UI.Menu
         public static IReadOnlyList<int> Scales => s_scales;
 
         public float Scale => _data.scalePercent / 100f;
+
+        public float TextSize(float normalSize)
+        {
+            if (ScalePercent == NormalScale)
+            {
+                return normalSize;
+            }
+            return Math.Max(MinimumTextSize, MathF.Round(normalSize * Scale, MidpointRounding.AwayFromZero));
+        }
 
         /// <summary>One of Scales.</summary>
         public int ScalePercent
@@ -198,7 +208,7 @@ namespace Novent.UI.Menu
             var best = values[0];
             foreach (var candidate in values)
             {
-                if (Math.Abs(candidate - value) < Math.Abs(best - value))
+                if (Math.Abs(candidate - (long)value) < Math.Abs(best - (long)value))
                 {
                     best = candidate;
                 }

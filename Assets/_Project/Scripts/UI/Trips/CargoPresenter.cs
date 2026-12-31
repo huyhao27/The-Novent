@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Novent.Core.Requests;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Content;
@@ -19,6 +20,8 @@ namespace Novent.UI.Trips
     /// </summary>
     public sealed class CargoPresenter : ScreenPresenter
     {
+        private const string BottlesId = "bottles";
+
         private readonly IGear _gear;
         private readonly IExpedition _expedition;
         private readonly IFlyers _flyers;
@@ -78,14 +81,22 @@ namespace Novent.UI.Trips
             {
                 return model;
             }
-            var free = cargo.CapacityGrams - cargo.UsedGrams;
-            model.Subtitle = free > 0 ? Text.Get("ui.cargo.free", Text.Weight(free)) : Text.Get("ui.cargo.full");
+            var free = Math.Max(0, cargo.CapacityGrams - cargo.UsedGrams);
+            var isFull = cargo.CapacityGrams > 0 && free == 0;
+            model.Subtitle = isFull ? Text.Get("ui.cargo.full") : Text.Get("ui.cargo.free", Text.Weight(free));
+            model.CapacityText = Text.Get("ui.hud.cargo", Text.Kilograms(cargo.UsedGrams), Text.Kilograms(cargo.CapacityGrams));
+            model.CapacityRatio = cargo.CapacityGrams > 0 ? Mathf.Clamp01(cargo.UsedGrams / (float)cargo.CapacityGrams) : 0f;
             Collect(cargo);
-            foreach (var entry in _entries)
+            foreach (var entry in _entries.OrderBy(entry => entry.Rank).ThenByDescending(entry => entry.TotalGrams))
             {
                 model.Items.Add(entry.Model);
             }
+            var previous = _picker.Id;
             var selected = _picker.Mark(model.Items);
+            if (_picker.Id != previous)
+            {
+                _count = 1;
+            }
             if (selected != null)
             {
                 Describe(model, _entries.Find(entry => entry.Model == selected), free);
@@ -95,8 +106,13 @@ namespace Novent.UI.Trips
 
         private void Describe(ScreenModel model, Entry entry, int freeGrams)
         {
-            _count = Math.Clamp(_count, 1, entry.Count);
             model.DetailTitle = entry.Model.Title;
+            if (entry.Model.Id == BottlesId)
+            {
+                model.Note = Text.Get("ui.cargo.bottle-use", Text.Get("ui.key.Bottle"));
+                return;
+            }
+            _count = Math.Clamp(_count, 1, entry.Count);
             model.Note = Text.Get("ui.cargo.after-drop", Text.Weight(freeGrams + entry.UnitGrams * _count));
             if (entry.Count > 1)
             {
@@ -120,11 +136,15 @@ namespace Novent.UI.Trips
 
         private string BlockedReason()
         {
+            if (_flyers.Local != null && _flyers.Local.Oxygen <= 0f)
+            {
+                return Text.Get("ui.cargo.suffocating");
+            }
             if (_expedition.Current == null)
             {
                 return Text.Get("ui.cargo.trip-over");
             }
-            return _flyers.Local != null && _flyers.Local.Oxygen <= 0f ? Text.Get("ui.cargo.suffocating") : null;
+            return null;
         }
 
         private void Drop(string id)
@@ -156,11 +176,18 @@ namespace Novent.UI.Trips
             }
             foreach (var item in cargo.Items)
             {
-                _entries.Add(ItemEntry(item));
+                if (item.Quantity > 0)
+                {
+                    _entries.Add(ItemEntry(item));
+                }
             }
-            _entries.Sort((left, right) => left.Rank != right.Rank
-                ? left.Rank.CompareTo(right.Rank)
-                : right.TotalGrams.CompareTo(left.TotalGrams));
+            if (cargo.Bottles > 0)
+            {
+                var bottles = ItemEntry(new ItemAmount(GameIds.OxygenBottle, cargo.Bottles));
+                bottles.Rank = 3;
+                bottles.Model.Id = BottlesId;
+                _entries.Add(bottles);
+            }
         }
 
         private Entry ItemEntry(ItemAmount item)
@@ -170,7 +197,7 @@ namespace Novent.UI.Trips
             var need = NeededNow(item.ItemId);
             return new Entry
             {
-                Rank = need > 0 || (hasItem && definition.IsQuestItem) ? 2 : 1,
+                Rank = need > 0 ? 2 : 1,
                 Count = item.Quantity,
                 UnitGrams = grams,
                 Model = new ItemModel

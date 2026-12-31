@@ -28,12 +28,11 @@ namespace Novent.UI.Port
         [SerializeField] private ThemedText _serviceTitle;
         [SerializeField] private ThemedText _servicePay;
         [SerializeField] private ThemedText _serviceStatus;
+        [SerializeField] private UiGauge _servicePatience;
         [SerializeField] private UiGauge _serviceProgress;
 
         private Shown<string> _state;
-        private Shown<string> _shipType;
         private Shown<string> _productKey;
-        private Shown<int> _seconds;
         private Shown<ServiceKind> _serviceKind;
         private Shown<string> _serviceState;
         private Shown<int> _serviceCount;
@@ -41,47 +40,38 @@ namespace Novent.UI.Port
         public void Forget()
         {
             _state.Forget();
-            _shipType.Forget();
             _productKey.Forget();
-            _seconds.Forget();
             _serviceKind.Forget();
             _serviceState.Forget();
             _serviceCount.Forget();
+            _patience.SetText(null);
+            if (_servicePatience != null)
+            {
+                _servicePatience.SetText(null);
+            }
         }
 
         public void Show(ITradeDock dock, UiText text, int servicePay)
         {
-            var state = StateOf(dock);
-            // Not short-circuited: both values must be remembered.
-            if (_state.Changes(state) | _shipType.Changes(dock.Ship?.TypeId))
+            var state = TradeCardReadings.DockTextKey(dock);
+            if (_state.Changes(state))
             {
-                var shipName = dock.Ship == null ? null : NameOf(text, dock.Ship.TypeId);
-                _dock.Set(state == "ship"
-                    ? text.Get("ui.port.dock.ship", dock.Index + 1, shipName)
-                    : text.Get("ui.port.dock." + state, dock.Index + 1));
-                _dock.SetColor(dock.NeedsReset ? ColorRole.Danger : ColorRole.TextSecondary);
+                _dock.SetOrHide(state == null ? null : text.Get(state, dock.Index + 1));
+                _dock.SetColor(!dock.IsClosed && dock.NeedsReset ? ColorRole.Danger : ColorRole.TextSecondary);
             }
-            ShowOrder(dock.Ship?.Order, text);
-            ShowService(dock.Ship?.Service, text, servicePay);
-            ShowPatience(dock.Ship, text);
-        }
-
-        // Before the delivery a service shares the order's clock; only afterwards it has its own.
-        private void ShowPatience(ITradeShip ship, UiText text)
-        {
-            var order = ship?.Order;
-            var service = ship?.Service;
-            var isServiceWaiting = order == null && service is { Timing: ServiceTiming.AfterDelivery, PatienceMax: > 0f, Patience: > 0f }
-                && service.State is ServiceState.Offered or ServiceState.Accepted;
-            _patience.SetVisible(order != null || isServiceWaiting);
-            if (order != null)
+            var ship = dock.Ship;
+            ShowOrder(ship?.Order, text);
+            ShowService(ship?.Service, text, servicePay);
+            var orderPatience = TradeCardReadings.OrderPatience(ship?.Order);
+            var servicePatience = TradeCardReadings.ServicePatience(ship);
+            // Older HUD prefabs have a single bar that can show either phase.
+            if (_servicePatience == null)
             {
-                ShowClock(_patience, order.Patience, order.PatienceMax, text);
+                ShowPatience(_patience, orderPatience ?? servicePatience);
+                return;
             }
-            else if (isServiceWaiting)
-            {
-                ShowClock(_patience, service.Patience, service.PatienceMax, text);
-            }
+            ShowPatience(_patience, orderPatience);
+            ShowPatience(_servicePatience, servicePatience);
         }
 
         private void ShowOrder(ITradeOrder order, UiText text)
@@ -92,7 +82,6 @@ namespace Novent.UI.Port
                 _icon.sprite = sprite;
                 _icon.gameObject.SetActive(sprite != null);
                 _product.SetOrHide(order == null ? null : text.Name(order.ProductKey));
-                _seconds.Forget();
             }
         }
 
@@ -127,15 +116,14 @@ namespace Novent.UI.Port
             }
         }
 
-        private void ShowClock(UiGauge gauge, float left, float max, UiText text)
+        private static void ShowPatience(UiGauge gauge, float? ratio)
         {
-            var level = (int)PortReader.LevelOf(left, max);
-            gauge.SetRatio(max > 0f ? left / max : 0f);
-            gauge.SetSkin(s_patienceSprites[level], s_patienceColors[level]);
-            if (_seconds.Changes(Mathf.CeilToInt(left)))
+            gauge.SetVisible(ratio.HasValue);
+            if (ratio.HasValue)
             {
-                gauge.SetText(text.Get("ui.port.seconds", _seconds.Value));
-                gauge.SetTextColor(level == (int)PatienceLevel.Danger ? ColorRole.Danger : ColorRole.Text);
+                var level = (int)PortReader.LevelOf(ratio.Value, 1f);
+                gauge.SetRatio(ratio.Value);
+                gauge.SetSkin(s_patienceSprites[level], s_patienceColors[level]);
             }
         }
 
@@ -161,26 +149,6 @@ namespace Novent.UI.Port
                 count += service.Leaks[i].IsSealed ? 1 : 0;
             }
             return "sealed";
-        }
-
-        private static string NameOf(UiText text, string typeId)
-        {
-            var key = "ui.port.ship." + typeId;
-            return text.Get(text.Has(key) ? key : "ui.port.ship.unknown");
-        }
-
-        private static string StateOf(ITradeDock dock)
-        {
-            if (dock.NeedsReset)
-            {
-                return "jammed";
-            }
-            return dock.Ship == null ? "empty" : dock.Ship.State switch
-            {
-                ShipState.Docking => "docking",
-                ShipState.Undocking => "undocking",
-                _ => "ship"
-            };
         }
     }
 }

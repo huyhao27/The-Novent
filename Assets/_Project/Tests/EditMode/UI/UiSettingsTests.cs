@@ -30,6 +30,25 @@ namespace Novent.Tests.UI
             Assert.That(Open(data).ScalePercent, Is.EqualTo(90));
         }
 
+        [TestCase(75, 90)]
+        [TestCase(105, 100)]
+        [TestCase(120, 125)]
+        [TestCase(150, 125)]
+        [TestCase(int.MinValue, 90)]
+        public void Load_RemovedScale_UsesTheNearestChoice(int saved, int expected)
+        {
+            Assert.That(Open(new UiSettingsData { scalePercent = saved }).ScalePercent, Is.EqualTo(expected));
+        }
+
+        [TestCase(90, 20f, 20f)]
+        [TestCase(100, 22f, 22f)]
+        [TestCase(110, 22f, 24f)]
+        [TestCase(125, 26f, 33f)]
+        public void TextSize_MenuText_ScalesWithRoundingAndMinimum(int percent, float size, float expected)
+        {
+            Assert.That(Open(new UiSettingsData { scalePercent = percent }).TextSize(size), Is.EqualTo(expected));
+        }
+
         [Test]
         public void Load_ValuesOutOfRange_AreRepaired()
         {

@@ -46,7 +46,6 @@ namespace Novent.Gameplay.TradeViews
         public float OrderNameHeight = 3.1f;
         public Vector2 PatienceBarAt = new(1.95f, 0f);
         public Vector2 PatienceBarSize = new(1.3f, 0.13f);
-        public Vector2 PatienceTextAt = new(1.95f, 1.9f);
         public float ServiceNameHeight = 3.95f;
         public float ServiceBarHeight = 3.55f;
         public float SpeechHeight = 2.6f;

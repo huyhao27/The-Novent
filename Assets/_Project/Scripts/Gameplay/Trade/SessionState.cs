@@ -7,6 +7,9 @@ namespace Novent.Gameplay.Trade
     /// <summary>The data of one session, worked on by the parts of TradeSession.</summary>
     public sealed class SessionState
     {
+        // Web 164 G80: dock 3 is the temporary berth while the port is unrepaired.
+        private const int TemporaryDock = 2;
+
         public SessionState(TradeBalance balance, TradeSettings settings, ProductCatalog catalog,
             PortLayout layout, TradeSaveData history, ITradeRandom random, ITradeRandom serviceRandom, TradeStage stage)
         {
@@ -21,7 +24,7 @@ namespace Novent.Gameplay.Trade
             Docks = new Dock[balance.DockCount];
             for (var i = 0; i < Docks.Length; i++)
             {
-                Docks[i] = new Dock(i);
+                Docks[i] = new Dock(i, IsTutorial && i != TemporaryDock);
             }
             Counter = new string[balance.CounterCapacity];
         }

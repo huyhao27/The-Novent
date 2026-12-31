@@ -5,6 +5,7 @@ using Novent.Gameplay.Gear.Cargo;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Gear;
 using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Storage;
 using Novent.Tests.Gameplay.Gear.Fakes;
 using UnityEngine;
 
@@ -59,6 +60,20 @@ namespace Novent.Tests.Gameplay.Gear
         public void FitCount_BottlesHeavierThanCapacity_IsZeroNotNegative()
         {
             Assert.That(new CargoHold(GearRig.Content, 1500, 2).FitCount(Board, 5), Is.Zero);
+        }
+
+        [Test]
+        public void TryAdd_ManySpecimens_OnlyWeightLimitsTheBag()
+        {
+            var hold = new CargoHold(GearRig.Content, 30000, 0);
+            for (var i = 0; i < 30; i++)
+            {
+                Assert.That(hold.TryAdd(new Specimen { Id = $"s{i}", WeightGrams = 1000 }), Is.True);
+            }
+
+            Assert.That(hold.Specimens, Has.Count.EqualTo(30));
+            Assert.That(hold.UsedGrams, Is.EqualTo(30000));
+            Assert.That(hold.TryAdd(new Specimen { Id = "over", WeightGrams = 1 }), Is.False);
         }
 
         [Test]
