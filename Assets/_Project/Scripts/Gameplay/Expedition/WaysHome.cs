@@ -17,10 +17,14 @@ namespace Novent.Gameplay.Expedition
         private readonly Func<ITripMap> _map;
         private readonly IRequestChannel _requests;
         private readonly RecallNumbers _recall;
+        private readonly RoundDoor _door;
         private bool _hasLeftCorridor;
+        private Vector2? _last;
 
-        public WaysHome(Func<ITripMap> map, IRequestChannel requests, RecallNumbers recall)
+        /// <param name="door">Null leaves only the press in the corridor.</param>
+        public WaysHome(Func<ITripMap> map, IRequestChannel requests, RecallNumbers recall, RoundDoor door = null)
         {
+            _door = door;
             _map = map ?? throw new ArgumentNullException(nameof(map));
             _requests = requests ?? throw new ArgumentNullException(nameof(requests));
             _recall = recall ?? throw new ArgumentNullException(nameof(recall));
@@ -31,12 +35,21 @@ namespace Novent.Gameplay.Expedition
         public void BeginTrip()
         {
             _hasLeftCorridor = false;
+            _last = null;
+            _door?.Reset();
         }
 
         /// <summary>The trip starts inside the corridor, so it only counts as a way home after leaving it once.</summary>
-        public void Track(Vector2 position)
+        public void Track(Vector2 position, float deltaTime = 0f)
         {
             _hasLeftCorridor |= !IsInCorridor(position);
+            // Staying over the round door goes home too. Only where the corridor is, so not inside Cinder.
+            var speed = _last is { } last && deltaTime > 0f ? Vector2.Distance(position, last) / deltaTime : float.MaxValue;
+            _last = position;
+            if (_door != null && Scene?.ReturnArea != null && _door.Step(position, speed, deltaTime))
+            {
+                _requests.Send(new EndTripRequest { Outcome = TripOutcome.Returned });
+            }
         }
 
         /// <summary>Whether someone standing here can be on their way home; the host checks a sender with it.</summary>

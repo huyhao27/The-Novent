@@ -166,7 +166,7 @@ namespace Novent.Gameplay.Expedition
             Elapsed += deltaTime;
             if (_crew.TryGetLocalPosition(out var position))
             {
-                _waysHome.Track(position);
+                _waysHome.Track(position, deltaTime);
             }
             if (_isReturning)
             {

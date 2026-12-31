@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Creatures;
 using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Visuals;
@@ -111,16 +112,15 @@ namespace Novent.Tests.Gameplay.TripViews
         }
 
         [Test]
-        public void Sites_Corridor_LeavesTheAirlockOpen()
+        public void Sites_Corridor_KeepOffTheDoorAndSinkIntoTheFloorBesideIt()
         {
-            var motion = new MotionSettings();
-            var airlock = new Vector2(0f, 36f);
+            var door = new DoorNumbers { Position = new Vector2(1.62f, 34.56f), LampSpacing = 3f };
 
-            List<Vector2> sites = BuoyLine.Sites(new Rect(-6f, 0f, 12f, 72f), airlock, motion);
+            var sites = BuoyLine.Sites(new Rect(-4f, 20f, 8f, 30f), door);
 
-            Assert.That(sites, Has.None.Matches<Vector2>(
-                site => site.x < 0f && Mathf.Abs(site.y - airlock.y) <= motion.BuoyGap));
-            Assert.That(sites.FindAll(site => site.x > 0f), Has.Count.EqualTo(12));
+            Assert.That(sites, Has.None.Matches<GuideLamp>(lamp => Vector2.Distance(lamp.Position, door.Position) < 2.6f));
+            Assert.That(sites, Has.Some.Matches<GuideLamp>(lamp => lamp.IsInFloor && lamp.Position.x > 0f));
+            Assert.That(sites, Has.None.Matches<GuideLamp>(lamp => lamp.IsInFloor && lamp.Position.x < 0f));
         }
 
         [Test]
