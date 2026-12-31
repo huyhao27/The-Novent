@@ -54,6 +54,21 @@ namespace Novent.Tests.Gameplay.Trade
         }
 
         [Test]
+        public void Vip_NoSceneSavedAndReloaded_LetsTheCrewSleep()
+        {
+            using var rig = new TradeRig();
+            var world = new WorldInfo { Name = "vip", Slot = "vip", Seed = 7 };
+            rig.Save.OpenEmpty(world.Slot);
+            EventBus<WorldSavingEvent>.Publish(new WorldSavingEvent(world));
+            rig.Save.Save();
+
+            Assert.That(rig.Save.Load(world.Slot), Is.True);
+            EventBus<WorldOpenedEvent>.Publish(new WorldOpenedEvent(world, false));
+            Assert.That(rig.Trade.PendingSceneId, Is.Null);
+            Assert.That(rig.Trade.TryQueueBeforeSleep(), Is.False);
+        }
+
+        [Test]
         public void VipVisit_SaveAndReloadAbandonsOpenTradeButKeepsVisitHistory()
         {
             using var rig = new TradeRig();
