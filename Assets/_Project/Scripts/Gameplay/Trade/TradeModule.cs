@@ -49,7 +49,8 @@ namespace Novent.Gameplay.Trade
                 Services.Get<IStorageAuthority>(), Services.Get<IStoryAuthority>(),
                 Services.Get<IDayCycleAuthority>(), Services.Get<IStation>(), Services.Get<SaveService>(),
                 () => Services.Get<INetSession>(), day => new SeededTradeRandom(StreamOf(day)),
-                day => new SeededTradeRandom(StreamOf(day).Fork("services")), settings);
+                day => new SeededTradeRandom(StreamOf(day).Fork("services")),
+                day => new SeededTradeRandom(StreamOf(day).Fork("nghe")), settings);
             var controls = new PortControls(_service, Services.Get<IWalker>(), Services.Get<IInteractions>(),
                 Services.Get<IPlayerCommands>(), requests, settings, _service.Balance);
             _service.Presence = controls;

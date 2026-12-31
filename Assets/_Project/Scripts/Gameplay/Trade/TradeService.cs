@@ -28,6 +28,7 @@ namespace Novent.Gameplay.Trade
         private readonly Func<INetSession> _net;
         private readonly Func<int, ITradeRandom> _random;
         private readonly Func<int, ITradeRandom> _serviceRandom;
+        private readonly Func<int, ITradeRandom> _professionRandom;
         private readonly TradeSettings _settings;
         private readonly TradeBalance _balance;
         private readonly ProductCatalog _catalog;
@@ -41,10 +42,11 @@ namespace Novent.Gameplay.Trade
 
         /// <param name="random">The random stream of a given day's session.</param>
         /// <param name="serviceRandom">A second stream of that day, for what the services hold.</param>
+        /// <param name="professionRandom">A separate stream of that day, for ship appearances.</param>
         public TradeService(IRequestChannel requests, IContentDatabase content, IStorageAuthority storage,
             IStoryAuthority story, IDayCycleAuthority day, IStation station, SaveService save,
             Func<INetSession> net, Func<int, ITradeRandom> random, Func<int, ITradeRandom> serviceRandom,
-            TradeSettings settings)
+            Func<int, ITradeRandom> professionRandom, TradeSettings settings)
         {
             _requests = requests;
             _storage = storage;
@@ -55,6 +57,7 @@ namespace Novent.Gameplay.Trade
             _net = net;
             _random = random;
             _serviceRandom = serviceRandom;
+            _professionRandom = professionRandom;
             _settings = settings ?? new TradeSettings();
             _balance = new TradeBalance(content);
             _catalog = new ProductCatalog(content, _balance.WastePerProduct);
@@ -227,7 +230,7 @@ namespace Novent.Gameplay.Trade
                 return;
             }
             var state = new SessionState(_balance, _settings, _catalog, _layout, _data,
-                _random(_day.Day), _serviceRandom(_day.Day), stage);
+                _random(_day.Day), _serviceRandom(_day.Day), _professionRandom(_day.Day), stage);
             _session = new TradeSession(state, menu, plan.FromStock, _net().Players.Count);
             _data.isSessionOpen = true;
             LastReport = null;

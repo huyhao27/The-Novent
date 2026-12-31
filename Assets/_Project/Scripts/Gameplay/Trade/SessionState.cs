@@ -8,7 +8,8 @@ namespace Novent.Gameplay.Trade
     public sealed class SessionState
     {
         public SessionState(TradeBalance balance, TradeSettings settings, ProductCatalog catalog,
-            PortLayout layout, TradeSaveData history, ITradeRandom random, ITradeRandom serviceRandom, TradeStage stage)
+            PortLayout layout, TradeSaveData history, ITradeRandom random, ITradeRandom serviceRandom,
+            ITradeRandom professionRandom, TradeStage stage)
         {
             Balance = balance;
             Settings = settings;
@@ -17,6 +18,7 @@ namespace Novent.Gameplay.Trade
             History = history;
             Random = random;
             ServiceRandom = serviceRandom;
+            ProfessionRandom = professionRandom;
             Stage = stage;
             Docks = new Dock[balance.DockCount];
             for (var i = 0; i < Docks.Length; i++)
@@ -41,6 +43,9 @@ namespace Novent.Gameplay.Trade
 
         /// <summary>For what services hold, apart from the stream everything else draws from.</summary>
         public ITradeRandom ServiceRandom { get; }
+
+        /// <summary>Ship appearances have their own stream so they cannot change demand.</summary>
+        public ITradeRandom ProfessionRandom { get; }
 
         public TradeStage Stage { get; }
 

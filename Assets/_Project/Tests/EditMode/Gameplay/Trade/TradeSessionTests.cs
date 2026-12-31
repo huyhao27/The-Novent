@@ -2,6 +2,7 @@ using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Story;
 using Novent.Gameplay.Shared.Trade;
+using Novent.Gameplay.Trade;
 using NUnit.Framework;
 
 namespace Novent.Tests.Gameplay.Trade
@@ -84,6 +85,97 @@ namespace Novent.Tests.Gameplay.Trade
         }
 
         [Test]
+        public void Deliver_CorrectProduct_RepairsTheShipAndLeavesAfterOneSecond()
+        {
+            _rig.OpenNormal(TradeRig.Line("CGO-101", 1));
+            Assert.IsTrue(_rig.RunUntil(() => IsFirstOrderReady));
+            var dock = _rig.Session.Docks[_rig.Session.Orders[0].Dock];
+            var ship = dock.Ship;
+            Assert.IsFalse(ship.IsRepaired);
+
+            _rig.DeliverFirst();
+
+            Assert.IsTrue(ship.IsRepaired);
+            Assert.AreEqual(ShipState.Served, ship.State);
+            Assert.AreEqual(1f, ship.TimeLeft);
+            _rig.Session.Step(0.99f);
+            Assert.AreSame(ship, dock.Ship);
+            Assert.AreEqual(ShipState.Served, ship.State);
+            _rig.Session.Step(0.01f);
+            Assert.AreEqual(ShipState.Undocking, ship.State);
+            Assert.IsTrue(ship.IsRepaired);
+        }
+
+        [TestCase("CGO-101", 0d, "TA01", null)]
+        [TestCase("CGO-101", 0.4d, "TA02", "keo-xac")]
+        [TestCase("CGO-101", 0.9d, "TA02", "ca-nha")]
+        [TestCase("CGO-115", 0d, "TA01", null)]
+        [TestCase("CGO-115", 0.4d, "TA02", "keo-xac")]
+        [TestCase("CGO-115", 0.9d, "TA02", "nhat-vun")]
+        [TestCase("CGO-116", 0d, "TA02", "deo-bang")]
+        [TestCase("CGO-116", 0.9d, "TA02", "nhat-vun")]
+        [TestCase("CGO-161:1", 0d, "TA01", null)]
+        [TestCase("CGO-161:0", 0.9d, "TA02", "ca-nha")]
+        [TestCase("CGO-162:0", 0d, "TA02", "keo-xac")]
+        [TestCase("CGO-162:0", 0.9d, "TA02", "deo-bang")]
+        [TestCase("CGO-163:0", 0d, "TA02", "deo-bang")]
+        [TestCase("CGO-163:0", 0.9d, "TA02", "ca-nha")]
+        [TestCase("CGO-164:0", 0d, "TA02", "deo-bang")]
+        [TestCase("CGO-164:0", 0.9d, "TA02", "nhat-vun")]
+        public void Docking_ReservedProduct_UsesWebProfileOrder(string key, double draw, string type, string profession)
+        {
+            _rig.Stock(key, 1);
+            _rig.ProfessionRandom.Next = draw;
+            _rig.OpenNormal(TradeRig.Line(key, 1));
+            var dock = _rig.Session.Docks[0];
+
+            Assert.IsTrue(_rig.RunUntil(() => dock.Ship?.State == ShipState.Docking));
+
+            Assert.AreEqual(type, dock.Ship.TypeId);
+            Assert.AreEqual(profession, dock.Ship.ProfessionId);
+            Assert.AreEqual(1, _rig.Session.Menu[0].Reserved);
+            Assert.IsEmpty(_rig.Session.Orders);
+        }
+
+        [Test]
+        public void Docking_TwoShipsCalledInTheSameStep_OnlyOneIsTikko()
+        {
+            _rig.OpenNormal(TradeRig.Line("CGO-101", 2));
+            _rig.ProfessionRandom.Next = 0d;
+            var session = _rig.Session;
+            session.State.Queue.Add(new Ship(1, "TA01"));
+            session.State.Queue.Add(new Ship(2, "TA02"));
+
+            session.Step(TradeRig.Step);
+
+            Assert.AreEqual(ShipState.Docking, session.Docks[0].Ship.State);
+            Assert.AreEqual("TA01", session.Docks[0].Ship.TypeId);
+            Assert.AreEqual(ShipState.Docking, session.Docks[1].Ship.State);
+            Assert.AreEqual("TA02", session.Docks[1].Ship.TypeId);
+            Assert.AreEqual("keo-xac", session.Docks[1].Ship.ProfessionId);
+        }
+
+        [Test]
+        public void Close_ShipStillDocking_ReturnsItsReservationWithoutFailingAnOrder()
+        {
+            _rig.OpenNormal(TradeRig.Line("CGO-101", 1));
+            var session = _rig.Session;
+            session.State.Queue.Add(new Ship(1, "TA01"));
+            session.State.Queue.Add(new Ship(2, "TA02"));
+            session.Step(TradeRig.Step);
+            Assert.AreEqual(ShipState.Docking, session.Docks[0].Ship.State);
+            Assert.IsNull(session.Docks[1].Ship);
+            Assert.AreEqual(1, session.Menu[0].Reserved);
+
+            var report = session.Close();
+
+            Assert.AreEqual(0, session.Menu[0].Reserved);
+            Assert.AreEqual(1, session.Menu[0].Remaining);
+            Assert.AreEqual(0, report.OrdersTaken);
+            Assert.AreEqual(0, report.ReputationChange);
+        }
+
+        [Test]
         public void Deliver_WrongProduct_KeepsItInHandWithoutPenalty()
         {
             _rig.OpenNormal(TradeRig.Line("CGO-101", 20), TradeRig.Line("CGO-116", 1));
@@ -123,11 +215,14 @@ namespace Novent.Tests.Gameplay.Trade
             _rig.OpenNormal(TradeRig.Line("CGO-101", 20));
             _rig.RunUntil(() => HasOrder);
             var first = _rig.Session.Orders[0];
+            var ship = _rig.Session.Docks[first.Dock].Ship;
             Assert.AreEqual(45f, first.PatienceMax, 1e-3f);
 
             _rig.RunUntil(() => _rig.Session.Stats.ReputationChange < 0, 50f);
 
             Assert.AreEqual(-4, _rig.Session.Stats.ReputationChange);
+            Assert.AreEqual(ShipState.Undocking, ship.State);
+            Assert.IsFalse(ship.IsRepaired);
             CollectionAssert.DoesNotContain(_rig.Session.Orders, first);
             var called = 0;
             foreach (var dock in _rig.Session.Docks)
