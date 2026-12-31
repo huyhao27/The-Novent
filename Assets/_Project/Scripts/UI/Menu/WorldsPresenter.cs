@@ -44,7 +44,9 @@ namespace Novent.UI.Menu
             {
                 model.Items.Add(new ItemModel
                 {
-                    Id = world.Name, Title = world.Name, Subtitle = Text.Get("ui.worlds.saved", MainMenuPresenter.SavedAt(world))
+                    Id = world.Name, Title = world.Name,
+                    Subtitle = _worlds.IsFromNewerGame(world.Name) ? Text.Get("ui.worlds.newer")
+                        : Text.Get("ui.worlds.saved", MainMenuPresenter.SavedAt(world))
                 });
             }
             var selected = _picker.Mark(model.Items);
@@ -52,7 +54,8 @@ namespace Novent.UI.Menu
             {
                 return model;
             }
-            model.Note = _hasFailed ? Text.Get("ui.worlds.unreadable") : null;
+            var isNewer = _worlds.IsFromNewerGame(selected.Id);
+            model.Note = isNewer ? Text.Get("ui.worlds.newer") : _hasFailed ? Text.Get("ui.worlds.unreadable") : null;
             model.Primary = new ActionModel { Text = Text.Get("ui.worlds.play"), Pressed = () => Play(selected.Id) };
             model.Extra = new ActionModel
             {

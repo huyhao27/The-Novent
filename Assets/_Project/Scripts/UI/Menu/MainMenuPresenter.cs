@@ -49,7 +49,7 @@ namespace Novent.UI.Menu
             {
                 PictureId = "ILL_TitleScreen",
                 Subtitle = Text.Get("ui.menu.intro"),
-                Note = _hasFailed ? Text.Get("ui.worlds.unreadable") : null
+                Note = _hasFailed ? Unreadable(worlds[0].Name) : null
             };
             if (worlds.Count > 0)
             {
@@ -103,6 +103,11 @@ namespace Novent.UI.Menu
             }
         }
 
+        private string Unreadable(string world)
+        {
+            return Text.Get(_worlds.IsFromNewerGame(world) ? "ui.worlds.newer" : "ui.worlds.unreadable");
+        }
+
         internal static string SavedAt(WorldInfo world)
         {
             return new DateTime(world.LastSavedUtcTicks, DateTimeKind.Utc)
@@ -120,7 +125,7 @@ namespace Novent.UI.Menu
             }
             var hasDay = _summary != null && _summary.day > 0;
             var phase = hasDay ? Text.Get("daycycle.phase." + _summary.phase) : null;
-            var warning = _summary == null ? Text.Get("ui.worlds.unreadable")
+            var warning = _summary == null ? Unreadable(world.Name)
                 : hasDay && _summary.isTripRunning ? Text.Get("ui.menu.trip-lost", phase)
                 : null;
             return new ItemModel

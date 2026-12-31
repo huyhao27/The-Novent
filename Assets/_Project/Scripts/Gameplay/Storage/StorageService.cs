@@ -16,6 +16,16 @@ namespace Novent.Gameplay.Storage
     /// </summary>
     public sealed class StorageService : IStorageAuthority, IDisposable
     {
+        // Goods removed by GD-183 and what they turn into, as web 164 (game/index.mjs, doiHangCu).
+        // An animal comes back with this many grams, the middle of its species' range in CreatureStats.csv.
+        private static readonly Dictionary<string, (string Id, int Amount)> s_oldGoods = new()
+        {
+            { "CGO-102", ("RES-102", 4) }, { "CGO-103", ("RES-103", 2) }, { "CGO-104", ("RES-105", 2) },
+            { "CGO-109", ("RES-106", 1) }, { "CGO-113", ("COM-105", 1) },
+            { "CGO-151", ("DL-G01", 1300) }, { "CGO-152", ("DL-G02", 1800) }, { "CGO-153", ("DL-G04", 1000) },
+            { "CGO-154", ("DL-G05", 7500) }
+        };
+
         private readonly IContentDatabase _content;
         private readonly Dictionary<string, int> _items = new();
         private readonly List<Specimen> _specimens = new();
@@ -168,6 +178,7 @@ namespace Novent.Gameplay.Storage
                     }
                 }
                 _specimens.AddRange(data.Specimens);
+                ConvertOldGoods();
             }
             Announce();
         }
@@ -180,6 +191,41 @@ namespace Novent.Gameplay.Storage
         private static bool IsBlueprint(string itemId)
         {
             return itemId.StartsWith(GameIds.BlueprintPrefix, StringComparison.Ordinal);
+        }
+
+        // Stored goods are "CGO-102", or "CGO-151:2" for an animal of two stars (0 = dead).
+        private void ConvertOldGoods()
+        {
+            var made = 0;
+            foreach (var key in new List<string>(_items.Keys))
+            {
+                var parts = key.Split(':');
+                if (!s_oldGoods.TryGetValue(parts[0], out var goods))
+                {
+                    continue;
+                }
+                var count = _items[key];
+                _items.Remove(key);
+                if (!goods.Id.StartsWith(GameIds.SpeciesPrefix, StringComparison.Ordinal))
+                {
+                    _items[goods.Id] = Count(goods.Id) + count * goods.Amount;
+                    continue;
+                }
+                var stars = parts.Length > 1 && int.TryParse(parts[1], out var read) ? read : 0;
+                for (var i = 0; i < count; i++)
+                {
+                    string id;
+                    do
+                    {
+                        id = $"gd183-{++made}";
+                    }
+                    while (_specimens.Exists(specimen => specimen.Id == id));
+                    _specimens.Add(new Specimen
+                    {
+                        Id = id, SpeciesId = goods.Id, WeightGrams = goods.Amount, IsLive = stars > 0, Stars = stars
+                    });
+                }
+            }
         }
 
         private static void Announce()
