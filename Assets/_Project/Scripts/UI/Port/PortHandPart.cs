@@ -37,7 +37,7 @@ namespace Novent.UI.Port
             var wrong = actor == null ? null : PortReader.WrongOrder(session, Trade.Layout, actor.Position, hand);
             if (wrong != null)
             {
-                _advice.Show(Text.Get("ui.port.wrong-product", Text.Name(wrong.ProductKey)), null, "Badge_Warning", ColorRole.Warning);
+                _advice.Show(Text.Get("ui.port.wrong-product"), null, "Badge_Warning", ColorRole.Warning);
                 return;
             }
             var advice = PortReader.AdviceOf(session, hand, Trade.Layout, actor?.Position);

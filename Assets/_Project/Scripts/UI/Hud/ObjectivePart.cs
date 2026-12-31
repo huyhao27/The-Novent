@@ -62,7 +62,7 @@ namespace Novent.UI.Hud
 
         private void Rewrite()
         {
-            var objective = Text.Get(_story.Objective);
+            var objective = _story.Objective.IsEmpty ? null : Text.Get("ui.hud.goal", _story.Objective);
             if (_shownObjective.Changes(objective))
             {
                 _objective.Set(objective);

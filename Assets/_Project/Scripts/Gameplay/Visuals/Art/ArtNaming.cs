@@ -14,7 +14,7 @@ namespace Novent.Gameplay.Visuals.Art
         private static readonly string[] s_uiStates = { "Normal", "Hover", "Pressed", "Locked", "Selected", "Disabled" };
 
         // Item codes whose icon doubles as the dropped-item picture.
-        private static readonly string[] s_itemPrefixes = { "RES-", "COM-", "CGO-", "CON-", "SMP-", "LIV-", "ENG-", "STY-", "BPR-", "BNG-" };
+        private static readonly string[] s_itemPrefixes = { "RES-", "COM-", "CGO-", "CON-", "SMP-", "LIV-", "ENG-", "STY-", "BPR-", "BNG-", "QST-" };
 
         // Dialogue.csv names portraits <speaker>[_<mood>] in Vietnamese.
         private static readonly Dictionary<string, string> s_dialoguePortraits = new(StringComparer.Ordinal)
@@ -32,6 +32,10 @@ namespace Novent.Gameplay.Visuals.Art
             { "CHR_Linh_Portrait_Polite", "linh_lich_su" },
             { "CHR_Linh_Portrait_ShySmile", "linh_cuoi_nguong" },
             { "CHR_Tikko_Portrait_Ship", "tikko" },
+            { "CHR_Elonko_Portrait_Happy", "elonko_vui" },
+            { "CHR_Elonko_Portrait_LetDown", "elonko_hut_hang" },
+            { "CHR_Trumbo_Portrait_Happy", "trumbo_vui" },
+            { "CHR_Trumbo_Portrait_LetDown", "trumbo_hut_hang" },
             // Bram is only a voice on the radio, so the message icon stands for the speaker.
             { "STY-111_CinderCommMessage_Icon", "bram" }
         };

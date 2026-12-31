@@ -26,7 +26,7 @@ namespace Novent.Gameplay.Story
                 [Ingrid] = new (string, Func<bool>)[]
                 {
                     ("NOI_ING_04", () => IsBossDefeated && !HasValve),
-                    ("NOI_ING_03", () => _story.HasReached(GameIds.MilestoneFirstOrder) && !IsBossDefeated),
+                    ("NOI_ING_05", () => _story.HasReached(GameIds.MilestoneFirstOrder) && !IsBossDefeated),
                     ("NOI_ING_02", () => _facts.IsWorking(GameIds.RoomWorkshop)),
                     ("NOI_ING_01", () => !_facts.IsWorking(GameIds.RoomWorkshop))
                 },
@@ -34,8 +34,8 @@ namespace Novent.Gameplay.Story
                 {
                     ("NOI_LIN_04", () => IsBossDefeated),
                     ("NOI_LIN_03", () => HasPort && _facts.Phase == DayPhase.Evening),
-                    ("NOI_LIN_02", () => HasPort && _facts.Phase != DayPhase.Evening),
-                    ("NOI_LIN_01", () => !HasPort || !_facts.IsWorking(GameIds.RoomComms))
+                    ("NOI_LIN_06", () => HasPort && _facts.Phase != DayPhase.Evening),
+                    ("NOI_LIN_05", () => !HasPort || !_facts.IsWorking(GameIds.RoomComms))
                 }
             };
         }

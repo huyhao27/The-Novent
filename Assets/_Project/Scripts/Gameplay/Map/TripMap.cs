@@ -93,13 +93,14 @@ namespace Novent.Gameplay.Map
 
         public MapDaySaveData Capture()
         {
+            _day.Generator = MapDaySaveData.CurrentGenerator;
             return _day;
         }
 
         /// <param name="data">Null for a new world and for a save made before the map was kept.</param>
         public void Restore(MapDaySaveData data)
         {
-            _day = data ?? new MapDaySaveData();
+            _day = data != null && data.Generator == MapDaySaveData.CurrentGenerator ? data : new MapDaySaveData();
             _carried = null;
         }
 

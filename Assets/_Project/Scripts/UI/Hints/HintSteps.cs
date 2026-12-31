@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Novent.Gameplay.Shared.Common;
 
 namespace Novent.UI.Hints
 {
@@ -64,6 +65,24 @@ namespace Novent.UI.Hints
             new("patience", facts => facts.Place == HintPlace.Port && facts.IsShipWaiting) { Seconds = ReadSeconds },
             new("trade-report", facts => facts.Place == HintPlace.TradeReport) { Seconds = ReadSeconds }
         };
+
+        public static TextRef Line(string id, int drillSlot)
+        {
+            var key = "ui.hint." + id;
+            return id switch
+            {
+                "dodge" => new TextRef(key, new TextRef("ui.keys.4")),
+                "move" => new TextRef(key, new TextRef("ui.keys.0")),
+                "drill" => new TextRef(key, new TextRef("ui.keys.1")),
+                "drill-slot" => new TextRef(key, drillSlot),
+                "container" or "pick" => new TextRef(key, new TextRef("ui.key.Interact")),
+                "bag" => new TextRef(key, new TextRef("ui.key.Cargo")),
+                "recall" => new TextRef(key, new TextRef("ui.key.Recall")),
+                "objective" => new TextRef(key, new TextRef("ui.key.Notebook")),
+                "map" => new TextRef(key, new TextRef("ui.key.Map")),
+                _ => new TextRef(key)
+            };
+        }
 
         private static bool Flying(HintFacts facts)
         {

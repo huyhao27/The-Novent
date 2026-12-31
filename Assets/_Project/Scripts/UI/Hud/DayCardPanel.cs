@@ -5,6 +5,7 @@ using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Trade;
 using Novent.Gameplay.Shared.Worlds;
 using Novent.UI.Menu;
 using Novent.UI.Screens;
@@ -31,6 +32,7 @@ namespace Novent.UI.Hud
         private Shown<int> _number;
         private UiText _text;
         private IDayCycle _cycle;
+        private IVipTrade _vip;
         private UiSettings _settings;
         private int _fromDay;
         private long _savedBefore;
@@ -104,6 +106,7 @@ namespace Novent.UI.Hud
         {
             _text ??= new UiText(Services.Get<IGameText>());
             _cycle = Services.Get<IDayCycle>();
+            Services.TryGet(out _vip);
             Services.TryGet(out _settings);
             _hasAsked = _hasReported = false;
             _saved.Set(string.Empty);
@@ -117,6 +120,12 @@ namespace Novent.UI.Hud
             {
                 _hasAsked = true;
                 Services.Get<IRequestChannel>().Send(new SleepRequest());
+            }
+            if (_cycle.Day == _fromDay && _vip?.PendingSceneId != null)
+            {
+                EventBus<SleepEndedEvent>.Publish(new SleepEndedEvent());
+                Panels.Close(this);
+                return;
             }
             if (_cycle.Day > _fromDay)
             {

@@ -14,7 +14,7 @@ namespace Novent.Gameplay.Shared.Common
 
         public string Key { get; }
 
-        /// <summary>Values for {0}, {1}…; an argument may itself be a TextRef.</summary>
+        /// <summary>Values for numbered slots or web parameter names in first-use order. An argument may be another TextRef.</summary>
         public object[] Args { get; }
 
         public bool IsEmpty => string.IsNullOrEmpty(Key);

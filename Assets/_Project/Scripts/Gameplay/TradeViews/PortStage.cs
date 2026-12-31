@@ -23,12 +23,16 @@ namespace Novent.Gameplay.TradeViews
     public sealed class PortStage : MonoBehaviour
     {
         private const string GoodbyeScene = "C1.8-bubble";
+        private const int VipSpeechLineLength = 42;
 
         [Tooltip("Empty = the built-in look.")]
         [SerializeField] private PortViewsConfig _config;
 
         [Tooltip("Novent/Shape Decal: sky, light, shadows and effects.")]
         [SerializeField] private Shader _shapeShader;
+
+        [Tooltip("Port plane position of the VIP's speech label, in world units.")]
+        [SerializeField] private Vector2 _vipSpeechPlace = new(3.8f, -3f);
 
         private PortViewsSettings _settings;
         private ITrade _trade;
@@ -48,6 +52,11 @@ namespace Novent.Gameplay.TradeViews
         private PortLight _light;
         private PortPainting _painting;
         private ServiceMarks _marks;
+        private IVipTrade _vip;
+        private IWorldLabel _vipSpeech;
+        private VipShipView _vipShip;
+        private IGameText _texts;
+        private string _shownVipLine;
 
         private void Awake()
         {
@@ -65,6 +74,7 @@ namespace Novent.Gameplay.TradeViews
             _net = Services.Get<INetSession>();
             _body = Services.Get<IWalker>();
             _interactions = Services.Get<IInteractions>();
+            Services.TryGet(out _vip);
             BuildViews();
 
             _camera = Services.Get<ICameraRig>();
@@ -88,6 +98,8 @@ namespace Novent.Gameplay.TradeViews
         {
             _walker.Refresh();
             var session = _trade.Session;
+            RefreshVipSpeech();
+            _vipShip.Refresh();
             if (session == null)
             {
                 // Closed: the picture stays as it was until the station scene takes over.
@@ -126,11 +138,15 @@ namespace Novent.Gameplay.TradeViews
         {
             var factory = Services.Get<IVisualFactory>();
             var texts = Services.Get<IGameText>();
+            _texts = texts;
             var content = Services.Get<IContentDatabase>();
             var layout = _trade.Layout;
             // A room made by hand wins over the painting.
             _painting = _settings.RoomPrefab == null ? PortPainting.Open(layout, _settings, transform) : null;
             var kit = new PortKit(factory, Services.Get<IWorldMarkers>(), texts, _settings, transform, _painting != null);
+            _vipSpeech = kit.CreateLabel(_vipSpeechPlace, _settings.SpeechHeight);
+            _vipSpeech.SetVisible(false);
+            _vipShip = new VipShipView(kit, layout, _vip);
 
             PortRoomView.Build(kit, layout);
             _fabricator = new FabricatorView(kit, layout);
@@ -140,9 +156,10 @@ namespace Novent.Gameplay.TradeViews
             _docks = new DockView[layout.DockCount];
             _watches = new DockWatch[layout.DockCount];
             var goodbye = Goodbye(content.Dialogue, texts);
+            var hasInterpreter = Services.TryGet<IStory>(out var story) && story.HasReached(GameIds.MilestoneLinh);
             for (var i = 0; i < _docks.Length; i++)
             {
-                _docks[i] = new DockView(kit, layout, i, goodbye);
+                _docks[i] = new DockView(kit, layout, i, goodbye, hasInterpreter);
                 _watches[i] = new DockWatch(_settings.RetroSeconds);
             }
             var body = factory.CreateCharacter(transform, CharacterId(), _settings.CharacterAccent);
@@ -152,6 +169,31 @@ namespace Novent.Gameplay.TradeViews
             _canvas = new PortCanvas(transform, _shapeShader, content);
             _light = new PortLight(layout, content, _settings, _canvas.Vfx, _painting);
             _marks = new ServiceMarks(_settings, layout);
+        }
+
+        private void RefreshVipSpeech()
+        {
+            var lineId = _vip?.VisitLineId;
+            if (lineId == _shownVipLine)
+            {
+                return;
+            }
+            _shownVipLine = lineId;
+            if (lineId != null)
+            {
+                var speaker = _vip.VisitingGuestId == VipOrder.Elonko ? "speaker.elonko" : "speaker.trumbo";
+                var speech = _texts.Get("line." + lineId);
+                if (speech.Length > VipSpeechLineLength)
+                {
+                    var wrap = speech.LastIndexOf(' ', speech.Length / 2);
+                    if (wrap > 0)
+                    {
+                        speech = speech.Substring(0, wrap) + "\n" + speech.Substring(wrap + 1);
+                    }
+                }
+                _vipSpeech.SetText(_texts.Get(speaker) + "\n" + speech);
+            }
+            _vipSpeech.SetVisible(lineId != null);
         }
 
         private string CharacterId()

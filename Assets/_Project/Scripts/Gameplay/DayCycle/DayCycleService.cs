@@ -29,6 +29,8 @@ namespace Novent.Gameplay.DayCycle
 
         public int Day { get; private set; } = 1;
 
+        public Func<bool> TryQueueBeforeSleep { get; set; }
+
         public DayPhase Phase { get; private set; }
 
         public Verdict CheckSkip()
@@ -126,7 +128,7 @@ namespace Novent.Gameplay.DayCycle
 
         private void HandleSleep(PlayerId sender, SleepRequest request)
         {
-            if (CheckSleep().IsOk)
+            if (CheckSleep().IsOk && TryQueueBeforeSleep?.Invoke() != true)
             {
                 Set(Day + 1, DayPhase.Morning);
                 EventBus<CheckpointReachedEvent>.Publish(new CheckpointReachedEvent());

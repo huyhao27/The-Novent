@@ -24,6 +24,7 @@ namespace Novent.Gameplay.TradeViews
 
         private readonly PortKit _kit;
         private readonly string _speech;
+        private readonly bool _hasInterpreter;
         private readonly DockSide _side;
         private readonly Vector2 _spot;
         private readonly Vector2 _berth;
@@ -37,10 +38,11 @@ namespace Novent.Gameplay.TradeViews
         private Vector2 _shipPlace;
 
         /// <param name="speech">Line of a trader leaving after the tutorial order.</param>
-        public DockView(PortKit kit, IPortLayout layout, int index, string speech)
+        public DockView(PortKit kit, IPortLayout layout, int index, string speech, bool hasInterpreter)
         {
             _kit = kit;
             _speech = speech;
+            _hasInterpreter = hasInterpreter;
             var settings = kit.Settings;
             _number = index + 1;
             _side = DockSide.Of(layout, index);
@@ -97,7 +99,7 @@ namespace Novent.Gameplay.TradeViews
 
             var ship = dock.Ship;
             ShowShip(ship);
-            _speechLabel.SetVisible(!string.IsNullOrEmpty(_speech) && PortReadings.IsSayingGoodbye(session, ship));
+            _speechLabel.SetVisible(!string.IsNullOrEmpty(_speech) && PortReadings.IsSayingGoodbye(session, ship, _hasInterpreter));
         }
 
         /// <summary>Marks where the dock is worked; a painting shows that itself unless the dock is jammed.</summary>

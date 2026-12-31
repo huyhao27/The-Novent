@@ -56,6 +56,16 @@ namespace Novent.Gameplay.Trade
 
         public bool IsOpen => Dock != Closed;
 
+        public bool HasServicePrompt
+        {
+            get
+            {
+                var session = (TradeSession)_trade.Session;
+                var action = session?.ActionAt(_walker.Owner, session.Nearest(_walker.Position));
+                return IsOpen || action is TradeInteractionKinds.Accept or TradeInteractionKinds.Service;
+            }
+        }
+
         public void Pick(int module)
         {
             if (IsOpen)

@@ -248,11 +248,12 @@ namespace Novent.Tests.Gameplay.Map
         }
 
         [Test]
-        public void EnterCinder_DoorPoweredBeforeAndFirstOrder_OpensThoseDoorsOnce()
+        public void EnterCinder_DoorPoweredBeforeAndFirstOrderWithLinh_OpensThoseDoorsOnce()
         {
             _progress.Tools.Add(GameIds.PowerKey);
             _progress.Flags.Add(StoryFlags.DoorPowered);
             _progress.Milestones.Add(GameIds.MilestoneFirstOrder);
+            _progress.Milestones.Add(GameIds.MilestoneLinh);
             Begin();
             EnterCinder();
             _requests.Send(new OpenDoorRequest { DoorId = "D1" });
@@ -442,6 +443,11 @@ namespace Novent.Tests.Gameplay.Map
             _progress.Milestones.Add(GameIds.MilestoneFirstOrder);
             _requests.Send(new OpenDoorRequest { DoorId = "D2" });
             _map.Step(Step);
+            Assert.That(beacon.IsKnown, Is.False, "The first order alone does not open the door.");
+
+            _progress.Milestones.Add(GameIds.MilestoneLinh);
+            _requests.Send(new OpenDoorRequest { DoorId = "D2" });
+            _map.Step(Step);
 
             Assert.That(beacon.IsKnown, Is.True);
         }
@@ -600,6 +606,22 @@ namespace Novent.Tests.Gameplay.Map
             Fly();
 
             Assert.That(Look(taken), Is.EqualTo((true, 1, true, 2)));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public void Day_SavedByAnotherMapGenerator_HasNothingTaken(int generator)
+        {
+            Fly();
+            var taken = TakeSome();
+            Land(TripOutcome.Returned);
+            var saved = JsonUtility.FromJson<MapDaySaveData>(JsonUtility.ToJson(_map.Capture()));
+            saved.Generator = generator;
+            _map.Restore(saved);
+
+            Fly();
+
+            Assert.That(Look(taken), Is.EqualTo((false, 0, false, 0)));
         }
 
         [Test]

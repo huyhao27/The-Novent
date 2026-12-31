@@ -23,7 +23,7 @@ namespace Novent.Tests.Gameplay.Trade
 
         public TextRef Objective => default;
 
-        public string PendingSceneId => null;
+        public string PendingSceneId { get; set; }
 
         public bool HasReached(string milestoneId) => Milestones.Contains(milestoneId);
 

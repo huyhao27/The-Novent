@@ -10,5 +10,6 @@ namespace Novent.Gameplay.Shared.Story
         public const string FirstPerfectCatch = "first-perfect-catch";
         public const string DoorPowered = "door-powered";
         public const string ChapterEndSeen = "chapter-end-seen";
+        public const string TikkoDrawing = "tikko-drawing";
     }
 }

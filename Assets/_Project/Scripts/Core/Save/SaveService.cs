@@ -11,7 +11,7 @@ namespace Novent.Core.Save
     public sealed class SaveService
     {
         /// <summary>Bump when a saved shape changes, and add the step to Migrate.</summary>
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
 
         private readonly ISaveStore _store;
         private readonly Dictionary<string, string> _sections = new();
@@ -31,7 +31,8 @@ namespace Novent.Core.Save
         /// </summary>
         public bool Load(string slot)
         {
-            if (!_store.TryRead(slot, out var json) || string.IsNullOrEmpty(json))
+            // A file cut down to nothing is damage too, as long as there is a previous save.
+            if (!_store.TryRead(slot, out var json) || (string.IsNullOrEmpty(json) && !_store.TryReadBackup(slot, out _)))
             {
                 Open(slot, null);
                 return false;
@@ -55,6 +56,20 @@ namespace Novent.Core.Save
             return true;
         }
 
+        /// <summary>True when the save that Load would read was written by a newer build.</summary>
+        public bool IsFromNewerGame(string slot)
+        {
+            if (!_store.TryRead(slot, out var json))
+            {
+                return false;
+            }
+            if (!TryParse(json, out var file) && (!_store.TryReadBackup(slot, out var backup) || !TryParse(backup, out file)))
+            {
+                return false;
+            }
+            return file.version > CurrentVersion;
+        }
+
         /// <summary>
         /// Opens a slot with no sections, ignoring what is on disk. For settings-like slots whose files
         /// are beyond repair: losing them is better than not starting the game.
@@ -69,6 +84,12 @@ namespace Novent.Core.Save
             if (Slot == null)
             {
                 throw new InvalidOperationException("Call Load(slot) before Save().");
+            }
+            // Also covers a slot opened empty because its file could not be read.
+            if (IsFromNewerGame(Slot))
+            {
+                Debug.LogWarning($"Save '{Slot}' was written by a newer build; it is left as it is.");
+                return;
             }
             var file = new SaveFile { version = CurrentVersion };
             foreach (var pair in _sections)
@@ -145,6 +166,11 @@ namespace Novent.Core.Save
             {
                 // The new fields are optional. Missing tank amounts load at full capacity.
                 file.version = 2;
+            }
+            if (file.version == 2)
+            {
+                // Older trade sections have no VIP progress and start with both guests unmet.
+                file.version = 3;
             }
         }
 

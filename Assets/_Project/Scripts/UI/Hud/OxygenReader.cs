@@ -1,4 +1,5 @@
 using System;
+using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
 using UnityEngine;
@@ -30,6 +31,10 @@ namespace Novent.UI.Hud
         {
             return flyer.MaxOxygen > 0f ? flyer.Oxygen / flyer.MaxOxygen : 0f;
         }
+
+        public static TextRef BottleRefill(float oxygenLeft) => oxygenLeft > 0.5f
+            ? new TextRef("ui.hud.oxygen-refill", (int)Math.Floor(oxygenLeft))
+            : new TextRef("ui.hud.oxygen-refill-max");
 
         public static int? DistanceToStation(MapScene scene, IFlyer flyer)
         {

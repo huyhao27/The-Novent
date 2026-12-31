@@ -135,7 +135,8 @@ namespace Novent.Tests.Gameplay.TradeViews
             Assert.That(_rig.RunUntil(() => _rig.Session.JobProductKey == null && Array.Exists(ToArray(_rig.Session.Counter), k => k != null)));
             _rig.DeliverFirst();
             Assert.That(motion.Read(ShipIn(dock)), Is.Zero);
-            Assert.That(PortReadings.IsSayingGoodbye(_rig.Session, ShipIn(dock)));
+            Assert.That(PortReadings.IsSayingGoodbye(_rig.Session, ShipIn(dock), true), Is.True);
+            Assert.That(PortReadings.IsSayingGoodbye(_rig.Session, ShipIn(dock), false), Is.False);
 
             Assert.That(_rig.RunUntil(() => ShipIn(dock)?.State == ShipState.Undocking));
             Assert.That(motion.Read(ShipIn(dock)), Is.LessThan(0.05f));

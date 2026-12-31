@@ -6,6 +6,7 @@ using Novent.Core.Requests;
 using Novent.Core.Save;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Station;
+using Novent.Gameplay.Shared.Trade;
 using Novent.Gameplay.Shared.Worlds;
 
 namespace Novent.Gameplay.DayCycle
@@ -27,6 +28,7 @@ namespace Novent.Gameplay.DayCycle
         public void Install()
         {
             _day = new DayCycleService(Services.Get<IRequestChannel>(), Services.Get<IStationAccess>());
+            _day.TryQueueBeforeSleep = () => Services.TryGet<IVipTrade>(out var vip) && vip.TryQueueBeforeSleep();
             _section = new WorldSection<DayCycleSaveData>(
                 Services.Get<SaveService>(), DayCycleSaveData.Key, _day.Capture, _day.Restore);
             Services.Register<IDayCycle>(_day);

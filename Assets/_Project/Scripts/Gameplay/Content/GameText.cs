@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Novent.Gameplay.Shared.Common;
 
 namespace Novent.Gameplay.Content
@@ -9,6 +10,8 @@ namespace Novent.Gameplay.Content
     public sealed class GameText : IGameText
     {
         private readonly Dictionary<string, string> _texts = new();
+        private readonly Dictionary<string, string> _formats = new();
+        private static readonly Regex s_namedParameter = new(@"(?<!\{)\{(\p{L}[\p{L}\p{Nd}_]*)\}(?!\})");
 
         /// <param name="files">File name to csv text.</param>
         public GameText(IReadOnlyDictionary<string, string> files)
@@ -32,6 +35,10 @@ namespace Novent.Gameplay.Content
                         throw row.Invalid("Key", "another text file gives this key different wording");
                     }
                     _texts[row.Id] = text;
+                    if (s_namedParameter.IsMatch(text))
+                    {
+                        _formats[row.Id] = PositionalFormat(text);
+                    }
                 }
             }
         }
@@ -58,7 +65,7 @@ namespace Novent.Gameplay.Content
             }
             try
             {
-                return string.Format(CultureInfo.InvariantCulture, text, values);
+                return string.Format(CultureInfo.InvariantCulture, _formats.TryGetValue(key, out var format) ? format : text, values);
             }
             catch (FormatException)
             {
@@ -75,6 +82,21 @@ namespace Novent.Gameplay.Content
         public bool Has(string key)
         {
             return key != null && _texts.ContainsKey(key);
+        }
+
+        private static string PositionalFormat(string text)
+        {
+            var positions = new Dictionary<string, int>(StringComparer.Ordinal);
+            return s_namedParameter.Replace(text, match =>
+            {
+                var name = match.Groups[1].Value;
+                if (!positions.TryGetValue(name, out var index))
+                {
+                    index = positions.Count;
+                    positions.Add(name, index);
+                }
+                return "{" + index.ToString(CultureInfo.InvariantCulture) + "}";
+            });
         }
     }
 }
