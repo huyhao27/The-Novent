@@ -11,6 +11,9 @@ namespace Novent.Gameplay.Shared.Stage
 
         public int Count => _entries.Count;
 
+        /// <summary>Places seen side by side: each has its own weight as share and follows it at once.</summary>
+        public bool IsSideBySide { get; set; }
+
         /// <summary>Call Aim for every wanted place, then Step.</summary>
         public void Aim(SceneLightDef place, float weight)
         {
@@ -34,7 +37,7 @@ namespace Novent.Gameplay.Shared.Stage
         public void Step(float deltaTime, float seconds)
         {
             // Coming from another space there is nothing to fade from.
-            var step = _entries.TrueForAll(entry => entry.Weight <= 0f) ? 1f : deltaTime / seconds;
+            var step = IsSideBySide || _entries.TrueForAll(entry => entry.Weight <= 0f) ? 1f : deltaTime / seconds;
             for (var i = _entries.Count - 1; i >= 0; i--)
             {
                 var entry = _entries[i];
@@ -50,7 +53,7 @@ namespace Novent.Gameplay.Shared.Stage
             }
         }
 
-        /// <summary>Shares of all places add up to 1.</summary>
+        /// <summary>Shares of all places add up to 1, unless they are side by side.</summary>
         public SceneLightDef Get(int index, out float share)
         {
             var total = 0f;
@@ -59,6 +62,7 @@ namespace Novent.Gameplay.Shared.Stage
                 total += _entries[i].Weight;
             }
 
+            total = IsSideBySide ? 1f : total;
             share = total > 0f ? _entries[index].Weight / total : 0f;
             return _entries[index].Place;
         }

@@ -83,9 +83,9 @@ namespace Novent.Gameplay.StationViews
         }
 
         /// <param name="share">0-1 of the tank.</param>
-        public void Refresh(bool isShown, float share, float deltaTime)
+        public void Refresh(float shown, float share, float deltaTime)
         {
-            _alpha = Mathf.MoveTowards(_alpha, isShown ? 1f : 0f, deltaTime / FadeSeconds);
+            _alpha = Mathf.MoveTowards(_alpha, shown, deltaTime / FadeSeconds);
             _root.SetActive(_alpha > 0f);
             if (_alpha <= 0f)
             {

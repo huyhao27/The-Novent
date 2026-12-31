@@ -33,10 +33,9 @@ namespace Novent.Gameplay.StationViews
         public void Draw(StationCanvas canvas, StationRoomViews rooms, in ViewWindow window, float time, float deltaTime,
             Vector2 walker, bool isWalkerHere)
         {
-            var current = rooms.Current;
             // The gray-box is darker than the paintings the table was made for.
             _lighting.RoomGain = rooms.IsPainted ? 1f : _settings.RoomGain;
-            _lighting.Aim(rooms.Look);
+            rooms.Aim(_lighting);
             rooms.AddCasters(_lighting);
             if (isWalkerHere)
             {
@@ -44,7 +43,7 @@ namespace Novent.Gameplay.StationViews
             }
             foreach (var resident in _plan.Residents)
             {
-                if (resident.IsIn(current))
+                if (resident.IsIn(resident.RoomId) && rooms.ShareOf(resident.RoomId) > 0.5f)
                 {
                     _lighting.AddCaster(ShadowCaster.Person(resident.Position));
                 }

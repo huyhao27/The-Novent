@@ -237,6 +237,7 @@ namespace Novent.Gameplay.Shared.Stage
 
             MeasureLamps(window, time, isNight ? 1f : 0f, comfort.IsFlickerReduced);
             var around = Color.black;
+            var shares = 0f;
             for (var i = 0; i < _places.Count; i++)
             {
                 var place = _places.Get(i, out var share);
@@ -248,6 +249,7 @@ namespace Novent.Gameplay.Shared.Stage
                 var outside = floor != null ? place.OutsideAmbient * RoomGain
                     : place == SunPool ? ambient : ambient + place.SunStrength;
                 around += LightMap.Tone(place.AmbientColor, outside) * share;
+                shares += share;
                 if (floor != null)
                 {
                     _map.Rooms.Add(new LitRoom
@@ -267,7 +269,7 @@ namespace Novent.Gameplay.Shared.Stage
                 AddLamps(place, share, 1f + _settings.NightLampGain * night, floor, window, time, comfort.IsFlickerReduced);
             }
 
-            _map.Base = _places.Count > 0 ? around : Color.white;
+            _map.Base = _places.Count > 0 ? around * (1f / Mathf.Max(1f, shares)) : Color.white;
             _map.Lights.AddRange(_extra);
             for (var i = 0; i < _vfx.LightCount; i++)
             {
@@ -416,6 +418,7 @@ namespace Novent.Gameplay.Shared.Stage
                 return;
             }
 
+            weight = Mathf.Min(1f, weight);
             foreach (var caster in _casters)
             {
                 if (window.Contains(caster.Position, caster.Height + 4f))
