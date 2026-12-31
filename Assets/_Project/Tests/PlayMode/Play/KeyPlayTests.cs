@@ -187,10 +187,11 @@ namespace Novent.Tests.Play
 
         private IEnumerator NewWorld()
         {
+            // Without a saved world the first entry is called as the button of the next screen.
             SceneManager.LoadScene("MainMenu");
-            yield return Until(() => PlayDriver.FindButton("Thế giới mới") != null, "the menu", LoadSeconds);
+            yield return Until(() => PlayDriver.FindButton("Bắt đầu") != null, "the menu", LoadSeconds);
             yield return Look("menu");
-            yield return Click("Thế giới mới");
+            yield return Click("Bắt đầu");
             yield return Look("new-world");
             yield return Click("Bắt đầu");
             yield return AtStation();
