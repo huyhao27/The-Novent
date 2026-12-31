@@ -16,6 +16,9 @@ namespace Novent.Gameplay.Shared.Map
 
         public float SpawnFacingDegrees { get; set; }
 
+        /// <summary>The station's airlock, what distance from the station is measured from; null in Cinder.</summary>
+        public Vector2? AirlockPoint { get; set; }
+
         /// <summary>Safe corridor by the station where a trip ends; null in Cinder.</summary>
         public Rect? ReturnArea { get; set; }
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using Novent.Gameplay.Shared.Content;
+using UnityEngine;
 
 namespace Novent.Gameplay.Player
 {
@@ -44,6 +45,9 @@ namespace Novent.Gameplay.Player
                 LowWarningRatio = Number("OxyWarningProfile", "CriticalThreshold"),
                 CriticalWarningRatio = Number("OxyWarningProfile", "EmergencyThreshold"),
                 BottleRestoreRatio = Number("OxygenConsumable", "TotalRestoreCapRatio"),
+                OxygenByDistance = ByDistance(),
+                OneMarkMultiplier = _content.Number("OxygenHudRule", "c1", "OneMarkMultiplier"),
+                TwoMarkMultiplier = _content.Number("OxygenHudRule", "c1", "TwoMarkMultiplier"),
                 TowAttachRange = Number("TowProfile", "AttachRange"),
                 TowAttachSeconds = Number("TowProfile", "AttachDuration"),
                 RopeLength = Number("TowProfile", "RopeLength"),
@@ -62,6 +66,17 @@ namespace Novent.Gameplay.Player
                 WalkCadence = OnFoot("WalkCadence"),
                 StrideCadence = OnFoot("StrideCadence")
             };
+        }
+
+        private Vector2[] ByDistance()
+        {
+            var rows = _content.Rows("OxygenDistance");
+            var points = new Vector2[rows.Count];
+            for (var i = 0; i < points.Length; i++)
+            {
+                points[i] = new Vector2(rows[i].Float("Distance"), rows[i].Float("ConsumptionMultiplier"));
+            }
+            return points;
         }
 
         private float OnFoot(string field)

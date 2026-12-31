@@ -50,6 +50,7 @@ namespace Novent.Tests.Gameplay.Equipment
             Assert.That(
                 (before.MaxOxygen, before.CargoGrams, before.MaxSpeed, before.DashCooldown, before.DamageMultiplier),
                 Is.EqualTo((360f, 30000, 4.8f, 1.2f, 1f)));
+            Assert.That(before.DistanceOxyReduction, Is.Zero);
 
             _rig.Cheat(DevCheat.RepairRoom, GameIds.RoomWorkshop);
             foreach (var id in new[] { "UPG-OXY-1", "UPG-BAG-1", "UPG-THR-1", "UPG-ENV-1" })
@@ -62,6 +63,7 @@ namespace Novent.Tests.Gameplay.Equipment
             Assert.That(
                 (after.MaxOxygen, after.CargoGrams, after.MaxSpeed, after.DashCooldown, after.DamageMultiplier),
                 Is.EqualTo((480f, 40000, 5.2f, 1.1f, 0.9f)));
+            Assert.That(after.DistanceOxyReduction, Is.EqualTo(0.5f));
             Assert.That(_rig.Storage.Tally, Is.Zero);
             Assert.That(_rig.Storage.Items, Is.Empty);
         }

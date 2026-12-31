@@ -161,6 +161,7 @@ namespace Novent.Gameplay.Map.Scenes
                 Id = SceneIds.Belt,
                 Geometry = new MapGeometry(solids.ConvertAll(solid => solid.ToSolid()), belt.Bounds.ToRect()),
                 Spawn = belt.PlayerStart.ToVector(),
+                AirlockPoint = belt.PlayerStart.ToVector(),
                 SpawnFacingDegrees = (float)belt.PlayerFacingDegrees,
                 ReturnArea = belt.Corridor.ToRect(),
                 Outline = belt.Outline.ToPoints(),

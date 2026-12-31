@@ -85,9 +85,14 @@ namespace Novent.Gameplay.Player
 
         public float BottleRestoreLeft => _tank.BottleRestoreLeft;
 
-        public float OxygenDrain => _isDepleted || _tank.IsInfinite
-            ? 0f
-            : _numbers.OxygenPerSecond * _numbers.EnvironmentMultiplier * (IsTowing ? _numbers.TowOxygenMultiplier : 1f);
+        public float OxygenDrain => _isDepleted || _tank.IsInfinite ? 0f : _numbers.OxygenPerSecond * DrainFactor;
+
+        // The small slack lets a multiplier that lands exactly on a threshold count, despite float rounding.
+        public int OxygenDrainMarks => DrainFactor + 1e-5f >= _numbers.TwoMarkMultiplier ? 2
+            : DrainFactor + 1e-5f >= _numbers.OneMarkMultiplier ? 1 : 0;
+
+        private float DrainFactor => DistanceMultiplier() * _numbers.EnvironmentMultiplier
+            * (IsTowing ? _numbers.TowOxygenMultiplier : 1f);
 
         public float DashCooldownRemaining => _dashCooldownSteps * _stepSeconds;
 
@@ -212,6 +217,28 @@ namespace Novent.Gameplay.Player
 
             oxygenCost += ApplyHits(deltaTime);
             _tank.Drain((double)OxygenDrain * deltaTime + oxygenCost);
+        }
+
+        // Straight line from the airlock, linear between the table's points, flat outside them. The suit cuts the extra.
+        private float DistanceMultiplier()
+        {
+            var airlock = _world.Map.Current?.AirlockPoint;
+            var points = _numbers.OxygenByDistance;
+            if (airlock == null || points.Length == 0)
+            {
+                return 1f;
+            }
+            var distance = Vector2.Distance(Position, airlock.Value);
+            var next = 0;
+            while (next < points.Length && points[next].x < distance)
+            {
+                next++;
+            }
+            var multiplier = next == 0 ? points[0].y
+                : next == points.Length ? points[next - 1].y
+                : Mathf.Lerp(points[next - 1].y, points[next].y,
+                    Mathf.InverseLerp(points[next - 1].x, points[next].x, distance));
+            return 1f + (multiplier - 1f) * (1f - _stats.DistanceOxyReduction);
         }
 
         private static void CountDown(ref int steps)

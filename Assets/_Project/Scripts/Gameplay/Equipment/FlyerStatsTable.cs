@@ -36,6 +36,8 @@ namespace Novent.Gameplay.Equipment
         public FlyerStats Read(Func<string, int> levelOf)
         {
             var thruster = levelOf(SuitPart.Thruster);
+            // No row at level 0: nothing is removed.
+            _content.TryNumber("SuitStats", $"suit_lv{levelOf(SuitPart.Suit)}", "DistanceOxyReduction", out var reduction);
             return new FlyerStats
             {
                 MaxOxygen = _content.Number("OxygenProfile", $"oxy_lv{levelOf(SuitPart.Oxygen)}", "OxygenCapacity"),
@@ -43,7 +45,8 @@ namespace Novent.Gameplay.Equipment
                     _content.Number("CargoStats", $"cargo_lv{levelOf(SuitPart.Cargo)}", "CapacityKg") * GramsPerKg),
                 MaxSpeed = _content.Number("PlayerMovement", $"thruster_lv{thruster}", "MaxMoveSpeed"),
                 DashCooldown = Rule(SuitPart.Thruster, thruster, "DashCooldown", _baseDashCooldown),
-                DamageMultiplier = Rule(SuitPart.Suit, levelOf(SuitPart.Suit), "OxyDamageMultiplier", 1f)
+                DamageMultiplier = Rule(SuitPart.Suit, levelOf(SuitPart.Suit), "OxyDamageMultiplier", 1f),
+                DistanceOxyReduction = reduction
             };
         }
 
