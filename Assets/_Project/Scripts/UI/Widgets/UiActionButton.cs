@@ -23,6 +23,9 @@ namespace Novent.UI.Widgets
 
         [SerializeField] private ColorRole _color = ColorRole.Cell;
 
+        [Tooltip("Optional bar on the button, for an action that fills something while held.")]
+        [SerializeField] private UiGauge _progress;
+
         private Button _button;
         private ActionModel _action;
         private IScreenHost _host;
@@ -59,11 +62,29 @@ namespace Novent.UI.Widgets
                 return;
             }
             _label.Set(action.Text);
+            if (_progress != null)
+            {
+                _progress.SetVisible(action.Progress != null);
+                ShowProgress();
+            }
             Button.interactable = action.IsEnabled;
             UiSounds.MarkShortOfTally(Button, action.IsShortOfTally);
             if (_skin != null)
             {
                 _skin.SetFamily(action.IsDangerous ? "ButtonWarning" : _family, action.IsDangerous ? ColorRole.Danger : _color);
+            }
+        }
+
+        private void Update()
+        {
+            ShowProgress();
+        }
+
+        private void ShowProgress()
+        {
+            if (_progress != null && _action?.Progress != null)
+            {
+                _progress.SetRatio(_action.Progress());
             }
         }
 

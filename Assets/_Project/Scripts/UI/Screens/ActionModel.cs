@@ -19,5 +19,8 @@ namespace Novent.UI.Screens
         public Action Pressed;
         public Action PointerHeld;
         public Action PointerReleased;
+
+        /// <summary>0-1, read every frame while the button shows; null = no bar on the button.</summary>
+        public Func<float> Progress;
     }
 }

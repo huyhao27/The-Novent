@@ -26,6 +26,9 @@ namespace Novent.Gameplay.Shared.Stage
             _parent = parent;
         }
 
+        /// <summary>Pieces of the rooms to leave out; set before the first Show. Null = all show.</summary>
+        public Func<PaintedPiece, bool> Filter { get; set; }
+
         /// <summary>The painting on show; null = this room has none.</summary>
         public PaintedPlace Shown => _shown?.Place;
 
@@ -95,7 +98,7 @@ namespace Novent.Gameplay.Shared.Stage
             if (!_rooms.TryGetValue(placeId, out var view))
             {
                 var place = _library.Load(placeId);
-                view = place != null ? new PaintedView(place, _parent, 0) : null;
+                view = place != null ? new PaintedView(place, _parent, 0) { Filter = Filter } : null;
                 _rooms[placeId] = view;
             }
 

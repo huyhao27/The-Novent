@@ -155,9 +155,16 @@ namespace Novent.UI.Station
                 Reason = Text.Reason(verdict),
                 Pressed = tank.IsFull ? Ready : TogglePump,
                 PointerHeld = !tank.IsFull && !tap ? StartPump : null,
-                PointerReleased = !tank.IsFull && !tap ? StopPump : null
+                PointerReleased = !tank.IsFull && !tap ? StopPump : null,
+                Progress = tank.IsFull ? null : PumpedShare
             };
             return model;
+        }
+
+        private float PumpedShare()
+        {
+            var tank = _oxygen.OxygenOf(_player());
+            return tank.Amount / tank.Capacity;
         }
 
         public void StopPump()

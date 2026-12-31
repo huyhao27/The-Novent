@@ -121,10 +121,21 @@ namespace Novent.Editor.UI
         {
             var skin = Add<ThemedButton>(parent, widget, name);
             var isPrimary = widget == UiWidgetBuilder.Primary;
+            UiGauge progress = null;
+            if (isPrimary)
+            {
+                progress = UiHudBuilder.SlimBar(this, UiNodes.Fill(skin.transform, "Progress", 24f, 0f, 24f, 15f), ColorRole.Cream);
+                var bar = (RectTransform)progress.transform;
+                bar.anchorMax = new Vector2(1f, 0f);
+                bar.offsetMax = new Vector2(-24f, 25f);
+                progress.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+                progress.gameObject.SetActive(false);
+            }
             return UiFields.Set(skin.gameObject.AddComponent<UiActionButton>(),
                 "_label", skin.transform.Find(UiWidgetBuilder.Label).GetComponent<ThemedText>(),
                 "_reason", reason,
                 "_skin", skin,
+                "_progress", progress,
                 "_family", isPrimary ? UiWidgetBuilder.Primary : UiWidgetBuilder.Secondary,
                 "_color", isPrimary ? ColorRole.Accent : ColorRole.Cream);
         }

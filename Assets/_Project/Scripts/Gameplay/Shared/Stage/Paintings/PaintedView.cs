@@ -282,7 +282,7 @@ namespace Novent.Gameplay.Shared.Stage
                     // Surroundings of a neighbour must not cover the floor of a room.
                     return DrawOrder.Floor + MostPieces + index;
                 case PaintedLayer.Standing:
-                    return DrawOrder.Standing + FarFirst(piece.Foot);
+                    return OrderOfStanding(piece.Foot);
                 case PaintedLayer.Glow:
                     return DrawOrder.Glow.SortingOrder;
                 case PaintedLayer.Front:
@@ -290,6 +290,11 @@ namespace Novent.Gameplay.Shared.Stage
                 default:
                     return DrawOrder.Deep + (PaintedLayer.L4 - piece.Layer) * DrawOrder.DeepRange + Mathf.Min(order, DrawOrder.DeepRange - 2);
             }
+        }
+
+        public static int OrderOfStanding(Vector2[] foot)
+        {
+            return DrawOrder.Standing + FarFirst(foot);
         }
 
         // Further along the view = earlier, in steps of a fifth of a unit around the origin.

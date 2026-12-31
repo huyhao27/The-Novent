@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Novent.Core;
 using Novent.Core.Events;
 using Novent.Core.Requests;
+using Novent.Core.Session;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Common;
@@ -39,6 +40,14 @@ namespace Novent.Gameplay.StationViews
         [Tooltip("Interaction point for the manual Oxygen pump beside the outer airlock door.")]
         [SerializeField] private Transform _oxygenPumpPoint;
 
+        [Tooltip("The pump station without its water, then the glass over it.")]
+        [SerializeField] private Texture2D _oxygenPumpPicture;
+
+        [SerializeField] private Texture2D _oxygenPumpGlass;
+
+        [Tooltip("Novent/Painting.")]
+        [SerializeField] private Shader _paintingShader;
+
         private readonly List<RoomSign> _signs = new();
         private readonly List<ResidentView> _residents = new();
         private StationViewsSettings _settings;
@@ -55,6 +64,8 @@ namespace Novent.Gameplay.StationViews
         private WalkerView _walker;
         private StationCameraTarget _view;
         private StationRoomViews _rooms;
+        private OxygenPumpView _pump;
+        private IStationOxygen _oxygen;
         private StationCanvas _canvas;
         private StationLight _light;
         private bool _isStale;
@@ -136,6 +147,7 @@ namespace Novent.Gameplay.StationViews
         private void OnDestroy()
         {
             _canvas?.Dispose();
+            _pump?.Dispose();
             _rooms?.Dispose();
         }
 
@@ -161,6 +173,7 @@ namespace Novent.Gameplay.StationViews
             var window = new ViewWindow(_camera.Focus, _camera.HalfView, _settings.WindowMargin);
             _canvas.Begin(window, Time.deltaTime, _settings.Outside);
             _rooms.Draw(_canvas, window, time, Time.deltaTime);
+            DrawPump();
             _light.Draw(_canvas, _rooms, window, time, Time.deltaTime, _walker.Position, _presence.IsInside);
             DrawPeople(time);
             DrawSigns(window, time);
@@ -176,6 +189,11 @@ namespace Novent.Gameplay.StationViews
             var blocks = new StationBlocks(factory, Services.Get<IVisualCatalog>(), _settings);
             _rooms = new StationRoomViews(_plan, blocks, factory, _settings, transform, _doors);
             _rooms.Repaired += HandleRoomLitUp;
+            if (_oxygenPumpPicture != null && _oxygenPumpGlass != null && _paintingShader != null)
+            {
+                _oxygen = Services.Get<IStationOxygen>();
+                _pump = new OxygenPumpView(transform, _paintingShader, _oxygenPumpPicture, _oxygenPumpGlass);
+            }
             foreach (var spot in _plan.Spots)
             {
                 _signs.Add(new RoomSign(_plan.Space(spot.RoomId), spot, _plan.WallHeight, markers, text, factory, _settings, transform));
@@ -261,6 +279,18 @@ namespace Novent.Gameplay.StationViews
             {
                 resident.Refresh(_rooms.Current);
             }
+        }
+
+        // Without its painting the room shows the gray block of the pump.
+        private void DrawPump()
+        {
+            if (_pump == null)
+            {
+                return;
+            }
+
+            var tank = _oxygen.OxygenOf(Services.Get<INetSession>().LocalPlayer);
+            _pump.Refresh(_rooms.Current == StationRooms.Airlock && _rooms.IsPainted, tank.Amount / tank.Capacity, Time.deltaTime);
         }
 
         private void DrawPeople(float time)

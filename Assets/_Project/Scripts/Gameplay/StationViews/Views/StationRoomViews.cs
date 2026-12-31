@@ -50,7 +50,7 @@ namespace Novent.Gameplay.StationViews
             }
             _roofs = new RoomRoofs(plan, settings);
             // shortcut: a painting still swaps whole at the door, until paintings can be cut along the roofs like web 164.
-            _paintings = new PaintedRoomStage(_library, parent);
+            _paintings = new PaintedRoomStage(_library, parent) { Filter = piece => !OxygenPumpView.StandsInFor(piece) };
         }
 
         /// <summary>A room was repaired around the walker.</summary>

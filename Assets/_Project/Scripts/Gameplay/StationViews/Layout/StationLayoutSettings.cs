@@ -87,9 +87,7 @@ namespace Novent.Gameplay.StationViews
             FurniturePlan.Between(StationRooms.Airlock, "gate", FurnitureKinds.AirlockGate, 6f, 3.1f, 6.4f, 4.9f, 1.5f),
             FurniturePlan.Between(StationRooms.Airlock, "suits", FurnitureKinds.Bench, 3.3f, 4.85f, 5f, 5.45f, 0.55f),
             FurniturePlan.Between(StationRooms.Airlock, "console", FurnitureKinds.Console, 5f, 4.9f, 5.6f, 5.4f, 1f),
-            FurniturePlan.Between(StationRooms.Airlock, "hose", FurnitureKinds.Crate, 3.2f, 2.33f, 3.6f, 2.73f, 0.8f),
-            FurniturePlan.Between(StationRooms.Airlock, "bottles", FurnitureKinds.GasBottle, 3.88f, 2.24f, 4.48f, 2.54f, 0.9f),
-            FurniturePlan.Between(StationRooms.Airlock, "machine", FurnitureKinds.Server, 4.82f, 2.13f, 5.62f, 2.63f, 0.6f),
+            FurniturePlan.Between(StationRooms.Airlock, "pump", FurnitureKinds.GasBottle, 3.5f, 2.1f, 5.4f, 2.7f, 1.2f),
 
             FurniturePlan.Between(StationRooms.Storage, "shelf", FurnitureKinds.Shelf, 5.55f, -1f, 6.15f, 1f, 1.2f),
             FurniturePlan.Between(StationRooms.Storage, "conveyor", FurnitureKinds.Workbench, 2.94f, -2.08f, 4.94f, -1.48f, 1.1f),
