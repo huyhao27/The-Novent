@@ -11,12 +11,13 @@ namespace Novent.Gameplay.Creatures
         public const string CoreMarkId = "CORE";
         public const string AnchorMarkKind = "BossAnchor";
 
-        private BossArena(Rect area, Vector2 core, float coreRadius, IReadOnlyList<MapMark> anchors)
+private BossArena(Rect area, Vector2 core, float coreRadius, IReadOnlyList<MapMark> anchors, MapSolid door)
         {
             Area = area;
             Core = core;
             CoreRadius = coreRadius;
             Anchors = anchors;
+            Door = door;
         }
 
         /// <summary>Neither the boss nor what it calls leaves this.</summary>
@@ -29,6 +30,8 @@ namespace Novent.Gameplay.Creatures
         public float CoreRadius { get; }
 
         public IReadOnlyList<MapMark> Anchors { get; }
+
+        public MapSolid Door { get; }
 
         /// <summary>False when this space has no boss room.</summary>
         public static bool TryRead(MapScene scene, out BossArena arena)
@@ -53,7 +56,16 @@ namespace Novent.Gameplay.Creatures
             {
                 return false;
             }
-            arena = new BossArena(BoundsOf(zone.Outline), core.Position, PillarRadius(scene, core.Position), anchors);
+            MapSolid door = null;
+            foreach (var candidate in scene.Doors)
+            {
+                if (candidate.Id == "D2")
+                {
+                    door = candidate;
+                    break;
+                }
+            }
+            arena = new BossArena(BoundsOf(zone.Outline), core.Position, PillarRadius(scene, core.Position), anchors, door);
             return true;
         }
 

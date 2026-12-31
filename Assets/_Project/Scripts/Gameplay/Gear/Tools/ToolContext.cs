@@ -100,7 +100,7 @@ namespace Novent.Gameplay.Gear.Tools
                 var creature = creatures[i];
                 if (creature.Hp > 0f
                     && (!isSeenOnly || _isOnScreen == null || _isOnScreen(creature.Position))
-                    && RayMath.TryHitCircle(Origin, Aim, creature.Position, creature.HitRadius, out var distance)
+                    && TryHitCreature(creature, out var distance)
                     && distance <= bestDistance)
                 {
                     best = creature;
@@ -108,6 +108,13 @@ namespace Novent.Gameplay.Gear.Tools
                 }
             }
             return best != null && IsClear(Aim, bestDistance) ? best : null;
+        }
+
+        private bool TryHitCreature(ICreature creature, out float distance)
+        {
+            return creature.HitSegmentEnd is Vector2 end
+                ? RayMath.TryHitCapsule(Origin, Aim, creature.Position, end, creature.HitRadius, out distance)
+                : RayMath.TryHitCircle(Origin, Aim, creature.Position, creature.HitRadius, out distance);
         }
 
         /// <summary>First unbroken node on the aim line within range.</summary>
@@ -147,6 +154,10 @@ namespace Novent.Gameplay.Gear.Tools
             if (!creature.IsTargetable)
             {
                 PostNotice(GearText.Shielded.Reason);
+                if (creature.SpeciesId == GameIds.Boss)
+                {
+                    Requests.Send(new DamageCreatureRequest { CreatureId = creature.Id, ToolId = toolId, Amount = amount });
+                }
                 return creature.Hp;
             }
             var expected = creature.Hp - amount;

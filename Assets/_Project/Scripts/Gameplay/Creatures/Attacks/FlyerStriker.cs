@@ -19,7 +19,7 @@ namespace Novent.Gameplay.Creatures
             _flyers = flyers;
         }
 
-        public void Strike(AttackRun run, CreatureBody attacker, IMapGeometry geometry, string sourceId)
+        public void Strike(AttackRun run, CreatureBody attacker, IMapGeometry geometry, string sourceId, float nose = 0f)
         {
             var all = _flyers.All;
             for (var i = 0; i < all.Count; i++)
@@ -27,7 +27,7 @@ namespace Novent.Gameplay.Creatures
                 var flyer = all[i];
                 // A dodge is not a hit: whoever is still in the way when it ends gets hit after all.
                 if (flyer.Oxygen <= 0f || flyer.IsInvulnerable || run.HasHit(flyer.Owner)
-                    || !IsTouching(run, attacker, geometry, flyer))
+                    || !IsTouching(run, attacker, geometry, flyer, nose))
                 {
                     continue;
                 }
@@ -39,9 +39,18 @@ namespace Novent.Gameplay.Creatures
             }
         }
 
-        private static bool IsTouching(AttackRun run, CreatureBody attacker, IMapGeometry geometry, IFlyer flyer)
+        private static bool IsTouching(AttackRun run, CreatureBody attacker, IMapGeometry geometry, IFlyer flyer, float nose)
         {
             var offset = flyer.Position - attacker.Position;
+            if (run.Definition.Type == AttackShapes.Line)
+            {
+                return InStrip(offset, run.Direction, run.Definition.Length, run.Definition.Width / 2f, flyer.Radius)
+                    && (run.IgnoresSight || geometry.HasLineOfSight(attacker.Position, flyer.Position));
+            }
+            if (nose > 0f && InStrip(offset, run.Direction, nose, run.Reach(attacker.Radius), flyer.Radius))
+            {
+                return true;
+            }
             var reach = flyer.Radius + run.Reach(attacker.Radius);
             if (offset.sqrMagnitude > reach * reach)
             {
@@ -59,10 +68,17 @@ namespace Novent.Gameplay.Creatures
             return run.IgnoresSight || geometry.HasLineOfSight(attacker.Position, flyer.Position);
         }
 
+        private static bool InStrip(Vector2 offset, Vector2 direction, float length, float halfWidth, float radius)
+        {
+            var along = Vector2.Dot(offset, direction);
+            var across = Mathf.Abs(offset.x * direction.y - offset.y * direction.x);
+            return along >= -radius && along <= length + radius && across <= halfWidth + radius;
+        }
+
         private static FlyerHit HitOn(IFlyer flyer, AttackRun run, CreatureBody attacker, string sourceId)
         {
             var push = run.Direction;
-            if (run.Definition.Type != AttackShapes.Dash)
+            if (run.Definition.Type != AttackShapes.Dash && run.Definition.Type != AttackShapes.Line)
             {
                 // Blasts throw outwards, wherever the attacker is looking.
                 var outwards = (flyer.Position - attacker.Position).normalized;

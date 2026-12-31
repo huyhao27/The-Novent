@@ -24,7 +24,6 @@ namespace Novent.Gameplay.Creatures
     public sealed class CreatureSystem : ICreatures, ISimulationSystem, ITripParticipant
     {
         private const string RandomStream = "creatures";
-        private const string SummonStream = "boss-calls";
         private const string ScalingTable = "CombatScalingProfile";
         private const string BossHpScaleField = "BossHPScale";
 
@@ -39,6 +38,9 @@ namespace Novent.Gameplay.Creatures
         private TripContext _trip;
         private SeededRandom _random;
         private CreatureSpace _current;
+        private bool _wasFightingAtTripEnd;
+
+        internal int BossLosses { get; private set; }
 
         // Replaced instead of edited: a tool may be reading the list when its own shot removes a creature.
         private List<ICreature> _active = new();
@@ -80,6 +82,7 @@ namespace Novent.Gameplay.Creatures
         public void BeginTrip(TripContext trip)
         {
             _trip = trip;
+            _wasFightingAtTripEnd = false;
             _random = new SeededRandom(unchecked((int)trip.Seed)).Fork(RandomStream);
             _spaces.Clear();
             _current = null;
@@ -99,10 +102,32 @@ namespace Novent.Gameplay.Creatures
 
         public void EndTrip()
         {
+            _wasFightingAtTripEnd = false;
+            foreach (var space in _spaces.Values)
+            {
+                _wasFightingAtTripEnd |= space.Boss?.IsFighting == true;
+            }
             _trip = null;
             _spaces.Clear();
             _current = null;
             RefreshActive();
+        }
+
+        public void RecordTripOutcome(TripOutcome outcome)
+        {
+            if (_session().IsHost && _wasFightingAtTripEnd && outcome == TripOutcome.OutOfOxygen)
+            {
+                BossLosses++;
+            }
+            _wasFightingAtTripEnd = false;
+        }
+
+        internal BossRetrySaveData CaptureBossRetries() => new() { Losses = BossLosses };
+
+        internal void RestoreBossRetries(BossRetrySaveData data)
+        {
+            BossLosses = data?.Losses ?? 0;
+            _wasFightingAtTripEnd = false;
         }
 
         public void Step(float deltaTime)
@@ -204,9 +229,8 @@ namespace Novent.Gameplay.Creatures
             }
             if (BossArena.TryRead(scene, out var arena) && !_story.HasFlag(StoryFlags.BossDefeated))
             {
-                var summons = new SpaceSummons(space, _spawner, _random.Fork(SummonStream), RefreshActive);
-                space.Boss = new BossFight(
-                    new BossDef(_content, GameIds.Boss), arena, scene.Id, space.Context, summons, BossHpScale, RefreshActive);
+                space.Boss = new BossFight(new BossDef(_content, GameIds.Boss), arena, scene.Id, space.Context,
+                    BossHpScale, RefreshActive, () => BossLosses);
             }
             return space;
         }

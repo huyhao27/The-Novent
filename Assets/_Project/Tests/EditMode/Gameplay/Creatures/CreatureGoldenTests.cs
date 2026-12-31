@@ -20,8 +20,6 @@ namespace Novent.Tests.Gameplay.Creatures
         // One step of flight at full speed: a mode may end one step earlier or later.
         private const float PlaceTolerance = 0.1f;
 
-        // Rounding adds up over a minute and a half of chasing.
-        private const float FightTimeTolerance = 0.1f;
 
         private CreatureTestWorld _world;
         private List<(float Time, int Index, string Mood)> _moods;
@@ -151,29 +149,31 @@ namespace Novent.Tests.Gameplay.Creatures
         [TestCase("bossFight1")]
         [TestCase("bossFight2")]
         [TestCase("bossFight3")]
-        public void Boss_WholeFight_MatchesRecording(string name)
+        public void Boss_WholeFight_LevelOneTetherWinsThroughRamOpenings(string name)
         {
-            var golden = CreatureTables.Golden["cases"][name];
-            var player = _world.AddPlayer(0f, 0f);
-            var pilot = new BossFightPilot(_world, player, golden["path"].Select(v => (float)v).ToArray());
-            pilot.Fly(0f);
-            _world.StartTrip(CreatureTestWorld.Cinder());
-            var log = new List<(float Time, string State)>();
-            while (_world.Time < 200f && (log.Count == 0 || log[log.Count - 1].State != "dead"))
+            var path = CreatureTables.Golden["cases"][name]["path"].Select(value => (float)value).ToArray();
+            using var fightWorld = new CreatureTestWorld(useProjectTables: true);
+            var player = fightWorld.AddPlayer(42f, 6f);
+            var scene = CreatureTestWorld.Cinder();
+            fightWorld.StartTrip(scene);
+            var boss = fightWorld.System.Boss;
+            var pilot = new BossFightPilot(fightWorld, player, path, scene);
+            var openings = new HashSet<int>();
+            while (fightWorld.Time < 200f && fightWorld.System.Boss != null)
             {
                 pilot.Act();
-                _world.Step();
-                var state = Describe(_world.System.Boss);
-                if (log.Count == 0 || log[log.Count - 1].State != state)
+                fightWorld.Step();
+                if (boss.IsCoreOpen)
                 {
-                    log.Add((_world.Time, state));
+                    Assert.That(boss.LastImpact.HasValue, Is.True);
+                    openings.Add(boss.LastImpact.Value.Sequence);
                 }
             }
 
-            Assert.That(log.Select(l => l.State), Is.EqualTo(golden["log"].Select(e => (string)e[1])));
-            Assert.That(log.Select(l => l.Time), Is.EqualTo(golden["log"].Select(e => (float)e[0])).Within(FightTimeTolerance));
-            Assert.That(player.Hits.Select(h => h.Hit.OxygenDamage), Is.EqualTo(golden["hits"].Select(e => (float)e[2])));
-            Assert.That(player.Hits.Select(h => h.Time), Is.EqualTo(golden["hits"].Select(e => (float)e[0])).Within(FightTimeTolerance));
+            Assert.That(fightWorld.System.Boss, Is.Null);
+            Assert.That(boss.AnchorsLeft, Is.Zero);
+            Assert.That(boss.CoreCracks, Is.EqualTo(4));
+            Assert.That(openings.Count, Is.GreaterThanOrEqualTo(4));
         }
 
         private FakeFlyer Start(string speciesId, float playerX, float playerZ, params (float X, float Z, float Facing)[] places)
@@ -260,11 +260,5 @@ namespace Novent.Tests.Gameplay.Creatures
             }
         }
 
-        private static string Describe(IBoss boss)
-        {
-            return boss == null
-                ? "dead"
-                : $"{boss.Phase}|{boss.AnchorsLeft}|{(boss.IsCoreOpen ? "open" : "closed")}|{(boss.IsStunned ? "stunned" : "awake")}";
-        }
     }
 }

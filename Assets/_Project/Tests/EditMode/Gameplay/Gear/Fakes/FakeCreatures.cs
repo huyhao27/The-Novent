@@ -43,7 +43,7 @@ namespace Novent.Tests.Gameplay.Gear.Fakes
         private void HandleDamage(PlayerId sender, DamageCreatureRequest request)
         {
             Hits.Add(request);
-            if (!TryGet(request.CreatureId, out var target))
+            if (!TryGet(request.CreatureId, out var target) || !target.IsTargetable)
             {
                 return;
             }

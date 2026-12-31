@@ -12,6 +12,8 @@ namespace Novent.Gameplay.Shared.Hazards
 
         HazardPhase Phase { get; }
 
+        bool IsPowered => true;
+
         /// <summary>0–1 through the current phase.</summary>
         float PhaseProgress { get; }
 

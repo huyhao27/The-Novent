@@ -4,6 +4,8 @@ using Novent.Core.Events;
 using Novent.Core.Requests;
 using Novent.Core.Session;
 using Novent.Gameplay.Creatures;
+using Novent.Gameplay.Content;
+using Novent.Tests.Gameplay.Content;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Creatures;
 using Novent.Gameplay.Shared.DayCycle;
@@ -21,7 +23,7 @@ namespace Novent.Tests.Gameplay.Creatures
         private readonly CreatureRequests _requests;
 
         /// <param name="isExact">Animals start on their site and do not wander, as in the recorded runs.</param>
-        public CreatureTestWorld(bool isExact = false)
+        public CreatureTestWorld(bool isExact = false, bool useProjectTables = false)
         {
             var settings = new CreaturesSettings();
             if (isExact)
@@ -30,7 +32,8 @@ namespace Novent.Tests.Gameplay.Creatures
                 typeof(CreaturesSettings).GetProperty(nameof(CreaturesSettings.ScatterPerAnimal)).SetValue(settings, 0f);
             }
             System = new CreatureSystem(
-                new CreatureTables(isExact), Flyers, Story, () => Session, settings, BehaviorRegistry.CreateDefault());
+                useProjectTables ? new ContentDatabase(ProjectContent.Read("Tables", "*.csv")) : new CreatureTables(isExact),
+                Flyers, Story, () => Session, settings, BehaviorRegistry.CreateDefault());
             Channel = new RequestChannel(() => Player);
             _requests = new CreatureRequests(Channel, System);
         }
@@ -129,10 +132,18 @@ namespace Novent.Tests.Gameplay.Creatures
         public static MapScene Cinder()
         {
             var core = MapSolid.Circle("CORE", "CinderCore", new Vector2(48f, 6f), 1f, 1f);
+            var door = MapSolid.Box("D2", "CinderDoor", new Vector2(40f, 6f), new Vector2(0.4f, 6f), 0f, 1f);
+            door.IsBlocking = false;
+            var solids = new[]
+            {
+                core, door, Wall(40f, 1.5f, 0.4f, 3f), Wall(40f, 10.5f, 0.4f, 3f),
+                Wall(48f, 0f, 16f, 0.4f), Wall(48f, 12f, 16f, 0.4f), Wall(56f, 6f, 0.4f, 12f)
+            };
             return new MapScene
             {
                 Id = SceneIds.Cinder,
-                Geometry = new MapGeometry(new[] { core }, new Rect(0f, 0f, 64f, 24f)),
+                Geometry = new MapGeometry(solids, new Rect(0f, 0f, 64f, 24f)),
+                Doors = new[] { door },
                 Zones = new[]
                 {
                     new MapZone("C2", "", new[] { new Vector2(8f, 0f), new Vector2(40f, 0f), new Vector2(40f, 12f), new Vector2(8f, 12f) }),
@@ -153,6 +164,9 @@ namespace Novent.Tests.Gameplay.Creatures
             _requests.Dispose();
             EventBusRegistry.ClearAll();
         }
+
+        private static MapSolid Wall(float x, float z, float width, float depth) =>
+            MapSolid.Box("wall", "CinderWall", new Vector2(x, z), new Vector2(width, depth), 0f, 1f);
 
         private static MapMark Mark(string id, string kind, float x, float z)
         {

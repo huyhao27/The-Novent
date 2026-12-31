@@ -2,6 +2,10 @@ using System;
 using System.Collections.Generic;
 using Novent.Core;
 using Novent.Core.Modules;
+using Novent.Core.Events;
+using Novent.Core.Save;
+using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Worlds;
 using Novent.Core.Requests;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Content;
@@ -21,7 +25,7 @@ namespace Novent.Gameplay.Creatures
         private static readonly Type[] s_required =
         {
             typeof(IContentDatabase), typeof(IFlyers), typeof(IStory), typeof(INetSession),
-            typeof(IRequestChannel), typeof(ISimulation), typeof(IExpedition)
+            typeof(IRequestChannel), typeof(ISimulation), typeof(IExpedition), typeof(SaveService)
         };
 
         [Tooltip("Empty = default settings.")]
@@ -29,6 +33,7 @@ namespace Novent.Gameplay.Creatures
 
         [NonSerialized] private CreatureSystem _system;
         [NonSerialized] private CreatureRequests _requests;
+        [NonSerialized] private WorldSection<BossRetrySaveData> _bossRetries;
 
         public IReadOnlyList<Type> RequiredServices => s_required;
 
@@ -42,11 +47,16 @@ namespace Novent.Gameplay.Creatures
                 () => Services.Get<INetSession>(),
                 settings,
                 BehaviorRegistry.CreateDefault());
+            _bossRetries = new WorldSection<BossRetrySaveData>(Services.Get<SaveService>(), "bossRetries",
+                _system.CaptureBossRetries, _system.RestoreBossRetries);
+            EventBus<TripEndedEvent>.Subscribe(HandleTripEnded);
             _requests = new CreatureRequests(Services.Get<IRequestChannel>(), _system);
             Services.Get<ISimulation>().Add(_system);
             Services.Get<IExpedition>().AddParticipant(_system);
             Services.Register<ICreatures>(_system);
         }
+
+        private void HandleTripEnded(TripEndedEvent e) => _system.RecordTripOutcome(e.Result.Outcome);
 
         public void Uninstall()
         {
@@ -57,6 +67,9 @@ namespace Novent.Gameplay.Creatures
             {
                 return;
             }
+            EventBus<TripEndedEvent>.Unsubscribe(HandleTripEnded);
+            _bossRetries.Dispose();
+            _bossRetries = null;
             if (Services.TryGet<IExpedition>(out var expedition))
             {
                 expedition.RemoveParticipant(_system);

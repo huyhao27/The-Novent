@@ -22,11 +22,22 @@ namespace Novent.Gameplay.Shared.Creatures
 
         float CoreOpenRemaining { get; }
 
-        /// <summary>Knocked out by the room core's blast.</summary>
+        /// <summary>Staggered after a charge into a wall or the room pillar.</summary>
         bool IsStunned { get; }
 
         /// <summary>The energy core of the room, which the boss can be lured to.</summary>
         Vector2 RoomCorePosition { get; }
+
+        float BodyRadius => 0f;
+
+        float AnchorBreakRestRemaining => 0f;
+
+        int CoreCracks => 0;
+
+        bool IsRebounding => false;
+
+        /// <summary>Last ram contact in this attempt, including the incoming direction and obstacle.</summary>
+        BossImpact? LastImpact => null;
 
         float RoomCoreRange { get; }
 

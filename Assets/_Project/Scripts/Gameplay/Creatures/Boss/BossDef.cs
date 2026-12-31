@@ -3,108 +3,126 @@ using Novent.Gameplay.Shared.Content;
 
 namespace Novent.Gameplay.Creatures
 {
-    /// <summary>Numbers of the Scrapmaw fight (combat-driftlife 2.12), joined from the Boss* values and the attack tables.</summary>
+    /// <summary>Scrapmaw's tuning, joined from ThamSoDon and the attack tables.</summary>
     public sealed class BossDef
     {
-        private const string PartTable = "BossPart";
-        private const string PhaseTable = "BossPhase";
-
         public BossDef(IContentDatabase content, string id)
         {
             Id = id;
-            var anchor = id + "-NEO";
-            var core = id + "-LOI";
-            var nested = id + "-P1";
             var loose = id + "-P2";
+            float Number(string field) => content.Number("BossDefinition", id, field);
+            float Loose(string field) => content.Number("BossPhase", loose, field);
 
-            CoreHp = content.Number("BossDefinition", id, "MaxHP");
-            ResetSeconds = content.Number("BossDefinition", id, "ResetDelay");
-            AnchorHp = content.Number(PartTable, anchor, "PartHP");
-            AnchorRadius = content.Number(PartTable, anchor, "HitboxRadius");
-            CoreRadius = content.Number(PartTable, core, "HitboxRadius");
-            MissedLungeOpenSeconds = content.Number(PartTable, core, "VulnerableDurationA");
-            BaitedOpenSeconds = content.Number(PartTable, core, "VulnerableDurationB");
-
-            Sweep = FindAttack(content, nested, AttackShapes.Cone);
-            SweepInterval = content.Number(PhaseTable, nested, "AttackInterval");
-            if (content.TryNumber(PhaseTable, nested, "SummonCount", out var count) && count > 0f)
-            {
-                SummonCount = (int)count;
-                SummonSpeciesId = content.Word(PhaseTable, nested, "SummonCreatureID");
-                SummonInterval = content.Number(PhaseTable, nested, "SummonInterval");
-                SummonCap = (int)content.Number(PhaseTable, nested, "SummonCap");
-            }
-
-            TransitionSeconds = content.Number(PhaseTable, loose, "TransitionDuration");
-            Lunge = FindAttack(content, loose, AttackShapes.Dash);
-            LungeInterval = content.Number(PhaseTable, loose, "AttackInterval");
-            Discharge = FindAttack(content, loose, AttackShapes.Area);
-            DischargeInterval = content.Number(PhaseTable, loose, "BaitInterval");
+            CoreHp = Number("MaxHP");
+            ResetSeconds = Number("ResetDelay");
+            RetryTelegraphStep = Number("RetryTelegraphStep");
+            RetryTelegraphMax = Number("RetryTelegraphMax");
+            NestRadius = Number("NestRadius");
+            AnchorInset = Number("AnchorInset");
+            FirstAttackDelay = Number("FirstAttackDelay");
+            FirstDischargeDelay = Number("FirstDischargeDelay");
+            ChaseStopDistance = Number("ChaseStopDistance");
+            PillarClearance = Number("PillarClearance");
+            NestExitClearance = Number("NestExitClearance");
+            WallInset = Number("WallInset");
+            ContactProbe = Number("ContactProbe");
+            ContactSkin = Number("ContactSkin");
+            DoorReaims = (int)Number("DoorReaims");
+            DoorFrameInset = Number("DoorFrameInset");
+            AnchorHp = content.Number("BossPart", id + "-XT", "PartHP");
+            AnchorRadius = content.Number("BossPart", id + "-NEO", "HitboxRadius");
+            CoreRadius = content.Number("BossPart", id + "-LOI", "HitboxRadius");
+            CrackStages = (int)content.Number("BossPart", id + "-LOI-NAC", "CrackStages");
+            CoreOpenSeconds = content.Number("BossPart", id + "-LOI-NAC", "VulnerableDuration");
+            TransitionSeconds = Loose("TransitionDuration");
+            BodyRadius = Loose("BodyRadius");
+            ReboundDistance = Loose("ReboundDistance");
+            ReboundSeconds = Loose("ReboundDuration");
             Movement = new CreatureMovementDef(
-                content.RequireRow("CreatureMovement", content.Word(PhaseTable, loose, "MovementProfileID")));
+                content.RequireRow("CreatureMovement", content.Word("BossPhase", loose, "MovementProfileID")));
+
+            AnchorTurns = new[] { new Turn(content, id + "-P1-N1"), new Turn(content, id + "-P1-N2"), new Turn(content, id + "-P1-N3") };
+            CoreTurn = new Turn(content, loose + "-LOI");
+            HalfCoreTurn = new Turn(content, loose + "-LOI-NUA");
+            Discharge = content.Attacks.Get("scrapmaw_room_discharge");
+            Brake = content.Attacks.Get("scrapmaw_charge_repeat");
         }
 
         public string Id { get; }
-
         public float CoreHp { get; }
-
-        /// <summary>Everyone away this long and the fight starts over.</summary>
         public float ResetSeconds { get; }
-
+        public float RetryTelegraphStep { get; }
+        public float RetryTelegraphMax { get; }
+        public float NestRadius { get; }
+        public float AnchorInset { get; }
+        public float FirstAttackDelay { get; }
+        public float FirstDischargeDelay { get; }
+        public float ChaseStopDistance { get; }
+        public float PillarClearance { get; }
+        public float NestExitClearance { get; }
+        public float WallInset { get; }
+        public float ContactProbe { get; }
+        public float ContactSkin { get; }
+        public int DoorReaims { get; }
+        public float DoorFrameInset { get; }
         public float AnchorHp { get; }
-
         public float AnchorRadius { get; }
-
-        /// <summary>Hit radius of the open core.</summary>
         public float CoreRadius { get; }
-
-        public float MissedLungeOpenSeconds { get; }
-
-        /// <summary>Core open and boss stunned after the room discharge caught it.</summary>
-        public float BaitedOpenSeconds { get; }
-
-        public AttackDef Sweep { get; }
-
-        /// <summary>From the start of one sweep to the next.</summary>
-        public float SweepInterval { get; }
-
-        /// <summary>0 = the boss calls nobody.</summary>
-        public int SummonCount { get; }
-
-        public string SummonSpeciesId { get; }
-
-        public float SummonInterval { get; }
-
-        /// <summary>Called animals alive at once.</summary>
-        public int SummonCap { get; }
-
-        /// <summary>Nothing hurts it and it does nothing while it leaves the nest.</summary>
+        public int CrackStages { get; }
+        public float CoreOpenSeconds { get; }
         public float TransitionSeconds { get; }
-
-        public AttackDef Lunge { get; }
-
-        public float LungeInterval { get; }
-
-        /// <summary>The room core's blast, which the boss can be lured into.</summary>
-        public AttackDef Discharge { get; }
-
-        public float DischargeInterval { get; }
-
-        /// <summary>Between lunges.</summary>
+        public float BodyRadius { get; }
+        public float ReboundDistance { get; }
+        public float ReboundSeconds { get; }
         public CreatureMovementDef Movement { get; }
+        public AttackDef Discharge { get; }
+        public AttackDef Brake { get; }
 
-        private static AttackDef FindAttack(IContentDatabase content, string phase, string type)
+        internal Turn[] AnchorTurns { get; }
+        internal Turn CoreTurn { get; }
+        internal Turn HalfCoreTurn { get; }
+
+        internal sealed class Turn
         {
-            var set = content.Word(PhaseTable, phase, "AvailableAttackSetID");
-            foreach (var id in content.RequireRow("AttackSet", set).List("AttackIDs"))
+            private const string PhaseTable = "BossPhase";
+
+            public Turn(IContentDatabase content, string phase)
             {
-                var attack = content.Attacks.Get(id);
-                if (attack.Type == type)
-                {
-                    return attack;
-                }
+                Interval = content.Number(PhaseTable, phase, "AttackInterval");
+                content.TryNumber(PhaseTable, phase, "TransitionDuration", out var rest);
+                AnchorRest = rest;
+                content.TryNumber(PhaseTable, phase, "BaitInterval", out var discharge);
+                DischargeInterval = discharge;
+                Open = ReadSet(content, phase, "AvailableAttackSetID");
+                Follow = ReadSet(content, phase, "FollowUpAttackSetID");
+                Close = ReadSet(content, phase, "ClosingAttackSetID");
             }
-            throw new InvalidOperationException($"Attack set '{set}' of boss phase '{phase}' has no {type} attack.");
+
+            public float Interval { get; }
+            public float AnchorRest { get; }
+            public float DischargeInterval { get; }
+            public AttackDef[] Open { get; }
+            public AttackDef[] Follow { get; }
+            public AttackDef[] Close { get; }
+
+            private static AttackDef[] ReadSet(IContentDatabase content, string phase, string field)
+            {
+                foreach (var row in content.Rows("ThamSoDon"))
+                {
+                    if (row.Id != $"{PhaseTable}/{phase}/{field}")
+                    {
+                        continue;
+                    }
+                    var ids = content.RequireRow("AttackSet", row.Text("Value")).List("AttackIDs");
+                    var attacks = new AttackDef[ids.Count];
+                    for (var i = 0; i < ids.Count; i++)
+                    {
+                        attacks[i] = content.Attacks.Get(ids[i]);
+                    }
+                    return attacks;
+                }
+                return Array.Empty<AttackDef>();
+            }
         }
     }
 }

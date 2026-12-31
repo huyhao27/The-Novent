@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Novent.Gameplay.Hazards;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Expedition;
+using Novent.Gameplay.Shared.Hazards;
 using Novent.Gameplay.Shared.Map;
 using NUnit.Framework;
 using UnityEngine;
@@ -86,6 +87,37 @@ namespace Novent.Tests.Gameplay.Hazards
             Assert.That(_flyer.Hits, Has.Count.EqualTo(2));
             Assert.That(_flyer.Hits[1].StunSeconds, Is.EqualTo(0.5f));
             Assert.That(_flyer.Hits[1].PushVelocity, Is.EqualTo(Vector2.zero));
+        }
+
+        [Test]
+        public void Step_CinderCablesLoseBossPower_BothRestUntilResetAndStayOffAfterDefeat()
+        {
+            var fighting = true;
+            var defeated = false;
+            _field = new HazardField(TestHazards.All, Step, () => new SoloFlyers { Local = _flyer }, () => fighting || defeated);
+            var cable = new HazardSite("CINDER:H02", "H02", new Vector2(42f, 10f), new Vector2(46f, 10f), 0f);
+            var other = new HazardSite("CINDER:H02-2", "H02", new Vector2(50f, 2f), new Vector2(54f, 2f), 2.5f);
+            _field.BeginTrip(new TripContext(1, 1u, DayPhase.Morning));
+            _field.EnterScene(new MapScene { Id = SceneIds.Cinder, Hazards = new[] { cable, other } });
+            _flyer.Position = new Vector2(44f, 10f);
+            Run(175);
+
+            Assert.That(_field.Active[0].Phase, Is.EqualTo(HazardPhase.Resting));
+            Assert.That(_field.Active[0].IsPowered || _field.Active[1].IsPowered, Is.False);
+            Assert.That(_flyer.Hits, Is.Empty);
+
+            fighting = false;
+            Run(1);
+            Assert.That(_field.Active[0].IsPowered && _field.Active[1].IsPowered, Is.True);
+            Assert.That(_flyer.Hits, Has.Count.EqualTo(1));
+
+            defeated = true;
+            Run(250);
+            Assert.That(_field.Active[0].IsPowered || _field.Active[1].IsPowered, Is.False);
+            Assert.That(_flyer.Hits, Has.Count.EqualTo(1));
+
+            _field.EnterScene(new MapScene { Id = SceneIds.Belt, Hazards = new[] { cable } });
+            Assert.That(_field.Active[0].IsPowered, Is.True);
         }
 
         [Test]

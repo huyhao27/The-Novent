@@ -25,7 +25,7 @@ namespace Novent.Gameplay.Creatures
             {
                 case AttackPhase.Telegraph:
                     Aim(run, body, target, deltaTime);
-                    if (StepTimer.HasReached(run.Elapsed, run.Definition.TelegraphSeconds))
+                    if (StepTimer.HasReached(run.Elapsed, run.TelegraphSeconds))
                     {
                         run.Launch(body.Position);
                     }
@@ -47,11 +47,16 @@ namespace Novent.Gameplay.Creatures
             }
         }
 
+        public void Strike(AttackRun run, CreatureBody body, IMapGeometry geometry, string sourceId, float nose)
+        {
+            _striker.Strike(run, body, geometry, sourceId, nose);
+        }
+
         // The direction keeps following the target until the warning ends, unless the table locks it at the start.
         private static void Aim(AttackRun run, CreatureBody body, IFlyer target, float deltaTime)
         {
             var isFirstStep = run.Elapsed <= deltaTime + StepTimer.Tolerance;
-            if (target == null || (run.Definition.IsTargetLockedAtStart && !isFirstStep))
+            if (run.HasFixedAim || target == null || (run.Definition.IsTargetLockedAtStart && !isFirstStep))
             {
                 return;
             }

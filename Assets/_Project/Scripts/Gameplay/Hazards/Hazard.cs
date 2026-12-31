@@ -41,6 +41,8 @@ namespace Novent.Gameplay.Hazards
 
         public HazardPhase Phase { get; private set; }
 
+        public bool IsPowered { get; private set; } = true;
+
         public float PhaseProgress { get; private set; }
 
         public Vector2 Start { get; }
@@ -65,11 +67,12 @@ namespace Novent.Gameplay.Hazards
             return outside + Mathf.Min(Mathf.Max(along, across), 0f);
         }
 
-        public void MoveTo(long step, double stepSeconds)
+        public void MoveTo(long step, double stepSeconds, bool isOff = false)
         {
             var moment = HazardTimeline.At(_profile, _length, _phaseOffset, step, stepSeconds);
-            Phase = moment.Phase;
-            PhaseProgress = moment.PhaseProgress;
+            IsPowered = !isOff;
+            Phase = isOff ? HazardPhase.Resting : moment.Phase;
+            PhaseProgress = isOff ? 0f : moment.PhaseProgress;
             var position = Start + _direction * moment.Travelled;
             var isNewPass = moment.Cycle != _cycle;
             // Back at Start: a view blending from the old end would streak across the map.

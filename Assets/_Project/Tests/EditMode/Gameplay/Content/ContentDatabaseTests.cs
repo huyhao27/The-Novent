@@ -34,7 +34,24 @@ namespace Novent.Tests.Gameplay.Content
             Assert.That(database.Weapon(GameIds.PlasmaTether, 2).Range, Is.EqualTo(8f));
             Assert.That(database.Mining(GameIds.PlasmaTether, 1), Is.Null);
             Assert.That(database.Number("CargoStats", "cargo_lv0", "CapacityKg"), Is.EqualTo(30f));
-            Assert.That(database.Word("BossPhase", "BS-1-P1", "SummonCreatureID"), Is.EqualTo("DL-G04"));
+            Assert.That(database.Word("BossPhase", "BS-1-P1-N2", "FollowUpAttackSetID"), Is.EqualTo("scrapmaw_p1_follow_1"));
+            Assert.That(database.TryNumber("BossPart", "BS-1-NEO", "PartHP", out _), Is.False);
+            Assert.That(database.TryNumber("BossPart", "BS-1-LOI", "VulnerableDurationA", out _), Is.False);
+            Assert.That(database.TryNumber("BossPart", "BS-1-LOI", "VulnerableDurationB", out _), Is.False);
+        }
+
+        [Test]
+        public void Load_ScrapmawPatterns_ReadsLineBrakeAndBackstep()
+        {
+            var attacks = Database().Attacks;
+            var stab = attacks.Get("scrapmaw_stab");
+            Assert.That(stab.Type, Is.EqualTo("Line"));
+            Assert.That(stab.Width, Is.EqualTo(1.6f));
+            Assert.That(attacks.Get("scrapmaw_charge_long").WallStopGap, Is.EqualTo(1.5f));
+            var ram = attacks.Get("scrapmaw_charge_wall");
+            Assert.That(ram.WallStopGap, Is.Zero);
+            Assert.That(ram.BackstepRun, Is.EqualTo(4f));
+            Assert.That(ram.BackstepSpeed, Is.EqualTo(5f));
         }
 
         [Test]

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Creatures;
+using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
 using UnityEngine;
@@ -21,6 +22,16 @@ namespace Novent.Gameplay.Creatures
         private BossState _state;
         private float _emptySeconds;
         private float _coreOpenSeconds;
+        private float _anchorRest;
+        private float _turnIn;
+        private float _extraTelegraph;
+        private AttackDef[] _follow = Array.Empty<AttackDef>();
+        private int _followIndex;
+        private int _doorReaims;
+        private int _coreCracks;
+        private bool _needsClosing;
+        private readonly BossCharge _charge;
+        private readonly Func<int> _losses;
 
         /// <param name="hpScale">HP factor for a crew size.</param>
         /// <param name="partsChanged">The list of targets is different now.</param>
@@ -29,13 +40,14 @@ namespace Novent.Gameplay.Creatures
             BossArena arena,
             string sceneId,
             CreatureContext context,
-            IBossSummons summons,
             Func<int, float> hpScale,
-            Action partsChanged)
+            Action partsChanged,
+            Func<int> losses)
         {
             Definition = definition;
             Arena = arena;
-            Summons = summons;
+            _losses = losses;
+            _charge = new BossCharge(this);
             _sceneId = sceneId;
             _context = context;
             _hpScale = hpScale;
@@ -47,9 +59,6 @@ namespace Novent.Gameplay.Creatures
 
         public BossArena Arena { get; }
 
-        public IBossSummons Summons { get; }
-
-        public BossSettings Settings => _context.Settings.Boss;
 
         public IMapGeometry Geometry => _context.Geometry;
 
@@ -64,8 +73,17 @@ namespace Novent.Gameplay.Creatures
 
         public float TargetDistance { get; private set; }
 
-        /// <summary>Knocked out by the room discharge.</summary>
-        public float StunSeconds { get; set; }
+        public float BodyRadius => Body.Body.Radius;
+
+        public float AnchorBreakRestRemaining => _anchorRest;
+
+        public int CoreCracks => _coreCracks;
+
+        public BossImpact? LastImpact { get; private set; }
+
+        private BossDef.Turn CurrentTurn => Phase == 1
+            ? Definition.AnchorTurns[Mathf.Clamp(AnchorsLeft - 1, 0, Definition.AnchorTurns.Length - 1)]
+            : Body.Hp <= Body.MaxHp / 2f ? Definition.HalfCoreTurn : Definition.CoreTurn;
 
         public string Id => Definition.Id;
 
@@ -94,13 +112,15 @@ namespace Novent.Gameplay.Creatures
 
         public float CoreOpenRemaining => IsCoreOpen ? _coreOpenSeconds : 0f;
 
-        public bool IsStunned => StunSeconds > 0f;
+        public bool IsStunned => IsCoreOpen;
+
+        public bool IsRebounding => _charge.IsRebounding;
 
         public Vector2 RoomCorePosition => Arena.Core;
 
         public float RoomCoreRange => Definition.Discharge.Radius;
 
-        public bool IsRoomCoreReady => _state.CanCoreOpen && Discharge.IsReady;
+public bool IsRoomCoreReady => _state.CanCoreOpen && !IsCoreOpen && Discharge.IsReady;
 
         public AttackView? RoomCoreAttack => Discharge.Run.ToView(Discharge.Body);
 
@@ -138,11 +158,7 @@ namespace Novent.Gameplay.Creatures
             {
                 if (IsCoreOpen)
                 {
-                    dealt = Body.TakeDamage(amount);
-                }
-                if (Body.Hp <= 0f)
-                {
-                    Die();
+                    dealt = DamageCore(amount);
                 }
             }
             else if (toolId == GameIds.PlasmaTether)
@@ -190,9 +206,7 @@ namespace Novent.Gameplay.Creatures
             TargetDistance = Vector2.Distance(Body.Position, Target.Position);
             _coreOpenSeconds = StepTimer.CountDown(_coreOpenSeconds, deltaTime);
             _state.Step(deltaTime);
-            // An open core is the only part that counts, and it is smaller than the body.
-            Body.HitRadius = IsCoreOpen ? Definition.CoreRadius : Body.Body.Radius;
-            Body.IsShielded = !IsCoreOpen;
+            UpdateBodyTarget();
         }
 
         public void ChangeState(BossState next)
@@ -202,24 +216,185 @@ namespace Novent.Gameplay.Creatures
             _partsChanged();
         }
 
-        /// <summary>A longer window already open is kept.</summary>
-        public void OpenCore(float seconds)
+        internal void StartPhase()
         {
-            _coreOpenSeconds = Mathf.Max(_coreOpenSeconds, seconds);
+            _turnIn = Definition.FirstAttackDelay;
         }
 
-        public void StepBodyAttack(float deltaTime)
+        internal void StepTurn(float deltaTime)
         {
-            if (Body.Run.IsRunning && !_context.Attacks.Step(Body.Run, Body.Body, Geometry, Target, Body.Id, deltaTime))
+            _turnIn = StepTimer.CountDown(_turnIn, deltaTime);
+            if (_anchorRest > 0f)
             {
-                Body.Run.End();
+                _anchorRest = StepTimer.CountDown(_anchorRest, deltaTime);
+                return;
+            }
+
+            _charge.StepRebound(deltaTime);
+            if (IsCoreOpen)
+            {
+                return;
+            }
+            if (Body.Run.IsRunning)
+            {
+                StepAttack(deltaTime);
+                return;
+            }
+            if (_needsClosing)
+            {
+                _needsClosing = false;
+                var closing = Pick(CurrentTurn.Close);
+                if (closing != null)
+                {
+                    BeginAttack(closing);
+                }
+                return;
+            }
+
+            var turn = CurrentTurn;
+            var opening = _turnIn <= 0f ? Pick(turn.Open) : null;
+            if (opening != null)
+            {
+                _turnIn = turn.Interval;
+                _follow = turn.Follow;
+                _followIndex = 0;
+                _doorReaims = 0;
+                BeginAttack(opening);
+            }
+            else if (Phase == 2 && (TargetDistance > Definition.ChaseStopDistance
+                || (_turnIn <= 0f && TargetDistance > BodyRadius + Target.Radius)))
+            {
+                Chase(deltaTime);
+            }
+            else
+            {
+                Body.Body.Stop();
             }
         }
 
-        /// <summary>Returns true on the step the room core's blast catches the boss.</summary>
-        public bool StepDischarge(float deltaTime)
+        private void StepAttack(float deltaTime)
         {
-            return Discharge.Step(Body.Position, IsStunned, _context.Attacks, Geometry, Target, deltaTime);
+            var run = Body.Run;
+            var finished = run.Definition;
+            if (run.Phase == AttackPhase.Active && finished.Type == AttackShapes.Dash)
+            {
+                run.Elapsed += deltaTime;
+                _charge.Step(run, _context.Attacks, deltaTime);
+                return;
+            }
+            if (run.Phase == AttackPhase.Telegraph && finished.Type == AttackShapes.Dash)
+            {
+                _charge.Backstep(run, deltaTime);
+            }
+            if (!_context.Attacks.Step(run, Body.Body, Geometry, Target, Body.Id, deltaTime))
+            {
+                run.End();
+                ContinueTurn(finished);
+            }
+        }
+
+        private void ContinueTurn(AttackDef finished)
+        {
+            while (_followIndex < _follow.Length)
+            {
+                var next = _follow[_followIndex];
+                if (_charge.IsPillarBlocking(next))
+                {
+                    _followIndex++;
+                    continue;
+                }
+                Vector2? aim = null;
+                if (BossCharge.IsRam(next) && _charge.AimsThroughDoor(next, _charge.AimAtPlayer()))
+                {
+                    if (_doorReaims++ < Definition.DoorReaims)
+                    {
+                        BeginAttack(Definition.Brake);
+                        return;
+                    }
+                    aim = _charge.AimAtDoorFrame();
+                }
+                _followIndex++;
+                BeginAttack(next, aim);
+                return;
+            }
+            _needsClosing = Phase == 2 && finished.Type == AttackShapes.Dash;
+        }
+
+        private AttackDef Pick(AttackDef[] attacks)
+        {
+            foreach (var attack in attacks)
+            {
+                if (TargetDistance >= attack.MinRange && TargetDistance <= attack.MaxRange && !_charge.IsPillarBlocking(attack))
+                {
+                    return attack;
+                }
+            }
+            return null;
+        }
+
+        private void BeginAttack(AttackDef attack, Vector2? aim = null)
+        {
+            var body = Body.Body;
+            var point = aim ?? (attack.Type == AttackShapes.Dash ? _charge.AimAtPlayer() : Target.Position);
+            if (point != body.Position)
+            {
+                body.FacingDegrees = CreatureBody.AngleOf(point - body.Position);
+            }
+            body.Stop();
+            Body.Run.Begin(attack, body.Facing, ignoresSight: true, extraTelegraph: _extraTelegraph,
+                hasFixedAim: attack.IsTargetLockedAtStart);
+        }
+
+        private void Chase(float deltaTime)
+        {
+            var body = Body.Body;
+            var pillar = Arena.CoreRadius > 0f ? Arena.CoreRadius + body.Radius + Definition.PillarClearance : 0f;
+            var direction = PillarDetour.Direction(body.Position, Target.Position, Arena.Core, pillar);
+            body.Slide(Geometry, direction * (Definition.Movement.ChaseSpeed * deltaTime), deltaTime);
+            body.ClampInside(Arena.Area);
+            body.FacingDegrees = CreatureBody.AngleOf(Target.Position - body.Position);
+        }
+
+        internal void StepDischarge(float deltaTime)
+        {
+            Discharge.Step(Body.Position, IsCoreOpen, CurrentTurn.DischargeInterval, _extraTelegraph,
+                _context.Attacks, Geometry, Target, deltaTime);
+        }
+
+        internal void ExposeCore(BossImpact impact)
+        {
+            LastImpact = impact;
+            Body.Run.End();
+            Discharge.Run.End();
+            _coreOpenSeconds = Definition.CoreOpenSeconds;
+            _needsClosing = true;
+            UpdateBodyTarget();
+        }
+
+        private float DamageCore(float amount)
+        {
+            var crackHp = Body.MaxHp / Definition.CrackStages;
+            var floor = crackHp * (Definition.CrackStages - _coreCracks - 1);
+            var remaining = Body.Hp - floor;
+            var dealt = Body.TakeDamage(Mathf.Min(amount, remaining));
+            if (amount >= remaining)
+            {
+                _coreCracks++;
+                _coreOpenSeconds = 0f;
+                _charge.StopRebound();
+                UpdateBodyTarget();
+                if (_coreCracks == Definition.CrackStages)
+                {
+                    Die();
+                }
+            }
+            return dealt;
+        }
+
+        private void UpdateBodyTarget()
+        {
+            Body.HitRadius = IsCoreOpen ? Definition.CoreRadius : BodyRadius;
+            Body.IsShielded = !IsCoreOpen;
         }
 
         private void Begin()
@@ -235,6 +410,7 @@ namespace Novent.Gameplay.Creatures
             {
                 Anchors[i].ScaleHp(scale);
             }
+            _extraTelegraph = Mathf.Min(Definition.RetryTelegraphMax, _losses() * Definition.RetryTelegraphStep);
             ChangeState(new AnchoredState(this));
         }
 
@@ -251,11 +427,17 @@ namespace Novent.Gameplay.Creatures
 
         private void LoseAnchor()
         {
+            Body.Run.End();
+            _follow = Array.Empty<AttackDef>();
+            _followIndex = 0;
+            _turnIn = 0f;
             if (AnchorsLeft == 0)
             {
+                _anchorRest = 0f;
                 ChangeState(new BreakingLooseState(this));
                 return;
             }
+            _anchorRest = CurrentTurn.AnchorRest;
             _partsChanged();
         }
 
@@ -269,27 +451,37 @@ namespace Novent.Gameplay.Creatures
 
         private void StartOver()
         {
-            Summons.Clear();
             Rebuild();
             _partsChanged();
         }
 
         private void Rebuild()
         {
-            var nest = new CreatureBody(Arena.Core, Settings.NestRadius, 0f, 180f);
-            Body = new BossPart(Id, Id, _sceneId, nest, Settings.NestRadius, Definition.CoreHp) { IsShielded = true };
+            var nest = new CreatureBody(Arena.Core, Definition.NestRadius, 0f, 180f);
+            Body = new BossPart(Id, Id, _sceneId, nest, Definition.NestRadius, Definition.CoreHp) { IsShielded = true };
             Discharge = new RoomDischarge(Definition, Arena.Core);
             var anchors = new BossPart[Arena.Anchors.Count];
             for (var i = 0; i < anchors.Length; i++)
             {
                 var mark = Arena.Anchors[i];
                 var inwards = (Arena.Area.center - mark.Position).normalized;
-                var body = new CreatureBody(mark.Position + inwards * Settings.AnchorInset, Definition.AnchorRadius, 0f, 180f);
-                anchors[i] = new BossPart($"{Id}:{mark.Id}", Id, _sceneId, body, Definition.AnchorRadius, Definition.AnchorHp);
+                var body = new CreatureBody(mark.Position + inwards * Definition.AnchorInset, Definition.AnchorRadius, 0f, 180f);
+                var towardAnchor = (body.Position - Arena.Core).normalized;
+                anchors[i] = new BossPart($"{Id}:{mark.Id}", Id, _sceneId, body, Definition.AnchorRadius, Definition.AnchorHp)
+                {
+                    HitSegmentEnd = Arena.Core + towardAnchor * Definition.NestRadius
+                };
             }
             Anchors = anchors;
             Target = null;
-            StunSeconds = 0f;
+            _charge.StopRebound();
+            LastImpact = null;
+            _anchorRest = 0f;
+            _turnIn = 0f;
+            _follow = Array.Empty<AttackDef>();
+            _followIndex = 0;
+            _needsClosing = false;
+            _coreCracks = 0;
             _emptySeconds = 0f;
             _coreOpenSeconds = 0f;
             _state = new DormantState(this);

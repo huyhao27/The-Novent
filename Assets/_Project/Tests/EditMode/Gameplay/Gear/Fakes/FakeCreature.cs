@@ -22,6 +22,7 @@ namespace Novent.Tests.Gameplay.Gear.Fakes
         public Vector2 PreviousPosition => Position;
         public Vector2 Facing => Vector2.right;
         public float HitRadius { get; set; } = 0.4f;
+        public Vector2? HitSegmentEnd { get; set; }
         public float Hp { get; set; }
         public float MaxHp { get; }
         public int WeightGrams { get; set; } = 1250;

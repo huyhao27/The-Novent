@@ -184,18 +184,16 @@ ExtractionProfile,extract_c1,DoorLeanSeconds,0.6,PROTOTYPE,Nhích hết ngần n
 ExtractionProfile,extract_c1,GuideLampSpacing,3,PROTOTYPE,Đèn dẫn cách nhau. Trước là phao cách 6 (GD-208)
 ExtractionProfile,extract_c1,GuideWaveSpeed,9,PROTOTYPE,Sóng sáng chạy về cửa (GD-208)
 ExtractionProfile,extract_c1,GuideWaveGap,6,PROTOTYPE,Các đợt sáng cách nhau (GD-208)
-BossPart,BS-1-NEO,PartHP,24,PROPOSED,Mỗi neo. Có 3 neo
-BossPart,BS-1-LOI,VulnerableDurationA,2.5,PROPOSED,Sau mỗi cú lao trượt
-BossPart,BS-1-LOI,VulnerableDurationB,6,PROPOSED,Khi dụ vào vùng phóng điện
-BossPhase,BS-1-P1,AttackInterval,4,PROPOSED,Pha neo. Quét 8 Oxy
-BossPhase,BS-1-P1,OxyDamage,8,REFERENCE,
-BossPhase,BS-1-P2,AttackInterval,6,PROPOSED,Pha lõi. Lao 10 Oxy
-BossPhase,BS-1-P2,OxyDamage,10,REFERENCE,
-BossPhase,BS-1-P2,BaitInterval,18,PROPOSED,Lõi năng lượng phòng sẵn sàng phóng lại
-BossPhase,BS-1-P1,AvailableAttackSetID,scrapmaw_p1,REFERENCE,Bộ đòn pha neo. combat-driftlife.md 2.12 và TBD-15
-BossPhase,BS-1-P1,SummonCreatureID,DL-G04,REFERENCE,Gọi Sting Krill. combat-driftlife.md 2.12. Có thể bỏ
-BossPhase,BS-1-P1,SummonCount,2,REFERENCE,
-BossPhase,BS-1-P1,SummonInterval,20,REFERENCE,
-BossPhase,BS-1-P1,SummonCap,3,REFERENCE,Số con sống tối đa
-BossPhase,BS-1-P2,AvailableAttackSetID,scrapmaw_p2,REFERENCE,Bộ đòn pha lõi. combat-driftlife.md 2.12 và TBD-15
+BossDefinition,BS-1,NestRadius,1.8,PROPOSED,Web 164 so-tam.mjs
+BossDefinition,BS-1,AnchorInset,0.5,PROPOSED,Web 164 so-tam.mjs
+BossDefinition,BS-1,ChaseStopDistance,3.6,PROPOSED,Web 164 so-tam.mjs
+BossDefinition,BS-1,FirstDischargeDelay,8,PROPOSED,Web 164 so-tam.mjs
+BossDefinition,BS-1,FirstAttackDelay,1,PROPOSED,Web 164 boss.mjs
+BossDefinition,BS-1,PillarClearance,0.1,PROPOSED,Web 164 boss.mjs
+BossDefinition,BS-1,NestExitClearance,0.2,PROPOSED,Web 164 boss.mjs
+BossDefinition,BS-1,WallInset,0.2,PROPOSED,Web 164 boss.mjs
+BossDefinition,BS-1,ContactProbe,0.05,PROPOSED,Web 164 boss.mjs
+BossDefinition,BS-1,ContactSkin,0.01,PROPOSED,Web 164 boss.mjs
+BossDefinition,BS-1,DoorReaims,2,PROPOSED,Web 164 boss.mjs
+BossDefinition,BS-1,DoorFrameInset,0.7,PROPOSED,Web 164 boss.mjs
 StationMovement,c1,JogDelaySeconds,1,PROPOSED,Giữ hướng chừng này giây thì bắt đầu chạy nhẹ. Đổi hướng quá 90 độ thì về đi bộ (GD-119)
