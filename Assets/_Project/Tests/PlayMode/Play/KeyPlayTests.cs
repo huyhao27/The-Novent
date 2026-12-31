@@ -192,7 +192,7 @@ namespace Novent.Tests.Play
             yield return Look("menu");
             yield return Click("Thế giới mới");
             yield return Look("new-world");
-            yield return Click("Tạo");
+            yield return Click("Bắt đầu");
             yield return AtStation();
         }
 
