@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.Shared.Station;
 using Novent.Gameplay.Shared.Story;
@@ -22,12 +23,20 @@ namespace Novent.Gameplay.StationViews
         private readonly List<SpaceView> _ways = new();
         private readonly PaintedLibrary _library = new();
         private readonly PaintedRoomStage _paintings;
-        private readonly List<ShadowCaster> _paintedCasters = new();
-        private PaintedPlace _castersOf;
+        private const string Surroundings = "surroundings";
+        private const string Here = "here";
+        // Band 0 is the roof of the hub, painted outside the room last walked into; then the hub's outside and floor.
+        private const int HubOutsideBand = 1;
+        private const int HubFloorBand = 2;
+        private const int FirstRoomBand = 3;
+        // Web 164 (tram/index.mjs): from this much on a place throws shadows.
+        private const float CastingShare = 0.5f;
+        private readonly List<PaintedPlace> _shown = new();
+        private string _lastRoom;
         private readonly Func<string, float> _shareOf;
 
-        // The first picture of the station comes at once, every later one fades in.
-        private bool _isCut = true;
+        // Another world shows at once, without fading from the last one.
+        private bool _isCut;
 
         public StationRoomViews(StationPlan plan, StationBlocks blocks, IVisualFactory factory, StationViewsSettings settings,
             Transform parent, StationDoors doors)
@@ -49,7 +58,7 @@ namespace Novent.Gameplay.StationViews
                 }
             }
             _roofs = new RoomRoofs(plan, settings);
-            // shortcut: a painting still swaps whole at the door, until paintings can be cut along the roofs like web 164.
+            Order(plan);
             _paintings = new PaintedRoomStage(_library, parent) { Filter = piece => !OxygenPumpView.StandsInFor(piece) };
         }
 
@@ -63,8 +72,8 @@ namespace Novent.Gameplay.StationViews
 
         private string RoofReference => _doors != null ? StationLayoutSettings.Hub : Current;
 
-        /// <summary>The current room is a painting; everything gray is hidden.</summary>
-        public bool IsPainted => _paintings.Shown != null;
+        /// <summary>The station is a painting; everything gray is hidden.</summary>
+        public bool IsPainted => _paintings.PlaceOf(_doors != null ? StationLayoutSettings.Hub : Here) != null;
 
         /// <summary>The look of the current room by its id in SceneLight.csv, e.g. KH05-hong.</summary>
         public string Look { get; private set; }
@@ -72,6 +81,7 @@ namespace Novent.Gameplay.StationViews
         /// <summary>Another world: what changes with it was not repaired under the walker's eyes.</summary>
         public void Forget()
         {
+            _isCut = true;
             foreach (var room in _rooms)
             {
                 room.IsKnown = false;
@@ -84,14 +94,12 @@ namespace Novent.Gameplay.StationViews
             {
                 way.Show(true);
             }
-            _isCut = false;
             Room lit = null;
             foreach (var room in _rooms)
             {
                 var id = room.View.Id;
                 var isRepaired = room.Look.IsRepaired(station, story);
                 var isNew = room.IsKnown && isRepaired && !room.IsRepaired;
-                _isCut |= id == Current && !room.IsKnown;
                 room.IsKnown = true;
                 room.IsRepaired = isRepaired;
                 // The hub is no room of the rules; it looks after itself.
@@ -103,7 +111,7 @@ namespace Novent.Gameplay.StationViews
                 // So that walking through a door does not wait for the disk.
                 _library.Request(room.Look.PaintingOf(isRepaired));
             }
-            ShowCurrent();
+            ReadLook();
             if (lit != null)
             {
                 Repaired?.Invoke(lit.View.Id);
@@ -115,9 +123,8 @@ namespace Novent.Gameplay.StationViews
             var spaceId = roomId ?? StationLayoutSettings.Hub;
             if (spaceId != Current)
             {
-                _isCut = Current == null;
                 Current = spaceId;
-                ShowCurrent();
+                ReadLook();
             }
 
             if (_doors != null)
@@ -129,6 +136,8 @@ namespace Novent.Gameplay.StationViews
                 _fade.Show(spaceId);
                 _fade.Step(deltaTime, isMotionReduced ? 0f : _settings.FadeSeconds);
             }
+            _lastRoom = roomId ?? _lastRoom;
+            Paint();
             foreach (var room in _rooms)
             {
                 room.View.SetVisible(!IsPainted && ShareOf(room.View.Id) > 0f);
@@ -160,7 +169,7 @@ namespace Novent.Gameplay.StationViews
             }
         }
 
-        private float ShareOf(string spaceId) => _doors?.ShareOf(spaceId) ?? _fade.ShareOf(spaceId);
+        public float ShareOf(string spaceId) => _doors?.ShareOf(spaceId) ?? _fade.ShareOf(spaceId);
 
         public void DrawHint(ShapeBatch batch, string roomId)
         {
@@ -175,7 +184,33 @@ namespace Novent.Gameplay.StationViews
         /// <summary>Something painted stands between the camera and this person.</summary>
         public bool Hides(Vector2 person)
         {
-            return Cover.Hides(_paintings.Shown, person);
+            _paintings.CollectShown(_shown, CastingShare);
+            foreach (var place in _shown)
+            {
+                if (Cover.Hides(place, person))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Every open room brings its lamps, as strongly as it shows.</summary>
+        public void Aim(PlaceLighting lighting)
+        {
+            lighting.Places.IsSideBySide = _doors != null && IsPainted;
+            if (!lighting.Places.IsSideBySide)
+            {
+                lighting.Aim(Look);
+                return;
+            }
+            foreach (var room in _rooms)
+            {
+                if (room.IsKnown)
+                {
+                    lighting.Aim(room.Look.IdOf(room.IsRepaired), ShareOf(room.View.Id));
+                }
+            }
         }
 
         public void AddCasters(PlaceLighting lighting)
@@ -185,9 +220,16 @@ namespace Novent.Gameplay.StationViews
                 Find(Current).View.AddCasters(lighting);
                 return;
             }
-            foreach (var caster in _paintedCasters)
+            _paintings.CollectShown(_shown, CastingShare);
+            foreach (var place in _shown)
             {
-                lighting.AddCaster(caster);
+                foreach (var piece in place.Pieces)
+                {
+                    if (piece.Layer == PaintedLayer.Standing && !piece.IsWall && piece.Foot != null && piece.Foot.Length > 2)
+                    {
+                        lighting.AddCaster(ShadowCaster.Standing(piece.Foot, piece.Height));
+                    }
+                }
             }
         }
 
@@ -196,42 +238,86 @@ namespace Novent.Gameplay.StationViews
             _paintings.Dispose();
         }
 
-        private void ShowCurrent()
+        private void ReadLook()
         {
             if (Current == null)
             {
                 return;
             }
             var room = Find(Current);
-            if (!room.IsKnown)
+            if (room.IsKnown)
             {
-                // Its state is read in a moment; loading the wrong painting first would only take time.
-                return;
+                Look = room.Look.IdOf(room.IsRepaired);
             }
-            Look = room.Look.IdOf(room.IsRepaired);
-            _paintings.Show(room.Look.PaintingOf(room.IsRepaired), !_isCut);
-            if (IsPainted)
+        }
+
+        // Back rooms first, then the hub, front rooms over it, as web 164 composes them.
+        private void Order(StationPlan plan)
+        {
+            var hub = plan.Space(StationLayoutSettings.Hub).Plan.Center;
+            float Depth(Room room) => Vector2.Dot(plan.Space(room.View.Id).Plan.Center - hub, IsoView.PlaneAway);
+            var farFirst = new List<Room>(_rooms);
+            farFirst.Sort((a, b) => Depth(b).CompareTo(Depth(a)));
+            var band = FirstRoomBand;
+            foreach (var room in farFirst)
             {
+                room.Order = room.View.Id == StationLayoutSettings.Hub
+                    // What hangs on the hub's walls stays over the floors of the rooms.
+                    ? new PaintedOrder { OutsideBand = HubOutsideBand, BaseBand = HubFloorBand, FloorBand = FirstRoomBand + _rooms.Count, StandingBias = 1 }
+                    : new PaintedOrder { BaseBand = band, FloorBand = band, StandingBias = Depth(room) < -0.5f ? 2 : 0 };
+                band++;
+            }
+        }
+
+        private void Paint()
+        {
+            var isCut = _isCut;
+            if (_doors == null)
+            {
+                // StationMovement.DoorInPlace 0: the picture swaps at the door, over the hub's surroundings.
                 var hub = Find(StationLayoutSettings.Hub);
-                _paintings.SetSurroundings(hub.Look.PaintingOf(hub.IsRepaired));
-            }
-            if (_castersOf == _paintings.Shown)
-            {
-                return;
-            }
-            _castersOf = _paintings.Shown;
-            _paintedCasters.Clear();
-            if (_castersOf == null)
-            {
-                return;
-            }
-            foreach (var piece in _castersOf.Pieces)
-            {
-                if (piece.Layer == PaintedLayer.Standing && !piece.IsWall && piece.Foot != null && piece.Foot.Length > 2)
+                var here = Find(Current);
+                if (!hub.IsKnown || !here.IsKnown)
                 {
-                    _paintedCasters.Add(ShadowCaster.Standing(piece.Foot, piece.Height));
+                    return;
                 }
+                _paintings.Put(Surroundings, hub.Look.PaintingOf(hub.IsRepaired), new PaintedShares { Outside = 1f },
+                    new PaintedOrder { OutsideBand = HubOutsideBand }, false);
+                var order = new PaintedOrder { OutsideBand = FirstRoomBand, BaseBand = FirstRoomBand, FloorBand = FirstRoomBand };
+                _paintings.Put(Here, here.Look.PaintingOf(here.IsRepaired),
+                    new PaintedShares { Outside = 1f, Inside = 1f, SouthWalls = 1f }, order, !isCut);
+                _isCut = false;
+                return;
             }
+
+            var hubShare = ShareOf(StationLayoutSettings.Hub);
+            foreach (var room in _rooms)
+            {
+                if (!room.IsKnown)
+                {
+                    return;
+                }
+                var id = room.View.Id;
+                var share = ShareOf(id);
+                var shares = new PaintedShares { Inside = share, SouthWalls = share * share * share };
+                if (id == StationLayoutSettings.Hub)
+                {
+                    shares.Outside = 1f;
+                    shares.SouthWalls = share;
+                }
+                else if (id == _lastRoom)
+                {
+                    // Twice as dense as the hub is closed, so the dark under it never shows halfway.
+                    shares.Outside = Mathf.Clamp01(2f * (1f - hubShare));
+                }
+                // A room nobody has come near is not built yet: loading them all at once would stall the way in.
+                if (shares.Inside <= 0f && shares.Outside <= 0f && _paintings.PlaceOf(id) == null)
+                {
+                    continue;
+                }
+                _paintings.Put(id, room.Look.PaintingOf(room.IsRepaired), shares, room.Order, !isCut);
+            }
+            _isCut = false;
         }
 
         private Room Find(string spaceId)
@@ -252,6 +338,7 @@ namespace Novent.Gameplay.StationViews
             public SpaceLook Look;
             public bool IsKnown;
             public bool IsRepaired;
+            public PaintedOrder Order;
         }
     }
 }

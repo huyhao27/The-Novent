@@ -275,10 +275,6 @@ namespace Novent.Gameplay.StationViews
             {
                 resident.Refresh(_station, _story);
             }
-            foreach (var resident in _residents)
-            {
-                resident.Refresh(_rooms.Current);
-            }
         }
 
         // Without its painting the room shows the gray block of the pump.
@@ -290,7 +286,7 @@ namespace Novent.Gameplay.StationViews
             }
 
             var tank = _oxygen.OxygenOf(Services.Get<INetSession>().LocalPlayer);
-            _pump.Refresh(_rooms.Current == StationRooms.Airlock && _rooms.IsPainted, tank.Amount / tank.Capacity, Time.deltaTime);
+            _pump.Refresh(_rooms.IsPainted ? _rooms.ShareOf(StationRooms.Airlock) : 0f, tank.Amount / tank.Capacity, Time.deltaTime);
         }
 
         private void DrawPeople(float time)
@@ -300,7 +296,7 @@ namespace Novent.Gameplay.StationViews
             var talkingTo = prompts.Count > 0 && prompts[0].Kind == InteractionKinds.Talk ? prompts[0].TargetId : null;
             foreach (var resident in _residents)
             {
-                resident.Draw(_walker.Position, time, Time.deltaTime, _canvas.Comfort.IsMotionReduced, talkingTo);
+                resident.Draw(_rooms.ShareOf(resident.RoomId), _walker.Position, time, Time.deltaTime, _canvas.Comfort.IsMotionReduced, talkingTo);
             }
         }
 

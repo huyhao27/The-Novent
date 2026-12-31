@@ -62,6 +62,9 @@ namespace Novent.Gameplay.Shared.Stage
         /// <summary>Asked for every piece every frame; null = all show.</summary>
         public Func<PaintedPiece, bool> Filter { get; set; }
 
+        /// <summary>0–1 of each piece, times the alpha of the place; null = 1.</summary>
+        public Func<PaintedPiece, float> Share { get; set; }
+
         public Color Tint { get; set; } = Color.white;
 
         /// <param name="alpha">0–1 while the place comes and goes.</param>
@@ -82,8 +85,9 @@ namespace Novent.Gameplay.Shared.Stage
             {
                 var entry = _entries[i];
                 var piece = entry.Piece;
-                var share = alpha;
-                var isShown = (hasGlow || piece.Layer != PaintedLayer.Glow) && (Filter == null || Filter(piece))
+                var share = alpha * (Share?.Invoke(piece) ?? 1f);
+                // A hidden piece must not be drawn at all: it would still write depth.
+                var isShown = share > 0f && (hasGlow || piece.Layer != PaintedLayer.Glow) && (Filter == null || Filter(piece))
                     && PaintedLamps.IsLit(_holders[i], _place.Pieces, Filter);
                 if (isShown && piece.IsMoving)
                 {
@@ -162,6 +166,40 @@ namespace Novent.Gameplay.Shared.Stage
                 }
             }
         }
+
+        /// <summary>
+        /// Draws the flat pictures in the order the caller gives: every picture gets the sorting order its band says.
+        /// Standing pieces keep the order of their feet, the bias only breaks a tie between places.
+        /// </summary>
+        public void SetOrder(Func<PaintedPiece, int> bandOf, int bandSize, int standingBias)
+        {
+            var next = 0;
+            foreach (var entry in _entries)
+            {
+                if (entry.Piece.Layer <= PaintedLayer.Floor)
+                {
+                    entry.Renderer.sortingOrder = DrawOrder.Floor + bandOf(entry.Piece) * bandSize + next++;
+                }
+                else if (entry.Piece.Layer == PaintedLayer.Standing)
+                {
+                    entry.Renderer.sortingOrder = entry.Order + standingBias;
+                }
+            }
+        }
+
+        /// <summary>Lifts the flat pictures within their band.</summary>
+        public void ShiftFlat(int offset)
+        {
+            foreach (var entry in _entries)
+            {
+                if (entry.Piece.Layer <= PaintedLayer.Floor)
+                {
+                    entry.Renderer.sortingOrder += offset;
+                }
+            }
+        }
+
+        public bool IsShown => _root.activeSelf;
 
         public void Hide()
         {

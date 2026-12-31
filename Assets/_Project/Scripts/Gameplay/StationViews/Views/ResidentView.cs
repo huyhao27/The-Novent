@@ -47,20 +47,19 @@ namespace Novent.Gameplay.StationViews
             Show(false);
         }
 
-        /// <param name="current">The room the walker is in: people behind closed doors are not seen.</param>
-        public void Refresh(string current)
+        /// <summary>The room this person is in.</summary>
+        public string RoomId => _resident.RoomId;
+
+        /// <param name="share">How much of their room shows: people behind closed doors are not seen.</param>
+        public void Draw(float share, Vector2 walker, float time, float deltaTime, bool isCalm, string talkingTo)
         {
-            var isShown = _resident.IsIn(current);
+            var isShown = share > 0f && _resident.IsIn(RoomId);
             if (isShown && !_isShown && _settled.Add(_resident.Plan.Id))
             {
                 _walkIn = _resident.IsAtPost ? 1f : 0f;
             }
 
             Show(isShown);
-        }
-
-        public void Draw(Vector2 walker, float time, float deltaTime, bool isCalm, string talkingTo)
-        {
             if (!_isShown)
             {
                 return;
@@ -72,7 +71,7 @@ namespace Novent.Gameplay.StationViews
             var (row, isFlipped) = ResidentMotion.Look(position, walker, _resident.IsAtPost && _resident.Plan.IsPostFlipped);
             var column = isCalm ? ResidentMotion.GestureColumn(0f, 0f) : ResidentMotion.GestureColumn(time, _shift);
             var breath = isCalm ? 0f : ResidentMotion.Breath(time, _shift);
-            var tint = new Color(1f, 1f, 1f, _walkIn);
+            var tint = new Color(1f, 1f, 1f, _walkIn * share);
 
             _legs.Show(ResidentMotion.LegsColumn, row, isFlipped);
             _legs.SetTint(tint);
@@ -82,7 +81,7 @@ namespace Novent.Gameplay.StationViews
             _body.SetPosition(position, breath / IsoView.Squash, BodyNearer);
             _name.SetPosition(position, NameHeight);
             // The talk prompt takes the same spot over the head.
-            _name.SetVisible(talkingTo != _resident.Plan.Id);
+            _name.SetVisible(share > 0.5f && talkingTo != _resident.Plan.Id);
         }
 
         private void Show(bool isShown)
