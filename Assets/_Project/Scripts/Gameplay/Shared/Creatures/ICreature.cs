@@ -19,6 +19,9 @@ namespace Novent.Gameplay.Shared.Creatures
 
         float HitRadius { get; }
 
+        /// <summary>Other endpoint of a tentacle hitbox. Null for a circular target.</summary>
+        Vector2? HitSegmentEnd => null;
+
         float Hp { get; }
 
         float MaxHp { get; }

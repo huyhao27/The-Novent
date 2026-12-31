@@ -45,7 +45,7 @@ namespace Novent.Gameplay.Gear.Tools
         public virtual void Step(in ToolStep step)
         {
             _cooldownSteps = Math.Max(0, _cooldownSteps - 1);
-            if (!step.IsSelected || !step.CanFire || !IsTriggered(step.Command) || _cooldownSteps > 0
+            if (!step.IsSelected || !step.CanFire || _cooldownSteps > 0 || !IsTriggered(step.Command)
                 || !TrySpendAmmo(step.Command))
             {
                 return;

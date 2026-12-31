@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Hazards;
 using Novent.Gameplay.Shared.Map;
@@ -18,15 +19,19 @@ namespace Novent.Gameplay.Hazards
         private readonly IReadOnlyDictionary<string, HazardProfile> _profiles;
         private readonly Func<IFlyers> _flyersSource;
         private readonly double _stepSeconds;
+        private readonly Func<bool> _cinderPowerLost;
+        private bool _isCinder;
         private readonly List<Hazard> _hazards = new();
 
         private IFlyers _flyers;
         private long _step;
 
-        public HazardField(IReadOnlyDictionary<string, HazardProfile> profiles, float stepSeconds, Func<IFlyers> flyers)
+        public HazardField(IReadOnlyDictionary<string, HazardProfile> profiles, float stepSeconds, Func<IFlyers> flyers,
+            Func<bool> cinderPowerLost = null)
         {
             _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
             _flyersSource = flyers ?? throw new ArgumentNullException(nameof(flyers));
+            _cinderPowerLost = cinderPowerLost;
             // Through decimal: 0.02f widened to double is short enough to end long cycles a step late.
             _stepSeconds = (double)(decimal)stepSeconds;
         }
@@ -61,6 +66,7 @@ namespace Novent.Gameplay.Hazards
 
         public void EnterScene(MapScene scene)
         {
+            _isCinder = scene.Id == SceneIds.Cinder;
             _hazards.Clear();
             foreach (var site in scene.Hazards)
             {
@@ -69,7 +75,7 @@ namespace Novent.Gameplay.Hazards
                     throw new KeyNotFoundException($"Hazard {site.Id} uses the unknown profile '{site.ProfileId}'.");
                 }
                 var hazard = new Hazard(site, profile);
-                hazard.MoveTo(_step, _stepSeconds);
+                hazard.MoveTo(_step, _stepSeconds, IsOff(hazard));
                 _hazards.Add(hazard);
             }
         }
@@ -86,12 +92,17 @@ namespace Novent.Gameplay.Hazards
             var flyer = _flyers.Local;
             for (var i = 0; i < _hazards.Count; i++)
             {
-                _hazards[i].MoveTo(_step, _stepSeconds);
-                if (flyer != null)
+                var hazard = _hazards[i];
+                var isOff = IsOff(hazard);
+                hazard.MoveTo(_step, _stepSeconds, isOff);
+                if (!isOff && flyer != null)
                 {
-                    _hazards[i].TryHit(flyer, _step, _stepSeconds);
+                    hazard.TryHit(flyer, _step, _stepSeconds);
                 }
             }
         }
+
+        private bool IsOff(Hazard hazard) =>
+            _isCinder && hazard.ProfileId == "H02" && _cinderPowerLost?.Invoke() == true;
     }
 }

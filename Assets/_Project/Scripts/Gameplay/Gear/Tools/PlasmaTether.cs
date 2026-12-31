@@ -1,12 +1,12 @@
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Creatures;
+using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Player;
 
 namespace Novent.Gameplay.Gear.Tools
 {
     /// <summary>
-    /// Every press is one pulse that hurts first and then, if the creature lives and is ready, holds it.
-    /// Holding does no more damage.
+    /// A pulse hurts first, then holds capturable prey. Holding repeats pulses only on Scrapmaw.
     /// </summary>
     public sealed class PlasmaTether : Gun
     {
@@ -49,6 +49,12 @@ namespace Novent.Gameplay.Gear.Tools
             }
             // The boss is only ever shot at.
             return creature.SpeciesId == GameIds.Boss ? Verdict.Ok : CheckCapture(creature, creature.Hp);
+        }
+
+        protected override bool IsTriggered(in PlayerCommand command)
+        {
+            return command.FirePressed || (command.FireHeld && !_beam.IsActive
+                && Context.FindCreature(Stats.Range)?.SpeciesId == GameIds.Boss);
         }
 
         protected override void Shoot(ICreature hit)

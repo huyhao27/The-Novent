@@ -35,6 +35,8 @@ namespace Novent.Gameplay.Creatures
 
         public float HitRadius { get; set; }
 
+        public Vector2? HitSegmentEnd { get; set; }
+
         public float Hp { get; private set; }
 
         public float MaxHp { get; private set; }

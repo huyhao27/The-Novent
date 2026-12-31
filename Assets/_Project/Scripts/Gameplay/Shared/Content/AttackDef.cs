@@ -15,6 +15,9 @@ namespace Novent.Gameplay.Shared.Content
             Radius = row.Float("AttackRadius");
             Angle = row.Float("AttackAngle");
             MoveSpeed = row.Float("AttackMoveSpeed");
+            WallStopGap = row.Float("WallStopGap");
+            BackstepRun = row.Float("BackstepRun");
+            BackstepSpeed = row.Float("BackstepSpeed");
             OxygenDamage = row.Float("OxyDamage");
             TelegraphSeconds = row.Float("TelegraphDuration");
             ActiveSeconds = row.Float("ActiveDuration");
@@ -26,7 +29,7 @@ namespace Novent.Gameplay.Shared.Content
 
         public string Id { get; }
 
-        /// <summary>Dash, Area or Cone.</summary>
+        /// <summary>Dash, Line, Area or Cone.</summary>
         public string Type { get; }
 
         public float Weight { get; }
@@ -44,6 +47,12 @@ namespace Novent.Gameplay.Shared.Content
         public float Angle { get; }
 
         public float MoveSpeed { get; }
+
+        public float WallStopGap { get; }
+
+        public float BackstepRun { get; }
+
+        public float BackstepSpeed { get; }
 
         public float OxygenDamage { get; }
 

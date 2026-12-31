@@ -18,7 +18,7 @@ namespace Novent.Gameplay.Shared.Creatures
             IsActive = isActive;
         }
 
-        /// <summary>Dash, Area or Cone.</summary>
+        /// <summary>Dash, Line, Area or Cone.</summary>
         public string Type { get; }
 
         public Vector2 Origin { get; }

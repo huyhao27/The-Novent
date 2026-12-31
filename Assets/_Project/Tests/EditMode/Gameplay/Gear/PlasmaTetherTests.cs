@@ -294,19 +294,49 @@ namespace Novent.Tests.Gameplay.Gear
         }
 
         [Test]
-        public void Fire_ShieldedBossCore_NoDamageRequestAndReason()
+        public void Fire_ShieldedBossCore_CountsAsAHitWithoutDamage()
         {
-            var core = _rig.AddCreature(GameIds.Boss, 75f, 75f);
+            var core = _rig.AddCreature(GameIds.Boss, 72f, 72f);
             core.IsTargetable = false;
 
             _rig.Press();
-            Assert.That(_rig.Creatures.Hits, Is.Empty);
+            Assert.That(_rig.Creatures.Hits, Has.Count.EqualTo(1));
+            Assert.That(core.Hp, Is.EqualTo(72f));
             Assert.That(_rig.Notices, Is.EqualTo(new[] { "gear.shielded" }));
 
             core.IsTargetable = true;
             _rig.Press(40);
-            Assert.That(core.Hp, Is.EqualTo(72f).Within(1e-4f));
+            Assert.That(core.Hp, Is.EqualTo(69f).Within(1e-4f));
             Assert.That(_rig.Creatures.Holds, Is.Empty);
+        }
+
+        [TestCase(2f)]
+        [TestCase(3.5f)]
+        [TestCase(5f)]
+        public void Hold_AimedAtAnyPartOfATentacle_RepeatsAtTheTetherInterval(float x)
+        {
+            var anchor = _rig.AddCreature(GameIds.Boss, 27f, 27f, id: "BS-1:NEO-N");
+            anchor.Position = new Vector2(5f, 2f);
+            anchor.HitSegmentEnd = new Vector2(2f, 2f);
+
+            _rig.HoldAt(new Vector2(x, 2f), 40);
+            Assert.That(anchor.Hp, Is.EqualTo(24f));
+            _rig.HoldAt(new Vector2(x, 2f));
+            Assert.That(anchor.Hp, Is.EqualTo(21f));
+            Assert.That(_rig.Shots.All(shot => shot.HitId == anchor.Id), Is.True);
+            Assert.That(_rig.Creatures.Holds, Is.Empty);
+        }
+
+        [Test]
+        public void Hold_OverTheBossThenARegularCreature_StopsFiring()
+        {
+            var core = _rig.AddCreature(GameIds.Boss, 72f, 72f);
+            _rig.AddCreature(Moth, 10f, 10f, id: "moth").Position = new Vector2(0f, 5f);
+            _rig.Hold(41);
+            _rig.HoldAt(Vector2.up * 5f, 80);
+
+            Assert.That(core.Hp, Is.EqualTo(66f));
+            Assert.That(_rig.Creatures.Hits, Has.Count.EqualTo(2));
         }
 
         [Test]

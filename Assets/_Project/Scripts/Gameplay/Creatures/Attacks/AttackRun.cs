@@ -35,6 +35,10 @@ namespace Novent.Gameplay.Creatures
         /// <summary>Solids do not protect from it.</summary>
         public bool IgnoresSight { get; private set; }
 
+        public float TelegraphSeconds { get; private set; }
+
+        public bool HasFixedAim { get; private set; }
+
         public bool IsRunning => Definition != null;
 
         public bool HasHitAnyone => _struck.Count > 0;
@@ -50,10 +54,12 @@ namespace Novent.Gameplay.Creatures
             };
         }
 
-        public void Begin(AttackDef definition, Vector2 direction, bool ignoresSight = false)
+        public void Begin(AttackDef definition, Vector2 direction, bool ignoresSight = false, float extraTelegraph = 0f, bool hasFixedAim = false)
         {
             Definition = definition;
             Direction = direction;
+            TelegraphSeconds = definition.TelegraphSeconds + extraTelegraph;
+            HasFixedAim = hasFixedAim;
             RecoverySeconds = definition.RecoverySeconds;
             IgnoresSight = ignoresSight;
             Travelled = 0f;
@@ -99,13 +105,13 @@ namespace Novent.Gameplay.Creatures
             }
             var isActive = Phase == AttackPhase.Active;
             var isDash = Definition.Type == AttackShapes.Dash;
-            var duration = isActive ? Definition.ActiveSeconds : Definition.TelegraphSeconds;
+            var duration = isActive ? Definition.ActiveSeconds : TelegraphSeconds;
             return new AttackView(
                 Definition.Type,
                 isDash && isActive ? Origin : body.Position,
                 Direction,
                 Definition.Length,
-                isDash ? Reach(body.Radius) * 2f : 0f,
+                isDash ? Reach(body.Radius) * 2f : Definition.Width,
                 Definition.Radius,
                 Definition.Angle,
                 duration > 0f ? Mathf.Clamp01(Elapsed / duration) : 1f,
