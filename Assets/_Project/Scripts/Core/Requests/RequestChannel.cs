@@ -78,6 +78,38 @@ namespace Novent.Core.Requests
         }
 
         /// <summary>
+        /// Host only: runs the handler for a request that arrived as text. Only types with a registered
+        /// handler are ever created, so a client cannot make the host build anything else.
+        /// </summary>
+        public void DeliverJson(PlayerId sender, string typeName, string json)
+        {
+            foreach (var type in _handlers.Keys)
+            {
+                if (type.FullName != typeName)
+                {
+                    continue;
+                }
+                object request;
+                try
+                {
+                    request = JsonUtility.FromJson(json, type);
+                }
+                catch (ArgumentException)
+                {
+                    request = null;
+                }
+                if (request == null)
+                {
+                    Debug.LogWarning($"{typeName} from {sender} dropped: unreadable data.");
+                    return;
+                }
+                DeliverBoxed(sender, request);
+                return;
+            }
+            Debug.LogWarning($"{typeName} from {sender} dropped: no handler registered.");
+        }
+
+        /// <summary>
         /// Host only: same as Deliver for a request the netcode deserialized without knowing its
         /// type at compile time.
         /// </summary>

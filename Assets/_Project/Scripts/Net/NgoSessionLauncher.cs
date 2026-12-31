@@ -32,6 +32,7 @@ namespace Novent.Net
         private NetworkManager _network;
         private UnityTransport _transport;
         private NgoSession _session;
+        private RequestRelay _requestRelay;
         private HostOptions _hostOptions;
         // Bumped by every start and Leave so a late timeout of an abandoned join is ignored.
         private int _attempt;
@@ -441,7 +442,7 @@ namespace Novent.Net
             Services.Register<INetSession>(_session);
             if (Services.TryGet<RequestChannel>(out var requests))
             {
-                requests.Forwarder = _network.IsServer ? null : new PendingRequestForwarder();
+                _requestRelay = new RequestRelay(_network, requests);
             }
             if (Services.TryGet<SceneLoader>(out var scenes))
             {
@@ -468,10 +469,8 @@ namespace Novent.Net
             _session = null;
             Services.Unregister<INetSession>();
             Services.Register<INetSession>(new OfflineSession(seed));
-            if (Services.TryGet<RequestChannel>(out var requests))
-            {
-                requests.Forwarder = null;
-            }
+            _requestRelay?.Dispose();
+            _requestRelay = null;
             if (Services.TryGet<SceneLoader>(out var scenes))
             {
                 scenes.NetworkLoader = null;

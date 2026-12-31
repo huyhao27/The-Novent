@@ -162,5 +162,30 @@ namespace Novent.Tests.Core
 
             Assert.That(calls, Is.EqualTo(1));
         }
+
+        [Test]
+        public void DeliverJson_RegisteredType_RunsHandlerWithThatSender()
+        {
+            (PlayerId From, string Item)? received = null;
+            _channel.Register<PickUpRequest>((from, request) => received = (from, request.ItemId));
+
+            _channel.DeliverJson(new PlayerId(3), typeof(PickUpRequest).FullName, "{\"ItemId\":\"ore_copper\"}");
+
+            Assert.That(received, Is.EqualTo((new PlayerId(3), "ore_copper")));
+        }
+
+        [TestCase("System.String", "{}", "no handler")]
+        [TestCase("Novent.Tests.Core.RequestChannelTests+PickUpRequest", "{broken", "unreadable")]
+        [TestCase("Novent.Tests.Core.RequestChannelTests+PickUpRequest", "", "unreadable")]
+        public void DeliverJson_BadMessage_IsDroppedWithAWarning(string typeName, string json, string reason)
+        {
+            var calls = 0;
+            _channel.Register<PickUpRequest>((_, _) => calls++);
+            LogAssert.Expect(LogType.Warning, new Regex(reason));
+
+            _channel.DeliverJson(new PlayerId(3), typeName, json);
+
+            Assert.That(calls, Is.Zero);
+        }
     }
 }
