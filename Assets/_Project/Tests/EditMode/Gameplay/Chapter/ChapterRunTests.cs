@@ -39,11 +39,11 @@ namespace Novent.Tests.Gameplay.Chapter
         {
             _isReloading = isReloading;
 
-            Next(GameIds.MilestoneAwake, "Khoang neo", StationRooms.Airlock);
+            Next(GameIds.MilestoneAwake, "Khoang hãm xoay", StationRooms.Airlock);
             Assert.That(_rig.ReadScenes(), Is.EqualTo(new[] { "UI-05" }));
 
             _rig.Trip(_rig.RepairCost(GameIds.RoomMooring));
-            Next(GameIds.MilestoneAwake, "Khoang neo", GameIds.RoomMooring);
+            Next(GameIds.MilestoneAwake, "Khoang hãm xoay", GameIds.RoomMooring);
             _rig.Repair(GameIds.RoomMooring);
             Next(GameIds.MilestoneMoored, "Ingrid", StationRooms.Airlock);
 
