@@ -25,8 +25,9 @@ namespace Novent.Core.Save
 
         /// <summary>
         /// Opens a slot. Returns false when nothing was saved there yet (sections start empty).
-        /// Throws on an unreadable or too-new save and leaves the previously open slot untouched,
-        /// so a later Save() cannot overwrite the damaged file with an empty one.
+        /// A damaged file falls back to the backup of the previous save (GDD: keep the previous save).
+        /// Throws when both are unreadable, or the save is too new, and leaves the previously open slot
+        /// untouched, so a later Save() cannot overwrite the damaged file with an empty one.
         /// </summary>
         public bool Load(string slot)
         {
@@ -35,23 +36,32 @@ namespace Novent.Core.Save
                 Open(slot, null);
                 return false;
             }
-            SaveFile file;
-            try
+            if (!TryParse(json, out var file))
             {
-                file = JsonUtility.FromJson<SaveFile>(json);
+                if (!_store.TryReadBackup(slot, out var backup) || !TryParse(backup, out file))
+                {
+                    throw new InvalidOperationException(
+                        $"Save '{slot}' and its backup are not valid saves; the files were left as they are.");
+                }
+                Debug.LogWarning($"Save '{slot}' was damaged; loaded the previous save instead.");
             }
-            catch (ArgumentException exception)
-            {
-                throw new InvalidOperationException($"Save '{slot}' is not valid JSON; the file was left as it is.", exception);
-            }
-            if (file == null || file.version < 1 || file.version > CurrentVersion)
+            if (file.version > CurrentVersion)
             {
                 throw new InvalidOperationException(
-                    $"Save '{slot}' has version {file?.version}; this build reads 1 to {CurrentVersion}.");
+                    $"Save '{slot}' has version {file.version}; this build reads 1 to {CurrentVersion}.");
             }
             Migrate(file);
             Open(slot, file);
             return true;
+        }
+
+        /// <summary>
+        /// Opens a slot with no sections, ignoring what is on disk. For settings-like slots whose files
+        /// are beyond repair: losing them is better than not starting the game.
+        /// </summary>
+        public void OpenEmpty(string slot)
+        {
+            Open(slot, null);
         }
 
         public void Save()
@@ -100,6 +110,19 @@ namespace Novent.Core.Save
         public void Remove(string key)
         {
             _sections.Remove(key);
+        }
+
+        private static bool TryParse(string json, out SaveFile file)
+        {
+            try
+            {
+                file = string.IsNullOrEmpty(json) ? null : JsonUtility.FromJson<SaveFile>(json);
+            }
+            catch (ArgumentException)
+            {
+                file = null;
+            }
+            return file != null && file.version >= 1;
         }
 
         private void Open(string slot, SaveFile file)

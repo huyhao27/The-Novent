@@ -14,7 +14,7 @@ Reply to the user in Vietnamese.
 
 `claude mcp list` shows `UnityMCP: http://127.0.0.1:8080/mcp (HTTP)`. If it says failed:
 the Editor is closed, still importing, or the bridge is stopped (Unity menu
-`Window > MCP for Unity` → Start Session). Say which and stop — do not fall back to editing
+`Window > MCP for Unity` → Start Server, HTTP transport). Say which and stop — do not fall back to editing
 scene YAML. For compile/test checks without the Editor, use section 5.
 
 One Editor holds the project lock (`Temp/UnityLockfile`). A git worktree is a different

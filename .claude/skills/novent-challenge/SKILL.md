@@ -34,7 +34,7 @@ Reply to the user in Vietnamese.
 Style, naming, "I would structure it differently", small reversible game-code changes, or anything
 already decided in `.claude/memory/`. Silence is the right output most of the time.
 
-## Format — one message, 4–8 lines
+## Format — one message the user can decide from
 
 1. The concern as a fact, with a path/class.
 2. The consequence, in what it costs.
@@ -47,7 +47,7 @@ Implement their choice at full quality. Record the disagreement once (commit mes
 proposed / chosen / why). Never raise it again that session. An unanswered objection means
 proceed with the original request.
 
-## Forbidden
+## Tone
 
-Performative agreement ("Bạn hoàn toàn đúng!"), vague hedging, silently doing something different,
-repeating an overruled objection.
+State the risk plainly, then build what was chosen. If you do anything other than what the user
+asked, say so; an objection they overruled stays closed.

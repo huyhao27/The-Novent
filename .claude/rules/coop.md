@@ -22,13 +22,13 @@ there is no "offline version first".
 
 ## Code shape
 
-- Gameplay systems expose **requests** (`RequestRepair(stationId)`) and **read-only state +
-  change events**. UI and input call requests; they never write state.
-- A request runs `Apply…` on the host after validating it (range, ownership, cost); clients see
-  the result through synced state.
+- A player action is a request struct (`RepairBayRequest`) sent through `IRequestChannel`;
+  gameplay systems expose **read-only state + change events**. UI and input never write state.
+- The handler runs on the host only and validates (range, ownership, cost) before applying;
+  clients see the result through synced state.
 - Netcode types (`NetworkBehaviour`, RPC attributes, `NetworkVariable`) live only in
-  `Novent.Net` and in thin `…Net` components beside a system. Pure logic classes stay
-  netcode-free so they can be unit-tested and the netcode can still change.
+  `Novent.Net`, as thin `<Feature>Net` components in `Net/<Feature>/`. Pure logic classes stay
+  netcode-free so they can be unit-tested.
 - One-shot RPC/messages only for effects (VFX, SFX, hit flash). Values go through synced state.
 - Networked objects are spawned by the host from registered prefabs; `Instantiate` on a client
   creates an object only that client sees.

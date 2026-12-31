@@ -12,7 +12,7 @@ Reply to the user in Vietnamese.
 
 ## Step 1 — Restate
 
-One or two sentences: the interpretation you are about to act on, the scene/system/files you
+State the interpretation you are about to act on, the scene/system/files you
 expect to touch, and the assumptions inside it. A divergence between restatement and prompt *is*
 the question.
 

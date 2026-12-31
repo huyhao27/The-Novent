@@ -56,6 +56,12 @@ namespace Novent.Core
             return false;
         }
 
+        /// <summary>Non-generic check, for code that only knows the type at runtime (module requirements).</summary>
+        public static bool IsRegistered(Type serviceType)
+        {
+            return serviceType != null && s_services.ContainsKey(serviceType);
+        }
+
         public static void MarkReady()
         {
             IsReady = true;
@@ -64,7 +70,8 @@ namespace Novent.Core
         /// <summary>Disposes disposable services and empties the registry. Tests call it in TearDown.</summary>
         public static void Reset()
         {
-            foreach (var service in s_services.Values)
+            // Copy first: disposing ModuleInstaller uninstalls modules, which unregister their services.
+            foreach (var service in new List<object>(s_services.Values))
             {
                 if (service is IDisposable disposable)
                 {

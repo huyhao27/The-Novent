@@ -21,9 +21,10 @@ Reply to the user in Vietnamese.
 | Scenes, prefabs, ScriptableObject data, Build Settings involved | Plan first — these fail silently |
 | Save format, core architecture, netcode, anything many systems will depend on | Plan first and get approval — the rest of the team builds on it |
 
-## Explore first — in a subagent
+## Explore first
 
-Delegate the broad search; it returns paths and signatures. Before step 1, know:
+Search directly when a few greps or file reads answer it. Use the `novent-explorer` agent for one
+wide search across many folders, and do not redo its search afterwards. Before step 1, know:
 
 1. What exists already (reuse search from the `novent-context` skill).
 2. The closest sibling to copy the shape of.

@@ -22,7 +22,8 @@ The `SessionStart` hook injected the memory INDEX and your last session log. Fro
 3. Design rules: the GDD in `Docs/` — main tabs (v0.5). `v0.1 …` tabs are an abandoned concept;
    never take numbers from them. Every system section in the `.docx` ends with "Two-player Co-op
    and Acceptance Criteria" and "Edge Cases" — read those before coding that system.
-4. Say back in 2–3 sentences what you understood. If memory contradicts the code, the code wins —
+4. Say what you understood, so a wrong reading surfaces before any edit. If memory contradicts
+   the code, the code wins —
    fix the memory line (the `novent-memory` skill).
 
 ## 2. What already exists — reuse before writing
@@ -34,9 +35,15 @@ The `SessionStart` hook injected the memory INDEX and your last session log. Fro
 | Short-lived local objects | `PoolService` |
 | Persist anything | `SaveService` + a `[Serializable]` section (`FileSaveStore` / `MemorySaveStore`) |
 | Randomness that must match on every machine | `SeededRandom` forked from `INetSession.WorldSeed` |
-| Am I host? who is playing? | `INetSession` (`OfflineSession` until the netcode lands) |
+| Am I host? who is playing? | `INetSession` (`OfflineSession` solo and in tests, the NGO session when hosting or joining) |
+| Change shared state | `IRequestChannel` (`Scripts/Core/Requests/`) |
+| Plug in a feature's services | `IGameModule` + `ModuleCatalog` (`Scripts/Core/Modules/`) |
+| Talk to another feature | Contracts and events in `Scripts/Gameplay/Shared/` |
+| Change the gameplay scene | `ISceneFlow.GoTo` (`Scripts/Gameplay/Shared/Flow/`); a client's call asks the host |
+| Profile and settings saves | `LocalSaves` (`Scripts/Core/Save/`) |
+| Player input | `IGameInput` (`Scripts/Gameplay/Shared/Input/`) |
 | Screens and popups | `Panel` + `PanelService` + `PanelRegistry` + `UIRoot` |
-| Unity packages | `grep -oE '"com\.[a-z0-9.-]+"' Packages/manifest.json` (URP 17.3, Input System 1.19, Test Framework 1.6, Timeline, AI Navigation, MCP for Unity) |
+| Unity packages | `grep -oE '"com\.[a-z0-9.-]+"' Packages/manifest.json` (URP 17.3, Input System 1.19, Test Framework 1.6, Netcode for GameObjects 2.14, Multiplayer Services 2.5, Multiplayer Play Mode 2.0, glTFast, Timeline, AI Navigation, MCP for Unity) |
 
 Before any new class, manager, UI element or shader:
 
@@ -57,8 +64,8 @@ editor at a time.
 ## 4. Settings the code never mentions
 
 Unity 6000.3.15f1 · URP (shaders/materials must be URP; post-processing via Volumes) · Input System
-only (`UnityEngine.Input` throws) · Force Text. Netcode not chosen — see `knowledge.md`; write
-shared state with one owner anyway (`.claude/rules/coop.md`). If `ProjectSettings/ProjectVersion.txt`
+only (`UnityEngine.Input` throws) · Force Text. Netcode for GameObjects 2.x listen-host — see
+`knowledge.md`; write shared state with one owner (`.claude/rules/coop.md`). If `ProjectSettings/ProjectVersion.txt`
 or `Packages/manifest.json` no longer match this, the files win — update `knowledge.md`.
 
 ## 5. Token discipline
