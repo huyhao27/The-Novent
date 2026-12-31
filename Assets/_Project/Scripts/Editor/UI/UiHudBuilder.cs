@@ -64,6 +64,13 @@ namespace Novent.Editor.UI
             Boss(kit, Part<BossPart>(kit, draft, parts, "Boss"));
             Pickups(kit, Part<PickupPart>(kit, draft, parts, "Pickups"));
             Crew(kit, Part<CrewPart>(kit, draft, parts, "Crew"));
+            // What the marks beside the flyer keep off.
+            var taken = new List<Object>();
+            foreach (var path in new[] { "Oxygen/Back", "Oxygen/Column", "Oxygen/Alerts", "Belt/Slots", "Minimap/Map", "Objective/Card" })
+            {
+                taken.Add(draft.Root.Find(path));
+            }
+            Fill((RectTransform)draft.Root.Find("Compass"), "_obstacles", taken);
             Finish(draft, parts);
         }
 
@@ -79,26 +86,14 @@ namespace Novent.Editor.UI
 
         private static void Compass(UiKit kit, RectTransform part)
         {
-            const int maxBeacons = 4;
-            // The Oxy column and the bag stand at the lower left; arrows stop beside them.
-            var area = UiNodes.Fill(part, "Area", 140f, 0f, 0f, 200f);
-            var home = Arrow(kit, area, "Home", "Map_Home");
-            var beacons = new List<Object>();
-            for (var i = 0; i < maxBeacons; i++)
-            {
-                beacons.Add(Arrow(kit, area, "Beacon" + (i + 1), "Map_Beacon_On"));
-            }
-            Fill(part, "_area", area, "_home", home, "_beacons", beacons);
-        }
-
-        private static EdgeArrow Arrow(UiKit kit, Transform parent, string name, string sprite)
-        {
-            var arrow = kit.Add<EdgeArrow>(parent, UiWidgetBuilder.EdgeArrow, name);
-            var icon = arrow.transform.Find("Icon").GetComponent<ThemedImage>();
-            UiFields.Set(icon, "_sprite", sprite);
-            icon.Apply();
-            arrow.gameObject.SetActive(false);
-            return arrow;
+            // Sizes of render/dau-ve.mjs: the arrow's picture is square and larger than the card on it.
+            var marker = UiNodes.At(part, "Return", UiNodes.Center, 0f, 0f, 150f, 150f);
+            var pointer = UiNodes.Fill(marker, "Pointer");
+            var arrow = kit.Paint(pointer, "Return_Arrow_Orange", ColorRole.Clear);
+            var icon = kit.Paint(UiNodes.At(marker, "Icon", UiNodes.Center, 0f, 0f, 92f, 92f), "Return_Gate_Orange", ColorRole.Clear);
+            Fill(part, "_area", part, "_returnMarker", marker.gameObject.AddComponent<CanvasGroup>(), "_pointer", pointer,
+                "_arrow", arrow, "_icon", icon);
+            marker.gameObject.SetActive(false);
         }
 
         private static void Target(UiKit kit, RectTransform part)
@@ -149,10 +144,14 @@ namespace Novent.Editor.UI
         private static void Oxygen(UiKit kit, RectTransform part)
         {
             const int steps = 20;
-            var low = ScreenFrame(kit, part, "LowFrame", "Focus", ColorRole.Clear);
-            var critical = ScreenFrame(kit, part, "CriticalFrame", "PanelWarning", ColorRole.Clear);
-            // The warning frame's middle is painted; only its border may cover the game.
-            critical.GetComponent<Image>().fillCenter = false;
+            var low = ScreenFrame(part, "LowFrame", 16f);
+            kit.Paint((RectTransform)low.transform, "Focus", ColorRole.Warning, true);
+            var critical = ScreenFrame(part, "CriticalFrame", 0f);
+            StripedEdges(kit, critical.transform);
+
+            // Numbers over a bright wreck need a ground.
+            var back = UiNodes.At(part, "Back", UiNodes.BottomLeft, SideMargin + 104f, EdgeMargin - 14f, 270f, 236f);
+            kit.Paint(back, null, ColorRole.HudBack);
 
             var column = UiNodes.At(part, "Column", UiNodes.BottomLeft, SideMargin, EdgeMargin, 112f, 398f);
             var frame = kit.Paint(column, "Oxygen_Frame_Enough", ColorRole.Background);
@@ -163,22 +162,63 @@ namespace Novent.Editor.UI
             var gauge = UiFields.Set(column.gameObject.AddComponent<UiGauge>(),
                 "_fill", fill, "_fillSkin", window.GetComponent<ThemedImage>(), "_steps", steps);
 
-            var texts = UiNodes.At(part, "Texts", UiNodes.BottomLeft, SideMargin + 124f, EdgeMargin + 96f, 420f, 220f);
-            UiNodes.Column(texts, 4f, 0, TextAnchor.LowerLeft);
-            var warning = kit.Write(UiNodes.Item(texts, "Warning"), TextStyle.Heading, ColorRole.Warning);
-            var drain = kit.Write(UiNodes.Item(texts, "Drain"), TextStyle.Strong, ColorRole.Warning);
-            var bottles = kit.Write(UiNodes.Item(texts, "Bottles"), TextStyle.Small, ColorRole.TextSecondary);
-            var number = kit.Write(UiNodes.Item(texts, "Number"), TextStyle.Heading, ColorRole.Text);
-            Fill(part, "_gauge", gauge, "_frame", frame, "_number", number, "_warning", warning, "_drain", drain,
-                "_bottles", bottles, "_lowFrame", low, "_criticalFrame", critical);
+            var flash = UiNodes.At(column, "Flash", UiNodes.TopLeft, 24f, 39f, 40f, 320f);
+            kit.Paint(flash, null, ColorRole.White, true);
+            var flashGroup = flash.gameObject.AddComponent<CanvasGroup>();
+            flashGroup.alpha = 0f;
+
+            var texts = UiNodes.At(part, "Texts", UiNodes.BottomLeft, SideMargin + 124f, EdgeMargin + 96f, 300f, 130f);
+            UiNodes.Column(texts, 0f, 0, TextAnchor.LowerLeft);
+            var number = kit.Write(UiNodes.Item(texts, "Number"), TextStyle.Number, ColorRole.Oxygen, TextAnchor.LowerLeft, false);
+            var distance = kit.Write(UiNodes.Item(texts, "Distance"), TextStyle.Title, ColorRole.Text, TextAnchor.LowerLeft, false);
+
+            var alerts = UiNodes.At(part, "Alerts", UiNodes.BottomLeft, SideMargin, EdgeMargin + 410f, 440f, 110f);
+            UiNodes.Column(alerts, 10f, 0, TextAnchor.LowerLeft, false);
+            var bottles = kit.Write(UiNodes.Item(alerts, "Bottles", 440f), TextStyle.Small, ColorRole.Text);
+            var warning = Alert(kit, alerts, out var triangle);
+            Fill(part, "_gauge", gauge, "_frame", frame, "_number", number, "_warning", warning, "_drain", distance,
+                "_bottles", bottles, "_lowFrame", low, "_criticalFrame", critical, "_warningTriangle", triangle, "_warningFlash", flashGroup);
         }
 
-        private static CanvasGroup ScreenFrame(UiKit kit, RectTransform part, string name, string sprite, ColorRole color)
+        // At half a tank only the sign shows; the words come with the low level.
+        private static ThemedText Alert(UiKit kit, Transform parent, out CanvasGroup card)
         {
-            var rect = UiNodes.Fill(part, name, 16f, 16f, 16f, 16f);
-            kit.Paint(rect, sprite, color);
+            var rect = UiNodes.Item(parent, "Warning");
+            kit.Paint(rect, "PanelSub_Small", ColorRole.HudBack);
+            UiNodes.Row(rect, 12f, 14);
+            UiNodes.Hug(rect, true, true);
+            kit.Paint(UiNodes.Item(rect, "Sign", 34f, 34f), "Badge_Warning", ColorRole.Clear);
+            var text = kit.Write(UiNodes.Item(rect, "Text"), TextStyle.Button, ColorRole.Warning, TextAnchor.MiddleLeft, false);
+            card = rect.gameObject.AddComponent<CanvasGroup>();
+            rect.gameObject.SetActive(false);
+            return text;
+        }
+
+        private static CanvasGroup ScreenFrame(RectTransform part, string name, float inset)
+        {
+            var rect = UiNodes.Fill(part, name, inset, inset, inset, inset);
             rect.gameObject.SetActive(false);
             return rect.gameObject.AddComponent<CanvasGroup>();
+        }
+
+        private static void StripedEdges(UiKit kit, Transform parent)
+        {
+            const float width = 20f;
+            var edges = new[] { ("Top", new Vector2(0f, 1f), Vector2.one), ("Bottom", Vector2.zero, new Vector2(1f, 0f)),
+                ("Left", Vector2.zero, new Vector2(0f, 1f)), ("Right", new Vector2(1f, 0f), Vector2.one) };
+            foreach (var (name, min, max) in edges)
+            {
+                var edge = UiNodes.Fill(parent, name);
+                edge.anchorMin = min;
+                edge.anchorMax = max;
+                edge.pivot = (min + max) * 0.5f;
+                edge.sizeDelta = min.x == max.x ? new Vector2(width, 0f) : new Vector2(0f, width);
+                edge.anchoredPosition = Vector2.zero;
+                kit.Paint(edge, null, ColorRole.HudBack);
+                var stripes = UiNodes.Fill(edge, "Stripes");
+                kit.Paint(stripes, UiTheme.StripeSprite, ColorRole.Danger, true);
+                stripes.GetComponent<Image>().type = Image.Type.Tiled;
+            }
         }
 
         private static void Cargo(UiKit kit, RectTransform part)
@@ -313,17 +353,41 @@ namespace Novent.Editor.UI
             band.anchorMin = new Vector2(0f, 1f);
             band.offsetMin = new Vector2(0f, -100f);
             kit.Paint(band, null, ColorRole.HudBack);
-            var left = UiNodes.At(part, "Left", UiNodes.TopLeft, UiPanelDraft.Margin, 28f, 900f, 56f);
+            var left = UiNodes.At(part, "Left", UiNodes.TopLeft, 148f, 28f, 900f, 56f);
             UiNodes.Row(left, 24f);
-            kit.WriteKey(UiNodes.Item(left, "Station"), "ui.station.name", TextStyle.Heading, ColorRole.Text, TextAnchor.MiddleLeft, false);
-            var day = kit.Write(UiNodes.Item(left, "Day"), TextStyle.Body, ColorRole.TextSecondary, TextAnchor.MiddleLeft, false);
+            kit.WriteKey(UiNodes.Item(left, "Station"), "ui.station.name", TextStyle.Title, ColorRole.Text, TextAnchor.MiddleLeft, false);
             var right = UiNodes.At(part, "Right", UiNodes.TopRight, UiPanelDraft.Margin, 28f, 900f, 56f);
             UiNodes.Row(right, 20f, 0, TextAnchor.MiddleRight);
             var tally = kit.Write(UiNodes.Item(right, "Tally"), TextStyle.Strong, ColorRole.Text, TextAnchor.MiddleRight, false);
             KeyLabel(kit, right, "Notebook");
             KeyLabel(kit, right, "Storage");
             KeyLabel(kit, right, "Menu");
-            Fill(part, "_day", day, "_tally", tally);
+            var day = DayClock(kit, part, out var needle, out var slices);
+            var banner = kit.Write(UiNodes.At(part, "PhaseBanner", UiNodes.Center, 0f, 160f, 900f, 90f), TextStyle.Number, ColorRole.Text, TextAnchor.MiddleCenter, false);
+            banner.gameObject.SetActive(false);
+            Fill(part, "_day", day, "_tally", tally, "_needle", needle, "_activeSlices", slices, "_phaseBanner", banner);
+        }
+
+        // Six frames of 76 u drawn at 1.6: face, three lit slices, needle, plate (tram/hud.mjs in web 164).
+        private static ThemedText DayClock(UiKit kit, RectTransform part, out RectTransform needle, out List<Object> slices)
+        {
+            const string strip = "DayClock_Sheet";
+            const int frames = 6;
+            const float size = 122f;
+            var clock = UiNodes.At(part, "DayClock", UiNodes.TopLeft, 13f, 3f, size, size);
+            kit.PaintFrame(UiNodes.Fill(clock, "Face"), strip, 0, frames);
+            slices = new List<Object>();
+            for (var i = 0; i < 3; i++)
+            {
+                var slice = UiNodes.Fill(clock, "Slice" + (i + 1));
+                kit.PaintFrame(slice, strip, i + 1, frames);
+                slice.gameObject.SetActive(false);
+                slices.Add(slice);
+            }
+            needle = UiNodes.Fill(clock, "Needle");
+            kit.PaintFrame(needle, strip, 4, frames);
+            kit.PaintFrame(UiNodes.At(clock, "Plate", UiNodes.TopLeft, 0f, 54f, size, size), strip, 5, frames);
+            return kit.Write(UiNodes.At(clock, "Day", UiNodes.Top, 0f, 99f, size, 32f), TextStyle.Strong, ColorRole.Text, TextAnchor.MiddleCenter, false);
         }
 
         // Reminders, not buttons: in the station the mouse belongs to nothing on the HUD.
@@ -365,6 +429,13 @@ namespace Novent.Editor.UI
             var corner = UiNodes.At(draft.Frame, "HeaderRight", UiNodes.TopRight, UiPanelDraft.Margin, 28f, 700f, 56f);
             UiNodes.Row(corner, 0f, 0, TextAnchor.MiddleRight);
             var close = draft.CloseButton(corner, "ui.map.close", "ui.key.Map");
+            // Time runs on under the map, so the tank stays in sight.
+            var oxygen = UiNodes.At(draft.Frame, "Oxygen", UiNodes.TopLeft, 860f, 20f, 562f, 76f);
+            UiNodes.Row(oxygen, 24f, 0, TextAnchor.MiddleRight);
+            var warning = Alert(kit, oxygen, out var triangle);
+            var number = kit.Write(UiNodes.Item(oxygen, "Number"), TextStyle.Number, ColorRole.Oxygen, TextAnchor.MiddleRight, false);
+            var tank = UiFields.Set(oxygen.gameObject.AddComponent<OxygenPart>(), "_config", kit.Hud, "_number", number,
+                "_warning", warning, "_warningTriangle", triangle);
             var keys = UiNodes.At(draft.Frame, "Keys", UiNodes.BottomLeft, UiPanelDraft.Margin, 10f, 1464f, 40f);
             UiNodes.Row(keys, 10f, 0, TextAnchor.MiddleLeft);
             UiMenuBuilder.KeyHint(kit, keys, "ui.map.zoom", "ui.key.Wheel", "ui.key.Plus", "ui.key.Minus");
@@ -374,7 +445,7 @@ namespace Novent.Editor.UI
             UiNodes.Column(side, 10f, 20);
             kit.WriteKey(UiNodes.Item(side, "Title"), "ui.map.legend", TextStyle.Heading, ColorRole.Text);
             var legend = draft.FlowList(side, "Items", UiItemBuilder.LineOnNavy);
-            UiFields.Set(draft.Root.GetComponent<WorldMapPanel>(), "_config", kit.Hud, "_view", view, "_legend", legend, "_close", close,
+            UiFields.Set(draft.Root.GetComponent<WorldMapPanel>(), "_config", kit.Hud, "_view", view, "_legend", legend, "_close", close, "_oxygen", tank,
                 "_isFullScreen", true);
             draft.Save();
         }
@@ -385,14 +456,17 @@ namespace Novent.Editor.UI
             var parts = new List<Object>();
             var part = Part<HintPart>(kit, draft, parts, "Hint");
             var ring = UiNodes.At(part, "Ring", UiNodes.Center, 0f, 0f, 150f, 150f);
-            kit.Paint(ring, UiTheme.RingSprite, ColorRole.Good, true);
+            kit.Paint(ring, "MARK_Target_Teal", ColorRole.Clear);
+            var needle = UiNodes.At(part, "Needle", UiNodes.Center, 0f, 0f, 90f, 90f);
+            kit.Paint(needle, UiTheme.NeedleSprite, ColorRole.Accent, true);
+            needle.gameObject.SetActive(false);
             var group = ring.gameObject.AddComponent<CanvasGroup>();
             var card = UiNodes.At(part, "Card", UiNodes.Bottom, 0f, 236f, 640f, 60f);
             kit.Paint(card, "NameTag", ColorRole.HudBack);
             UiNodes.Row(card, 0f, 0, TextAnchor.MiddleCenter).padding = new RectOffset(48, 48, 14, 14);
             UiNodes.Hug(card, true, true);
             var text = kit.Write(UiNodes.Item(card, "Text"), TextStyle.Strong, ColorRole.Text, TextAnchor.MiddleCenter, false);
-            Fill(part, "_area", part, "_card", card, "_text", text, "_ring", group);
+            Fill(part, "_area", part, "_card", card, "_text", text, "_ring", group, "_targetArrow", needle);
             card.gameObject.SetActive(false);
             ring.gameObject.SetActive(false);
             Finish(draft, parts);

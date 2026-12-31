@@ -125,6 +125,23 @@ namespace Novent.Editor.UI
             var stash = kit.Write(UiNodes.Item(left, "Stash"), TextStyle.Small, ColorRole.TextSecondary);
             UiHudBuilder.Fill(part, "_state", state, "_job", job, "_queue", queue, "_counter", counter, "_stash", stash,
                 "_heat", Gauge(kit, box, "Heat", "Icon_Heat"), "_waste", Gauge(kit, box, "Waste", "Icon_Waste"));
+            Dial(kit, part);
+        }
+
+        // Over the machine itself: the ring runs round the product while it is made.
+        private static void Dial(UiKit kit, RectTransform part)
+        {
+            var dial = UiNodes.At(part, "Dial", UiNodes.Center, 0f, 0f, 88f, 90f);
+            kit.Paint(dial, "MachineDial", ColorRole.HudBack);
+            var ring = UiNodes.Fill(dial, "Ring");
+            var fill = kit.PaintFill(ring, "MachineDial_Ring_Good", ColorRole.Good, Image.FillMethod.Radial360);
+            var product = kit.Picture(UiNodes.At(dial, "Product", UiNodes.Center, 0f, 1f, 44f, 44f));
+            var gauge = UiFields.Set(dial.gameObject.AddComponent<UiGauge>(), "_fill", fill, "_fillSkin", ring.GetComponent<ThemedImage>());
+            var blocked = UiNodes.At(part, "Blocked", UiNodes.Center, 0f, 0f, 40f, 40f);
+            kit.Paint(blocked, "Badge_Warning", ColorRole.Clear);
+            dial.gameObject.SetActive(false);
+            blocked.gameObject.SetActive(false);
+            UiHudBuilder.Fill(part, "_dialArea", part, "_dial", gauge, "_dialProduct", product, "_dialTheme", kit.Theme, "_blockedBadge", blocked);
         }
 
         private static UiItemList IconColumn(UiKit kit, Transform parent, string name, string titleKey)

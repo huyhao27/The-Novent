@@ -12,11 +12,7 @@ namespace Novent.UI.Hud
         [Range(0f, 1f)] public float OxygenLowRatio = 0.25f;
         [Range(0f, 1f)] public float OxygenCriticalRatio = 0.1f;
 
-        [Tooltip("Drain above the calmest drain of this trip, times this, counts as fast.")]
-        public float FastDrainFactor = 1.05f;
 
-        [Tooltip("Blinks per second of the low-Oxy frame. Steady with reduced motion.")]
-        public float WarningBlinkRate = 1f;
 
         [Header("Cargo")]
         [Range(0f, 1f)] public float CargoNearlyFullRatio = 0.9f;

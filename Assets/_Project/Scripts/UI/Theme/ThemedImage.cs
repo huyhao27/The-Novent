@@ -63,7 +63,7 @@ namespace Novent.UI.Theme
             _image.color = _theme.Color(sprite != null && !_isTinted ? ColorRole.White : _color);
             // An Image without a sprite ignores its fill amount and would always look full.
             _image.sprite = sprite == null && _image.type == Image.Type.Filled ? _theme.Sprite(UiTheme.FlatSprite) : sprite;
-            if (sprite != null && _image.type != Image.Type.Filled)
+            if (sprite != null && _image.type is not (Image.Type.Filled or Image.Type.Tiled))
             {
                 _image.type = sprite.border.sqrMagnitude > 0f ? Image.Type.Sliced : Image.Type.Simple;
             }

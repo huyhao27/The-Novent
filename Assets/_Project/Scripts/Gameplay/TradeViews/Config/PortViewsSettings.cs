@@ -56,9 +56,6 @@ namespace Novent.Gameplay.TradeViews
 
         [Header("Machines")]
         public float MachineTextHeight = 1.9f;
-        public float JobIconHeight = 2.75f;
-        public Vector2 JobBarSize = new(1f, 0.12f);
-        public float JobBarHeight = 2.3f;
         [Tooltip("Heat and waste bars: height in u, shift on screen.")]
         public Vector2 HeatBarAt = new(0.9f, -1.53f);
         public Vector2 WasteBarAt = new(0.6f, 0.85f);

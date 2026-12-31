@@ -77,6 +77,16 @@ namespace Novent.Editor.UI
             return image;
         }
 
+        /// <summary>One frame of a strip of equal frames lying side by side.</summary>
+        public void PaintFrame(RectTransform rect, string strip, int index, int count)
+        {
+            var image = rect.gameObject.AddComponent<RawImage>();
+            image.raycastTarget = false;
+            var sprite = Theme.Sprite(strip);
+            image.texture = sprite != null ? sprite.texture : null;
+            image.uvRect = new Rect(index / (float)count, 0f, 1f / count, 1f);
+        }
+
         /// <summary>An Image whose sprite comes from the visual catalog at runtime.</summary>
         public Image Picture(RectTransform rect)
         {

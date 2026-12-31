@@ -18,6 +18,7 @@ namespace Novent.Editor.UI
         private const string FilePrefix = "UI_";
         private const int FlatSize = 8;
         private const int RingSize = 128;
+        private const int StripeSize = 32;
         private const float RingThickness = 12f;
 
         public static UiTheme Build()
@@ -109,6 +110,8 @@ namespace Novent.Editor.UI
             }
             sprites[UiTheme.FlatSprite] = Shape(UiTheme.FlatSprite, FlatSize, (x, y) => 1f);
             sprites[UiTheme.RingSprite] = Shape(UiTheme.RingSprite, RingSize, RingAlpha);
+            sprites[UiTheme.StripeSprite] = Shape(UiTheme.StripeSprite, StripeSize, (x, y) => (x + y) % StripeSize < StripeSize / 2 ? 1f : 0f);
+            sprites[UiTheme.NeedleSprite] = Shape(UiTheme.NeedleSprite, RingSize, NeedleAlpha);
             return sprites;
         }
 
@@ -130,6 +133,22 @@ namespace Novent.Editor.UI
             var distance = Vector2.Distance(new Vector2(x, y), new Vector2(radius, radius));
             var middle = radius - 1f - RingThickness * 0.5f;
             return Mathf.Clamp01(RingThickness * 0.5f + 0.5f - Mathf.Abs(distance - middle));
+        }
+
+        // Points right: a wide head that narrows into a long thin tail, with a soft glow (render/kim.mjs in web 164).
+        private static float NeedleAlpha(float x, float y)
+        {
+            const float drawn = 56f;
+            const float tail = -20f;
+            const float shoulder = 3.3f;
+            const float tip = 13f;
+            var along = x / RingSize * drawn - drawn * 0.5f;
+            var aside = Mathf.Abs(y / RingSize * drawn - drawn * 0.5f);
+            var width = along < shoulder ? 1.5f * Mathf.InverseLerp(tail, shoulder, along) : 5.2f * Mathf.InverseLerp(tip, shoulder, along);
+            var beyond = Mathf.Max(aside - width, along - tip, tail - along);
+            var core = Mathf.Clamp01(0.5f - beyond * 2f);
+            var glow = 0.35f * Mathf.Exp(-Mathf.Max(0f, beyond) * 0.6f) * Mathf.InverseLerp(drawn * 0.5f, drawn * 0.35f, Mathf.Max(Mathf.Abs(along), aside));
+            return Mathf.Max(core, glow) * Mathf.InverseLerp(tail, tail + 12f, along);
         }
 
         private static Sprite Shape(string name, int size, System.Func<float, float, float> alpha)

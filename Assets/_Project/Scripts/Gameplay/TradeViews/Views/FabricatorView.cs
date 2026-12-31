@@ -13,7 +13,6 @@ namespace Novent.Gameplay.TradeViews
 
         private readonly PortKit _kit;
         private readonly ISpriteView _body;
-        private readonly GoodsView _job;
         private readonly IWorldBar _heat;
         private readonly IWorldLabel _state;
         private FabricatorState? _shown;
@@ -26,8 +25,6 @@ namespace Novent.Gameplay.TradeViews
             _body = kit.CreateScenery(new Vector2(1.2f, 1.2f), 1.2f);
             _body.SetPosition(spot);
             _state = kit.CreateLabel(spot, settings.MachineTextHeight);
-            _job = new GoodsView(kit);
-            PortPlacement.PlaceCard(_job.Sprite, spot, new Vector2(settings.JobIconHeight, 0f));
             _heat = kit.CreateBar(PortPlacement.Beside(spot, settings.HeatBarAt.y), settings.HeatBarAt.x, settings.LevelBarSize);
         }
 
@@ -45,7 +42,8 @@ namespace Novent.Gameplay.TradeViews
                 _state.SetColor(color);
             }
 
-            _job.Show(session.JobProductKey);
+            // While it works the HUD's dial stands here and shows the product and what blocks it.
+            _state.SetVisible(session.JobProductKey == null);
 
             _heat.SetVisible(session.HasMaintenance);
             _heat.SetValue(session.MaxHeat > 0f ? session.Heat / session.MaxHeat : 0f);

@@ -14,8 +14,6 @@ namespace Novent.UI.Hud
         private const float DoorHideDistance = 6f;
 
         [SerializeField] private RectTransform _area;
-        [SerializeField] private EdgeArrow _home;
-        [SerializeField] private EdgeArrow[] _beacons;
         [SerializeField] private CanvasGroup _returnMarker;
         [SerializeField] private RectTransform _pointer;
         [SerializeField] private ThemedImage _arrow;
@@ -44,15 +42,6 @@ namespace Novent.UI.Hud
             Services.TryGet(out _preferences);
             _oxygen ??= new OxygenReader(Settings);
             _shownArt.Forget();
-            // Retire the arrows still wired in older prefabs.
-            SetActive(_home, false);
-            if (_beacons != null)
-            {
-                foreach (var beacon in _beacons)
-                {
-                    SetActive(beacon, false);
-                }
-            }
             SetActive(_returnMarker, false);
         }
 

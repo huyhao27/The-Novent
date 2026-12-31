@@ -18,7 +18,7 @@ namespace Novent.UI.Hud
     {
         private static readonly string[] s_fills =
         {
-            "Oxygen_Fill_Enough", "Oxygen_Fill_Enough", "Oxygen_Fill_Low", "Oxygen_Fill_Danger"
+            "Oxygen_Fill_Enough", "Oxygen_Fill_Low", "Oxygen_Fill_Low", "Oxygen_Fill_Danger"
         };
 
         private static readonly string[] s_frames =
@@ -46,7 +46,6 @@ namespace Novent.UI.Hud
 
         [SerializeField] private CanvasGroup _warningTriangle;
         [SerializeField] private CanvasGroup _warningFlash;
-        [SerializeField] private ThemedImage _halfStripes;
         [SerializeField] private RectTransform _distanceIcon;
 
         private IFlyers _flyers;
@@ -99,7 +98,10 @@ namespace Novent.UI.Hud
             {
                 return;
             }
-            _gauge.SetRatio(OxygenReader.RatioOf(flyer));
+            if (_gauge != null)
+            {
+                _gauge.SetRatio(OxygenReader.RatioOf(flyer));
+            }
             var whole = Mathf.CeilToInt(flyer.Oxygen);
             var capacity = Mathf.RoundToInt(flyer.MaxOxygen);
             if (_oxygen.Changes((whole, capacity)))
@@ -142,14 +144,17 @@ namespace Novent.UI.Hud
         private void ShowLevel(OxygenLevel level)
         {
             var index = (int)level;
-            _gauge.SetSkin(s_fills[index], s_colors[index]);
-            _frame.SetSprite(s_frames[index]);
-            _number.SetColor(level >= OxygenLevel.Low ? s_colors[index] : ColorRole.Text);
+            // The map shows the number alone.
+            if (_gauge != null)
+            {
+                _gauge.SetSkin(s_fills[index], s_colors[index]);
+                _frame.SetSprite(s_frames[index]);
+            }
+            _number.SetColor(level == OxygenLevel.Critical ? ColorRole.Text : ColorRole.Oxygen);
             _warning.SetColor(s_colors[index]);
             var warning = OxygenReader.WarningKey(level);
             _warning.SetOrHide(warning == null ? null : Text.Get(warning));
             SetActive(_warningTriangle, level != OxygenLevel.Fine);
-            SetActive(_halfStripes, level == OxygenLevel.Half);
             SetActive(_lowFrame, level == OxygenLevel.Low);
             SetActive(_criticalFrame, level == OxygenLevel.Critical);
         }

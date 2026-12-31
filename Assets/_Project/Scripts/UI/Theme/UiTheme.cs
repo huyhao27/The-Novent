@@ -14,6 +14,10 @@ namespace Novent.UI.Theme
         public const string FlatSprite = "Flat";
 
         /// <summary>A plain white ring for round gauges; made by the prefab builder.</summary>
+        public const string NeedleSprite = "Needle";
+
+        public const string StripeSprite = "Stripe";
+
         public const string RingSprite = "Ring";
 
         [SerializeField] private List<ColorEntry> _colors = DefaultColors();
