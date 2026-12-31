@@ -28,6 +28,12 @@ namespace Novent.UI.Port
                 : ratio > DangerPatience ? PatienceLevel.Low : PatienceLevel.Danger;
         }
 
+        public static (bool HasJob, bool IsBlocked) FabricatorDial(ITradeSession session)
+        {
+            var blocked = session.Block & (TradeBlock.CounterFull | TradeBlock.WasteFull | TradeBlock.Overheated);
+            return (session.JobProductKey != null, blocked != 0);
+        }
+
         public static MachineState StateOf(ITradeSession session)
         {
             if ((session.Block & TradeBlock.Overheated) != 0 || session.IsOverheated)

@@ -1,5 +1,6 @@
 using Novent.Core;
 using Novent.Gameplay.Shared.Audio;
+using Novent.Gameplay.Shared.Interaction;
 using Novent.UI.Hud;
 using Novent.UI.Menu;
 using Novent.UI.Theme;
@@ -17,6 +18,10 @@ namespace Novent.UI.Hints
         [Tooltip("Ring over the place meant; blinks when nobody goes there.")]
         [SerializeField] private CanvasGroup _ring;
 
+        [Tooltip("Target arrow pointing right in its rest pose.")]
+        [SerializeField] private RectTransform _targetArrow;
+        [SerializeField] private RectTransform[] _obstacles;
+
         [Tooltip("Blinks per second.")]
         [SerializeField] private float _blinkRate = 1.5f;
 
@@ -27,6 +32,8 @@ namespace Novent.UI.Hints
         private HintDirector _director;
         private HintReader _reader;
         private PanelService _panels;
+        private IInteractions _interactions;
+        private float _hiddenAt = float.NegativeInfinity;
         private UiSettings _settings;
         private Shown<string> _shownText;
         private Shown<bool> _isUrgent;
@@ -37,6 +44,8 @@ namespace Novent.UI.Hints
         {
             _panels = Services.Get<PanelService>();
             _settings = Services.Get<UiSettings>();
+            _interactions = Services.Get<IInteractions>();
+            ClearTarget();
             _height = _card.anchoredPosition.y;
             _director ??= new HintDirector(Services.Get<HintMemory>(), HintSteps.All);
             _reader = new HintReader(_facts);
@@ -60,7 +69,7 @@ namespace Novent.UI.Hints
             SetActive(_card, step != null);
             if (step == null)
             {
-                SetActive(_ring, false);
+                ClearTarget();
                 return;
             }
             if (_heardStep.Changes(step.Id))
@@ -77,23 +86,59 @@ namespace Novent.UI.Hints
             {
                 _text.Set(Text.Get("ui.hint." + textId, _facts.DrillSlot));
             }
-            ShowRing(step.Target?.Invoke(_facts));
+            ShowTarget(_panels.Top == null ? step.Target?.Invoke(_facts) : null);
         }
 
-        private void ShowRing(Vector2? target)
+        private void ClearTarget()
         {
-            var local = Vector2.zero;
-            var isShown = target.HasValue && ScreenAnchor.TryProject(_area, target.Value, 0f, out local)
-                && _area.rect.Contains(local);
-            SetActive(_ring, isShown);
-            if (!isShown)
+            SetActive(_ring, false);
+            SetActive(_targetArrow, false);
+            _hiddenAt = float.NegativeInfinity;
+        }
+
+        private void ShowTarget(Vector2? target)
+        {
+            if (!target.HasValue || !ScreenAnchor.TryProject(_area, target.Value, 0f, out var point))
             {
+                ClearTarget();
                 return;
             }
-            _ring.transform.localPosition = local;
-            var isSteady = _settings.IsFlickerReduced || _settings.IsMotionReduced;
-            var isDim = _director.IsBlinking && !isSteady && Mathf.Repeat(Time.unscaledTime * _blinkRate, 1f) > 0.5f;
-            _ring.alpha = isDim ? 0.25f : 1f;
+
+            var tripHud = _panels.OpenPanel<TripHudPanel>();
+            var compass = tripHud == null ? null : tripHud.Part<CompassPart>();
+            var obstacles = compass == null ? _obstacles : compass.Obstacles ?? _obstacles;
+            var isOnScreen = GuidancePlacement.IsVisible(_area.rect, point)
+                && !GuidancePlacement.IsCovered(_area, obstacles, point);
+            SetActive(_ring, isOnScreen);
+            if (_ring != null && isOnScreen)
+            {
+                _ring.transform.localPosition = point;
+                var isSteady = _settings.IsFlickerReduced || _settings.IsMotionReduced;
+                var isDim = _director.IsBlinking && !isSteady && Mathf.Repeat(Time.unscaledTime * _blinkRate, 1f) > 0.5f;
+                _ring.alpha = isDim ? 0.25f : 1f;
+            }
+            if (!isOnScreen)
+            {
+                _hiddenAt = Time.unscaledTime;
+            }
+
+            var actor = _interactions.Actor;
+            if (_targetArrow == null || actor == null || !GuidancePlacement.ShowTargetArrow(Time.unscaledTime - _hiddenAt)
+                || !ScreenAnchor.TryProject(_area, actor.Position, 0.3f, out var from)
+                || !ScreenAnchor.TryProject(_area, actor.Position, 0.6f, out var origin)
+                || point == from)
+            {
+                SetActive(_targetArrow, false);
+                return;
+            }
+
+            var direction = (point - from).normalized;
+            var returnMarker = compass == null ? null : compass.VisibleMarker;
+            var promptPart = tripHud == null ? null : tripHud.Part<PromptPart>();
+            var prompt = promptPart == null ? null : promptPart.VisiblePrompt;
+            _targetArrow.localPosition = GuidancePlacement.Place(_area, origin, direction, 42f, 32f, obstacles, returnMarker, prompt);
+            _targetArrow.localRotation = GuidancePlacement.Rotation(direction);
+            SetActive(_targetArrow, true);
         }
     }
 }

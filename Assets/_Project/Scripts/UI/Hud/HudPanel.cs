@@ -13,6 +13,18 @@ namespace Novent.UI.Hud
         private UiSettings _settings;
         private float _scale;
 
+        internal T Part<T>() where T : HudPart
+        {
+            foreach (var part in _parts)
+            {
+                if (part is T match)
+                {
+                    return match;
+                }
+            }
+            return null;
+        }
+
         protected override void OnOpened()
         {
             Services.TryGet(out _settings);

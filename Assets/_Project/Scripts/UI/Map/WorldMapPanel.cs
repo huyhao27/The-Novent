@@ -28,6 +28,7 @@ namespace Novent.UI.Map
         [SerializeField] private MapView _view;
         [SerializeField] private UiItemList _legend;
         [SerializeField] private Button _close;
+        [SerializeField] private OxygenPart _oxygen;
 
         private readonly List<ItemModel> _rows = new();
         private ITripMap _map;
@@ -58,6 +59,10 @@ namespace Novent.UI.Map
                 Panels.Close(this);
                 return;
             }
+            if (_oxygen != null)
+            {
+                _oxygen.Refresh(Time.unscaledDeltaTime);
+            }
             _untilRefresh -= Time.unscaledDeltaTime;
             Zoom();
             if (_untilRefresh > 0f)
@@ -83,16 +88,34 @@ namespace Novent.UI.Map
             }
             _dragFrom = null;
             _view.Begin();
+            if (_oxygen != null)
+            {
+                _oxygen.Begin();
+                var tripHud = Panels.OpenPanel<TripHudPanel>();
+                var tripOxygen = tripHud == null ? null : tripHud.Part<OxygenPart>();
+                if (tripOxygen != null)
+                {
+                    _oxygen.LastCrossing = tripOxygen.LastCrossing;
+                }
+            }
             _untilRefresh = 0f;
         }
 
         protected override void OnClosed()
         {
+            if (_oxygen != null)
+            {
+                _oxygen.End();
+            }
             _keys?.SetMapOpen(false);
         }
 
         private void OnDestroy()
         {
+            if (IsOpen && _oxygen != null)
+            {
+                _oxygen.End();
+            }
             // The scene went away under an open map; the keys outlive it.
             _keys?.SetMapOpen(false);
         }

@@ -1,23 +1,21 @@
 using System;
+using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
+using UnityEngine;
 
 namespace Novent.UI.Hud
 {
-    /// <summary>Turns the flyer's tank into what the gauge says.</summary>
+    /// <summary>Turns the local tank and current scene into HUD values.</summary>
     public sealed class OxygenReader
     {
+        private const float HalfFlashSeconds = 0.6f;
+        private const float RepeatFlashSeconds = 0.33f;
+
         private readonly HudSettings _settings;
-        private float _calmDrain;
 
         public OxygenReader(HudSettings settings)
         {
             _settings = settings ?? throw new ArgumentNullException(nameof(settings));
-            Reset();
-        }
-
-        public void Reset()
-        {
-            _calmDrain = float.PositiveInfinity;
         }
 
         public OxygenLevel LevelOf(IFlyer flyer)
@@ -33,14 +31,43 @@ namespace Novent.UI.Hud
             return flyer.MaxOxygen > 0f ? flyer.Oxygen / flyer.MaxOxygen : 0f;
         }
 
-        // The base drain depends on suit and scene, so the calmest value seen this trip is the reference.
-        public bool IsDrainingFast(IFlyer flyer)
+        public static int? DistanceToStation(MapScene scene, IFlyer flyer)
         {
-            if (flyer.OxygenDrain > 0f)
+            if (scene == null || scene.Id == SceneIds.Cinder)
             {
-                _calmDrain = Math.Min(_calmDrain, flyer.OxygenDrain);
+                return null;
             }
-            return flyer.TowedPodId != null || flyer.OxygenDrain > _calmDrain * _settings.FastDrainFactor;
+            var metres = Vector2.Distance(flyer.Position, scene.AirlockPoint ?? scene.Spawn);
+            return Mathf.FloorToInt(metres + 0.5f);
+        }
+
+        public static string DrainMarks(IFlyer flyer)
+        {
+            return flyer.OxygenDrainMarks >= 2 ? "\u203A\u203A" : flyer.OxygenDrainMarks == 1 ? "\u203A" : "";
+        }
+
+        public static string WarningKey(OxygenLevel level)
+        {
+            return level switch
+            {
+                OxygenLevel.Low => "ui.hud.oxygen-low",
+                OxygenLevel.Critical => "ui.hud.oxygen-critical",
+                _ => null
+            };
+        }
+
+        public static float Flash(OxygenLevel level, float secondsSinceCrossing, bool isReduced)
+        {
+            if (level == OxygenLevel.Fine || secondsSinceCrossing < 0f || float.IsInfinity(secondsSinceCrossing) || isReduced)
+            {
+                return 0f;
+            }
+            if (level == OxygenLevel.Half)
+            {
+                return Mathf.Clamp01(1f - secondsSinceCrossing / HalfFlashSeconds);
+            }
+            var interval = level == OxygenLevel.Low ? 1.5f : 0.7f;
+            return Mathf.Clamp01(1f - (secondsSinceCrossing % interval) / RepeatFlashSeconds);
         }
     }
 }

@@ -15,6 +15,8 @@ namespace Novent.UI.Hud
 
         private IInteractions _interactions;
 
+        internal RectTransform VisiblePrompt => _stack != null && _stack.gameObject.activeInHierarchy ? _stack : null;
+
         protected override void OnBegin()
         {
             _interactions = Services.Get<IInteractions>();

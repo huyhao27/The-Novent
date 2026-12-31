@@ -102,7 +102,7 @@ namespace Novent.UI.Flow
             var isTrading = _trade.Session != null;
             Show<TripHudPanel>(isOut);
             Show<PortHudPanel>(!isOut && isTrading);
-            Show<StationHudPanel>(!isOut && !isTrading && _flow.Current != GameScene.Expedition);
+            Show<StationHudPanel>(DayClock.IsVisible(isOut, isTrading, _flow.Current == GameScene.Expedition));
         }
 
         private void Show<T>(bool isShown) where T : Panel

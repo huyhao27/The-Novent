@@ -9,13 +9,9 @@ using UnityEngine;
 
 namespace Novent.Gameplay.TripViews
 {
-    /// <summary>The crew: bodies, tool in hand and the ring that tells players apart.</summary>
+    /// <summary>The crew: bodies, tool in hand.</summary>
     public sealed class PlayerView : TripView
     {
-        private const float RingRadius = 0.42f;
-        private const float RingWidth = 0.05f;
-        private const float RingAlpha = 0.7f;
-
         // The tool stays up this long after a shot, so single shots do not make it nod.
         private const float AimSeconds = 0.2f;
 
@@ -77,9 +73,6 @@ namespace Novent.Gameplay.TripViews
             body.SetVisible(PlayerLook.IsShown(flyer.IsInvulnerable && !Kit.Comfort.IsFlickerReduced, frame.Time));
             body.SetAlpha(flyer.IsInvulnerable && Kit.Comfort.IsFlickerReduced ? PlayerLook.SafeAlpha : 1f);
 
-            var ring = AccentOf(seat);
-            ring.a = RingAlpha;
-            Kit.Shapes.AddGroundRing(position, RingRadius, RingWidth, ring);
             if (flyer.State == FlyerState.Stunned)
             {
                 DrawStun(position, flyer.Radius * StunRadius);

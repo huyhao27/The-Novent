@@ -1,4 +1,7 @@
 using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.DayCycle;
+using Novent.Gameplay.Shared.Map;
+using Novent.UI.Hints;
 using Novent.Tests.UI.Fakes;
 using Novent.UI.Hud;
 using NUnit.Framework;
@@ -61,20 +64,167 @@ namespace Novent.Tests.UI
             Assert.That(reader.LevelOf(new FakeDiver { Oxygen = oxygen }), Is.EqualTo(expected));
         }
 
-        [Test]
-        public void OxygenReader_Drain_IsFastAgainstTheCalmestSeen()
+        [TestCase(0, "")]
+        [TestCase(1, "\u203A")]
+        [TestCase(2, "\u203A\u203A")]
+        public void OxygenReader_DrainMarks_UseTheSimulatedMultiplier(int marks, string expected)
         {
+            var flyer = new FakeDiver { OxygenDrain = 2f, OxygenDrainMarks = marks };
+            Assert.That(OxygenReader.DrainMarks(flyer), Is.EqualTo(expected));
+        }
+
+        [TestCase(false, false, false, true)]
+        [TestCase(true, false, true, false)]
+        [TestCase(true, false, false, false)]
+        [TestCase(false, false, true, false)]
+        [TestCase(false, true, false, false)]
+        public void DayClock_Visibility_OnlyInStation(bool flying, bool trading, bool expedition, bool shown)
+        {
+            Assert.That(DayClock.IsVisible(flying, trading, expedition), Is.EqualTo(shown));
+        }
+
+        [TestCase(DayPhase.Morning, 0, 2, 60f)]
+        [TestCase(DayPhase.Afternoon, 1, 1, -60f)]
+        [TestCase(DayPhase.Evening, 2, 0, -180f)]
+        [TestCase(DayPhase.Sleep, 2, 0, -180f)]
+        public void DayClock_Phase_ShowsSliceTripsAndAngle(DayPhase phase, int slice, int trips, float angle)
+        {
+            Assert.That(DayClock.ActiveSlice(phase), Is.EqualTo(slice));
+            Assert.That(DayClock.TripsLeft(phase), Is.EqualTo(trips));
+            Assert.That(DayClock.NeedleAngle(phase), Is.EqualTo(angle));
+        }
+
+        [Test]
+        public void DayClock_Advances_OnlyForLaterSlicesOnTheSameDay()
+        {
+            Assert.That(DayClock.Advances(2, DayPhase.Morning, 2, DayPhase.Evening), Is.True);
+            Assert.That(DayClock.Advances(2, DayPhase.Evening, 2, DayPhase.Sleep), Is.False);
+            Assert.That(DayClock.Advances(2, DayPhase.Sleep, 3, DayPhase.Morning), Is.False);
+        }
+
+        [Test]
+        public void OxygenReader_Distance_UsesEachFlyerAndTheAirlock()
+        {
+            var scene = new MapScene { Id = SceneIds.Belt, AirlockPoint = new Vector2(3f, 4f) };
+            var first = new FakeDiver { Oxygen = 25f, MaxOxygen = 50f };
+            var second = new FakeDiver { Position = new Vector2(3f, 16.5f), Oxygen = 25f };
             var reader = new OxygenReader(new HudSettings());
-            var diver = new FakeDiver { OxygenDrain = 1f };
-            Assert.That(reader.IsDrainingFast(diver), Is.False);
 
-            diver.OxygenDrain = 1.5f;
-            Assert.That(reader.IsDrainingFast(diver), Is.True);
+            Assert.That(OxygenReader.DistanceToStation(scene, first), Is.EqualTo(5));
+            Assert.That(OxygenReader.DistanceToStation(scene, second), Is.EqualTo(13));
+            Assert.That(reader.LevelOf(first), Is.EqualTo(OxygenLevel.Half));
+            Assert.That(reader.LevelOf(second), Is.EqualTo(OxygenLevel.Low));
+            Assert.That(OxygenReader.DistanceToStation(new MapScene { Id = SceneIds.Cinder }, first), Is.Null);
+        }
 
-            diver.OxygenDrain = 1f;
-            Assert.That(reader.IsDrainingFast(diver), Is.False);
-            diver.TowedPodId = GameIds.PodIngrid;
-            Assert.That(reader.IsDrainingFast(diver), Is.True);
+        [TestCase(OxygenLevel.Half, 0.6f)]
+        [TestCase(OxygenLevel.Low, 1.5f)]
+        [TestCase(OxygenLevel.Critical, 0.7f)]
+        public void OxygenReader_Flash_RepeatsOnlyAtLowAndCritical(OxygenLevel level, float interval)
+        {
+            Assert.That(OxygenReader.Flash(level, 0f, false), Is.EqualTo(1f));
+            Assert.That(OxygenReader.Flash(level, 0.5f, true), Is.Zero);
+            Assert.That(OxygenReader.Flash(level, interval, false), Is.EqualTo(level == OxygenLevel.Half ? 0f : 1f));
+            Assert.That(OxygenReader.Flash(OxygenLevel.Fine, interval, false), Is.Zero);
+        }
+
+        [TestCase(OxygenLevel.Half, null)]
+        [TestCase(OxygenLevel.Low, "ui.hud.oxygen-low")]
+        [TestCase(OxygenLevel.Critical, "ui.hud.oxygen-critical")]
+        public void OxygenReader_WarningText_IsOnlyForLowAndCritical(OxygenLevel level, string key)
+        {
+            Assert.That(OxygenReader.WarningKey(level), Is.EqualTo(key));
+        }
+
+        [Test]
+        public void CompassPart_FindReturn_UsesOnlyCloserKnownActiveBeacons()
+        {
+            var scene = new MapScene
+            {
+                AirlockPoint = new Vector2(30f, 0f),
+                Beacons = new[]
+                {
+                    new BeaconPoint("unknown", Vector2.right, null),
+                    new BeaconPoint("inactive", Vector2.right * 2f, "locked") { IsKnown = true },
+                    new BeaconPoint("tied", Vector2.up * 30f, null) { IsKnown = true },
+                    new BeaconPoint("closer", Vector2.up * 20f, null) { IsKnown = true }
+                }
+            };
+            var flyer = new FakeDiver { Oxygen = 50f };
+            Assert.That(CompassPart.TryFindReturn(scene, flyer, OxygenLevel.Half, false, out var target, out var beacon), Is.True);
+            Assert.That(beacon, Is.True);
+            Assert.That(target, Is.EqualTo(scene.Beacons[3].Position));
+            scene.Beacons[3].IsActive = false;
+            Assert.That(CompassPart.TryFindReturn(scene, flyer, OxygenLevel.Half, false, out target, out beacon), Is.True);
+            Assert.That(beacon, Is.False);
+            Assert.That(target, Is.EqualTo(scene.AirlockPoint.Value));
+        }
+
+        [TestCase(SceneIds.Cinder, 50f, OxygenLevel.Half, false, 50f, false)]
+        [TestCase(SceneIds.Belt, 51f, OxygenLevel.Fine, false, 50f, false)]
+        [TestCase(SceneIds.Belt, 0f, OxygenLevel.Critical, false, 50f, false)]
+        [TestCase(SceneIds.Belt, 25f, OxygenLevel.Low, true, 50f, false)]
+        [TestCase(SceneIds.Belt, 50f, OxygenLevel.Half, false, 6f, false)]
+        [TestCase(SceneIds.Belt, 50f, OxygenLevel.Half, false, 6.1f, true)]
+        public void CompassPart_FindReturn_HonorsVisibilityGates(string sceneId, float oxygen, OxygenLevel level,
+            bool holding, float distance, bool expected)
+        {
+            var scene = new MapScene { Id = sceneId, AirlockPoint = Vector2.right * distance };
+            var flyer = new FakeDiver { Oxygen = oxygen };
+            Assert.That(CompassPart.TryFindReturn(scene, flyer, level, holding, out _, out _), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void GuidancePlacement_ViewportAndHud_EvaluateTheTargetSeparately()
+        {
+            var viewport = new Rect(-100f, -50f, 200f, 100f);
+            var hud = new Rect(-10f, -10f, 20f, 20f);
+            Assert.That(GuidancePlacement.IsVisible(viewport, new Vector2(100f, 0f)), Is.True);
+            Assert.That(GuidancePlacement.IsVisible(viewport, new Vector2(101f, 0f)), Is.False);
+            Assert.That(GuidancePlacement.IsObscured(hud, Vector2.zero), Is.True);
+            Assert.That(GuidancePlacement.IsObscured(hud, new Vector2(10f, 0f)), Is.False);
+            Assert.That(GuidancePlacement.ShowTargetArrow(0.249f), Is.True);
+            Assert.That(GuidancePlacement.ShowTargetArrow(0.25f), Is.False);
+        }
+
+        [Test]
+        public void GuidancePlacement_NearEdgeAndHud_MovesTheCardWithoutTurningThePointer()
+        {
+            var root = new GameObject("Viewport", typeof(RectTransform));
+            try
+            {
+                var area = (RectTransform)root.transform;
+                area.sizeDelta = new Vector2(500f, 300f);
+                var panel = new GameObject("HUD", typeof(RectTransform));
+                var obstacle = (RectTransform)panel.transform;
+                obstacle.SetParent(area, false);
+                obstacle.sizeDelta = new Vector2(65f, 260f);
+                obstacle.localPosition = new Vector2(150f, 0f);
+
+                var origin = new Vector2(60f, 0f);
+                var point = GuidancePlacement.Place(area, origin, Vector2.right, 70f, 44f, new[] { obstacle });
+                var half = 44f * 1.6f / 2f;
+                Assert.That(point.x - half, Is.GreaterThanOrEqualTo(area.rect.xMin));
+                Assert.That(point.x + half, Is.LessThanOrEqualTo(area.rect.xMax));
+                Assert.That(GuidancePlacement.IsCovered(area, new[] { obstacle }, point), Is.False);
+                Assert.That(point, Is.Not.EqualTo(origin + Vector2.right * 112f));
+                Assert.That(GuidancePlacement.Rotation(Vector2.right) * Vector3.right, Is.EqualTo(Vector3.right));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void HintSteps_ReturnMarker_YieldsToOxygenGuidanceAtHalf()
+        {
+            var step = System.Linq.Enumerable.First(HintSteps.All, hint => hint.Id == "return");
+            var facts = new HintFacts { Place = HintPlace.Flying, IsInBelt = true, Home = Vector2.right, OxygenRatio = 0.5f };
+            Assert.That(step.When(facts), Is.True);
+            Assert.That(step.Target(facts), Is.Null);
+            facts.OxygenRatio = 0.501f;
+            Assert.That(step.Target(facts), Is.EqualTo(Vector2.right));
         }
 
         [Test]
