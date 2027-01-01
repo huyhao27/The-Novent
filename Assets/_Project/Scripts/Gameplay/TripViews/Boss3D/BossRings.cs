@@ -26,7 +26,8 @@ namespace Novent.Gameplay.TripViews
         }
 
         /// <param name="isUpright">The body keeps the sky as up; arms carry it along so they can stand.</param>
-        public void Set(P4[] rings, bool isUpright = false)
+        /// <param name="back">Phase 2 body: the way of the back ridge at each ring, web axes.</param>
+        public void Set(P4[] rings, bool isUpright = false, P4[] back = null)
         {
             var n = Count;
             double s = 0;
@@ -114,9 +115,9 @@ namespace Novent.Gameplay.TripViews
                     uy /= len;
                     uz /= len;
                 }
-                L[o] = (float)ux;
-                L[o + 1] = (float)uy;
-                L[o + 2] = (float)uz;
+                L[o] = back == null ? (float)ux : (float)back[i].X;
+                L[o + 1] = back == null ? (float)uy : (float)back[i].Y;
+                L[o + 2] = back == null ? (float)uz : (float)-back[i].Z;
             }
         }
     }

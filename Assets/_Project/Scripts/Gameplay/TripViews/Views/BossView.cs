@@ -33,9 +33,22 @@ namespace Novent.Gameplay.TripViews
         private ISpriteView _body;
         private readonly Dictionary<string, BossHitFlash> _flashes = new();
         private bool _isRight;
-        // Phase 1 is the web model; the painted sprite stays for the other phases and as the way back.
+        // Phases 1 and 2 are the web model; the painted sprite stays as the way back.
         private ScrapmawBody _model;
         private BossMotion _motion;
+        private BossMotion2 _motion2;
+        private readonly System.Func<double, double> _wall;
+        private Vector2 _wallFrom;
+        private string _chargeId;
+        private float _sinceCharge = float.PositiveInfinity;
+        // Leaving the nest: the rules hold it at the pillar and do not say for how long it has.
+        private BossPose _coil;
+        private BossLeave _leave;
+        private Vector2 _nest;
+        private double? _leaving;
+        // The rules drop the boss the moment its core breaks; the corpse is drawn from what was last seen.
+        private BossMotion2Input? _last;
+        private Vector2 _lastCentre, _lastPillar;
         private bool _hasPaintedChains;
         private int _phase;
         private float _sinceLoose = float.PositiveInfinity;
@@ -45,6 +58,7 @@ namespace Novent.Gameplay.TripViews
             _anchorPictures = new MarkerSet(kit);
             _attacks = new AttackPainter(kit);
             _model = ScrapmawBody.Load();
+            _wall = heading => ToWall(_wallFrom, new Vector2(Mathf.Cos((float)heading), Mathf.Sin((float)heading)), 14f);
             EventBus<CreatureHitEvent>.Subscribe(HandleHit);
         }
 
@@ -57,19 +71,31 @@ namespace Novent.Gameplay.TripViews
             if (isAlive)
             {
                 position = Vector2.LerpUnclamped(body.PreviousPosition, body.Position, frame.Alpha);
-                if (_model != null && boss.Phase <= 1)
+                if (_model == null)
                 {
+                    DrawBody(boss, body, position, frame);
+                }
+                else if (boss.Phase <= 1)
+                {
+                    _leaving = null;
+                    _leave = null;
+                    DrawModel(boss, body, position, frame);
+                }
+                else if (StillCoiled(body, position, frame.DeltaTime))
+                {
+                    // The first moment off the anchors is still phase 1 motion, every arm torn.
                     DrawModel(boss, body, position, frame);
                 }
                 else
                 {
-                    DrawBody(boss, body, position, frame);
+                    DrawModelLoose(boss, body, position, frame);
                 }
                 DrawRoomCore(boss, frame);
             }
             else
             {
                 ReturnSprite();
+                DrawCorpse(frame);
             }
             DrawAnchors(isAlive, position, frame);
         }
@@ -109,6 +135,12 @@ namespace Novent.Gameplay.TripViews
             _anchors.Clear();
             _anchorPictures.Clear();
             _motion = null;
+            _motion2 = null;
+            _chargeId = null;
+            _coil = null;
+            _leave = null;
+            _leaving = null;
+            _last = null;
             ReturnSprite();
         }
 
@@ -123,11 +155,36 @@ namespace Novent.Gameplay.TripViews
             _body = null;
         }
 
+        // Seen on the pillar and now loose: the leaving scene starts. True while it has not yet slid off.
+        private bool StillCoiled(ICreature body, Vector2 position, float deltaTime)
+        {
+            if (_leaving == null)
+            {
+                if (_motion == null || _phase > 1)
+                {
+                    return false;
+                }
+                _leaving = 0;
+                _nest = position;
+            }
+            else
+            {
+                _leaving += deltaTime;
+            }
+            // An attack means the rules have moved on, and the warning matters more than the scene.
+            if (body.Attack != null)
+            {
+                _leaving = BossMotion2Tables.LeaveEnd + 1;
+            }
+            return _leaving < BossMotion2Tables.LeaveOff && _coil != null;
+        }
+
         private void DrawModel(IBoss boss, ICreature body, Vector2 position, in TripFrame frame)
         {
             ReturnSprite();
             _phase = boss.Phase;
             _motion ??= new BossMotion();
+            _motion2 = null;
             var flyer = Kit.Game.Flyers.Local;
             var target = flyer != null ? flyer.Position : position + body.Facing;
             var input = new BossMotionInput
@@ -182,7 +239,129 @@ namespace Novent.Gameplay.TripViews
                 input.Wall = ToWall(position, attack.Direction, attack.Length);
                 _attacks.Draw(attack, frame.Time);
             }
-            _model.Draw(_motion.Step(input), position);
+            _coil = _motion.Step(input);
+            _model.Draw(_coil, _leaving == null ? position : _nest);
+        }
+
+        private void DrawModelLoose(IBoss boss, ICreature body, Vector2 position, in TripFrame frame)
+        {
+            ReturnSprite();
+            _phase = boss.Phase;
+            _motion = null;
+            var roi = _leaving;
+            // Off the pillar as one line, from the coil to where it lands, towards the door.
+            if (roi < BossMotion2Tables.LeaveLand && _coil != null)
+            {
+                _leave ??= _model.LeaveFrom(_coil);
+                for (var i = 0; i < _model.White.Length; i++)
+                {
+                    _model.White[i] = 0f;
+                }
+                _model.Draw(_leave.At(roi.Value), _nest, _nest);
+                return;
+            }
+            _motion2 ??= new BossMotion2();
+            var landing = _nest + new Vector2(-(float)BossMotion2Tables.LeaveAway, 0f);
+            if (roi < BossMotion2Tables.LeaveEnd + 0.5)
+            {
+                // The rules never left the pillar: the picture eases back onto them after the scene.
+                var back = Mathf.SmoothStep(0f, 1f, (float)(roi.Value - BossMotion2Tables.LeaveEnd) * 2f);
+                position = Vector2.LerpUnclamped(landing, position, back);
+            }
+            _wallFrom = position;
+            var flyer = Kit.Game.Flyers.Local;
+            var target = flyer != null ? flyer.Position : position + body.Facing;
+            var input = new BossMotion2Input
+            {
+                X = position.x,
+                Z = position.y,
+                PlayerX = target.x,
+                PlayerZ = target.y,
+                Time = frame.Time,
+                Dt = frame.DeltaTime,
+                FaceDeg = Mathf.Atan2(body.Facing.y, body.Facing.x) * Mathf.Rad2Deg,
+                BodyHp = body.Hp,
+                IsExposed = boss.IsCoreOpen,
+                ExposedTime = boss.IsCoreOpen ? boss.CoreOpenRemaining : 9f,
+                Cracks = boss.CoreCracks,
+                HasCore = true,
+                CoreX = boss.RoomCorePosition.x,
+                CoreZ = boss.RoomCorePosition.y,
+                Attack = -1,
+                Wall = _wall,
+                IsReduced = Kit.Comfort.IsMotionReduced,
+                Leaving = roi < BossMotion2Tables.LeaveEnd ? roi : null
+            };
+            if (input.Leaving is { } scene)
+            {
+                input.FaceDeg = scene < 1.55 ? 180f : Mathf.Atan2(target.y - position.y, target.x - position.x) * Mathf.Rad2Deg;
+            }
+            if (boss.LastImpact is { } impact)
+            {
+                input.HasRam = true;
+                input.RamX = impact.Point.x;
+                input.RamZ = impact.Point.y;
+            }
+
+            _sinceCharge += frame.DeltaTime;
+            if (body.Attack is { } attack)
+            {
+                input.Attack = attack.Id switch
+                {
+                    "scrapmaw_charge_wall" => BossMotion2Tables.ChargeWall,
+                    "scrapmaw_charge_repeat" => BossMotion2Tables.ChargeRepeat,
+                    "scrapmaw_stab" => BossMotion2Tables.Stab,
+                    "scrapmaw_tail" => BossMotion2Tables.Tail,
+                    _ => attack.Type == "Dash" ? BossMotion2Tables.ChargeLong : -1
+                };
+                input.Part = attack.IsActive ? 1 : 0;
+                input.T = attack.Elapsed;
+                input.Telegraph = attack.Duration;
+                input.DirDeg = Mathf.Atan2(attack.Direction.y, attack.Direction.x) * Mathf.Rad2Deg;
+                _chargeId = attack.IsActive && attack.Type == "Dash" ? attack.Id : null;
+                _sinceCharge = 0f;
+                _attacks.Draw(attack, frame.Time);
+            }
+            else if (_chargeId != null && _sinceCharge < 1f)
+            {
+                // The rules show nothing while a charge recovers; the picture brakes through it.
+                input.Attack = _chargeId == "scrapmaw_charge_wall" ? BossMotion2Tables.ChargeWall
+                    : _chargeId == "scrapmaw_charge_repeat" ? BossMotion2Tables.ChargeRepeat : BossMotion2Tables.ChargeLong;
+                input.Part = 2;
+                input.T = _sinceCharge;
+                input.DirDeg = input.FaceDeg;
+            }
+
+            for (var i = 0; i < _model.White.Length; i++)
+            {
+                _model.White[i] = 0f;
+            }
+            var own = WhiteAt(body.Id, frame.Time);
+            _model.White[0] = _model.White[1] = _model.White[2] = _model.White[3] = _model.White[7] = own;
+            _last = input;
+            _lastCentre = position;
+            _lastPillar = boss.RoomCorePosition;
+            _model.Draw(_motion2.Step(input), position, _lastPillar);
+        }
+
+        // Falls where it was fighting and lies there until the room is left.
+        private void DrawCorpse(in TripFrame frame)
+        {
+            if (_model == null || _motion2 == null || _last is not { } input)
+            {
+                return;
+            }
+            input.IsDead = true;
+            input.IsExposed = false;
+            input.Attack = -1;
+            input.Leaving = null;
+            input.Time = frame.Time;
+            input.Dt = frame.DeltaTime;
+            for (var i = 0; i < _model.White.Length; i++)
+            {
+                _model.White[i] = 0f;
+            }
+            _model.Draw(_motion2.Step(input), _lastCentre, _lastPillar);
         }
 
         // The zone the pillar stands in, as the web clips a strike; the whole map when none holds it.

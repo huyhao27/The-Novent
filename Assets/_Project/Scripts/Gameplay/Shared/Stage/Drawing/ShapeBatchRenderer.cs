@@ -39,6 +39,8 @@ namespace Novent.Gameplay.Shared.Stage
         {
             _material.SetFloat(s_sourceBlend, (float)BlendMode.DstColor);
             _material.SetFloat(s_targetBlend, (float)BlendMode.SrcColor);
+            // The web keeps the boss out of the room's light; its shader marks the stencil for that.
+            _material.SetFloat("_StencilComp", (float)CompareFunction.NotEqual);
         }
 
         /// <summary>Adds its colour to the picture below: light in the air.</summary>
