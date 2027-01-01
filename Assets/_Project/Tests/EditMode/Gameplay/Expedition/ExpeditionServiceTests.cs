@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using Novent.Core.Events;
 using Novent.Core.Session;
+using Novent.Gameplay.Creatures;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.DevTools;
@@ -14,6 +15,7 @@ using Novent.Tests.Gameplay.Chapter;
 using Novent.Gameplay.Shared.Map;
 using NUnit.Framework;
 using UnityEngine;
+using CreatureTestWorld = Novent.Tests.Gameplay.Creatures.CreatureTestWorld;
 
 namespace Novent.Tests.Gameplay.Expedition
 {
@@ -272,6 +274,47 @@ namespace Novent.Tests.Gameplay.Expedition
 
             Assert.That(dead, Is.EqualTo(new[] { PlayerId.Local, guest.Owner }));
             Assert.That(_rig.Expedition.LastResult.Outcome, Is.EqualTo(TripOutcome.OutOfOxygen));
+        }
+
+        [Test]
+        public void Crew_ScrapmawLoss_IsRecordedOnlyAfterTheLastFlyerRunsOut()
+        {
+            var guest = _rig.Session.Join(7);
+            var creatures = new CreatureSystem(_rig.Content, _rig.Flyers, _rig.Story, () => _rig.Session,
+                new CreaturesSettings(), BehaviorRegistry.CreateDefault(), _rig.Expedition.IsHome);
+            _rig.Depart();
+            creatures.BeginTrip(_rig.Expedition.Current);
+            _rig.Expedition.AddParticipant(creatures);
+            EventBus<TripEndedEvent>.Subscribe(e => creatures.RecordTripOutcome(e.Result.Outcome));
+            creatures.EnterScene(CreatureTestWorld.Cinder());
+            _rig.Me.Position = new Vector2(42f, 6f);
+            creatures.Step(0.02f);
+            Assert.That(creatures.Boss.IsFighting, Is.True);
+
+            _rig.RunOutOfOxygen();
+            Assert.That(creatures.Boss.IsFighting, Is.True);
+            Assert.That(creatures.CaptureBossRetries().Losses, Is.Zero);
+
+            _rig.Requests.Deliver(guest, new EndTripRequest { Outcome = TripOutcome.OutOfOxygen });
+            _rig.Step();
+            _rig.Step();
+            Assert.That(creatures.CaptureBossRetries().Losses, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Crew_DepartureCountSurvivesDisconnectAndIsSharedWithLateFollower()
+        {
+            var guest = _rig.Session.Join(7);
+            _rig.Depart();
+            _rig.Session.Leave(guest);
+            var header = _rig.Expedition.ReadHeader();
+            Assert.That(header.DepartureCrewCount, Is.EqualTo(2));
+
+            _rig.Dispose();
+            _rig = new ChapterRig();
+            _rig.Session.IsHost = false;
+            _rig.Expedition.Follow(header);
+            Assert.That(_rig.Expedition.Current.DepartureCrewCount, Is.EqualTo(2));
         }
 
         [Test]

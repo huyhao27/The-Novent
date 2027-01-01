@@ -13,5 +13,7 @@ namespace Novent.Gameplay.Shared.Trade
         float Patience { get; }
 
         float PatienceMax { get; }
+
+        float DisplayPatience => Patience;
     }
 }

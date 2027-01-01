@@ -52,6 +52,10 @@ namespace Novent.Gameplay.TradeViews
         private QueueView _queue;
         private DockView[] _docks;
         private GoodsView _hand;
+        private PortKit _kit;
+        private readonly Dictionary<PlayerId, GoodsView> _crewHands = new();
+        private readonly List<PlayerId> _gone = new();
+        private readonly Stack<GoodsView> _spareHands = new();
         private DockWatch[] _watches;
         private ICameraRig _camera;
         private PortCanvas _canvas;
@@ -188,6 +192,7 @@ namespace Novent.Gameplay.TradeViews
             BrightSprite.Lift(body.Root);
             _walker = new WalkerView(_body, Services.Get<ISimulation>(), body);
             _others = new CrewWalkers(transform, nameof(GameScene.Port), _settings.CharacterAccent, BrightSprite.Lift);
+            _kit = kit;
             _hand = new GoodsView(kit);
             _canvas = new PortCanvas(transform, _shapeShader, content);
             _light = new PortLight(layout, content, _settings, _canvas.Vfx, _painting);
@@ -239,7 +244,42 @@ namespace Novent.Gameplay.TradeViews
         private void ShowHand(ITradeSession session)
         {
             _hand.Show(_body.IsActive ? session.Hand(_net.LocalPlayer) : null);
-            _hand.Sprite.SetPosition(_walker.Position + _walker.Facing * _settings.HandOffset.x, _settings.HandOffset.y);
+            PlaceHand(_hand, _walker);
+            foreach (var player in _net.Players)
+            {
+                var key = session.Hand(player);
+                if (player == _net.LocalPlayer || key == null || !_others.TryGetView(player, out var view))
+                {
+                    continue;
+                }
+                if (!_crewHands.TryGetValue(player, out var hand))
+                {
+                    hand = _spareHands.Count > 0 ? _spareHands.Pop() : new GoodsView(_kit);
+                    _crewHands.Add(player, hand);
+                }
+                hand.Show(key);
+                PlaceHand(hand, view);
+            }
+
+            _gone.Clear();
+            foreach (var pair in _crewHands)
+            {
+                if (session.Hand(pair.Key) == null || !_others.TryGetView(pair.Key, out _))
+                {
+                    pair.Value.Show(null);
+                    _spareHands.Push(pair.Value);
+                    _gone.Add(pair.Key);
+                }
+            }
+            foreach (var player in _gone)
+            {
+                _crewHands.Remove(player);
+            }
+        }
+
+        private void PlaceHand(GoodsView hand, WalkerView view)
+        {
+            hand.Sprite.SetPosition(view.Position + view.Facing * _settings.HandOffset.x, _settings.HandOffset.y);
         }
 
         private void DrawDocks(ITradeSession session)

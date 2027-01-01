@@ -165,7 +165,7 @@ namespace Novent.Gameplay.TradeViews
                 _shownType = ship.TypeId;
                 _ship.Show(ShipIdPrefix + ship.TypeId, _side.IsShipTurned ? TurnedState : VisualStates.Default);
             }
-            _shipPlace = _berth + _side.Outward * (_kit.Settings.ShipSlide * _motion.Read(ship));
+            _shipPlace = _berth + _side.Outward * (_kit.Settings.ShipSlide * Mathf.Clamp01(_motion.Read(ship)));
             var state = _side.IsShipTurned ? TurnedState : VisualStates.Default;
             var (tilt, jolt) = ShipDamage.PoseOf(ship.ProductId, ship.IsRepaired, ship.State, Time.time, isCalm);
             var place = PortPlacement.Beside(_shipPlace, jolt);

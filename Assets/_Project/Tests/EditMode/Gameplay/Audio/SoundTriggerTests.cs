@@ -15,6 +15,7 @@ using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Storage;
 using Novent.Gameplay.Shared.Trade;
+using Novent.Tests.Gameplay.Trade;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -671,6 +672,101 @@ namespace Novent.Tests.Gameplay.Audio
             var creatures = new CreatureSounds(_world, _sounds, _settings);
             _triggers = creatures;
             return creatures;
+        }
+
+        [TestCase(SoundIds.ShipDock, 0f)]
+        [TestCase(SoundIds.OruEngine, 0f)]
+        [TestCase(SoundIds.ShipWaiting, 0f)]
+        [TestCase(SoundIds.ShipServed, 0f)]
+        [TestCase(SoundIds.ShipLeft, 0f)]
+        [TestCase(SoundIds.DockStuck, 0f)]
+        [TestCase(SoundIds.DockReset, 0f)]
+        [TestCase(SoundIds.ServiceRequest, 0f)]
+        [TestCase(SoundIds.ServiceComplete, 0f)]
+        [TestCase(SoundIds.DiagnosticWrong, 0f)]
+        [TestCase(SoundIds.RechargeSlip, 0f)]
+        [TestCase(SoundIds.ProductReady, 0f)]
+        [TestCase(SoundIds.ProductTake, 0f)]
+        [TestCase(SoundIds.MachineStop, 0f)]
+        [TestCase(SoundIds.DeliveryAccepted, 0f)]
+        [TestCase(SoundIds.DeliveryWrong, 0f)]
+        [TestCase(SoundIds.TipChime, 0f)]
+        [TestCase(SoundIds.FabricatorLoop, 0.12f)]
+        [TestCase(SoundIds.CoolingVent, 0.06f)]
+        [TestCase(SoundIds.HeatWarning, 0.12f)]
+        [TestCase(SoundIds.WastePress, 0.06f)]
+        [TestCase(SoundIds.RechargeLoop, 0.06f)]
+        [TestCase(SoundIds.HullWeld, 0.06f)]
+        [TestCase(SoundIds.DockTimer, 0.12f)]
+        public void Port_ClientPlaysRelayedCueOnce_WithLiveSession(string cue, float fade)
+        {
+            _place.Scene = GameScene.Port;
+            _world.Session = new GuestSession();
+            var interactions = new FakeInteractions();
+            interactions.SetActor(new FakeWalker());
+            _world.Interactions = interactions;
+            var ship = new FakeShip { State = ShipState.Docking };
+            var trade = new FakePort { Stage = TradeStage.Tutorial, Ship = ship, JobProductKey = "CGO-1", Heat = 80f };
+            _world.Trade = trade;
+            var output = new FakeSoundOutput();
+            output.Add(new SoundDef(cue, SoundGroup.Effects, 1f, 6), 2);
+            var mix = new MixSettings { RepeatSeconds = 0f };
+            using var director = new SoundDirector(_world, output, new FakeMusicOutput(),
+                new MixLevels(mix), mix, new MusicSettings(), _settings, () => 0f);
+
+            director.Step(0.02f, 0.02, null);
+            ship.State = ShipState.Waiting;
+            ship.Patience = 1f;
+            director.Step(0.02f, 0.04, null);
+            ship.State = ShipState.Undocking;
+            trade.JobProductKey = null;
+            trade.IsOverheated = true;
+            trade.OrdersDelivered = 1;
+            EventBus<WorldSoundEvent>.Publish(new WorldSoundEvent(cue, nameof(GameScene.Port), Vector2.zero,
+                fadeSeconds: fade, variant: 1));
+            director.Step(0.02f, 0.06, null);
+            if (fade > 0f)
+            {
+                EventBus<WorldSoundEvent>.Publish(new WorldSoundEvent(cue, nameof(GameScene.Port), Vector2.zero,
+                    fadeSeconds: fade));
+                director.Step(0.02f, 0.08, null);
+            }
+
+            Assert.That(output.Started, Has.Count.EqualTo(1));
+            Assert.That(output.Started[0].Variant, Is.EqualTo(fade > 0f ? 0 : 1));
+        }
+
+        [Test]
+        public void Port_ClientSessionChimesFollowLocalEvents()
+        {
+            _world.Session = new GuestSession();
+            var trade = new FakePort();
+            OpenPort(trade);
+            var forwarded = new List<WorldSoundEvent>();
+            EventBus<WorldSoundEvent>.Subscribe(forwarded.Add);
+            try
+            {
+                EventBus<TradeStartedEvent>.Publish(new TradeStartedEvent());
+                trade.LastReport = new TradeReport();
+                EventBus<TradeEndedEvent>.Publish(new TradeEndedEvent(0, 0, false));
+
+                Assert.That(_sounds.Played, Is.EqualTo(new[] { SoundIds.SessionStart, SoundIds.SessionEnd }));
+                Assert.That(forwarded, Is.Empty);
+            }
+            finally
+            {
+                EventBus<WorldSoundEvent>.Unsubscribe(forwarded.Add);
+            }
+        }
+
+        private sealed class GuestSession : INetSession
+        {
+            public bool IsHost => false;
+            public PlayerId LocalPlayer => s_other;
+            public IReadOnlyList<PlayerId> Players { get; } = new[] { PlayerId.Local, s_other };
+            public int WorldSeed => 7;
+            public event Action<PlayerId> PlayerJoined { add { } remove { } }
+            public event Action<PlayerId> PlayerLeft { add { } remove { } }
         }
 
         private PortSounds OpenPort(FakePort trade)

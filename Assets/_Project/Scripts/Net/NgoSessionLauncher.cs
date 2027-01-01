@@ -1,4 +1,5 @@
 using System;
+using Novent.Gameplay.Shared.Trade;
 using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text;
@@ -43,6 +44,7 @@ namespace Novent.Net
         private StationStateNet _stationState;
         private CrewRelay _crewRelay;
         private StoryRelay _storyRelay;
+        private StoryRelay _tradeRelay;
         private readonly Dictionary<ulong, (PlayerId Id, int Seat)> _members = new();
         private SeatBook _seats;
         private HostOptions _hostOptions;
@@ -583,6 +585,10 @@ namespace Novent.Net
             }
             _crewRelay = new CrewRelay(_network, _session.PlayerOf);
             _storyRelay = new StoryRelay(_network);
+            if (Services.TryGet<ISyncedTrade>(out var trade))
+            {
+                _tradeRelay = new StoryRelay(_network, "Novent.Trade", trade.WriteSync, trade.ReadSync, trade.ClearSync);
+            }
             if (Services.TryGet<SceneLoader>(out var scenes))
             {
                 // Clients never load gameplay scenes themselves; NGO moves them with the host.
@@ -619,6 +625,8 @@ namespace Novent.Net
             _crewRelay = null;
             _storyRelay?.Dispose();
             _storyRelay = null;
+            _tradeRelay?.Dispose();
+            _tradeRelay = null;
             if (Services.TryGet<SceneLoader>(out var scenes))
             {
                 scenes.NetworkLoader = null;

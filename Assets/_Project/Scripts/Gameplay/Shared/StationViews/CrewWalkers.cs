@@ -63,6 +63,17 @@ namespace Novent.Gameplay.Shared.StationViews
             Drop(others);
         }
 
+        public bool TryGetView(PlayerId player, out WalkerView view)
+        {
+            if (_shown.TryGetValue(player, out var shown))
+            {
+                view = shown.View;
+                return true;
+            }
+            view = null;
+            return false;
+        }
+
         private void Drop(IRemoteWalkers others)
         {
             if (_shown.Count == 0)

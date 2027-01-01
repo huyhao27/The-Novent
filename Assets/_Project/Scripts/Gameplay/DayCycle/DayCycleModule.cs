@@ -28,6 +28,7 @@ namespace Novent.Gameplay.DayCycle
         public void Install()
         {
             _day = new DayCycleService(Services.Get<IRequestChannel>(), Services.Get<IStationAccess>());
+            _day.NeedsEveningVote = () => Services.TryGet<ITradePreparation>(out var trade) && trade.IsCoop;
             _day.TryQueueBeforeSleep = () => Services.TryGet<IVipTrade>(out var vip) && vip.TryQueueBeforeSleep();
             _section = new WorldSection<DayCycleSaveData>(
                 Services.Get<SaveService>(), DayCycleSaveData.Key, _day.Capture, _day.Restore);

@@ -23,6 +23,10 @@ namespace Novent.UI.Station
 
         private void Sleep()
         {
+            if (TryVoteToSkipEvening())
+            {
+                return;
+            }
             if (Services.Get<INetSession>().IsHost)
             {
                 Panels.Open<DayCardPanel>(night => night.Sleep());
@@ -35,11 +39,31 @@ namespace Novent.UI.Station
 
         private void SkipPhase()
         {
+            if (TryVoteToSkipEvening())
+            {
+                return;
+            }
             var day = Services.Get<IDayCycle>();
             var from = day.Phase;
             Services.Get<IRequestChannel>().Send(new SkipPhaseRequest { Day = day.Day, Phase = from });
             // Not read back from the game: a guest's answer comes later than the banner.
             Panels.Open<PhaseBannerPanel>(banner => banner.Show(from, from + 1));
+        }
+
+        private bool TryVoteToSkipEvening()
+        {
+            var day = Services.Get<IDayCycle>();
+            if (day.Phase != DayPhase.Evening || !Services.TryGet<ITradePreparation>(out var trade) || !trade.IsCoop)
+            {
+                return false;
+            }
+            Services.Get<IRequestChannel>().Send(new VoteSkipEveningRequest
+            {
+                Day = day.Day, Revision = trade.SkipRevision, IsYes = true
+            });
+            Panels.Close<SleepPanel>();
+            Panels.Open<EveningPanel>();
+            return true;
         }
     }
 }

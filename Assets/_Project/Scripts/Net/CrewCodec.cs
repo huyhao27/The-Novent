@@ -81,6 +81,7 @@ namespace Novent.Net
             writer.WriteValueSafe(trip.TripIndex);
             writer.WriteValueSafe(trip.Seed);
             writer.WriteValueSafe(trip.Phase);
+            writer.WriteValueSafe(trip.DepartureCrewCount);
             writer.WriteValueSafe(trip.Elapsed);
             writer.WriteValueSafe(trip.IsFirstMap);
             writer.WriteValueSafe(trip.EndedTripIndex);
@@ -123,6 +124,7 @@ namespace Novent.Net
             reader.ReadValueSafe(out trip.TripIndex);
             reader.ReadValueSafe(out trip.Seed);
             reader.ReadValueSafe(out trip.Phase);
+            reader.ReadValueSafe(out trip.DepartureCrewCount);
             reader.ReadValueSafe(out trip.Elapsed);
             reader.ReadValueSafe(out trip.IsFirstMap);
             reader.ReadValueSafe(out trip.EndedTripIndex);

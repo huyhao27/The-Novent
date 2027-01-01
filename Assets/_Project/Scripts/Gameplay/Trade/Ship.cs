@@ -35,7 +35,9 @@ namespace Novent.Gameplay.Trade
 
         public ShipService Service { get; set; }
 
-        public float TimeLeft => (float)System.Math.Max(0d, Timer);
+        internal float DisplayAge { get; set; }
+
+        public float TimeLeft => (float)System.Math.Max(0d, Timer - DisplayAge);
 
         string ITradeShip.ProductId => Item?.Product.ProductId;
 

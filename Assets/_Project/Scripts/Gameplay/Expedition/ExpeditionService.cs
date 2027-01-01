@@ -394,7 +394,8 @@ namespace Novent.Gameplay.Expedition
         public TripContext NextTrip => Trip(_tripIndex + 1);
 
         private TripContext Trip(int index) => new(index,
-            TripSeed.For(_crew.WorldSeed, _day.Day, _station.IsWorking(GameIds.RoomMooring), _firstTripSeed), _day.Phase);
+            TripSeed.For(_crew.WorldSeed, _day.Day, _station.IsWorking(GameIds.RoomMooring), _firstTripSeed),
+            _day.Phase, _crew.Players.Count);
 
         private void FollowSession()
         {
@@ -944,6 +945,7 @@ namespace Novent.Gameplay.Expedition
                     TripIndex = trip.TripIndex,
                     Seed = trip.Seed,
                     Phase = (int)trip.Phase,
+                    DepartureCrewCount = trip.DepartureCrewCount,
                     SceneId = _crew.Scene?.Id ?? "",
                     Elapsed = Elapsed,
                     IsFirstMap = !_station.IsWorking(GameIds.RoomMooring)
@@ -1331,7 +1333,7 @@ namespace Novent.Gameplay.Expedition
                 _soloPilot = new PlayerId(header.SoloPilot);
                 _crew.FollowMap(header.IsFirstMap);
                 _waysHome.BeginTrip();
-                Current = new TripContext(header.TripIndex, header.Seed, (DayPhase)header.Phase);
+                Current = new TripContext(header.TripIndex, header.Seed, (DayPhase)header.Phase, header.DepartureCrewCount);
                 for (var i = 0; i < _participants.Count; i++)
                 {
                     _participants[i].BeginTrip(Current);

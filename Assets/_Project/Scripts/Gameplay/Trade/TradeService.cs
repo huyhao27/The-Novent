@@ -18,7 +18,7 @@ using Novent.Gameplay.Shared.Trade;
 namespace Novent.Gameplay.Trade
 {
     /// <summary>Opens and settles trading hours, steps the open one and handles the Trade requests.</summary>
-    public sealed class TradeService : ITrade, IVipTrade, ISyncedVipTrade, ISimulationSystem, IDisposable
+    public sealed partial class TradeService : ITrade, ITradePreparation, ISyncedTrade, IVipTrade, ISyncedVipTrade, ISimulationSystem, IDisposable
     {
         private readonly IRequestChannel _requests;
         private readonly IStorageAuthority _storage;
@@ -41,6 +41,7 @@ namespace Novent.Gameplay.Trade
 
         private TradeSaveData _data = new();
         private TradeSession _session;
+        private INetSession _sessionCrew;
         private bool _isAbandonPending;
         private VipTradeSnapshot? _syncedVip;
 
@@ -71,6 +72,9 @@ namespace Novent.Gameplay.Trade
             _layout = new PortLayout(_settings, _balance.InteractRange);
 
             _requests.Register<OpenTradeRequest>(HandleOpen);
+            _requests.Register<EditTradeMenuRequest>(HandleEditMenu);
+            _requests.Register<ReadyTradeRequest>(HandleReady);
+            _requests.Register<VoteSkipEveningRequest>(HandleSkipVote);
             _requests.Register<BuyTraderOxygenRequest>(HandleBuyOxygen);
             _requests.Register<TakeProductRequest>(HandleTake);
             _requests.Register<PutProductRequest>(HandlePut);
@@ -104,9 +108,12 @@ namespace Novent.Gameplay.Trade
 
         public int Order => SimulationOrder.Trade;
 
-        public bool IsRunning => _session != null || _isAbandonPending;
+        public bool IsRunning => Session != null || _isAbandonPending;
 
-        public ITradeSession Session => _session;
+        bool ISimulationSystem.IsRunning => IsRunning || _hasEnteredReplica
+            || (_net().IsHost && _day.Phase == DayPhase.Evening && (IsCoop || _ready.Count > 0 || IsSkipPending));
+
+        public ITradeSession Session => _net().IsHost ? _session : _replica;
 
         public PortLayout Port => _layout;
 
@@ -116,13 +123,13 @@ namespace Novent.Gameplay.Trade
 
         public TextRef Notice { get; private set; }
 
-        public int Reputation => _data.reputation;
+        public int Reputation => _net().IsHost ? _data.reputation : _viewReputation;
 
-        public int Rank => _balance.RankFor(_data.reputation);
+        public int Rank => _balance.RankFor(Reputation);
 
-        public int HighestRank => _data.highestRank;
+        public int HighestRank => _net().IsHost ? _data.highestRank : _viewHighestRank;
 
-        public int SessionsPlayed => _data.sessionsPlayed;
+        public int SessionsPlayed => _net().IsHost ? _data.sessionsPlayed : _viewSessionsPlayed;
 
         public string PendingSceneId => _syncedVip.HasValue ? _syncedVip.Value.PendingSceneId : _vip.PendingSceneId;
         public string VisitingGuestId => _syncedVip.HasValue ? _syncedVip.Value.VisitingGuestId : _vip.VisitingGuestId;
@@ -230,7 +237,7 @@ namespace Novent.Gameplay.Trade
 
         public Verdict CheckOpen()
         {
-            if (_session != null)
+            if (Session != null)
             {
                 return Verdict.No("trade.open.running");
             }
@@ -294,7 +301,9 @@ namespace Novent.Gameplay.Trade
 
         private void HandleBuyOxygen(PlayerId sender, BuyTraderOxygenRequest request)
         {
-            if (!CheckTraderOxygen(out var price).IsOk || !_storage.TrySpendTally(price))
+            if (!IsMember(sender) || ((_isCoopSession || IsCoop) && (LastReport == null || request.Day != LastReport.Day
+                    || request.OxygenSold != LastReport.OxygenSold || !(IsAtStation?.Invoke(sender) ?? true)))
+                || !CheckTraderOxygen(out var price).IsOk || !_storage.TrySpendTally(price))
             {
                 return;
             }
@@ -343,6 +352,12 @@ namespace Novent.Gameplay.Trade
 
         public void Step(float deltaTime)
         {
+            if (!_net().IsHost)
+            {
+                StepReplica(deltaTime);
+                return;
+            }
+            StepPreparation();
             if (_isAbandonPending)
             {
                 Abandon();
@@ -376,6 +391,9 @@ namespace Novent.Gameplay.Trade
         public void Dispose()
         {
             _requests.Unregister<OpenTradeRequest>(HandleOpen);
+            _requests.Unregister<EditTradeMenuRequest>(HandleEditMenu);
+            _requests.Unregister<ReadyTradeRequest>(HandleReady);
+            _requests.Unregister<VoteSkipEveningRequest>(HandleSkipVote);
             _requests.Unregister<BuyTraderOxygenRequest>(HandleBuyOxygen);
             _requests.Unregister<TakeProductRequest>(HandleTake);
             _requests.Unregister<PutProductRequest>(HandlePut);
@@ -393,26 +411,38 @@ namespace Novent.Gameplay.Trade
             if (_session != null)
             {
                 Presence?.Leave();
-                _session = null;
+                ClearSession();
             }
+            ClearSync();
         }
 
         private void HandleOpen(PlayerId sender, OpenTradeRequest request)
         {
+            if (!IsCoop && _ready.Count == 0 && !IsSkipPending && IsMember(sender))
+            {
+                TryOpen(MenuPlanner.Normalize(request.Menu));
+            }
+        }
+
+        private bool TryOpen(IReadOnlyList<MenuLine> menu)
+        {
             var stage = NextStage;
-            var menu = MenuPlanner.Normalize(request.Menu);
             var plan = _planner.Plan(menu, stage);
             if (!CheckOpen().IsOk || !plan.Verdict.IsOk || !TryCommit(plan))
             {
-                return;
+                return false;
             }
             var state = new SessionState(_balance, _settings, _catalog, _layout, _data,
                 _random(_day.Day), _serviceRandom(_day.Day), _professionRandom(_day.Day), stage)
             {
                 HasInterpreter = _story.HasReached(GameIds.MilestoneLinh)
             };
-            _session = new TradeSession(state, menu, plan.FromStock, _net().Players.Count);
-            _vip.StartSession(_net().WorldSeed, state);
+            var players = _net().Players.Count;
+            _isCoopSession = players > 1;
+            _session = new TradeSession(state, menu, plan.FromStock, players, Rank);
+            _sessionCrew = _net();
+            _sessionCrew.PlayerLeft += HandlePortPlayerLeft;
+            _vip.StartSession(_sessionCrew.WorldSeed, state);
             _data.isSessionOpen = true;
             LastReport = null;
             Notice = default;
@@ -420,12 +450,29 @@ namespace Novent.Gameplay.Trade
             // Published before the walker enters, so whoever reacts by leaving the station goes first.
             EventBus<TradeStartedEvent>.Publish(new TradeStartedEvent());
             Presence?.Enter();
+            return true;
         }
 
         private bool TryCommit(MenuPlan plan)
         {
             var items = new List<ItemAmount>(plan.FromStock);
             items.AddRange(plan.Materials);
+            if (IsCoop || _ready.Count > 0)
+            {
+                var specimens = new List<Specimen>(plan.SpecimenIds.Count);
+                foreach (var stored in _storage.Specimens)
+                {
+                    foreach (var id in plan.SpecimenIds)
+                    {
+                        if (stored.Id == id)
+                        {
+                            specimens.Add(stored);
+                            break;
+                        }
+                    }
+                }
+                return specimens.Count == plan.SpecimenIds.Count && _storage.TryExchange(items, 0, specimens: specimens);
+            }
             if (items.Count > 0 && !_storage.TryTake(items))
             {
                 return false;
@@ -440,7 +487,7 @@ namespace Novent.Gameplay.Trade
         private void Settle()
         {
             var report = _session.Close();
-            _session = null;
+            ClearSession();
             _vip.CloseSession();
 
             _storage.AddTally(report.Tally);
@@ -485,10 +532,22 @@ namespace Novent.Gameplay.Trade
 
         private void Discard()
         {
-            _session = null;
+            ClearSession();
             _vip.CloseSession();
             Presence?.Leave();
             EventBus<TradeEndedEvent>.Publish(new TradeEndedEvent(0, 0, false));
+        }
+
+        private void HandlePortPlayerLeft(PlayerId player) => _session?.Release(player);
+
+        private void ClearSession()
+        {
+            if (_sessionCrew != null)
+            {
+                _sessionCrew.PlayerLeft -= HandlePortPlayerLeft;
+                _sessionCrew = null;
+            }
+            _session = null;
         }
 
         // The evening is spent and the material stays lost (P-GDM-14).
@@ -506,26 +565,23 @@ namespace Novent.Gameplay.Trade
 
         private void ReleaseGonePlayers()
         {
-            _session.Carriers(_carriers);
-            var players = _net().Players;
-            foreach (var carrier in _carriers)
+            _session.Participants(_carriers);
+            foreach (var player in _carriers)
             {
-                var isHere = false;
-                for (var i = 0; i < players.Count; i++)
+                if (!IsMember(player))
                 {
-                    isHere |= players[i] == carrier;
+                    _session.Release(player);
                 }
-                if (!isHere)
-                {
-                    _session.Release(carrier);
-                }
+            }
+            if (_isCoopSession || IsCoop)
+            {
+                _session.CheckWorkers(IsInReach);
             }
         }
 
-        // Only this machine's walker position is known to the rules; remote range needs synced walkers.
         private bool IsInReach(PlayerId sender, PortSpotKind kind, int index)
         {
-            return _session != null && (Presence == null || Presence.IsInReach(sender, kind, index));
+            return _session != null && IsMember(sender) && (Presence == null || Presence.IsInReach(sender, kind, index));
         }
 
         private void HandleTake(PlayerId sender, TakeProductRequest request)
@@ -554,7 +610,9 @@ namespace Novent.Gameplay.Trade
 
         private void HandleDeliver(PlayerId sender, DeliverProductRequest request)
         {
-            if (IsInReach(sender, PortSpotKind.Dock, request.Dock))
+            if (IsInReach(sender, PortSpotKind.Dock, request.Dock)
+                && (!IsCoop || (uint)request.Dock < (uint)_session.Docks.Count
+                    && _session.Docks[request.Dock].Ship?.Order?.Id == request.OrderId))
             {
                 _session.Deliver(sender, request.Dock);
             }
@@ -578,7 +636,8 @@ namespace Novent.Gameplay.Trade
 
         private void HandleSeal(PlayerId sender, SealLeakRequest request)
         {
-            if (_session != null && (Presence == null || Presence.IsLeakInReach(sender, request.Dock, request.Leak)))
+            if (_session != null && IsMember(sender)
+                && (Presence == null || Presence.IsLeakInReach(sender, request.Dock, request.Leak)))
             {
                 _session.SealLeak(request.Dock, request.Leak);
             }
@@ -602,7 +661,7 @@ namespace Novent.Gameplay.Trade
 
         private bool IsInReachForModuleOrWaste(PlayerId sender, PortSpotKind kind, int index)
         {
-            return _session != null && StationDenial.IsAllowed(sender,
+            return _session != null && IsMember(sender) && StationDenial.IsAllowed(sender,
                 Presence == null || Presence.IsInReachForModuleOrWaste(sender, kind, index)
                     ? Verdict.Ok : Verdict.No("gear.too-far"));
         }
@@ -617,12 +676,39 @@ namespace Novent.Gameplay.Trade
 
         private void HandleWork(PlayerId sender, SetTradeWorkRequest request)
         {
+            if (request.Work is TradeWork.WasteSound or TradeWork.HullSound)
+            {
+                HandleSoundHold(sender, request);
+                return;
+            }
             var kind = request.Work == TradeWork.Cooling ? PortSpotKind.Cooling : PortSpotKind.Dock;
             var index = request.Work == TradeWork.Cooling ? 0 : request.Dock;
-            if (_session != null && (!request.IsActive || IsInReach(sender, kind, index)))
+            if (_session == null || !IsMember(sender) || request.Work is not (TradeWork.Cooling or TradeWork.Service))
             {
-                _session.SetWork(sender, request.Work, request.Dock, request.IsActive, request.HasLeft);
+                return;
             }
+            var validateWork = _isCoopSession || IsCoop;
+            if (!request.IsActive || IsInReach(sender, kind, index)
+                && (!validateWork || _session.CanStartWork(request.Work, index)))
+            {
+                var hasLeft = validateWork ? !IsInReach(sender, kind, index) : request.HasLeft;
+                _session.SetWork(sender, request.Work, request.Dock, request.IsActive, hasLeft);
+            }
+        }
+
+        private void HandleSoundHold(PlayerId sender, SetTradeWorkRequest request)
+        {
+            if (_session == null || !IsMember(sender) || sender == _net().LocalPlayer)
+            {
+                return;
+            }
+            var dock = request.Work == TradeWork.WasteSound ? 0 : request.Dock;
+            var isActive = request.IsActive && (request.Work == TradeWork.WasteSound
+                ? Presence?.IsInReachForModuleOrWaste(sender, PortSpotKind.Waste, 0) == true
+                : (uint)dock < (uint)_session.Docks.Count
+                    && _session.Docks[dock].Ship?.Service is { Kind: ServiceKind.Hull, State: ServiceState.Accepted }
+                    && Presence?.IsInReach(sender, PortSpotKind.Dock, dock) == true);
+            _session.SetSoundHold(sender, request.Work, dock, isActive);
         }
 
         private void HandleWorldSaving(WorldSavingEvent e)
@@ -638,6 +724,8 @@ namespace Novent.Gameplay.Trade
             }
             _data = _save.TryGet(TradeSaveData.Key, out TradeSaveData saved) ? saved : new TradeSaveData();
             _syncedVip = null;
+            ResetPreparation();
+            ClearSync();
             _vip.Restore(_data);
             LastReport = null;
             Notice = default;

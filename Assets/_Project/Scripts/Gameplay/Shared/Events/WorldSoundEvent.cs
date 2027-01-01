@@ -6,7 +6,7 @@ namespace Novent.Gameplay.Shared.Events
     public readonly struct WorldSoundEvent
     {
         public WorldSoundEvent(string id, string place, Vector2 position, float volume = 1f, float pitch = 1f,
-            float fadeSeconds = 0f)
+            float fadeSeconds = 0f, int variant = -1)
         {
             Id = id;
             Place = place;
@@ -14,6 +14,7 @@ namespace Novent.Gameplay.Shared.Events
             Volume = volume;
             Pitch = pitch;
             FadeSeconds = fadeSeconds;
+            Variant = variant;
         }
 
         public string Id { get; }
@@ -22,5 +23,6 @@ namespace Novent.Gameplay.Shared.Events
         public float Volume { get; }
         public float Pitch { get; }
         public float FadeSeconds { get; }
+        public int Variant { get; }
     }
 }

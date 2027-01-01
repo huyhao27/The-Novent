@@ -6,5 +6,7 @@ namespace Novent.Gameplay.Shared.Trade
     [Serializable]
     public struct BuyTraderOxygenRequest
     {
+        public int Day;
+        public int OxygenSold;
     }
 }

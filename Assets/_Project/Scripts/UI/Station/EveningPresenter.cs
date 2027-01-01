@@ -1,3 +1,4 @@
+using Novent.Core.Requests;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Expedition;
@@ -20,11 +21,13 @@ namespace Novent.UI.Station
         private readonly IExpedition _expedition;
         private readonly IStorage _storage;
         private readonly IStation _station;
+        private readonly ITradePreparation _preparation;
+        private readonly IRequestChannel _requests;
         private readonly ItemPicker _picker = new();
 
         public EveningPresenter(
             UiText text, IScreenHost host, IDayCycle day, ITrade trade, IExpedition expedition, IStorage storage,
-            IStation station)
+            IStation station, ITradePreparation preparation = null, IRequestChannel requests = null)
             : base(text, host)
         {
             _day = day;
@@ -32,6 +35,8 @@ namespace Novent.UI.Station
             _expedition = expedition;
             _storage = storage;
             _station = station;
+            _preparation = preparation;
+            _requests = requests;
         }
 
         public override void Reset()
@@ -50,6 +55,11 @@ namespace Novent.UI.Station
             {
                 return;
             }
+            if (id == Sleep && _preparation?.IsCoop == true && _day.Phase == DayPhase.Evening)
+            {
+                Vote(_day.Day, _preparation.SkipRevision, true);
+                return;
+            }
             Host.Open(id switch
             {
                 Trade => ScreenId.TradeMenu,
@@ -66,6 +76,25 @@ namespace Novent.UI.Station
                 Subtitle = Text.Get("ui.day-phase", _day.Day, Text.Get("daycycle.phase." + _day.Phase)),
                 Tally = Text.Tally(_storage.Tally)
             };
+            if (_preparation?.IsSkipPending == true && _day.Phase == DayPhase.Evening)
+            {
+                var revision = _preparation.SkipRevision;
+                var day = _day.Day;
+                model.DetailBody = Text.Get(_preparation.HasVotedToSkip ? "ui.evening.skip-wait" : "ui.evening.skip-proposal");
+                model.Primary = new ActionModel
+                {
+                    Text = Text.Get("ui.evening.skip-yes"),
+                    IsEnabled = !_preparation.HasVotedToSkip,
+                    Pressed = () => Vote(day, revision, true)
+                };
+                model.Secondary = new ActionModel
+                {
+                    Text = Text.Get("ui.evening.skip-no"),
+                    IsEnabled = true,
+                    Pressed = () => Vote(day, revision, false)
+                };
+                return model;
+            }
             model.Items.Add(Card(Trade, Text.Get(_trade.NextStage switch
             {
                 TradeStage.Tutorial => "ui.evening.trade-tutorial",
@@ -73,7 +102,7 @@ namespace Novent.UI.Station
                 _ => "ui.evening.trade-body"
             })));
             model.Items.Add(Card(Night, Text.Get("ui.evening.night-body")));
-            model.Items.Add(Card(Sleep, Text.Get("ui.evening.sleep-body", _day.Day + 1)));
+            model.Items.Add(Card(Sleep, _preparation?.IsCoop == true ? null : Text.Get("ui.evening.sleep-body", _day.Day + 1)));
             if (_picker.Id == null)
             {
                 // The first thing that can be done tonight is also the one the chapter needs.
@@ -94,6 +123,11 @@ namespace Novent.UI.Station
             return model;
         }
 
+        private void Vote(int day, int revision, bool isYes)
+        {
+            _requests.Send(new VoteSkipEveningRequest { Day = day, Revision = revision, IsYes = isYes });
+        }
+
         private ItemModel Card(string id, string body)
         {
             var verdict = CheckOf(id);
@@ -101,7 +135,7 @@ namespace Novent.UI.Station
             {
                 Id = id,
                 IconId = "evening/" + id,
-                Title = Text.Get("ui.evening." + id),
+                Title = Text.Get(id == Sleep && _preparation?.IsCoop == true ? "ui.evening.skip-evening" : "ui.evening." + id),
                 Subtitle = body,
                 Value = Text.Reason(verdict),
                 Mark = verdict.IsOk ? ItemMark.None : ItemMark.Locked,

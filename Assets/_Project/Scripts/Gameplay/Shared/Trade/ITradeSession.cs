@@ -14,6 +14,8 @@ namespace Novent.Gameplay.Shared.Trade
         /// <summary>Seconds since opening.</summary>
         float Time { get; }
 
+        float DisplayTime => Time;
+
         float Duration { get; }
 
         /// <summary>No more ships will arrive.</summary>
@@ -43,12 +45,16 @@ namespace Novent.Gameplay.Shared.Trade
         /// <summary>0–1.</summary>
         float JobProgress { get; }
 
+        float DisplayJobProgress => JobProgress;
+
         /// <summary>Counter slot kept for the job, -1 when idle.</summary>
         int JobSlot { get; }
 
         TradeBlock Block { get; }
 
         float Heat { get; }
+
+        float DisplayHeat => Heat;
 
         float MaxHeat { get; }
 

@@ -23,7 +23,7 @@ namespace Novent.Tests.Gameplay.Creatures
         private readonly CreatureRequests _requests;
 
         /// <param name="isExact">Animals start on their site and do not wander, as in the recorded runs.</param>
-        public CreatureTestWorld(bool isExact = false, bool useProjectTables = false)
+        public CreatureTestWorld(bool isExact = false, bool useProjectTables = false, Predicate<PlayerId> isHome = null)
         {
             var settings = new CreaturesSettings();
             if (isExact)
@@ -33,7 +33,7 @@ namespace Novent.Tests.Gameplay.Creatures
             }
             System = new CreatureSystem(
                 useProjectTables ? new ContentDatabase(ProjectContent.Read("Tables", "*.csv")) : new CreatureTables(isExact),
-                Flyers, Story, () => Session, settings, BehaviorRegistry.CreateDefault());
+                Flyers, Story, () => Session, settings, BehaviorRegistry.CreateDefault(), isHome);
             Channel = new RequestChannel(() => Player);
             _requests = new CreatureRequests(Channel, System);
         }

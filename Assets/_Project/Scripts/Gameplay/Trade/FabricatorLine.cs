@@ -34,6 +34,16 @@ namespace Novent.Gameplay.Trade
             return _state.Counter[slot] == null && JobSlot != slot;
         }
 
+        internal void ApplyView(string key, float progress, int slot, TradeBlock block, float heat, bool isOverheated)
+        {
+            Job = key == null ? null : _state.Catalog.Get(key);
+            Progress = progress;
+            JobSlot = slot;
+            Block = block;
+            Heat = heat;
+            IsOverheated = isOverheated;
+        }
+
         public void Cool(double deltaTime)
         {
             if (Heat <= 0d)

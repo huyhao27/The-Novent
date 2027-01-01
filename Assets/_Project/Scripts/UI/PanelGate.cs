@@ -4,6 +4,7 @@ using Novent.Core.Session;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Simulation;
+using Novent.Gameplay.Shared.Trade;
 
 namespace Novent.UI
 {
@@ -45,6 +46,10 @@ namespace Novent.UI
 
         private static bool IsAlone()
         {
+            if (Services.TryGet(out ITradePreparation trade) && (trade.ReadyCount > 0 || trade.IsSkipPending))
+            {
+                return false;
+            }
             return (!Services.TryGet(out IExpedition expedition) || (!expedition.IsCrewTrip && !expedition.HasCrewChoiceDeadline))
                 && INetSession.IsAlone(Services.TryGet(out INetSession session) ? session : null);
         }

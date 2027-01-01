@@ -1,3 +1,4 @@
+using System;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Player;
 using UnityEngine;
@@ -8,10 +9,12 @@ namespace Novent.Gameplay.Creatures
     public sealed class FlyerTargets
     {
         private readonly IFlyers _flyers;
+        private readonly Predicate<PlayerId> _isHome;
 
-        public FlyerTargets(IFlyers flyers)
+        public FlyerTargets(IFlyers flyers, Predicate<PlayerId> isHome = null)
         {
             _flyers = flyers;
+            _isHome = isHome;
         }
 
         /// <summary>Nearest valid flyer, or null.</summary>
@@ -49,9 +52,9 @@ namespace Novent.Gameplay.Creatures
             return flyer != null && CanTarget(flyer) && IsPresent(flyer);
         }
 
-        private static bool CanTarget(IFlyer flyer)
+        private bool CanTarget(IFlyer flyer)
         {
-            return flyer.IsOutside && !flyer.IsSuffocating && flyer.Oxygen > 0f;
+            return flyer.IsOutside && IsOutside(flyer) && !flyer.IsSuffocating && flyer.Oxygen > 0f;
         }
 
         /// <summary>Counts flyers out of Oxy too: they still keep the boss fight going (E16).</summary>
@@ -60,7 +63,7 @@ namespace Novent.Gameplay.Creatures
             var all = _flyers.All;
             for (var i = 0; i < all.Count; i++)
             {
-                if ((!all[i].UsesHostOxygen || all[i].IsOutside) && IsInside(area, all[i].Position))
+                if ((!all[i].UsesHostOxygen || all[i].IsOutside) && IsOutside(all[i]) && IsInside(area, all[i].Position))
                 {
                     return true;
                 }
@@ -82,13 +85,31 @@ namespace Novent.Gameplay.Creatures
             return all.Count == 0;
         }
 
-        public int Count => _flyers.All.Count;
+        public int Count
+        {
+            get
+            {
+                var count = 0;
+                var all = _flyers.All;
+                for (var i = 0; i < all.Count; i++)
+                {
+                    if (IsOutside(all[i]))
+                    {
+                        count++;
+                    }
+                }
+                return count;
+            }
+        }
 
         /// <summary>The player's flyer, or null.</summary>
         public IFlyer Of(PlayerId player)
         {
-            return _flyers.TryGet(player, out var flyer) ? flyer : null;
+            return _flyers.TryGet(player, out var flyer) && IsOutside(flyer) ? flyer : null;
         }
+
+        // Boarding freezes a flyer in place until the whole trip ends.
+        private bool IsOutside(IFlyer flyer) => _isHome?.Invoke(flyer.Owner) != true;
 
         private bool IsPresent(IFlyer flyer)
         {

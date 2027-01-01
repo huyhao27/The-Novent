@@ -160,6 +160,46 @@ namespace Novent.Tests.Gameplay.Creatures
             Assert.That(DamageFromGuest(level: 2), Is.GreaterThan(DamageFromGuest(level: 1)));
         }
 
+        [Test]
+        public void DamageRequest_GuestBreaksBossAnchors_HostAppliesEachShotAndGuestSeesPhase()
+        {
+            _host.Dispose();
+            _host = new CreatureTestWorld(useProjectTables: true);
+            EventBus<CreatureHitEvent>.Subscribe(Remember);
+            _host.AddPlayer(42f, 6f);
+            _host.AddPlayer(48f, 6f);
+            var scene = CreatureTestWorld.Cinder();
+            _host.StartTrip(scene);
+            _guest.StartTrip(scene);
+            _host.Step();
+            var boss = (BossFight)_host.System.Boss;
+            var channel = new RequestChannel(() => PlayerId.Local);
+            using var requests = new CreatureRequests(channel, _host.System, new FakeEquipment());
+            var north = boss.Anchors[0];
+            var before = north.Hp;
+            var shot = new DamageCreatureRequest { CreatureId = north.Id, ToolId = GameIds.PlasmaTether, Amount = 999f };
+
+            channel.Deliver(s_guest, shot);
+
+            Assert.That(north.Hp, Is.EqualTo(before - 3f));
+            Assert.That(_hits, Has.Count.EqualTo(1));
+            foreach (var anchor in boss.Anchors)
+            {
+                shot.CreatureId = anchor.Id;
+                for (var i = 0; i < 20 && anchor.Hp > 0f; i++)
+                {
+                    channel.Deliver(s_guest, shot);
+                }
+                Send();
+                Assert.That(anchor.Hp, Is.Zero);
+                Assert.That(_guest.System.Boss.AnchorsLeft, Is.EqualTo(boss.AnchorsLeft));
+                Assert.That(_guest.System.Boss.Phase, Is.EqualTo(boss.Phase));
+                Assert.That(_guest.System.TryGet(anchor.Id, out _), Is.False);
+            }
+            Assert.That(boss.AnchorsLeft, Is.Zero);
+            Assert.That(boss.Phase, Is.EqualTo(2));
+        }
+
         private static float DamageFromGuest(int level)
         {
             using var world = new CreatureTestWorld(useProjectTables: true);

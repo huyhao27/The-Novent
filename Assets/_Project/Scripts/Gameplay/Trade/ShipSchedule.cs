@@ -34,14 +34,16 @@ namespace Novent.Gameplay.Trade
         private int _nextArrival;
         private int _lastShipId;
 
-        public ShipSchedule(SessionState state, OrderDesk orders, ServiceDesk services, int players)
+        public ShipSchedule(SessionState state, OrderDesk orders, ServiceDesk services, int players, int openingRank)
         {
             _state = state;
             _orders = orders;
             _services = services;
             _arrivals = state.IsTutorial ? new double[] { state.Settings.TutorialArrival }
-                : state.IsTemporary ? Array.Empty<double>() : Arrivals(players);
+                : state.IsTemporary ? Array.Empty<double>() : Arrivals(players, openingRank);
         }
+
+        internal int PotentialArrivals => _arrivals.Length;
 
         public bool HasMoreArrivals => _nextArrival < _arrivals.Length;
 
@@ -61,10 +63,12 @@ namespace Novent.Gameplay.Trade
         }
 
         // One ship at a random moment of each equal slot: thin and busy stretches without pile-ups (G16).
-        private double[] Arrivals(int players)
+        private double[] Arrivals(int players, int openingRank)
         {
             var balance = _state.Balance;
-            var demand = balance.BaseCustomers * (players > 1 ? balance.CoopDemandMultiplier : 1d);
+            var demand = players > 1
+                ? balance.BaseCustomersAtRank(openingRank) * balance.CoopDemandMultiplier
+                : balance.BaseCustomers;
             var count = (int)System.Math.Max(balance.DemandMinimum,
                 System.Math.Floor(demand * _state.Spread(balance.DemandVariation) + 0.5d));
             var slot = balance.ArrivalWindowEnd / count;

@@ -7,6 +7,7 @@ using Novent.Core.Session;
 using Novent.Gameplay.Content;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Trade;
 using Novent.Gameplay.Trade;
 using Novent.Tests.Gameplay.Content;
@@ -37,15 +38,18 @@ namespace Novent.Tests.Gameplay.Trade
         public ITradeRandom RandomOverride;
         public ITradeRandom ServiceRandomOverride;
 
-        public TradeRig()
+        public TradeRig(INetSession session = null, IRemoteWalkers remoteWalkers = null, bool clearEvents = true)
         {
-            EventBusRegistry.ClearAll();
-            var session = new OfflineSession(7);
+            if (clearEvents)
+            {
+                EventBusRegistry.ClearAll();
+            }
+            session ??= new OfflineSession(7);
             var settings = new TradeSettings();
             Trade = new TradeService(Requests, Content, Storage, Crew, Crew, Crew, Save,
                 () => session, _ => RandomOverride ?? Random, _ => ServiceRandomOverride ?? ServiceRandom,
                 _ => ProfessionRandom, settings);
-            Trade.Presence = new PortControls(Trade, Walker, Interactions, Commands, Requests, settings, Trade.Balance);
+            Trade.Presence = new PortControls(Trade, Walker, Interactions, Commands, Requests, settings, Trade.Balance, remoteWalkers);
             EventBus<TradeEndedEvent>.Subscribe(Ended.Add);
         }
 

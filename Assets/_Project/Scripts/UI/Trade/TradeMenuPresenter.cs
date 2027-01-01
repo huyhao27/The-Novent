@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Novent.Core.Requests;
+using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.Storage;
@@ -16,18 +17,26 @@ namespace Novent.UI.Trade
         private readonly IStorage _storage;
         private readonly IContentDatabase _content;
         private readonly IRequestChannel _requests;
+        private readonly ITradePreparation _preparation;
+        private readonly IDayCycle _day;
         private readonly List<MenuLine> _menu = new();
         private readonly ItemPicker _picker = new();
+        private int _shownRevision;
 
         public TradeMenuPresenter(
-            UiText text, IScreenHost host, ITrade trade, IStorage storage, IContentDatabase content, IRequestChannel requests)
+            UiText text, IScreenHost host, ITrade trade, IStorage storage, IContentDatabase content, IRequestChannel requests,
+            ITradePreparation preparation = null, IDayCycle day = null)
             : base(text, host)
         {
             _trade = trade;
             _storage = storage;
             _content = content;
             _requests = requests;
+            _preparation = preparation;
+            _day = day;
         }
+
+        private bool IsCoop => _preparation?.IsCoop == true;
 
         private bool IsTutorial => _trade.NextStage == TradeStage.Tutorial;
 
@@ -41,6 +50,11 @@ namespace Novent.UI.Trade
         {
             _menu.Clear();
             _picker.Clear();
+            if (IsCoop)
+            {
+                ReadDraft();
+                return;
+            }
             if (IsTutorial)
             {
                 _menu.Add(new MenuLine { ProductKey = TutorialProduct(), Quantity = 1 });
@@ -62,6 +76,7 @@ namespace Novent.UI.Trade
             if (!IsTutorial && !IsOutOfOrder(id) && IndexOf(id) < 0 && HasRoomFor(id))
             {
                 _menu.Add(new MenuLine { ProductKey = id, Quantity = 1 });
+                SendDraft();
             }
         }
 
@@ -84,10 +99,15 @@ namespace Novent.UI.Trade
             var max = IsTemporary ? Math.Min(TemporaryMaxOrders, MaxOf(line.ProductKey)) : MaxOf(line.ProductKey);
             line.Quantity = Math.Clamp(line.Quantity + delta, 1, Math.Max(1, max));
             _menu[index] = line;
+            SendDraft();
         }
 
         public override ScreenModel Build()
         {
+            if (IsCoop)
+            {
+                ReadDraft();
+            }
             var plan = _trade.PlanMenu(_menu);
             var model = new ScreenModel
             {
@@ -246,7 +266,7 @@ namespace Novent.UI.Trade
             };
             model.Extra = new ActionModel
             {
-                Text = Text.Get("ui.trade-menu.remove"), Pressed = () => _menu.RemoveAt(IndexOf(line.ProductKey))
+                Text = Text.Get("ui.trade-menu.remove"), Pressed = () => Remove(line.ProductKey)
             };
         }
 
@@ -254,6 +274,20 @@ namespace Novent.UI.Trade
         {
             var open = _trade.CheckOpen();
             var verdict = open.IsOk ? plan.Verdict : open;
+            if (IsCoop)
+            {
+                var revision = _preparation.MenuRevision;
+                var isReady = !_preparation.IsReady;
+                model.Primary = new ActionModel
+                {
+                    Text = Text.Get(isReady ? "ui.trade-menu.ready" : "ui.trade-menu.cancel-ready"),
+                    IsEnabled = _preparation.Draft != null && !_preparation.IsSkipPending && (!isReady || verdict.IsOk),
+                    Reason = Text.Reason(verdict),
+                    Pressed = () => _requests.Send(new ReadyTradeRequest { Day = _day.Day, Revision = revision, IsReady = isReady })
+                };
+                model.Subtitle += "\n" + Text.Get("ui.trade-menu.ready-count", _preparation.ReadyCount, _preparation.CrewCount);
+                return;
+            }
             model.Primary = new ActionModel
             {
                 Text = Text.Get("ui.trade-menu.open"),
@@ -267,6 +301,35 @@ namespace Novent.UI.Trade
                     Accepted = () => _requests.Send(new OpenTradeRequest { Menu = _menu.ToArray() })
                 })
             };
+        }
+
+        private void Remove(string key)
+        {
+            var index = IndexOf(key);
+            if (index >= 0)
+            {
+                _menu.RemoveAt(index);
+                SendDraft();
+            }
+        }
+
+        private void ReadDraft()
+        {
+            _menu.Clear();
+            if (_preparation.Draft != null)
+            {
+                _menu.AddRange(_preparation.Draft);
+            }
+            _shownRevision = _preparation.MenuRevision;
+        }
+
+        private void SendDraft()
+        {
+            if (IsCoop)
+            {
+                _requests.Send(new EditTradeMenuRequest { Day = _day.Day, Revision = _shownRevision, Menu = _menu.ToArray() });
+                Host.Refresh();
+            }
         }
 
         private ItemModel Line(string id, string iconId, int quantity, ItemMark mark)

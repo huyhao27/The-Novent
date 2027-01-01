@@ -21,7 +21,7 @@ namespace Novent.UI.Port
 
         protected override void Animate(ITradeSession session, float deltaTime)
         {
-            var left = SecondsLeft(session.Duration, session.Time);
+            var left = SecondsLeft(session.Duration, session.DisplayTime);
             if (_seconds.Changes(left))
             {
                 _time.Set(Text.Get("ui.port.time", Text.ClockMinutes(left), Text.ClockSeconds(left)));
