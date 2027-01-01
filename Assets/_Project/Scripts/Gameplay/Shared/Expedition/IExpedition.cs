@@ -1,3 +1,4 @@
+using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
 
 namespace Novent.Gameplay.Shared.Expedition
@@ -16,6 +17,9 @@ namespace Novent.Gameplay.Shared.Expedition
 
         /// <summary>Null before the first trip and after a night's sleep.</summary>
         TripResult LastResult { get; }
+
+        /// <summary>Whether that player has already flown home from the running trip.</summary>
+        bool IsHome(PlayerId player);
 
         Verdict CheckDepart();
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Interaction;
@@ -35,6 +36,8 @@ namespace Novent.Tests.Gameplay.Gear.Fakes
         public void StepOnce()
         {
         }
+
+        public bool IsHome(PlayerId player) => false;
 
         public Verdict CheckDepart() => Verdict.Ok;
         public void AddParticipant(ITripParticipant participant) => Participants.Add(participant);

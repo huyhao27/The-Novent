@@ -72,6 +72,25 @@ namespace Novent.Tests.Gameplay.Creatures
         }
 
         [Test]
+        public void Sync_SendsOnlyWhatIsNearSomeoneOfTheCrew()
+        {
+            _host.AddPlayer(5f, 35f);
+            _host.StartTrip(CreatureTestWorld.Belt(
+                CreatureTestWorld.Site("DL-G05", 20f, 20f, 1),
+                CreatureTestWorld.Site("DL-G05", 300f, 300f, 524, "F")));
+            Assert.That(_host.System.Active, Has.Count.EqualTo(525));
+
+            var size = Send();
+            Console.WriteLine($"one near: {size} bytes");
+            Assert.That(_guest.System.Active, Has.Count.EqualTo(1));
+
+            _host.Flyers.List.Add(new FakeFlyer(1, new UnityEngine.Vector2(300f, 300f)));
+            size = Send();
+            Console.WriteLine($"all near: {size} bytes");
+            Assert.That(_guest.System.Active, Has.Count.EqualTo(525));
+        }
+
+        [Test]
         public void CrewShot_TheHostLooksUpTheDamageAndChecksReach()
         {
             // Weapon numbers live only in the project's own tables.
@@ -95,7 +114,7 @@ namespace Novent.Tests.Gameplay.Creatures
 
         private void Remember(CreatureHitEvent e) => _hits.Add(e);
 
-        private void Send()
+        private long Send()
         {
             var bytes = new MemoryStream();
             using (var writer = new BinaryWriter(bytes, Encoding.UTF8, true))
@@ -105,6 +124,7 @@ namespace Novent.Tests.Gameplay.Creatures
 
             bytes.Position = 0;
             _guest.System.ReadSync(new BinaryReader(bytes));
+            return bytes.Length;
         }
 
         private sealed class GuestSession : INetSession

@@ -50,6 +50,8 @@ namespace Novent.Gameplay.Creatures
         // Blows on other players' flyers, which only their own machines can take. The last few are
         // resent with every state; the sequence number keeps each from landing twice.
         private const int HitsKept = 16;
+        // More than twice the widest half view (6.5 u tall at 21:9 is 15.6 u wide).
+        private const float SyncRange = 40f;
         private readonly List<(int Sequence, PlayerId Player, FlyerHit Hit)> _remoteHits = new(HitsKept);
         private readonly IFlyers _flyers;
         private int _hitSequence;
@@ -59,6 +61,7 @@ namespace Novent.Gameplay.Creatures
 
         // Replaced instead of edited: a tool may be reading the list when its own shot removes a creature.
         private List<ICreature> _active = new();
+        private readonly List<ICreature> _near = new();
 
         /// <param name="session">Read on every use: hosting and joining replace the session.</param>
         public CreatureSystem(IContentDatabase content, IFlyers flyers, IStory story, Func<INetSession> session, CreaturesSettings settings, BehaviorRegistry behaviors)
@@ -270,8 +273,18 @@ namespace Novent.Gameplay.Creatures
 
         public void WriteSync(BinaryWriter writer)
         {
-            writer.Write(_active.Count);
+            // Only what someone could see: the whole belt every few ticks overflowed a guest's receive queue.
+            _near.Clear();
             foreach (var creature in _active)
+            {
+                if (IsNearCrew(creature))
+                {
+                    _near.Add(creature);
+                }
+            }
+
+            writer.Write(_near.Count);
+            foreach (var creature in _near)
             {
                 CreatureMirror.Write(writer, creature, _stepSeconds);
             }
@@ -298,6 +311,20 @@ namespace Novent.Gameplay.Creatures
                 writer.Write(hit.InterruptsMining);
                 writer.Write(hit.InterruptsCapture);
             }
+        }
+
+        private bool IsNearCrew(ICreature creature)
+        {
+            var all = _flyers.All;
+            for (var i = 0; i < all.Count; i++)
+            {
+                if ((all[i].Position - creature.Position).sqrMagnitude <= SyncRange * SyncRange)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public void ReadSync(BinaryReader reader)

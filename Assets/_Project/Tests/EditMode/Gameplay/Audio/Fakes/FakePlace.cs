@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Flow;
@@ -25,6 +26,8 @@ namespace Novent.Tests.Gameplay.Audio
         GameScene? ISceneFlow.Current => Scene;
 
         TripContext IExpedition.Current => Trip;
+
+        public bool IsHome(PlayerId player) => false;
 
         MapScene ITripMap.Current => Map;
 
