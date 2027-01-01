@@ -12,7 +12,6 @@ namespace Novent.Gameplay.StationViews
     /// </summary>
     public sealed class RoomSign
     {
-        private const string TargetArt = "UI_RoomSign_Target";
 
         // By RoomState.
         private static readonly string[] s_badgeArt = { null, "UI_RoomSign_Broken", "UI_RoomSign_Ready", "UI_RoomSign_Locked" };
@@ -20,34 +19,28 @@ namespace Novent.Gameplay.StationViews
         private readonly string _roomId;
         private readonly Vector2 _center;
         private readonly Vector2 _backWall;
-        private readonly Vector2 _spot;
         private readonly float _reachAside;
         private readonly float _wallHeight;
         private readonly StationViewsSettings _settings;
         private readonly IGameText _text;
         private readonly IWorldLabel _name;
         private readonly ISpriteView _badge;
-        private readonly ISpriteView _arrow;
         private RoomStatus _status;
         private bool _isHinted;
 
-        public RoomSign(StationSpace space, StationSpot spot, float wallHeight, IWorldMarkers markers, IGameText text, IVisualFactory factory,
+        public RoomSign(StationSpace space, float wallHeight, IWorldMarkers markers, IGameText text, IVisualFactory factory,
             StationViewsSettings settings, Transform parent)
         {
             _roomId = space.Id;
             _center = space.Plan.Center;
             _backWall = _center + IsoView.PlaneAway * Reach(space.Rim, _center, IsoView.PlaneAway);
             _reachAside = Reach(space.Rim, _center, IsoView.PlaneRight);
-            _spot = spot.Position;
             _wallHeight = wallHeight;
             _settings = settings;
             _text = text;
             _name = markers.CreateLabel(parent, settings.SignSize, hasPlate: true);
             _name.SetColor(settings.SignColor);
             _badge = factory.CreateSprite(parent);
-            _arrow = factory.CreateSprite(parent);
-            _arrow.Show(TargetArt, VisualStates.Default);
-            ActorLayer.Lift(_arrow.Root);
         }
 
         public string RoomId => _roomId;
@@ -77,16 +70,13 @@ namespace Novent.Gameplay.StationViews
         public void Hide()
         {
             _name.SetVisible(false);
-            _arrow.SetVisible(false);
             _badge.SetVisible(false);
         }
 
         /// <param name="window">Names stay on it, clear of the bar at its top.</param>
         /// <param name="taken">Where the name of the walker's own room is on screen; the others keep off it.</param>
         /// <param name="roofHeight">Of this room, seen from where the walker is.</param>
-        /// <param name="isWalkerAtSpot">The prompt is up, so the arrow has done its work.</param>
-        public void Refresh(in ViewWindow window, ref Vector2? taken, float time, bool isWalkerHere,
-            bool isWalkerAtSpot, bool isNamed, Vector2? door, float roofHeight)
+        public void Refresh(in ViewWindow window, ref Vector2? taken, bool isWalkerHere, bool isNamed, Vector2? door, float roofHeight)
         {
             var place = isWalkerHere ? _backWall : _center;
             var height = (isWalkerHere ? _wallHeight : roofHeight) + _settings.SignHeight;
@@ -97,19 +87,6 @@ namespace Novent.Gameplay.StationViews
                 var nameHeight = door.HasValue ? _wallHeight + _settings.SignHeight : height;
                 Keep(window, isWalkerHere && !door.HasValue, ref taken, ref namePlace, ref nameHeight);
                 _name.SetPosition(namePlace, nameHeight + _settings.NoteGap * 0.5f);
-                if (!door.HasValue || !isWalkerHere)
-                {
-                    place = namePlace;
-                    height = nameHeight;
-                }
-            }
-            var hasArrow = _isHinted && !isWalkerAtSpot;
-            _arrow.SetVisible(hasArrow);
-            if (hasArrow)
-            {
-                var bob = Mathf.Sin(time * _settings.HintBob.y) * _settings.HintBob.x;
-                Put(_arrow, isWalkerHere ? _spot : place,
-                    (isWalkerHere ? _settings.SignHeight : height + _settings.NoteGap) + _settings.NoteGap * 1.5f + bob);
             }
 
             var hasBadge = !isWalkerHere && !_isHinted && !isNamed && _status.State != RoomState.Working;

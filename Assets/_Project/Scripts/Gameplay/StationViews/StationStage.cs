@@ -219,7 +219,7 @@ namespace Novent.Gameplay.StationViews
             }
             foreach (var spot in _plan.Spots)
             {
-                _signs.Add(new RoomSign(_plan.Space(spot.RoomId), spot, _plan.WallHeight, markers, text, factory, _settings, transform));
+                _signs.Add(new RoomSign(_plan.Space(spot.RoomId), _plan.WallHeight, markers, text, factory, _settings, transform));
             }
             var settled = Services.Get<StationArrival>().SettledResidents;
             foreach (var resident in _plan.Residents)
@@ -339,7 +339,6 @@ namespace Novent.Gameplay.StationViews
 
         private void DrawSigns(in ViewWindow window, float time)
         {
-            var isCalm = _canvas.Comfort.IsMotionReduced;
             var prompts = _interactions.Prompts;
             Vector2? taken = null;
             // The walker's own room first: the others keep off its name.
@@ -347,7 +346,7 @@ namespace Novent.Gameplay.StationViews
             {
                 if (sign.RoomId == _rooms.Current)
                 {
-                    DrawSign(sign, window, ref taken, isCalm ? 0f : time, prompts);
+                    DrawSign(sign, window, ref taken, prompts);
                 }
             }
 
@@ -355,12 +354,12 @@ namespace Novent.Gameplay.StationViews
             {
                 if (sign.RoomId != _rooms.Current)
                 {
-                    DrawSign(sign, window, ref taken, isCalm ? 0f : time, prompts);
+                    DrawSign(sign, window, ref taken, prompts);
                 }
             }
         }
 
-        private void DrawSign(RoomSign sign, in ViewWindow window, ref Vector2? taken, float time, IReadOnlyList<InteractionOption> prompts)
+        private void DrawSign(RoomSign sign, in ViewWindow window, ref Vector2? taken, IReadOnlyList<InteractionOption> prompts)
         {
             var isHere = sign.RoomId == _rooms.Current;
             var isAtSpot = prompts.Count > 0 && prompts[0].TargetId == sign.RoomId;
@@ -374,7 +373,7 @@ namespace Novent.Gameplay.StationViews
 
             var isNamed = _doors != null ? sign.RoomId == _rooms.NamedRoom || (sign.IsHinted && !isHere) : isHere || sign.IsHinted;
             // The prompt says where one is and hangs in the same place.
-            sign.Refresh(window, ref taken, time, isHere, isAtSpot, isNamed && !isAtSpot, door, _rooms.RoofHeightOf(sign.RoomId));
+            sign.Refresh(window, ref taken, isHere, isNamed && !isAtSpot, door, _rooms.RoofHeightOf(sign.RoomId));
         }
 
         private void HandleRoomLitUp(string roomId)
