@@ -103,11 +103,5 @@ namespace Novent.Gameplay.TripViews
             return attack.Type == AreaAttack || (attack.Type == ConeAttack && Mathf.Max(attack.Length, attack.Radius) > wideConeLength);
         }
 
-        /// <summary>Scrapmaw breathes, and is larger for a moment when it tears itself loose.</summary>
-        public static Vector2 BossStretch(float time, float sinceLoose, FlourishSettings settings)
-        {
-            var swell = 1f + settings.BurstSwell * Mathf.Clamp01(1f - sinceLoose / settings.BurstSeconds);
-            return new Vector2(swell, swell * (1f + settings.Breath * Mathf.Sin(settings.BreathRate * time)));
-        }
     }
 }
