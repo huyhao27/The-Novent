@@ -11,7 +11,7 @@ namespace Novent.Core.Save
     public sealed class SaveService
     {
         /// <summary>Bump when a saved shape changes, and add the step to Migrate.</summary>
-        public const int CurrentVersion = 4;
+        public const int CurrentVersion = 6;
 
         private readonly ISaveStore _store;
         private readonly Dictionary<string, string> _sections = new();
@@ -176,6 +176,16 @@ namespace Novent.Core.Save
             {
                 // Legacy levels and loadout are read as the host's kit by EquipmentService.
                 file.version = 4;
+            }
+            if (file.version == 4)
+            {
+                // Older expedition sections have no per-member rescue checkpoint.
+                file.version = 5;
+            }
+            if (file.version == 5)
+            {
+                // The old LastResult remains readable when there are no individual reports.
+                file.version = 6;
             }
         }
 

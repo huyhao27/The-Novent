@@ -122,18 +122,20 @@ namespace Novent.Gameplay.Gear.Tools
 
         public void Step(IFlyer flyer, in PlayerCommand command, float deltaTime)
         {
-            _context.BeginStep(flyer, command, deltaTime);
-            SelectSlot(command);
+            var toolCommand = flyer.UsesHostOxygen && (flyer.IsSuffocating || !flyer.IsOutside)
+                ? default : command;
+            _context.BeginStep(flyer, toolCommand, deltaTime);
+            SelectSlot(toolCommand);
 
             var isStunned = !flyer.CanInteract;
             var canFire = !isStunned && flyer.State != FlyerState.Stunned;
             for (var i = 0; i < SlotCount; i++)
             {
-                _tools[i]?.Step(new ToolStep(command, deltaTime, i == ActiveIndex, canFire, isStunned));
+                _tools[i]?.Step(new ToolStep(toolCommand, deltaTime, i == ActiveIndex, canFire, isStunned));
             }
-            UpdateHover(command);
-            Guide = canFire && command.IsAiming && !IsBeamActive && _tools[ActiveIndex] is Gun gun
-                ? BuildGuide(gun, command.StickAimOffset != Vector2.zero) : default;
+            UpdateHover(toolCommand);
+            Guide = canFire && toolCommand.IsAiming && !IsBeamActive && _tools[ActiveIndex] is Gun gun
+                ? BuildGuide(gun, toolCommand.StickAimOffset != Vector2.zero) : default;
         }
 
         /// <summary>A reinforced container only asks that the right tool is on the belt, not in the hand.</summary>

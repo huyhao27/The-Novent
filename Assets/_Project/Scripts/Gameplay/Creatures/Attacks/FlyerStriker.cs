@@ -9,8 +9,7 @@ namespace Novent.Gameplay.Creatures
 {
     /// <summary>
     /// Decides who an active attack touches. The only place that hits flyers, for species and boss alike.
-    /// Every flyer counts as touched here, so the attacker knows it did not miss, but only this machine's
-    /// own flyer takes the hit: the others run the same test on their machine.
+    /// The host applies Oxy damage and sends the hit reaction to the guest.
     /// </summary>
     public sealed class FlyerStriker
     {
@@ -32,7 +31,7 @@ namespace Novent.Gameplay.Creatures
             {
                 var flyer = all[i];
                 // A dodge is not a hit: whoever is still in the way when it ends gets hit after all.
-                if (flyer.Oxygen <= 0f || flyer.IsInvulnerable || run.HasHit(flyer.Owner)
+                if (!flyer.IsOutside || flyer.IsSuffocating || flyer.Oxygen <= 0f || flyer.IsInvulnerable || run.HasHit(flyer.Owner)
                     || !IsTouching(run, attacker, geometry, flyer, nose))
                 {
                     continue;
@@ -46,7 +45,12 @@ namespace Novent.Gameplay.Creatures
                 }
                 else
                 {
-                    _onRemoteHit?.Invoke(flyer.Owner, HitOn(flyer, run, attacker, sourceId));
+                    var hit = HitOn(flyer, run, attacker, sourceId);
+                    if (flyer.UsesHostOxygen && !flyer.TakeHit(hit))
+                    {
+                        continue;
+                    }
+                    _onRemoteHit?.Invoke(flyer.Owner, hit);
                 }
                 run.MarkHit(flyer.Owner);
             }

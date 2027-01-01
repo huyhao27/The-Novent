@@ -5,8 +5,5 @@ namespace Novent.Gameplay.Shared.Player
     {
         /// <summary>Home ahead of the others: safe, still and out of Oxy's reach until the trip ends.</summary>
         void Board();
-
-        /// <summary>Back after a lost connection: the tank is no fuller than when it dropped.</summary>
-        void ResumeOxygen(float oxygen);
     }
 }

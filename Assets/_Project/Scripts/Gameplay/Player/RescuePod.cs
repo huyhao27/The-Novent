@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Player;
 using UnityEngine;
@@ -22,10 +23,9 @@ namespace Novent.Gameplay.Player
 
         public Vector2 PreviousPosition { get; private set; }
 
-        public bool IsTowed => Tower.HasValue;
+        public bool IsTowed => Towers.Count > 0;
 
-        /// <summary>Who has it on the rope.</summary>
-        public PlayerId? Tower { get; set; }
+        public List<PlayerId> Towers { get; } = new();
 
         /// <summary>The host was asked to take it in; stops asking again while the answer travels.</summary>
         public bool IsDeliveryAsked { get; set; }
@@ -33,12 +33,6 @@ namespace Novent.Gameplay.Player
         public void BeginStep()
         {
             PreviousPosition = Position;
-        }
-
-        /// <summary>A rope that does not stretch: beyond its length the pod is dragged straight in.</summary>
-        public void DragBehind(Vector2 tower, float ropeLength)
-        {
-            Position = tower + Vector2.ClampMagnitude(Position - tower, ropeLength);
         }
 
         public void PlaceAt(Vector2 position)

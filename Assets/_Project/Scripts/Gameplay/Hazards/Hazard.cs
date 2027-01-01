@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Novent.Core.Session;
 using Novent.Gameplay.Shared.Hazards;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
@@ -7,8 +9,7 @@ using UnityEngine;
 namespace Novent.Gameplay.Hazards
 {
     /// <summary>
-    /// One hazard on the map. Its state comes from the timeline; only the count of hits on the local
-    /// player is remembered, because each machine judges its own player.
+    /// One hazard on the map. Its state comes from the timeline, with hit limits per exposed flyer.
     /// </summary>
     public sealed class Hazard : IHazard
     {
@@ -20,8 +21,7 @@ namespace Novent.Gameplay.Hazards
         private readonly Vector2 _direction;
 
         private int _cycle = -1;
-        private int _hitsThisCycle;
-        private long _nextHitStep = long.MinValue;
+        private readonly Dictionary<PlayerId, (int Cycle, int Hits, long NextHit)> _hitLimits = new();
 
         public Hazard(HazardSite site, HazardProfile profile)
         {
@@ -85,7 +85,6 @@ namespace Novent.Gameplay.Hazards
             if (isNewPass)
             {
                 _cycle = moment.Cycle;
-                _hitsThisCycle = 0;
             }
         }
 
@@ -96,15 +95,16 @@ namespace Novent.Gameplay.Hazards
             {
                 return;
             }
+            var hasHit = _hitLimits.TryGetValue(flyer.Owner, out var limit);
+            var hits = hasHit && limit.Cycle == _cycle ? limit.Hits : 0;
             var isSpent = _profile.MaxHitsPerActivation > 0
-                ? _hitsThisCycle >= _profile.MaxHitsPerActivation
-                : step < _nextHitStep;
+                ? hits >= _profile.MaxHitsPerActivation
+                : hasHit && step < limit.NextHit;
             if (isSpent || !flyer.TakeHit(HitOn(flyer)))
             {
                 return;
             }
-            _hitsThisCycle++;
-            _nextHitStep = step + HazardTimeline.Steps(_profile.HitIntervalSeconds, stepSeconds);
+            _hitLimits[flyer.Owner] = (_cycle, hits + 1, step + HazardTimeline.Steps(_profile.HitIntervalSeconds, stepSeconds));
         }
 
         private bool IsTouching(IFlyer flyer)

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Novent.Tests.Gameplay.Chapter
 {
-    public sealed class FakeFlyer : IFlyer
+    public sealed class FakeFlyer : IFlyer, IRescueFlyer
     {
         public FakeFlyer(PlayerId owner)
         {
@@ -21,7 +21,24 @@ namespace Novent.Tests.Gameplay.Chapter
         public Vector2 Facing => Vector2.right;
         public FlyerState State => FlyerState.Flying;
         public bool IsInvulnerable => false;
-        public float Oxygen { get; set; } = 100f;
+        public float Oxygen { get => (float)TankOxygen; set => TankOxygen = value; }
+        public double TankOxygen { get; set; } = 100d;
+        public bool IsOxygenInfinite => false;
+        public float SuffocationSeconds { get; private set; }
+        public bool IsSuffocating => SuffocationSeconds > 0f;
+        public float ProtectionSeconds { get; private set; }
+
+        public void ApplyRescueTimers(float suffocationSeconds, float protectionSeconds)
+        {
+            SuffocationSeconds = suffocationSeconds;
+            ProtectionSeconds = protectionSeconds;
+        }
+
+        public void ApplyCrewOxygen(in CrewOxygen snapshot)
+        {
+            Oxygen = snapshot.Oxygen;
+            ApplyRescueTimers(snapshot.SuffocationSeconds, snapshot.ProtectionSeconds);
+        }
         public float MaxOxygen => 330f;
         public float OxygenDrain => 1f;
         public float DashCooldownRemaining => 0f;

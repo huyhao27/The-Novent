@@ -1,5 +1,6 @@
 using System;
 using Novent.Core;
+using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Player;
 using Novent.UI.Widgets;
 using UnityEngine;
@@ -12,21 +13,26 @@ namespace Novent.UI.Hud
         [SerializeField] private UiGauge[] _mates = Array.Empty<UiGauge>();
 
         private IFlyers _flyers;
-        private Shown<int>[] _percents;
+        private IExpedition _expedition;
+        private Shown<(int Percent, bool IsSuffocating, bool CanShare)>[] _labels;
 
         protected override void OnBegin()
         {
             _flyers = Services.Get<IFlyers>();
-            _percents = new Shown<int>[_mates.Length];
+            _expedition = Services.Get<IExpedition>();
+            _labels = new Shown<(int, bool, bool)>[_mates.Length];
         }
 
         public override void Refresh(float deltaTime)
         {
             var used = 0;
             var all = _flyers.All;
+            var local = _flyers.Local;
+            var shareTarget = local != null ? _expedition.ShareTarget(local) : null;
             for (var i = 0; i < all.Count && used < _mates.Length; i++)
             {
-                if (all[i] == _flyers.Local)
+                var mate = all[i];
+                if (mate == local || !_expedition.IsFlying(mate.Owner))
                 {
                     continue;
                 }
@@ -34,9 +40,12 @@ namespace Novent.UI.Hud
                 var percent = Mathf.CeilToInt(ratio * 100f);
                 _mates[used].SetVisible(true);
                 _mates[used].SetRatio(ratio);
-                if (_percents[used].Changes(percent))
+                var canShare = shareTarget == mate.Owner;
+                if (_labels[used].Changes((percent, mate.IsSuffocating, canShare)))
                 {
-                    _mates[used].SetText(Text.Get("ui.hud.mate", used + 1, percent));
+                    var label = mate.IsSuffocating ? Text.Get("ui.hud.mate-suffocating", used + 1)
+                        : Text.Get("ui.hud.mate", used + 1, percent);
+                    _mates[used].SetText(canShare ? Text.Get("ui.hud.share-oxygen", label, Text.Get("ui.key.Share")) : label);
                 }
                 used++;
             }

@@ -282,7 +282,7 @@ namespace Novent.Gameplay.Gear.Cargo
         private void HandleDropCargo(PlayerId sender, DropCargoRequest request)
         {
             var hold = HoldOf(sender);
-            if (!IsSettling || hold == null || !_flyers.TryGet(sender, out var flyer))
+            if (!IsSettling || hold == null || !TryGetActingFlyer(sender, out var flyer))
             {
                 return;
             }
@@ -309,7 +309,7 @@ namespace Novent.Gameplay.Gear.Cargo
             if (!IsSettling || hold == null
                 || !_drops.TryGet(request.DropId, out var drop)
                 || drop.SceneId != _scene.Id
-                || !_flyers.TryGet(sender, out var flyer)
+                || !TryGetActingFlyer(sender, out var flyer)
                 || Vector2.Distance(flyer.Position, drop.Position) > _settings.PickRange + _settings.HostReachLeeway)
             {
                 return;
@@ -344,10 +344,28 @@ namespace Novent.Gameplay.Gear.Cargo
 
         private void HandleUseBottle(PlayerId sender, UseBottleRequest request)
         {
-            if (IsSettling)
+            if (!IsSettling)
             {
-                HoldOf(sender)?.TryUseBottle();
+                return;
             }
+            var hold = HoldOf(sender);
+            if (_flyers.Local?.UsesHostOxygen != true)
+            {
+                hold?.TryUseBottle();
+                return;
+            }
+            if (hold != null && TryGetActingFlyer(sender, out var flyer)
+                && !flyer.IsDashing && flyer.BottleRestoreLeft > 0f && flyer.Oxygen < flyer.MaxOxygen
+                && hold.TryUseBottle())
+            {
+                flyer.RestoreOxygen(_content.Number("OxygenConsumable", GameIds.OxygenBottle, "RestoreAmount"));
+            }
+        }
+
+        private bool TryGetActingFlyer(PlayerId player, out IFlyer flyer)
+        {
+            return _flyers.TryGet(player, out flyer) && (!flyer.UsesHostOxygen
+                || (flyer.IsOutside && !flyer.IsSuffocating && flyer.Oxygen > 0f));
         }
 
         private int Collect(PlayerId player, CargoHold hold, in ItemAmount item)

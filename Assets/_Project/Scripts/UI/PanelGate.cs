@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Novent.Core;
 using Novent.Core.Session;
+using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Simulation;
 
@@ -44,7 +45,8 @@ namespace Novent.UI
 
         private static bool IsAlone()
         {
-            return !Services.TryGet(out INetSession session) || session.Players.Count <= 1;
+            return (!Services.TryGet(out IExpedition expedition) || (!expedition.IsCrewTrip && !expedition.HasCrewChoiceDeadline))
+                && (!Services.TryGet(out INetSession session) || session.Players.Count <= 1);
         }
 
         private void ApplyInput(int wanted)

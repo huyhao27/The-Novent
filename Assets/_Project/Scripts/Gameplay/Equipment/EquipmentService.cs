@@ -82,7 +82,12 @@ namespace Novent.Gameplay.Equipment
             {
                 return 0;
             }
-            var levels = IsPersonal(targetId) ? KitOf(player).Levels : _levels;
+            return LevelOf(KitOf(player), targetId);
+        }
+
+        private int LevelOf(PlayerKit kit, string targetId)
+        {
+            var levels = IsPersonal(targetId) ? kit.Levels : _levels;
             return levels.TryGetValue(targetId, out var level) ? level : 0;
         }
 
@@ -163,13 +168,22 @@ namespace Novent.Gameplay.Equipment
 
         public void Grant(string toolId) => Grant(_session().LocalPlayer, toolId);
 
-        public void Grant(PlayerId player, string toolId)
+        public void Grant(PlayerId player, string toolId) => Grant(KitOf(player), toolId);
+
+        public void GrantForProfile(string profile, string toolId)
         {
-            if (!_content.Equipment.TryGet(toolId, out _) || LevelOf(player, toolId) > 0)
+            var session = _session();
+            var local = session.LocalPlayer;
+            var localProfile = (session as IPlayerProfiles)?.ProfileOf(local) ?? local.ToString();
+            Grant(KitForKey(profile == localProfile ? HostKit : profile), toolId);
+        }
+
+        private void Grant(PlayerKit kit, string toolId)
+        {
+            if (!_content.Equipment.TryGet(toolId, out _) || LevelOf(kit, toolId) > 0)
             {
                 return;
             }
-            var kit = KitOf(player);
             SetLevel(kit, toolId, 1);
             if (kit.Selectable.Contains(toolId))
             {
@@ -373,6 +387,11 @@ namespace Novent.Gameplay.Equipment
                     : session is IPlayerProfiles profiles ? profiles.ProfileOf(player) : player.ToString();
                 _profileKeys[player] = key;
             }
+            return KitForKey(key);
+        }
+
+        private PlayerKit KitForKey(string key)
+        {
             if (!_kits.TryGetValue(key, out var kit))
             {
                 _kits[key] = kit = CreateKit(true);

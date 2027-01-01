@@ -2,6 +2,7 @@ using Novent.Core.Session;
 using Novent.Gameplay.Player;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
+using Novent.Tests.Gameplay.Chapter;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -72,6 +73,31 @@ namespace Novent.Tests.Gameplay.Player
             Assert.That(_mirror.All.Count, Is.EqualTo(1));
             Assert.That(_mirror.All[0].Place, Is.EqualTo("Port"));
             Assert.That(_roster.All.Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void HostTank_SurvivesReconnectAndIgnoresGuestTankNumbers()
+        {
+            using var rig = new ChapterRig();
+            var guest = rig.Session.Join(7, "guest");
+            rig.Depart();
+            using var mirror = new CrewMirror(_roster, new RemoteWalker(PlayerId.Local), 0.5f,
+                () => rig.Session, () => "Station", () => rig.Map, rig.Expedition, () => rig.Equipment, new PlayerNumbers());
+            var sample = Flying(guest.Value, Vector2.one);
+            sample.TripIndex = rig.Expedition.Current.TripIndex;
+            mirror.Apply(new[] { sample });
+            Assert.That(_roster.TryGet(guest, out var flyer), Is.True);
+            ((IRescueFlyer)flyer).TankOxygen = 50d;
+
+            rig.Session.Leave(guest);
+            mirror.Apply(System.Array.Empty<CrewSample>());
+            rig.Session.Join(7, "guest");
+            sample.Oxygen = sample.MaxOxygen = 1000f;
+            mirror.Apply(new[] { sample });
+
+            Assert.That(_roster.TryGet(guest, out var rejoined), Is.True);
+            Assert.That(rejoined.Oxygen, Is.EqualTo(50f));
+            Assert.That(rejoined.MaxOxygen, Is.EqualTo(rig.Equipment.StatsOf(guest).MaxOxygen));
         }
 
         [Test]

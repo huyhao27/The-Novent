@@ -88,6 +88,16 @@ namespace Novent.Gameplay.Creatures
 
         public PlayerId LocalPlayer => _session().LocalPlayer;
 
+        internal bool CanUseTools(PlayerId player)
+        {
+            var flyer = _targets.Of(player);
+            if (_flyers.Local?.UsesHostOxygen != true)
+            {
+                return true;
+            }
+            return flyer != null && flyer.IsOutside && !flyer.IsSuffocating && flyer.Oxygen > 0f;
+        }
+
         public bool TryGet(string id, out ICreature creature)
         {
             for (var i = 0; i < _active.Count; i++)

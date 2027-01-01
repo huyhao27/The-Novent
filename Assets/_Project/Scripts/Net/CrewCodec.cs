@@ -14,6 +14,7 @@ namespace Novent.Net
                 | (s.IsDashing ? 8 : 0) | (s.IsInvulnerable ? 16 : 0)
                 | (s.IsDrilling ? 32 : 0) | (s.HasDrillBitten ? 64 : 0) | (s.IsRecalling ? 128 : 0));
             writer.WriteValueSafe(s.Player);
+            writer.WriteValueSafe(s.TripIndex);
             writer.WriteValueSafe(s.Character);
             writer.WriteValueSafe(flags);
             writer.WriteValueSafe((byte)s.State);
@@ -37,6 +38,7 @@ namespace Novent.Net
         {
             var s = new CrewSample();
             reader.ReadValueSafe(out s.Player);
+            reader.ReadValueSafe(out s.TripIndex);
             reader.ReadValueSafe(out s.Character);
             reader.ReadValueSafe(out byte flags);
             reader.ReadValueSafe(out byte state);
@@ -73,6 +75,9 @@ namespace Novent.Net
         public static void Write(ref FastBufferWriter writer, in TripHeader trip)
         {
             writer.WriteValueSafe(trip.IsRunning);
+            writer.WriteValueSafe(trip.IsCrewTrip);
+            writer.WriteValueSafe(trip.SoloPilot);
+            WritePlayers(ref writer, trip.SuffocatedPlayers);
             writer.WriteValueSafe(trip.TripIndex);
             writer.WriteValueSafe(trip.Seed);
             writer.WriteValueSafe(trip.Phase);
@@ -83,10 +88,38 @@ namespace Novent.Net
             writer.WriteValueSafe(trip.SceneId ?? "", true);
         }
 
+        private static void WritePlayers(ref FastBufferWriter writer, ulong[] players)
+        {
+            writer.WriteValueSafe((byte)(players?.Length ?? 0));
+            for (var i = 0; players != null && i < players.Length; i++)
+            {
+                writer.WriteValueSafe(players[i]);
+            }
+        }
+
+        private static ulong[] ReadPlayers(ref FastBufferReader reader)
+        {
+            reader.ReadValueSafe(out byte count);
+            if (count == 0)
+            {
+                return null;
+            }
+
+            var players = new ulong[count];
+            for (var i = 0; i < count; i++)
+            {
+                reader.ReadValueSafe(out players[i]);
+            }
+            return players;
+        }
+
         public static TripHeader ReadTrip(ref FastBufferReader reader)
         {
             var trip = new TripHeader();
             reader.ReadValueSafe(out trip.IsRunning);
+            reader.ReadValueSafe(out trip.IsCrewTrip);
+            reader.ReadValueSafe(out trip.SoloPilot);
+            trip.SuffocatedPlayers = ReadPlayers(ref reader);
             reader.ReadValueSafe(out trip.TripIndex);
             reader.ReadValueSafe(out trip.Seed);
             reader.ReadValueSafe(out trip.Phase);

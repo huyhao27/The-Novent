@@ -95,7 +95,11 @@ namespace Novent.UI.Flow
             if (_expedition != null)
             {
                 ShowHud();
-                if (_expedition.Current == null && _flow.Current != GameScene.Expedition)
+                if (_flow.Current == GameScene.Expedition)
+                {
+                    Show<TripReportPanel>(_expedition.PendingCrewChoice != null);
+                }
+                else if (_expedition.Current == null)
                 {
                     ShowWhatHappened();
                 }

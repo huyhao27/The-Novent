@@ -1,5 +1,6 @@
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Player;
 
 namespace Novent.Gameplay.Shared.Expedition
 {
@@ -18,8 +19,26 @@ namespace Novent.Gameplay.Shared.Expedition
         /// <summary>Null before the first trip and after a night's sleep.</summary>
         TripResult LastResult { get; }
 
+        TripResult PendingCrewChoice => null;
+
+        bool HasCrewChoiceDeadline => false;
+
+        bool IsWaitingForCrewReport => false;
+
         /// <summary>Whether that player has already flown home from the running trip.</summary>
         bool IsHome(PlayerId player);
+
+        bool IsCrewTrip => false;
+
+        bool IsFlying(PlayerId player) => true;
+
+        PlayerId? ShareTarget(IFlyer donor) => null;
+
+        bool TryReadCrewOxygen(PlayerId player, out CrewOxygen oxygen)
+        {
+            oxygen = default;
+            return false;
+        }
 
         Verdict CheckDepart();
 

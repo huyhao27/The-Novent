@@ -47,7 +47,7 @@ namespace Novent.Gameplay.Player
             for (var i = 0; i < pods.Count; i++)
             {
                 var pod = pods[i];
-                if (!pod.IsTowed && pod.SceneId == sceneId && IsInReach(actor, pod))
+                if (_pods.CanAttach(pod) && pod.SceneId == sceneId && IsInReach(actor, pod))
                 {
                     options.Add(new InteractionOption(
                         InteractionKinds.AttachPod, pod.Id, pod.Position, InteractionPriority.AttachPod, _numbers.TowAttachSeconds));
@@ -58,7 +58,7 @@ namespace Novent.Gameplay.Player
         public bool CanContinue(IInteractionActor actor, in InteractionOption option)
         {
             var pod = _pods.Find(option.TargetId);
-            return pod != null && !pod.IsTowed && IsInReach(actor, pod);
+            return pod != null && _pods.CanAttach(pod) && IsInReach(actor, pod);
         }
 
         public void Complete(IInteractionActor actor, in InteractionOption option)

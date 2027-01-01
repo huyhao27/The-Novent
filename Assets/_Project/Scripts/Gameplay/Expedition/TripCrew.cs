@@ -18,13 +18,16 @@ namespace Novent.Gameplay.Expedition
         private readonly Func<ITripMap> _map;
         private readonly Func<IFlyers> _flyers;
         private readonly Func<IGearAuthority> _gear;
+        private readonly Func<IRescuePods> _pods;
 
-        public TripCrew(Func<INetSession> session, Func<ITripMap> map, Func<IFlyers> flyers, Func<IGearAuthority> gear)
+        public TripCrew(Func<INetSession> session, Func<ITripMap> map, Func<IFlyers> flyers, Func<IGearAuthority> gear,
+            Func<IRescuePods> pods = null)
         {
             _session = session ?? throw new ArgumentNullException(nameof(session));
             _map = map ?? throw new ArgumentNullException(nameof(map));
             _flyers = flyers ?? throw new ArgumentNullException(nameof(flyers));
             _gear = gear ?? throw new ArgumentNullException(nameof(gear));
+            _pods = pods;
         }
 
         public IReadOnlyList<PlayerId> Players => _session().Players;
@@ -36,6 +39,14 @@ namespace Novent.Gameplay.Expedition
         public string ProfileOf(PlayerId player)
         {
             return (_session() as IPlayerProfiles)?.ProfileOf(player) ?? player.ToString();
+        }
+
+        public IReadOnlyList<IFlyer> Flyers => _flyers()?.All ?? Array.Empty<IFlyer>();
+
+        public bool TryGetFlyer(PlayerId player, out IFlyer flyer)
+        {
+            flyer = null;
+            return _flyers()?.TryGet(player, out flyer) == true;
         }
 
         public float? OxygenOf(PlayerId player)
@@ -77,7 +88,9 @@ namespace Novent.Gameplay.Expedition
         /// <summary>Null when that player carries nothing at all.</summary>
         public void BoardLocal() => (_flyers()?.Local as ICrewFlyer)?.Board();
 
-        public void ResumeLocalOxygen(float oxygen) => (_flyers()?.Local as ICrewFlyer)?.ResumeOxygen(oxygen);
+        public void ApplyLocalOxygen(in CrewOxygen oxygen) => (_flyers()?.Local as IRescueFlyer)?.ApplyCrewOxygen(oxygen);
+
+        public void DeliverDockedPods() => _pods?.Invoke()?.DeliverDocked();
 
         public ICargo CargoOf(PlayerId player)
         {

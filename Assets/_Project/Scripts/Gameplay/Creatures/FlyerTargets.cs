@@ -29,7 +29,7 @@ namespace Novent.Gameplay.Creatures
             for (var i = 0; i < all.Count; i++)
             {
                 var flyer = all[i];
-                if (flyer.Oxygen <= 0f || (area.HasValue && !IsInside(area.Value, flyer.Position)))
+                if (!CanTarget(flyer) || (area.HasValue && !IsInside(area.Value, flyer.Position)))
                 {
                     continue;
                 }
@@ -46,7 +46,12 @@ namespace Novent.Gameplay.Creatures
         /// <summary>Still out here and breathing; false for null and for players who left.</summary>
         public bool IsValid(IFlyer flyer)
         {
-            return flyer != null && flyer.Oxygen > 0f && IsPresent(flyer);
+            return flyer != null && CanTarget(flyer) && IsPresent(flyer);
+        }
+
+        private static bool CanTarget(IFlyer flyer)
+        {
+            return flyer.IsOutside && !flyer.IsSuffocating && flyer.Oxygen > 0f;
         }
 
         /// <summary>Counts flyers out of Oxy too: they still keep the boss fight going (E16).</summary>
@@ -55,7 +60,7 @@ namespace Novent.Gameplay.Creatures
             var all = _flyers.All;
             for (var i = 0; i < all.Count; i++)
             {
-                if (IsInside(area, all[i].Position))
+                if ((!all[i].UsesHostOxygen || all[i].IsOutside) && IsInside(area, all[i].Position))
                 {
                     return true;
                 }

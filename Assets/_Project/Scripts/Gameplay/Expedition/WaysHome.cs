@@ -4,6 +4,7 @@ using Novent.Core.Requests;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Interaction;
 using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Player;
 using UnityEngine;
 
 namespace Novent.Gameplay.Expedition
@@ -67,7 +68,13 @@ namespace Novent.Gameplay.Expedition
         }
 
         /// <summary>Whether someone standing here can be on their way home; the host checks a sender with it.</summary>
-        public bool IsAtExit(Vector2 position)
+        public bool IsAtAirlock(Vector2 position)
+        {
+            return IsInCorridor(position) || (_door != null && Scene?.ReturnArea != null
+                && (position - _door.Numbers.Position).sqrMagnitude <= _door.Numbers.EnterRadius * _door.Numbers.EnterRadius);
+        }
+
+        public bool IsAtAirlockForReturn(Vector2 position)
         {
             if (IsInCorridor(position))
             {
@@ -80,6 +87,14 @@ namespace Novent.Gameplay.Expedition
             {
                 return true;
             }
+            return false;
+        }
+
+        public bool IsAtExit(Vector2 position) => IsAtAirlockForReturn(position) || IsAtBeacon(position);
+
+        public bool IsAtBeacon(Vector2 position)
+        {
+            var scene = Scene;
             for (var i = 0; scene != null && i < scene.Beacons.Count; i++)
             {
                 if (IsUsable(scene.Beacons[i], position, _recall.CancelRange))
@@ -93,7 +108,7 @@ namespace Novent.Gameplay.Expedition
         public void Collect(IInteractionActor actor, List<InteractionOption> options)
         {
             var scene = Scene;
-            if (scene == null || _isHome)
+            if (scene == null || _isHome || actor is IFlyer { IsSuffocating: true })
             {
                 return;
             }
