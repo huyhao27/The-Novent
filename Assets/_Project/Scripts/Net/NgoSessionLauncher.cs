@@ -40,6 +40,7 @@ namespace Novent.Net
         private NgoSession _session;
         private RequestRelay _requestRelay;
         private CrewRelay _crewRelay;
+        private StoryRelay _storyRelay;
         private readonly Dictionary<ulong, (PlayerId Id, int Seat)> _members = new();
         private SeatBook _seats;
         private HostOptions _hostOptions;
@@ -569,6 +570,7 @@ namespace Novent.Net
                 _requestRelay = new RequestRelay(_network, requests, _session.PlayerOf);
             }
             _crewRelay = new CrewRelay(_network, _session.PlayerOf);
+            _storyRelay = new StoryRelay(_network);
             if (Services.TryGet<SceneLoader>(out var scenes))
             {
                 // Clients never load gameplay scenes themselves; NGO moves them with the host.
@@ -602,6 +604,8 @@ namespace Novent.Net
             _requestRelay = null;
             _crewRelay?.Dispose();
             _crewRelay = null;
+            _storyRelay?.Dispose();
+            _storyRelay = null;
             if (Services.TryGet<SceneLoader>(out var scenes))
             {
                 scenes.NetworkLoader = null;
