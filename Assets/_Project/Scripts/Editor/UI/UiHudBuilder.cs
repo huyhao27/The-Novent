@@ -383,13 +383,15 @@ namespace Novent.Editor.UI
             var right = UiNodes.At(part, "Right", UiNodes.TopRight, UiPanelDraft.Margin, 28f, 900f, 56f);
             UiNodes.Row(right, 20f, 0, TextAnchor.MiddleRight);
             var tally = kit.Write(UiNodes.Item(right, "Tally"), TextStyle.Strong, ColorRole.Text, TextAnchor.MiddleRight, false);
-            KeyLabel(kit, right, "Notebook");
-            KeyLabel(kit, right, "Storage");
-            KeyLabel(kit, right, "Menu");
+            var notebook = KeyButton(kit, right, "Notebook");
+            var storage = KeyButton(kit, right, "Storage");
+            var map = KeyButton(kit, right, "Map");
+            var menu = KeyButton(kit, right, "Menu");
             var day = DayClock(kit, part, out var needle, out var slices);
             var banner = kit.Write(UiNodes.At(part, "PhaseBanner", UiNodes.Center, 0f, 160f, 900f, 90f), TextStyle.Number, ColorRole.Text, TextAnchor.MiddleCenter, false);
             banner.gameObject.SetActive(false);
-            Fill(part, "_day", day, "_tally", tally, "_needle", needle, "_activeSlices", slices, "_phaseBanner", banner);
+            Fill(part, "_day", day, "_tally", tally, "_needle", needle, "_activeSlices", slices, "_phaseBanner", banner,
+                "_notebook", notebook, "_storageButton", storage, "_map", map, "_menu", menu);
         }
 
         // Six frames of 76 u drawn at 1.6: face, three lit slices, needle, plate (tram/hud.mjs in web 164).
@@ -415,6 +417,15 @@ namespace Novent.Editor.UI
         }
 
         // Reminders, not buttons: in the station the mouse belongs to nothing on the HUD.
+        // A cream button with its key, as the web's top line.
+        private static Button KeyButton(UiKit kit, Transform parent, string id)
+        {
+            var button = kit.AddButton(parent, UiWidgetBuilder.KeyButton, id, NameOf(id));
+            var cap = button.transform.Find(UiWidgetBuilder.KeyText).gameObject;
+            UiFields.Set(cap.AddComponent<LocalizedText>(), "_key", KeyOf(id));
+            return button;
+        }
+
         private static void KeyLabel(UiKit kit, Transform parent, string id)
         {
             var row = UiNodes.Item(parent, id);
@@ -430,6 +441,7 @@ namespace Novent.Editor.UI
             {
                 "Notebook" => "ui.key.Notebook",
                 "Storage" => "ui.key.Cargo",
+                "Map" => "ui.key.Map",
                 _ => "ui.key.Cancel"
             };
         }
@@ -440,6 +452,7 @@ namespace Novent.Editor.UI
             {
                 "Notebook" => "ui.station.notebook",
                 "Storage" => "ui.station.storage",
+                "Map" => "ui.map.title",
                 _ => "ui.station.menu"
             };
         }
@@ -452,7 +465,7 @@ namespace Novent.Editor.UI
             kit.WriteKey(UiNodes.At(draft.Frame, "Title", UiNodes.TopLeft, UiPanelDraft.Margin, 26f, 900f, 60f), "ui.map.title", TextStyle.Title, ColorRole.Text, TextAnchor.MiddleLeft, false);
             var corner = UiNodes.At(draft.Frame, "HeaderRight", UiNodes.TopRight, UiPanelDraft.Margin, 28f, 700f, 56f);
             UiNodes.Row(corner, 0f, 0, TextAnchor.MiddleRight);
-            var close = draft.CloseButton(corner, "ui.map.close", "ui.key.Map");
+            var close = draft.CornerClose(draft.Frame, UiPanelDraft.Margin);
             // Time runs on under the map, so the tank stays in sight.
             var oxygen = UiNodes.At(draft.Frame, "Oxygen", UiNodes.TopLeft, 860f, 20f, 562f, 76f);
             UiNodes.Row(oxygen, 24f, 0, TextAnchor.MiddleRight);
