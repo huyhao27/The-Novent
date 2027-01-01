@@ -94,8 +94,13 @@ died_breath,creature:died,,,Fade,Target,Puff,3,0.05,0.8,0.8,2,0,360,0,0.12,0.34,
 boss_hurt_anchor,boss:hurt,,Anchor,Peak,Target,Plate,3,0,0.45,3.4,3,180,130,0,0.16,0.08,#D8C8B0|#A8947C|#6A5C50,Normal,0,Over,PROPOSED,Tia ở dòng gear:shot
 boss_hurt_core,boss:hurt,,Core,Peak,Target,Crystal,4,0,0.5,3.8,3,180,140,0,0.22,0.08,#FFFFFF|#CFE6FF|#7FA8E0,Normal,1.6,Over,PROPOSED,Vụn tinh thể
 boss_hurt_ring,boss:hurt,,Core,Peak,Target,Ring,1,0,0.18,0,0,180,0,0,0.2,0.6,#FFFFFF|#CFE6FF|#7FA8E0,Normal,0,Over,PROPOSED,
-boss_deflect_ring,boss:deflect,,,Peak,Target,Ring,1,0,0.2,0,0,180,0,0,0.2,0.7,#FFFFFF|#D8D8E0|#9A9AA8,Normal,0,Over,PROPOSED,Bắn lúc chưa hở: vòng xám và tia nảy
-boss_deflect_spark,boss:deflect,,,Fade,Target,Spark,4,0,0.28,7,6,180,120,0,0.6,,#FFFFFF|#D8D8E0|#9A9AA8,Normal,0,Over,PROPOSED,
+boss_deflect_ring,boss:deflect,,,Peak,Target,Ring,1,0,0.2,0,0,180,0,0,0.2,0.7,#AEB6DC|#8A90B4|#565A80,Normal,0,Over,PROPOSED,Bắn lúc chưa hở: vòng xám và tia xám nảy
+boss_deflect_spark,boss:deflect,,,Fade,Target,Spark,4,0,0.28,7,6,180,120,0,0.6,,#AEB6DC|#8A90B4|#565A80,Normal,0,Over,PROPOSED,
+boss_trung_trang,boss:trung,,,Peak,Target,Spark,7,0,0.22,8,6,180,140,0,0.55,,#FFFFFF,Normal,0,Over,PROPOSED,Tia trắng: đạn ăn vào chỗ này (GD-165)
+boss_vach_vun,boss:vach,,,Peak,Target,Plate,10,0,0.8,4.5,3,180,150,0,0.26,0.1,#D8C8B0|#A8947C|#6A5C50,Normal,0,Over,PROPOSED,Đâm vách: mảnh vỡ (GD-164)
+boss_vach_bui,boss:vach,,,Fade,Target,Puff,5,0,0.6,3.2,3,180,180,0,0.18,0.55,#D8C8B0|#A8947C|#6A5C50,Normal,0,Over,PROPOSED,Bụi
+boss_vach_song,boss:vach,,,Peak,Target,Wave,1,0,0.3,0,0,0,0,0,0.3,2.2,#FFFFFF|#D8C8B0|#8E7C68,Normal,2.5,Over,PROPOSED,
+boss_vach_khung,boss:vach,,,Peak,Target,Hold,1,0,0.08,0,0,0,0,0,1,,#FFFFFF,Normal,0,Over,PROPOSED,Khựng hình 5 khung. Không rung màn
 boss_crack_shard,boss:crack,,,Peak,Target,Plate,6,0,0.6,3.6,3,180,200,0,0.2,0.1,#D8C8B0|#A8947C|#6A5C50,Normal,1.2,Over,PROPOSED,Vết rạn lan sang nấc mới
 boss_crack_puff,boss:crack,,,Fade,Target,Puff,3,0,0.5,1.4,3,180,200,0,0.14,0.34,#D8C8B0|#A8947C|#6A5C50,Normal,0,Over,PROPOSED,
 boss_break_spark,boss:break,,,Peak,Target,Spark,12,0,0.45,9,5,180,300,0,0.8,,#FFE9C9|#D8D8E0|#9A9AA8,Normal,3,Over,PROPOSED,
@@ -142,13 +147,8 @@ recall_cancel,recall:cancel,,,Fade,Target,Shard,7,0,0.45,3.2,4,0,360,0,0.16,0.07
 airlock_jet,airlock:vent,,,Peak,Muzzle,Puff,6,0,0.7,3.4,2.4,0,60,0,0.09,0.32,#FFFFFF|#E4F6FF|#B8D0EC|#7E98C4,Normal,0,Over,PROPOSED,Cửa khí xì hơi hai bên lúc bước ra hay qua cửa
 airlock_mist,airlock:vent,,,Fade,Muzzle,Puff,4,0.12,1.3,1,1.6,0,120,0,0.2,0.5,#FFFFFF|#E4F6FF|#B8D0EC|#7E98C4,Normal,0,Under,PROPOSED,
 machine_spark,machine:on,,,Windup,Target,Spark,10,0,0.4,5,5,0,360,0,0.45,,#FFFFFF|#FFE9B0|#FFB43C,Normal,1.6,Over,PROPOSED,Máy bật nguồn
-machine_steam,machine:on,,,Fade,Target,Puff,6,0.1,0.9,1.2,2,0,360,0,0.14,0.45,#FFFFFF|#E4F6FF|#B8D0EC|#7E98C4,Normal,0,Over,PROPOSED,
-machine_ring,machine:on,,,Peak,Target,Wave,1,0.1,0.35,0,0,0,0,0,0.2,0.8,#FFFFFF|#CFF0FF|#7FC8F0,Normal,2.4,Over,PROPOSED,
-room_wave,room:repaired,,,Peak,Target,Wave,1,0.25,1,0,0,0,0,0,0.12,0.95,#FFFFFF|#CFF0FF|#7FC8F0,Normal,3,Over,PROPOSED,Sóng sáng lan từ máy ra vách. Size là phần của bán kính phòng
-room_wave_echo,room:repaired,,,Fade,Target,Wave,1,0.55,1,0,0,0,0,0,0.12,0.8,#CFF0FF|#7FC8F0|#3E7AB0,Normal,0,Over,PROPOSED,
-room_wall,room:wall,,,Fade,Path,Pulse,1,0.35,0.55,0,0,0,0,0,0.07,,#FFFFFF|#CFF0FF|#7FC8F0,Normal,0.8,Over,PROPOSED,Mép vách sáng lên khi sóng tới. Vách xa sáng sau
 ship_retro,ship:retro,,,Windup,Muzzle,Puff,2,0,0.5,2.6,3,0,40,0,0.1,0.34,#FFFFFF|#E4F6FF|#B8D0EC|#7E98C4,Normal,0,Over,PROPOSED,Tàu hãm trước khi cập: phụt về phía dock
-ship_clamp,ship:docked,,Clamp,Peak,Target,Spark,8,0,0.35,5,5,0,200,0,0.42,,#FFFFFF|#FFE9B0|#FFB43C,Normal,1.2,Over,PROPOSED,Kẹp neo đóng
+ship_clamp,ship:docked,,Clamp,Peak,Target,Spark,8,0,0.35,5,5,0,200,0,0.42,,#FFFFFF|#FFE9B0|#FFB43C,Normal,1.2,Over,PROPOSED,Kẹp cập đóng
 ship_settle_puff,ship:docked,,Settle,Fade,Muzzle,Puff,7,0.05,0.9,1.6,2.4,0,360,0,0.1,0.3,#D8C8B0|#A8947C|#6A5C50,Normal,0,Under,PROPOSED,Bụi bật ra lúc tàu dừng hẳn
 ship_settle_wave,ship:docked,,Settle,Peak,Target,Wave,1,0,0.5,0,0,0,0,0,0.6,1.9,#FFFFFF|#CFF0FF|#7FC8F0,Normal,0,Under,PROPOSED,
 ship_leave,ship:leave,,,Fade,Target,Puff,10,0,0.8,3,2.4,0,70,0,0.14,0.5,#FFFFFF|#E4F6FF|#B8D0EC|#7E98C4,Normal,0,Under,PROPOSED,Tàu rời bến

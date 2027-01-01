@@ -102,7 +102,7 @@ namespace Novent.DevTools
 
         private void DrawMenu()
         {
-            GUILayout.BeginArea(new Rect(Screen.width - 260, 40, 250, 360), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(Screen.width - 260, 40, 250, 390), GUI.skin.box);
             GUILayout.Label("Dev cheats (sent to the host)");
             if (GUILayout.Button("Next phase"))
             {
@@ -134,6 +134,7 @@ namespace Novent.DevTools
             {
                 Send(DevCheat.ToggleInfiniteOxygen);
             }
+            TripPreview.HasActorShadows = GUILayout.Toggle(TripPreview.HasActorShadows, "Actor silhouettes (local)");
             GUILayout.EndArea();
         }
 

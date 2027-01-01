@@ -23,6 +23,7 @@ namespace Novent.Gameplay.TripViews
             : base(kit)
         {
             kit.Lights.TryGet(Mooring, out _mooring);
+            kit.Lighting.DrawSilhouette = kit.ActorShadows.FromLamp;
             kit.Lighting.LayerParallax = layerId => kit.Layers.Of(layerId).Parallax;
             kit.Lighting.FollowLevel = (lamp, time, isSteady) =>
                 BossLamps.Level(lamp, kit.Game.Creatures, kit.Lighting.Limit, time, isSteady);
@@ -151,7 +152,12 @@ namespace Novent.Gameplay.TripViews
             var flyers = Kit.Game.Flyers.All;
             for (var i = 0; i < flyers.Count; i++)
             {
-                Kit.Lighting.AddCaster(ShadowCaster.Person(Vector2.LerpUnclamped(flyers[i].PreviousPosition, flyers[i].Position, frame.Alpha)));
+                var caster = ShadowCaster.Person(Vector2.LerpUnclamped(flyers[i].PreviousPosition, flyers[i].Position, frame.Alpha));
+                if (frame.Window.Contains(caster.Position, caster.Height + 4f))
+                {
+                    caster.SilhouetteKey = flyers[i];
+                    Kit.Lighting.AddCaster(caster);
+                }
             }
 
             var animals = Kit.Game.Creatures.Active;
@@ -160,9 +166,14 @@ namespace Novent.Gameplay.TripViews
                 // Anchors of the boss are part of the room.
                 if (!animals[i].Id.StartsWith(GameIds.Boss + ":", System.StringComparison.Ordinal))
                 {
-                    Kit.Lighting.AddCaster(ShadowCaster.Round(
+                    var caster = ShadowCaster.Round(
                         Vector2.LerpUnclamped(animals[i].PreviousPosition, animals[i].Position, frame.Alpha),
-                        animals[i].HitRadius * BodyShare, animals[i].HitRadius * HeightShare));
+                        animals[i].HitRadius * BodyShare, animals[i].HitRadius * HeightShare);
+                    if (frame.Window.Contains(caster.Position, caster.Height + 4f))
+                    {
+                        caster.SilhouetteKey = animals[i].Id;
+                        Kit.Lighting.AddCaster(caster);
+                    }
                 }
             }
 

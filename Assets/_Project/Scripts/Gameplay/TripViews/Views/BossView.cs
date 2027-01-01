@@ -26,20 +26,16 @@ namespace Novent.Gameplay.TripViews
         private const float CoreGlowAlpha = 0.6f;
         private const float PulseSpeed = 5f;
 
-        private readonly List<(MapMark Mark, string CreatureId)> _anchors = new();
+        private readonly List<(MapMark Mark, string CreatureId, BodyShader Shader)> _anchors = new();
         private readonly MarkerSet _anchorPictures;
         private readonly AttackPainter _attacks;
         private readonly BodyShader _bodyShader = new();
         private ISpriteView _body;
-        private string _hitPart;
-        private float _flashLeft;
+        private readonly Dictionary<string, BossHitFlash> _flashes = new();
         private bool _isRight;
         private bool _hasPaintedChains;
         private int _phase;
         private float _sinceLoose = float.PositiveInfinity;
-        private float _sinceHit = float.PositiveInfinity;
-        private Vector2 _hitSpot;
-
         public BossView(TripViewKit kit)
             : base(kit)
         {
@@ -50,8 +46,6 @@ namespace Novent.Gameplay.TripViews
 
         public override void Refresh(in TripFrame frame)
         {
-            _flashLeft -= frame.DeltaTime;
-            _sinceHit += frame.DeltaTime;
             _sinceLoose += frame.DeltaTime;
             var boss = Kit.Game.Creatures.Boss;
             var position = Vector2.zero;
@@ -64,6 +58,7 @@ namespace Novent.Gameplay.TripViews
             }
             else if (_body != null)
             {
+                _bodyShader.Apply(_body, Vector3.zero, 0f, 0f);
                 Kit.Sprites.Return(_body);
                 _body = null;
             }
@@ -81,7 +76,7 @@ namespace Novent.Gameplay.TripViews
             {
                 if (mark.Kind == AnchorKind)
                 {
-                    _anchors.Add((mark, $"{GameIds.Boss}:{mark.Id}"));
+                    _anchors.Add((mark, $"{GameIds.Boss}:{mark.Id}", new BodyShader()));
                 }
             }
             _anchorPictures.Resize(_anchors.Count);
@@ -92,10 +87,20 @@ namespace Novent.Gameplay.TripViews
         {
             _phase = 0;
             _sinceLoose = float.PositiveInfinity;
+            _flashes.Clear();
+            for (var i = 0; i < _anchors.Count; i++)
+            {
+                var sprite = _anchorPictures.ViewAt(i);
+                if (sprite != null)
+                {
+                    _anchors[i].Shader.Apply(sprite, Vector3.zero, 0f, 0f);
+                }
+            }
             _anchors.Clear();
             _anchorPictures.Clear();
             if (_body != null)
             {
+                _bodyShader.Apply(_body, Vector3.zero, 0f, 0f);
                 Kit.Sprites.Return(_body);
                 _body = null;
             }
@@ -108,7 +113,7 @@ namespace Novent.Gameplay.TripViews
             _body.Show(GameIds.Boss, BossLook.BodyState(boss.Phase, body.Mood, boss.IsCoreOpen, boss.IsStunned, _isRight));
             _body.SetPosition(position);
             Move(boss.Phase, frame.Time);
-            LightHitSpot();
+            _bodyShader.Apply(_body, Vector3.zero, WhiteAt(body.Id, frame.Time), 0f);
 
             if (body.Attack is { } attack)
             {
@@ -118,7 +123,7 @@ namespace Novent.Gameplay.TripViews
             {
                 var core = Kit.Settings.Colors.Valid;
                 Kit.Shapes.AddTopRing(position, body.HitRadius, Kit.Settings.Combat.TargetRingWidth, core);
-                core.a = CoreGlowAlpha * Pulse(Kit.Comfort.IsFlickerReduced ? 0f : frame.Time);
+                core.a = CoreGlowAlpha * Pulse(Kit.IsSteady ? 0f : frame.Time);
                 Kit.Shapes.AddGlow(position.ToWorld(ChainHeight), body.HitRadius * 2f, core);
             }
         }
@@ -140,26 +145,12 @@ namespace Novent.Gameplay.TripViews
             posture.ApplyStretch(_body, 1f);
         }
 
-        // Too large to flash as a whole: only the spot that was hit lights up.
-        private void LightHitSpot()
-        {
-            var settings = Kit.Settings.Flourish;
-            if (_sinceHit < settings.HitLightSeconds)
-            {
-                Kit.Shapes.AddSoftEllipse(IsoView.PushBack(_hitSpot.ToWorld(settings.HitLightHeight), ShapeBatch.OnTop),
-                    Vector2.one * settings.HitLightRadius, 0f,
-                    new Color(1f, 1f, 1f, settings.HitLightAlpha * (1f - _sinceHit / settings.HitLightSeconds)));
-            }
-
-            _bodyShader.Apply(_body, Vector3.zero, 0f, settings.HitRim * Mathf.Clamp01(1f - _sinceHit / settings.HitLightSeconds));
-        }
-
         private void DrawRoomCore(IBoss boss, in TripFrame frame)
         {
             if (boss.IsRoomCoreReady)
             {
                 var ring = Kit.Settings.Colors.Slipping;
-                ring.a = RoomCoreAlpha * Pulse(Kit.Comfort.IsFlickerReduced ? 0f : frame.Time);
+                ring.a = RoomCoreAlpha * Pulse(Kit.IsSteady ? 0f : frame.Time);
                 Kit.Shapes.AddTopRing(boss.RoomCorePosition, boss.RoomCoreRange, RoomCoreRingWidth, ring);
                 Kit.Shapes.AddGlow(boss.RoomCorePosition.ToWorld(ChainHeight), RoomCoreGlow, ring);
             }
@@ -173,12 +164,20 @@ namespace Novent.Gameplay.TripViews
         {
             for (var i = 0; i < _anchors.Count; i++)
             {
-                var (mark, creatureId) = _anchors[i];
+                var (mark, creatureId, shader) = _anchors[i];
                 var stands = Kit.Game.Creatures.TryGet(creatureId, out var anchor);
                 var state = stands ? BossLook.AnchorState(anchor.Hp, anchor.MaxHp) : VisualStates.Broken;
                 var marker = Marker.Of(creatureId, state, mark.Position);
-                marker.Tint = TintOf(creatureId);
-                _anchorPictures.Draw(i, marker, frame.Window);
+                var white = WhiteAt(creatureId, frame.Time);
+                if (!frame.Window.Contains(marker.Position, marker.Height, 0f) && _anchorPictures.ViewAt(i) is { } previous)
+                {
+                    shader.Apply(previous, Vector3.zero, 0f, 0f);
+                }
+
+                if (_anchorPictures.Draw(i, marker, frame.Window))
+                {
+                    shader.Apply(_anchorPictures.ViewAt(i), Vector3.zero, white, 0f);
+                }
                 if (!stands)
                 {
                     continue;
@@ -202,22 +201,22 @@ namespace Novent.Gameplay.TripViews
             return 0.75f + 0.25f * Mathf.Sin(time * PulseSpeed);
         }
 
-        private Color TintOf(string partId)
+        private float WhiteAt(string partId, float time)
         {
-            return _flashLeft > 0f && _hitPart == partId ? Kit.Settings.Motion.HitFlash : Color.white;
+            return _flashes.TryGetValue(partId, out var flash) ? flash.WhiteAt(time, Kit.IsSteady) : 0f;
         }
 
         private void HandleHit(CreatureHitEvent e)
         {
-            if (e.CreatureId == GameIds.Boss)
+            if (Scene == null || e.Amount <= 0f ||
+                (e.CreatureId != GameIds.Boss && !e.CreatureId.StartsWith(GameIds.Boss + ":", System.StringComparison.Ordinal)))
             {
-                _sinceHit = 0f;
-                _hitSpot = e.Position;
                 return;
             }
 
-            _hitPart = e.CreatureId;
-            _flashLeft = Kit.Settings.Motion.HitFlashSeconds;
+            _flashes.TryGetValue(e.CreatureId, out var flash);
+            flash.Hit(Time.time);
+            _flashes[e.CreatureId] = flash;
         }
     }
 }

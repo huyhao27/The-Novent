@@ -26,7 +26,7 @@ namespace Novent.Gameplay.TripViews
         public override void Refresh(in TripFrame frame)
         {
             _shards.Step(frame.DeltaTime, Kit.Comfort.IsMotionReduced);
-            _shards.Draw(Kit.Shapes, Kit.Comfort.IsMotionReduced, !Kit.Comfort.IsFlickerReduced);
+            _shards.Draw(Kit.Shapes, Kit.Comfort.IsMotionReduced, !Kit.IsSteady);
         }
 
         public override void Dispose()

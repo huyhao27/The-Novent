@@ -29,6 +29,7 @@ namespace Novent.Gameplay.TripViews
         private int _phase;
         private bool _isRoaring;
         private float _openLeft;
+        private int _impactSequence;
 
         public BossEffectsView(TripViewKit kit)
             : base(kit)
@@ -47,8 +48,20 @@ namespace Novent.Gameplay.TripViews
             if (boss == null || !Kit.Game.Creatures.TryGet(GameIds.Boss, out var body))
             {
                 _phase = 0;
+                _impactSequence = 0;
                 _openLeft = 0f;
                 return;
+            }
+
+            if (boss.LastImpact == null)
+            {
+                _impactSequence = 0;
+            }
+            else if (boss.LastImpact is { } impact && impact.Sequence != _impactSequence)
+            {
+                _impactSequence = impact.Sequence;
+                Kit.Vfx.Emit("boss:vach", GameIds.Boss, null,
+                    (impact.Point - impact.Direction).ToWorld(AnchorHeight), impact.Point.ToWorld(AnchorHeight), VfxArgs.Default);
             }
 
             PlayAnchors(frame);
@@ -68,6 +81,7 @@ namespace Novent.Gameplay.TripViews
         protected override void OnLeave()
         {
             _anchors.Clear();
+            _impactSequence = 0;
             _phase = 0;
             _openLeft = 0f;
         }
@@ -201,12 +215,19 @@ namespace Novent.Gameplay.TripViews
         {
             if (Scene != null && e.CreatureId.StartsWith(GameIds.Boss, StringComparison.Ordinal))
             {
+                if (e.Amount <= 0f)
+                {
+                    Deflect(e.Position);
+                    return;
+                }
+
                 var isAnchor = IsAnchor(e.CreatureId);
                 var place = isAnchor || Kit.Game.Creatures.Boss == null
                     ? e.Position.ToWorld(AnchorHeight)
                     : CrystalOf(Kit.Game.Creatures.Boss);
-                Kit.Vfx.Emit(VfxEvents.BossHurt, GameIds.Boss, isAnchor ? Anchor : Core,
-                    Kit.LocalPosition.ToWorld(place.y), place, VfxArgs.Default);
+                var from = Kit.LocalPosition.ToWorld(place.y);
+                Kit.Vfx.Emit(VfxEvents.BossHurt, GameIds.Boss, isAnchor ? Anchor : Core, from, place, VfxArgs.Default);
+                Kit.Vfx.Emit("boss:trung", GameIds.Boss, null, from, place, VfxArgs.Default);
             }
         }
 
@@ -214,9 +235,14 @@ namespace Novent.Gameplay.TripViews
         {
             if (Scene != null && e.CreatureId.StartsWith(GameIds.Boss, StringComparison.Ordinal))
             {
-                Kit.Vfx.Emit(VfxEvents.BossDeflect, GameIds.Boss, null,
-                    Kit.LocalPosition.ToWorld(CoreHeight), e.Position.ToWorld(CoreHeight), VfxArgs.Default);
+                Deflect(e.Position);
             }
+        }
+
+        private void Deflect(Vector2 position)
+        {
+            Kit.Vfx.Emit(VfxEvents.BossDeflect, GameIds.Boss, null,
+                Kit.LocalPosition.ToWorld(CoreHeight), position.ToWorld(CoreHeight), VfxArgs.Default);
         }
 
         private void HandleDefeated(BossDefeatedEvent e)

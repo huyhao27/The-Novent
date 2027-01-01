@@ -32,6 +32,7 @@ namespace Novent.Gameplay.TripViews
             Scenery = new SpritePool(game.Factory, root, false);
             Lights = new SceneLightTable(game.Content);
             Space = new SpaceState(game.Content.Rows("SpaceMood"), game.Content.Rows("SpaceZoneTint"), Lights, settings.Backdrop);
+            ActorShadows = root.gameObject.AddComponent<ActorShadows>();
             Layers = new LayerTable(game.Files.Map(BeltMap));
             Floats = new FloatMotion(game.Content.Rows("FloatProfile"), game.Content.Rows("FloatRule"));
             Effects = new EffectSpawner(game.Pool);
@@ -81,6 +82,8 @@ namespace Novent.Gameplay.TripViews
         /// <summary>The player's comfort options, read anew every frame.</summary>
         public IViewComfort Comfort { get; private set; }
 
+        public bool IsSteady => Comfort.IsFlickerReduced || Comfort.IsMotionReduced;
+
         /// <summary>Pictures of people, animals and things to take: never darkened.</summary>
         public SpritePool Sprites { get; }
 
@@ -92,6 +95,10 @@ namespace Novent.Gameplay.TripViews
         public PlaceLighting Lighting { get; }
 
         public PaintedLibrary Paintings { get; } = new();
+
+        internal ActorShadows ActorShadows { get; }
+
+        internal Dictionary<string, float> ShadowHeights { get; } = new();
 
         public LayerTable Layers { get; }
 
@@ -186,6 +193,8 @@ namespace Novent.Gameplay.TripViews
             Floats.IsCalm = Comfort.IsMotionReduced;
             Vfx.Step(deltaTime, Comfort);
             DeepShapes.Clear();
+            ActorShadows.Begin();
+            ShadowHeights.Clear();
             foreach (var batch in _batches)
             {
                 batch.Clear();
@@ -211,6 +220,7 @@ namespace Novent.Gameplay.TripViews
                 batch.Clear();
             }
 
+            ActorShadows.Begin();
             Vfx.Clear();
             Effects.Clear();
             Upload(Vector2.zero);
@@ -219,6 +229,10 @@ namespace Novent.Gameplay.TripViews
         public void Dispose()
         {
             Effects.Clear();
+            if (ActorShadows != null)
+            {
+                UnityEngine.Object.Destroy(ActorShadows);
+            }
             foreach (var renderer in _renderers)
             {
                 renderer.Dispose();

@@ -108,6 +108,10 @@ namespace Novent.Gameplay.TripViews
                 AlphaFloor = Number(row, "OpacityFloor"),
                 AlphaBase = Number(row, "OpacityBase"),
                 AlphaDivisor = Number(row, "OpacityDistanceDivisor"),
+                BlurBase = Number(row, "BlurBase"),
+                BlurPerUnit = Number(row, "BlurPerUnit"),
+                ShipLookDistance = Number(row, "ShipLookDistance"),
+                HeightGain = Number(row, "HeightGain"),
                 Strength = Number(row, "StrengthMultiplier"),
                 BlendSeconds = Number(row, "ReceiverTransition"),
                 OffsetPerDepth = new Vector2((float)offset[0], (float)offset[1]) * Number(row, "OffsetPerHeight")

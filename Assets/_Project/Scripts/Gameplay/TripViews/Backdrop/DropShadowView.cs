@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Looks;
 using Novent.Gameplay.Shared.Map;
 using UnityEngine;
 
@@ -19,11 +20,13 @@ namespace Novent.Gameplay.TripViews
         private const float PieceReach = 6f;
 
         private readonly List<BackdropLayer> _layers = new();
+        private readonly SceneLightDef _mooring;
         private bool _isPainted;
 
         public DropShadowView(TripViewKit kit)
             : base(kit)
         {
+            kit.Lights.TryGet(PaintedIds.Mooring, out _mooring);
             for (var i = 0; i < Mathf.Min(Receivers, kit.Settings.Backdrop.Layers.Length); i++)
             {
                 _layers.Add(new BackdropLayer(kit.Settings.Backdrop, kit.Layers, i));
@@ -51,12 +54,28 @@ namespace Novent.Gameplay.TripViews
                 var spot = Kit.Layers.Shadow.SpotUnder(place, depth);
                 if (isFound)
                 {
-                    DrawShadow(spot, depth, pushBack);
+                    DrawShadow(flyers[i], place, spot, depth, pushBack, Kit.Settings.Ambient.ShadowWidth, 0f, true);
                 }
 
                 if (flyers[i] == Kit.Game.Flyers.Local)
                 {
                     DropLine.Add(Kit, place, isFound, spot, depth, i);
+                }
+            }
+
+            var animals = Kit.Game.Creatures.Active;
+            for (var i = 0; i < animals.Count; i++)
+            {
+                var animal = animals[i];
+                if (!Kit.ShadowHeights.TryGetValue(animal.Id, out var height))
+                {
+                    continue;
+                }
+                var place = Vector2.LerpUnclamped(animal.PreviousPosition, animal.Position, frame.Alpha);
+                if (TryFindBelow(place, frame, time, out var depth, out var pushBack))
+                {
+                    DrawShadow(animal.Id, place, Kit.Layers.Shadow.SpotUnder(place, depth), depth, pushBack,
+                        animal.HitRadius * 2f, height, false);
                 }
             }
         }
@@ -125,13 +144,25 @@ namespace Novent.Gameplay.TripViews
             return nearest;
         }
 
-        private void DrawShadow(Vector2 spot, float depth, float pushBack)
+        private void DrawShadow(object key, Vector2 place, Vector2 spot, float depth, float pushBack, float width, float height, bool isPerson)
         {
             var numbers = Kit.Layers.Shadow;
-            var half = Kit.Settings.Ambient.ShadowWidth * numbers.SizeAt(depth) / 2f;
-            // In front of the layer it falls on and of the haze over it.
+            var look = numbers.LookDepth(depth, height, false);
+            var size = numbers.SizeAt(look);
+            var alpha = numbers.AlphaAt(look);
+            var blur = numbers.BlurAt(look);
+            var way = _mooring != null && _mooring.HasSun ? _mooring.SunDirection : numbers.OffsetPerDepth.normalized;
+            var hasShape = Kit.ActorShadows.Drop(key, IsoView.PushBack(place.ToWorld(-depth), pushBack / 2f), way,
+                numbers.OffsetPerDepth.magnitude * depth, size, Mathf.Min(0.75f, alpha * (isPerson ? 1.5f : 1.2f)), blur, false);
+            if (hasShape && !isPerson)
+            {
+                return;
+            }
+
+            var half = width * size * (hasShape ? 0.25f : 0.5f);
             var center = IsoView.PushBack(spot.ToWorld(-depth), pushBack / 2f);
-            Kit.Fog.AddSoftEllipse(center, new Vector2(half, half * IsoView.Squash), 0f, new Color(0f, 0f, 0f, numbers.AlphaAt(depth)));
+            Kit.Fog.AddBlurredEllipse(center, new Vector2(half, half * IsoView.Squash * (hasShape ? 0.7f : 1f)), blur,
+                alpha * (isPerson ? 1f : Kit.Settings.Ambient.ThingShadowBelow));
         }
     }
 }

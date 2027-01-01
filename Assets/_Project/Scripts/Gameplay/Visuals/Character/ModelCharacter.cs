@@ -62,6 +62,8 @@ namespace Novent.Gameplay.Visuals
 
         public Transform Root => transform;
 
+        public void CollectShadowRenderers(List<Renderer> renderers) => renderers.AddRange(_bodies);
+
         private Animator Body => _suit == CharacterSuit.Space ? _space : _station;
 
         public Vector3 ToolTip

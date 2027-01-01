@@ -15,6 +15,8 @@ namespace Novent.Gameplay.Shared.Stage
         /// <summary>People always throw a shadow one can find them by.</summary>
         public bool IsPerson;
 
+        public object SilhouetteKey;
+
         public static ShadowCaster Round(Vector2 position, float radius, float height)
         {
             return new ShadowCaster { Position = position, Radius = radius, Height = height };

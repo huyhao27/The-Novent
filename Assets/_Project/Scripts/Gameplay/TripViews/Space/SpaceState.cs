@@ -45,7 +45,7 @@ namespace Novent.Gameplay.TripViews
         /// <summary>Darkness 0–1 over a thing standing here. It depends on the thing's place, so it never changes while passing by.</summary>
         public float SceneryDarkAt(Vector2 place)
         {
-            return _moods.At((place - Home).magnitude).SceneryDark;
+            return Mathf.Floor(_moods.At((place - Home).magnitude).SceneryDark * 10f + 0.5f) / 10f;
         }
     }
 }

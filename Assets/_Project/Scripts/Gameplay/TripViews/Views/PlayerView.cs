@@ -80,8 +80,14 @@ namespace Novent.Gameplay.TripViews
             body.SetPose(PlayerLook.PoseOf(flyer.State, speed));
             body.SetHeldTool(tool, isLocal ? LevelOf(tool) : remote?.ToolLevel ?? 0);
             LeaveGhosts(flyer, body, seat, frame.DeltaTime);
-            body.SetVisible(PlayerLook.IsShown(flyer.IsInvulnerable && !Kit.Comfort.IsFlickerReduced, frame.Time));
-            body.SetAlpha(flyer.IsInvulnerable && Kit.Comfort.IsFlickerReduced ? PlayerLook.SafeAlpha : 1f);
+            body.SetVisible(PlayerLook.IsShown(flyer.IsInvulnerable && !Kit.IsSteady, frame.Time));
+            body.SetAlpha(flyer.IsInvulnerable && Kit.IsSteady ? PlayerLook.SafeAlpha : 1f);
+
+            if (Kit.ActorShadows.IsOn && Kit.Comfort.HasLights && sink <= 0f &&
+                frame.Window.Contains(position, 0.5f, flyer.Radius))
+            {
+                Kit.ActorShadows.Add(flyer, body.Root, body, position, 0f, flyer.Radius, 0f);
+            }
 
             if (flyer.State == FlyerState.Stunned)
             {

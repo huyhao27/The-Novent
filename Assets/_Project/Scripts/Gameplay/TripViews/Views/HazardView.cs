@@ -83,7 +83,7 @@ namespace Novent.Gameplay.TripViews
 
         private bool Flickers(float time)
         {
-            return Kit.Comfort.IsFlickerReduced || Mathf.FloorToInt(time * FlickerRate) % 2 == 0;
+            return Kit.IsSteady || Mathf.FloorToInt(time * FlickerRate) % 2 == 0;
         }
 
         private void DrawDebris(int picture, IHazard hazard, in TripFrame frame)
@@ -155,7 +155,7 @@ namespace Novent.Gameplay.TripViews
             var length = Mathf.Max(way.magnitude, 0.01f);
             var side = new Vector2(-way.y, way.x) / length;
             var steps = Mathf.Max(4, Mathf.RoundToInt(length * BoltStepsPerUnit));
-            var beat = Kit.Comfort.IsFlickerReduced ? 0 : Mathf.FloorToInt(time * BoltRate);
+            var beat = Kit.IsSteady ? 0 : Mathf.FloorToInt(time * BoltRate);
             var color = Kit.Settings.Colors.Cable;
             var halo = color;
             halo.a = BoltHaloAlpha;

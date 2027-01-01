@@ -129,31 +129,35 @@ namespace Novent.Tests.Gameplay.StationViews
         }
 
         [Test]
-        public void RepairWave_InEveryRoom_RunsFromTheMachineToTheWalls()
+        public void RepairWave_InEveryRoom_UsesTheWebDoorAndMachineEffects()
         {
+            var hub = RepairWave.Center(_plan.Space(StationLayoutSettings.Hub).Rim.Points);
             foreach (var spot in _plan.Spots)
             {
-                var over = new ShapeBatch();
-                var vfx = new VfxPlayer(new VfxTable(StationRig.Content.Rows("VfxProfile")), new ShapeBatch(), over);
+                var table = new VfxTable(StationRig.Content.Rows("VfxProfile"));
+                var vfx = new VfxPlayer(table, new ShapeBatch(), new ShapeBatch());
                 vfx.Step(0f, new FakeCalm());
                 var rim = _plan.Space(spot.RoomId).Rim.Points;
 
-                RepairWave.Emit(vfx, spot.Position, rim, _settings.RepairWaveSpeed);
+                RepairWave.EmitMachine(vfx, spot.RoomId, spot.Position);
 
-                // Sparks, steam, a ring and two waves at the machine, then one line for each of the eight walls.
-                Assert.That(vfx.AliveCount, Is.GreaterThanOrEqualTo(3 + rim.Length), spot.RoomId);
-                Assert.That(RepairWave.Reach(spot.Position, rim), Is.InRange(1.5f, 8f), spot.RoomId);
+                Assert.That(vfx.AliveCount, Is.EqualTo(spot.RoomId == "KH07" ? 0 : 5), spot.RoomId);
+                Assert.That(table.Of("room:repaired"), Is.Empty);
+                var door = RepairWave.Door(rim, hub);
+                for (var i = 0; i < rim.Length; i++)
+                {
+                    var midpoint = (rim[i] + rim[(i + 1) % rim.Length]) * 0.5f;
+                    Assert.That((door - hub).sqrMagnitude, Is.LessThanOrEqualTo((midpoint - hub).sqrMagnitude));
+                }
             }
         }
 
         [Test]
         public void RepairWave_NearWall_LightsBeforeTheFarOne()
         {
-            var machine = Vector2.zero;
-
-            Assert.That(RepairWave.Delay(machine, new Vector2(-1f, 2f), new Vector2(1f, 2f), 5f), Is.EqualTo(0.4f).Within(0.001f));
-            Assert.That(RepairWave.Delay(machine, new Vector2(-1f, 4f), new Vector2(1f, 4f), 5f), Is.EqualTo(0.8f).Within(0.001f));
-            Assert.That(RepairWave.Reach(machine, new[] { Vector2.right, Vector2.up * 3f }), Is.EqualTo(2f).Within(0.001f));
+            Assert.That(RepairWave.Arrival(0f), Is.Zero);
+            Assert.That(RepairWave.Arrival(0.75f), Is.EqualTo(0.425f).Within(0.001f));
+            Assert.That(RepairWave.Arrival(1f), Is.EqualTo(0.85f).Within(0.001f));
         }
     }
 }

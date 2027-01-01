@@ -85,6 +85,7 @@ namespace Novent.Gameplay.TripViews
             animal.IsRight = CreatureLook.FacesRight(creature.Facing, animal.IsRight, motion.FlipDeadZone);
 
             var pose = floats.Pose(creature.SpeciesId, creature.Id, position, animal.Time, isFrozen);
+            Kit.ShadowHeights[creature.Id] = pose.Height;
             var tilt = pose.Tilt;
             if (!isFrozen)
             {
@@ -131,6 +132,14 @@ namespace Novent.Gameplay.TripViews
                 ? Vector3.zero
                 : CreatureFlourish.Wave(creature.SpeciesId, animal.Beat, flourish);
             animal.Shader.Apply(sprite, wave, flourish.HitWhite * flash, flourish.HitRim * flash);
+            if (Kit.ActorShadows.IsOn && Kit.Comfort.HasLights && creature.Mood != CreatureMood.Dead &&
+                (creature.SpeciesId == "DL-G02" || creature.SpeciesId == "DL-G05"))
+            {
+                Kit.ActorShadows.Add(creature.Id, sprite.Root, null, position,
+                    posture.MoveHeight(motion.CreatureHeight + pose.Height), creature.HitRadius,
+                    (position - Kit.LocalPosition).sqrMagnitude);
+            }
+
             if (Kit.IsNight)
             {
                 Kit.Shapes.AddGlow(position.ToWorld(motion.CreatureHeight),

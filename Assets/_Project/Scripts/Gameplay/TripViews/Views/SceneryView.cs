@@ -43,7 +43,7 @@ namespace Novent.Gameplay.TripViews
             for (var i = 0; i < _lamps.Count; i++)
             {
                 var lamp = _lamps[i];
-                var isOn = !lamp.IsBlinking || Kit.Comfort.IsFlickerReduced || BlinkMath.IsMarkOn(frame.Time);
+                var isOn = !lamp.IsBlinking || Kit.IsSteady || BlinkMath.IsMarkOn(frame.Time);
                 if (lamp.IsBlinking)
                 {
                     lamp.Picture.Show(MarkArtId, isOn ? VisualStates.On : VisualStates.Off);

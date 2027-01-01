@@ -65,6 +65,8 @@ namespace Novent.Gameplay.TripViews
             return true;
         }
 
+        public ISpriteView ViewAt(int index) => _views[index];
+
         public void Hide(int index)
         {
             if (_views[index] != null)

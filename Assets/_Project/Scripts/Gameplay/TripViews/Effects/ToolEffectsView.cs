@@ -251,7 +251,10 @@ namespace Novent.Gameplay.TripViews
 
             var effects = Kit.Settings.Effects;
             var place = e.Position.ToWorld(Kit.Settings.Motion.CreatureHeight);
-            Kit.Effects.TryPlay(effects.Hit, place, Vector2.zero, effects.Seconds);
+            if (e.Amount > 0f && !e.CreatureId.StartsWith(GameIds.Boss, StringComparison.Ordinal))
+            {
+                Kit.Effects.TryPlay(effects.Hit, place, Vector2.zero, effects.Seconds);
+            }
             Kit.Vfx.Emit(VfxEvents.CreatureStruck, null, null, place);
         }
 
