@@ -54,6 +54,17 @@ namespace Novent.Gameplay.Audio
             }
         }
 
+        public bool SayGuest(string lineId)
+        {
+            if (SceneLine != null || _speech.IsSpeaking)
+            {
+                return false;
+            }
+            _group = null;
+            _speech.SpeakGuest(lineId);
+            return true;
+        }
+
         /// <summary>Speaks a random line of the group. False when it has to stay quiet.</summary>
         public bool Say(LineGroup group)
         {

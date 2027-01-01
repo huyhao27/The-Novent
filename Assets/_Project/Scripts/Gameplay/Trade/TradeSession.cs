@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Novent.Core.Session;
+using Novent.Core.Events;
+using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Trade;
 using UnityEngine;
@@ -236,6 +238,8 @@ namespace Novent.Gameplay.Trade
             }
         }
 
+        public bool IsWorkingAt(TradeWork work, int dock = 0) => _workers.HasWorkerAt(work, dock);
+
         public bool Take(PlayerId player, int slot)
         {
             if (!IsSlot(slot) || _state.Hand(player) != null || _state.Counter[slot] == null)
@@ -244,6 +248,7 @@ namespace Novent.Gameplay.Trade
             }
             _state.Hands[player] = _state.Counter[slot];
             _state.Counter[slot] = null;
+            EventBus<TradeProductTakenEvent>.Publish(new TradeProductTakenEvent(slot));
             return true;
         }
 

@@ -88,11 +88,21 @@ namespace Novent.Gameplay.Audio
 
         public void Loop(string id, float volume, float pitch = 1f, int variant = 0, float seconds = 0.12f)
         {
-            _loops.TryGetValue(id, out var voice);
+            LoopLayer(id, id, volume, pitch, seconds, variant);
+        }
+
+        public void LoopLayer(string id, string key, float volume, float pitch, float seconds)
+        {
+            LoopLayer(id, key, volume, pitch, seconds, 0);
+        }
+
+        private void LoopLayer(string id, string key, float volume, float pitch, float seconds, int variant)
+        {
+            _loops.TryGetValue(key, out var voice);
             if (voice != null && (volume <= 0f || voice.Variant != variant))
             {
                 End(voice, volume <= 0f ? seconds : _settings.LoopSwapSeconds);
-                _loops.Remove(id);
+                _loops.Remove(key);
                 voice = null;
             }
             if (volume <= 0f)
@@ -109,7 +119,8 @@ namespace Novent.Gameplay.Audio
                 voice = Start(sound, variant, true, sound.Volume * volume, pitch, seconds);
                 if (voice != null)
                 {
-                    _loops[id] = voice;
+                    voice.LoopKey = key;
+                    _loops[key] = voice;
                 }
                 return;
             }
@@ -117,7 +128,11 @@ namespace Novent.Gameplay.Audio
             voice.Pitch.To(pitch, PitchSeconds);
         }
 
-        public bool Speak(string lineId)
+        public bool Speak(string lineId) => Speak(lineId, 1f, true);
+
+        public bool SpeakGuest(string lineId) => Speak(lineId, 0.6f, false);
+
+        private bool Speak(string lineId, float volume, bool ducks)
         {
             StopSpeaking();
             var line = _output.Find(lineId);
@@ -125,8 +140,8 @@ namespace Novent.Gameplay.Audio
             {
                 return false;
             }
-            _speech = Start(line, 0, false, line.Volume, 1f, 0f);
-            Levels.Duck(_speech != null);
+            _speech = Start(line, 0, false, line.Volume * volume, 1f, 0f);
+            Levels.Duck(ducks && _speech != null);
             return _speech != null;
         }
 
@@ -279,9 +294,9 @@ namespace Novent.Gameplay.Audio
                 _speech = null;
                 Levels.Duck(false);
             }
-            if (voice.IsLoop && _loops.TryGetValue(voice.Sound.Id, out var loop) && loop == voice)
+            if (voice.IsLoop && _loops.TryGetValue(voice.LoopKey, out var loop) && loop == voice)
             {
-                _loops.Remove(voice.Sound.Id);
+                _loops.Remove(voice.LoopKey);
             }
         }
 

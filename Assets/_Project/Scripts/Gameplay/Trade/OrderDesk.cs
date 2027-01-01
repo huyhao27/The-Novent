@@ -71,8 +71,13 @@ namespace Novent.Gameplay.Trade
             var ship = _state.Docks[dock].Ship;
             var order = ship?.Order;
             // A wrong product stays in the hand, no penalty (G33).
-            if (order == null || _state.Hand(player) != order.ProductKey)
+            var product = _state.Hand(player);
+            if (order == null || product != order.ProductKey)
             {
+                if (order != null && product != null)
+                {
+                    EventBus<TradeDeliveryRejectedEvent>.Publish(new TradeDeliveryRejectedEvent(player, dock));
+                }
                 return false;
             }
             var price = order.Item.Product.Price;

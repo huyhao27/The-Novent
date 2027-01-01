@@ -23,6 +23,8 @@ namespace Novent.Gameplay.Shared.Gear
 
         bool IsMiningToolSelected => false;
 
+        bool HasDrillBitten => false;
+
         /// <summary>Adjusts a unit direction from the right stick before making the virtual cursor.</summary>
         Vector2 AssistStickAim(Vector2 origin, Vector2 direction) => direction;
 

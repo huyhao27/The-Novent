@@ -430,6 +430,10 @@ namespace Novent.Gameplay.Equipment
                 return;
             }
             Announce();
+            if (!requested.IsToolPurchase)
+            {
+                EventBus<EquipmentUpgradedEvent>.Publish(new EquipmentUpgradedEvent());
+            }
             SaveSoon();
         }
 

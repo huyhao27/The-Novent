@@ -1,4 +1,8 @@
 using Novent.Core;
+using Novent.Gameplay.Shared.Storage;
+using Novent.Gameplay.Shared.Hazards;
+using Novent.Gameplay.Shared.Input;
+using Novent.Gameplay.Shared.Story;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Creatures;
 using Novent.Gameplay.Shared.Expedition;
@@ -19,6 +23,7 @@ namespace Novent.Gameplay.Audio
     /// </summary>
     public sealed class SoundWorld
     {
+        public const float HearingRange = 14f;
         public INetSession Session { get; set; }
 
         public ISceneFlow Flow { get; set; }
@@ -41,7 +46,23 @@ namespace Novent.Gameplay.Audio
 
         public IStation Station { get; set; }
 
+        public IStorage Storage { get; set; }
+        public IRescuePods Pods { get; set; }
+        public IRemoteWalkers RemoteWalkers { get; set; }
+        public IHazards Hazards { get; set; }
+        public IPlayerCommands Commands { get; set; }
+        public IVipTrade VipTrade { get; set; }
+        public IStory Story { get; set; }
+        public RoundDoor RoundDoor { get; set; }
+
         public PlayerId LocalPlayer => Session != null ? Session.LocalPlayer : PlayerId.Local;
+
+        public string Place => Flow?.Current switch
+        {
+            GameScene.Station => nameof(GameScene.Station),
+            GameScene.Port => nameof(GameScene.Port),
+            _ => null
+        };
 
         public bool IsPaused => Simulation != null && Simulation.IsPaused;
 
@@ -72,6 +93,14 @@ namespace Novent.Gameplay.Audio
             Trade = Find<ITrade>();
             Interactions = Find<IInteractions>();
             Station = Find<IStation>();
+            Storage = Find<IStorage>();
+            Pods = Find<IRescuePods>();
+            RemoteWalkers = Find<IRemoteWalkers>();
+            Hazards = Find<IHazards>();
+            Commands = Find<IPlayerCommands>();
+            VipTrade = Find<IVipTrade>();
+            Story = Find<IStory>();
+            RoundDoor = Find<RoundDoor>();
         }
 
         private static T Find<T>() where T : class

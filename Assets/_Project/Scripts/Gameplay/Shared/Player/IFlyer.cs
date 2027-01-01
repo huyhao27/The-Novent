@@ -16,6 +16,12 @@ namespace Novent.Gameplay.Shared.Player
 
         bool IsBraking => false;
 
+        bool IsDrilling => false;
+
+        bool HasDrillBitten => false;
+
+        float? RecallProgress => null;
+
         /// <summary>Collision radius, u.</summary>
         float Radius { get; }
 

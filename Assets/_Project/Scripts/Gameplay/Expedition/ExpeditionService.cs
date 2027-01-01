@@ -482,6 +482,10 @@ namespace Novent.Gameplay.Expedition
                         _outOfOxygen.Remove(sender);
                         _returned[sender] = _crew.OxygenOf(sender) ?? 0f;
                         _isRecalled |= request.ByBeacon;
+                        if (request.ByBeacon)
+                        {
+                            EventBus<RecallCompletedEvent>.Publish(new RecallCompletedEvent(position));
+                        }
                         if (_crew.IsLocal(sender) && !IsNobodyStillOut())
                         {
                             _waysHome.Close();

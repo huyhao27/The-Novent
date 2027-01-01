@@ -11,5 +11,7 @@ namespace Novent.Gameplay.Audio
         /// <summary>Call every frame with the wanted volume; 0 stops the loop.</summary>
         /// <param name="seconds">How fast volume changes are followed.</param>
         void Loop(string id, float volume, float pitch = 1f, int variant = 0, float seconds = 0.12f);
+
+        void LoopLayer(string id, string key, float volume, float pitch, float seconds) { }
     }
 }

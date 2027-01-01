@@ -25,6 +25,8 @@ namespace Novent.Gameplay.Shared.Expedition
         /// <summary>Whether they have been far enough for the door to take them.</summary>
         public bool IsArmed => _isArmed;
 
+        public bool WantsOpen => _wantsOpen;
+
         /// <summary>Holds the leaves shut; they open from there once let go.</summary>
         public void Shut()
         {

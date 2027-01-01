@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
 using Novent.Core.Session;
+using Novent.Core.Events;
+using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Interaction;
 using Novent.Core;
+using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Simulation;
 using Novent.Gameplay.Shared.Equipment;
 using Novent.Gameplay.Shared.Gear;
@@ -16,7 +20,7 @@ namespace Novent.Gameplay.Player
     /// The others as this machine shows them: flyers join the roster while both are outside in the
     /// same space, walkers are listed for the station and port to draw.
     /// </summary>
-    public sealed class CrewMirror : ICrewMirror, IRemoteWalkers, ISimulationSystem
+    public sealed class CrewMirror : ICrewMirror, IRemoteWalkers, ISimulationSystem, IDisposable
     {
         private readonly FlyerRoster _roster;
         private readonly IWalker _walker;
@@ -30,6 +34,8 @@ namespace Novent.Gameplay.Player
         private readonly List<IRemoteWalker> _walking = new();
         private readonly HashSet<PlayerId> _heard = new();
         private readonly List<PlayerId> _gone = new();
+        private string _room;
+        private byte _recallCancellations;
 
         /// <param name="scene">Name of the loaded game scene.</param>
         public CrewMirror(FlyerRoster roster, IWalker walker, float radius, Func<INetSession> session,
@@ -41,6 +47,27 @@ namespace Novent.Gameplay.Player
             _session = session;
             _scene = scene;
             _map = map;
+            EventBus<StationRoomEnteredEvent>.Subscribe(HandleRoom);
+            EventBus<RecallCancelledEvent>.Subscribe(HandleRecallCancelled);
+        }
+
+        public void Dispose()
+        {
+            EventBus<StationRoomEnteredEvent>.Unsubscribe(HandleRoom);
+            EventBus<RecallCancelledEvent>.Unsubscribe(HandleRecallCancelled);
+        }
+
+        private void HandleRoom(StationRoomEnteredEvent e)
+        {
+            _room = e.RoomId;
+        }
+
+        private void HandleRecallCancelled(RecallCancelledEvent e)
+        {
+            if (e.Player == _session().LocalPlayer)
+            {
+                unchecked { _recallCancellations++; }
+            }
         }
 
         public IReadOnlyList<IRemoteWalker> All => _walking;
@@ -74,11 +101,20 @@ namespace Novent.Gameplay.Player
                 sample.Oxygen = flyer.Oxygen;
                 sample.MaxOxygen = flyer.MaxOxygen;
                 sample.TowedPod = flyer.TowedPodId ?? "";
+                sample.RecallCancellations = _recallCancellations;
+                if (Services.TryGet<IInteractions>(out var interactions) && interactions.Hold is { } hold
+                    && hold.Option.Kind == InteractionKinds.Recall)
+                {
+                    sample.IsRecalling = true;
+                    sample.RecallProgress = hold.Progress;
+                }
                 if (Services.TryGet<IGear>(out var gear) && gear.Belt is { } belt)
                 {
                     sample.Aim = belt.Aim;
                     sample.IsAiming = belt.IsBeamActive || belt.CooldownRatio > 0f;
                     sample.Tool = belt.ActiveToolId ?? "";
+                    sample.IsDrilling = belt.ActiveToolId == GameIds.MiningDrill && belt.IsBeamActive;
+                    sample.HasDrillBitten = belt.HasDrillBitten;
                     if (belt.ActiveToolId != null && Services.TryGet<IEquipment>(out var equipment))
                     {
                         sample.ToolLevel = (byte)equipment.LevelOf(belt.ActiveToolId);
@@ -92,6 +128,7 @@ namespace Novent.Gameplay.Player
                 sample.Velocity = _walker.Velocity;
                 sample.Facing = _walker.Facing;
                 sample.StepRate = _walker.StepRate;
+                sample.StationRoom = _room;
             }
             return sample;
         }

@@ -8,6 +8,8 @@ namespace Novent.Gameplay.Audio
         /// <returns>False when the line has no recording or the voice volume is 0.</returns>
         bool Speak(string lineId);
 
+        bool SpeakGuest(string lineId) => Speak(lineId);
+
         void StopSpeaking();
     }
 }

@@ -29,6 +29,10 @@ namespace Novent.Gameplay.Shared.Hazards
         /// <summary>Half width of the strip, or radius of the moving body.</summary>
         float HalfWidth { get; }
 
+        Vector2 DriftVelocity => Vector2.zero;
+
+        float WarningSeconds => 0f;
+
         /// <summary>Distance from a point to the strip Start–End, HalfWidth to each side; negative inside.</summary>
         float DistanceTo(Vector2 point);
     }
