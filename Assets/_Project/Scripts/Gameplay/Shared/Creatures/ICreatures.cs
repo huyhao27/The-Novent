@@ -12,5 +12,8 @@ namespace Novent.Gameplay.Shared.Creatures
 
         /// <summary>Null when the boss is not in this space or already beaten.</summary>
         IBoss Boss { get; }
+
+        /// <summary>The position of this trip's Scrapmaw defeat, for local presentation.</summary>
+        UnityEngine.Vector2? BossFall => null;
     }
 }

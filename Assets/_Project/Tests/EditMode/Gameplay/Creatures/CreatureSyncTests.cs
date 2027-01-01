@@ -8,6 +8,7 @@ using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Creatures;
 using Novent.Gameplay.Shared.Events;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Novent.Tests.Gameplay.Creatures
 {
@@ -110,6 +111,43 @@ namespace Novent.Tests.Gameplay.Creatures
             guest.Teleport(new UnityEngine.Vector2(23f, 20f));
             _host.System.CrewDamage(s_guest, animal.Id, tool, 1);
             Assert.That(animal.Hp, Is.LessThan(animal.MaxHp));
+        }
+
+        [Test]
+        public void ReadSync_BossFallIsPresentationOnlyAndLateJoinDoesNotReplayIt()
+        {
+            var position = new Vector2(4f, 6f);
+            ReadBossFall(null);
+            ReadBossFall(position);
+
+            Assert.That(_guest.System.BossFall, Is.EqualTo(position));
+            Assert.That(_guest.System.Boss, Is.Null);
+            Assert.That(_guest.System.Active, Is.Empty);
+            Assert.That(_hits, Is.Empty);
+
+            _guest.StartTrip(CreatureTestWorld.Cinder());
+            ReadBossFall(position);
+            ReadBossFall(position);
+            Assert.That(_guest.System.BossFall, Is.Null);
+        }
+
+        private void ReadBossFall(Vector2? position)
+        {
+            using var bytes = new MemoryStream();
+            using var writer = new BinaryWriter(bytes, Encoding.UTF8, true);
+            writer.Write(0); // Creatures.
+            writer.Write(false); // Live boss.
+            writer.Write(position.HasValue);
+            if (position is Vector2 fall)
+            {
+                writer.Write(fall.x);
+                writer.Write(fall.y);
+            }
+            writer.Write(0); // Hits.
+
+            bytes.Position = 0;
+            using var reader = new BinaryReader(bytes);
+            _guest.System.ReadSync(reader);
         }
 
         private void Remember(CreatureHitEvent e) => _hits.Add(e);

@@ -67,6 +67,17 @@ namespace Novent.Gameplay.TripViews
                 }
                 DrawRoomCore(boss, frame);
             }
+            else if (Kit.Game.Film?.BossFall is { } fall)
+            {
+                _body ??= Kit.Sprites.Rent();
+                var pose = fall.HasLanded ? VisualStates.OfMood(CreatureMood.Dead)
+                    : BossLook.BodyState(2, CreatureMood.Chasing, false, false, _isRight);
+                _body.Show(GameIds.Boss, pose);
+                _body.SetPosition(fall.Position);
+                _body.SetTilt(fall.HasLanded ? 0f : fall.Tilt);
+                _body.SetFlip(fall.HasLanded && fall.IsMirrored);
+                _bodyShader.Apply(_body, Vector3.zero, 0f, 0f);
+            }
             else
             {
                 ReturnSprite();
@@ -119,6 +130,8 @@ namespace Novent.Gameplay.TripViews
                 return;
             }
             _bodyShader.Apply(_body, Vector3.zero, 0f, 0f);
+            _body.SetTilt(0f);
+            _body.SetFlip(false);
             Kit.Sprites.Return(_body);
             _body = null;
         }

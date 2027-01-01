@@ -67,7 +67,7 @@ namespace Novent.Gameplay.Input
                 _aimInput = input;
                 _hasUsedStick = _hasUsedPointer = false;
             }
-            if (input == null || input.Context == InputContext.UI)
+            if (input == null || input.Context == InputContext.UI || input.IsCameraFilmBlocking)
             {
                 _frame = default;
                 // A key or click that was busy with a panel must be let go before it drives the game.
@@ -155,6 +155,15 @@ namespace Novent.Gameplay.Input
 
         public void Step(float deltaTime)
         {
+            if (_aimInput?.IsCameraFilmBlocking == true)
+            {
+                _frame = default;
+                Current = new PlayerCommand { IsInputReset = true };
+                _isFireStale = _isInteractStale = _isRecallStale = _isBottleStale = _isShareStale = true;
+                ReleaseTaps();
+                _isRecallPressed = _isBottlePressed = _isSharePressed = false;
+                return;
+            }
             if (_override != null)
             {
                 ReleaseTaps();
@@ -220,7 +229,7 @@ namespace Novent.Gameplay.Input
         private static bool Held(IGameInput input, InputCommand command, ref bool isStale)
         {
             var isHeld = input.IsHeld(command);
-            isStale &= isHeld;
+            isStale &= isHeld && !input.WasPressed(command);
             return isHeld && !isStale;
         }
     }

@@ -36,6 +36,7 @@ namespace Novent.Gameplay.TripViews
             Factory = Services.Get<IVisualFactory>();
             Catalog = Services.Get<IVisualCatalog>();
             Camera = Services.Get<ICameraRig>();
+            Film = Services.TryGet<ICameraFilm>(out var film) ? film : null;
             Pool = Services.Get<PoolService>();
             VipTrade = Services.TryGet<IVipTrade>(out var vip) ? vip : null;
             Interactions = Services.TryGet<IInteractions>(out var interactions) ? interactions : null;
@@ -67,6 +68,8 @@ namespace Novent.Gameplay.TripViews
         public IVisualCatalog Catalog { get; }
 
         public ICameraRig Camera { get; }
+
+        public ICameraFilm Film { get; }
 
         public PoolService Pool { get; }
 

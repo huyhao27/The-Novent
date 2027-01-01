@@ -82,6 +82,12 @@ namespace Novent.Gameplay.Creatures
             ? _bossMirror
             : _current?.Boss == null || _current.Boss.IsDefeated ? null : _current.Boss;
 
+        private Vector2? _bossFall;
+        private Vector2? _mirroredBossFall;
+        private bool _hasReceivedFall;
+
+        public Vector2? BossFall => _session().IsHost ? _bossFall : _mirroredBossFall;
+
         public int Order => SimulationOrder.Creatures;
 
         public bool IsRunning => _session().IsHost ? _current != null : _mirrors.Count > 0;
@@ -113,6 +119,8 @@ namespace Novent.Gameplay.Creatures
             _remoteHits.Clear();
             _hitSequence = 0;
             _lastHitTaken = 0;
+            _bossFall = _mirroredBossFall = null;
+            _hasReceivedFall = false;
             _hasHostState = false;
             RefreshActive();
         }
@@ -296,6 +304,12 @@ namespace Novent.Gameplay.Creatures
                 BossMirror.Write(writer, boss);
             }
 
+            writer.Write(_bossFall.HasValue);
+            if (_bossFall is Vector2 fall)
+            {
+                writer.Write(fall);
+            }
+
             writer.Write(_remoteHits.Count);
             foreach (var (sequence, player, hit) in _remoteHits)
             {
@@ -359,6 +373,17 @@ namespace Novent.Gameplay.Creatures
             else
             {
                 _bossMirror = null;
+            }
+
+            if (reader.ReadBoolean())
+            {
+                var fall = reader.ReadVector2();
+                if (_hasHostState && !_hasReceivedFall)
+                {
+                    _mirroredBossFall = fall;
+                }
+                // A first snapshot can describe a defeat that happened before the client joined.
+                _hasReceivedFall = true;
             }
 
             TakeHits(reader);
@@ -494,6 +519,7 @@ namespace Novent.Gameplay.Creatures
             EventBus<CreatureHitEvent>.Publish(new CreatureHitEvent(partId, dealt, part.Position));
             if (boss.IsDefeated)
             {
+                _bossFall = boss.Position;
                 EventBus<BossDefeatedEvent>.Publish(new BossDefeatedEvent(boss.Id, boss.Position));
             }
             return true;
