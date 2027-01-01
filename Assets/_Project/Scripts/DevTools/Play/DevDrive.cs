@@ -1,12 +1,14 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using System.IO;
 using Novent.Core;
 using Novent.Core.Events;
 using Novent.Core.Requests;
 using Novent.Core.Session;
+using Novent.Gameplay.Shared.Creatures;
 using Novent.Gameplay.Shared.DevTools;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Shop;
@@ -20,7 +22,7 @@ namespace Novent.DevTools.Play
     /// Lets a script steer a development build started with -novent-drive file: write one order to the file,
     /// the game takes it, deletes the file and logs "[Drive] order -> status". Orders are PlayDriver's:
     /// go x z | use x z kind [id] | fire x z slot seconds | gather item count | home | fight | stop |
-    /// click caption | hold seconds caption | buy entry | cheat name [item] [amount] | teleport x z |
+    /// click caption | hold seconds caption | buy entry | cheat name [item] [amount] | teleport x z | crowd |
     /// measure seconds | status. Measure lifts the frame limit and logs "[Measure]" when it is done.
     /// </summary>
     internal sealed class DevDrive : MonoBehaviour
@@ -126,6 +128,9 @@ namespace Novent.DevTools.Play
                         Position = new Vector3(Number(words[1]), 0f, Number(words[2]))
                     });
                     return null;
+                case "crowd":
+                    Cheat(new DevCheatRequest { Cheat = DevCheat.Teleport, Position = Crowd(out var near) });
+                    return near + " near";
                 case "measure":
                     StartCoroutine(Measure(Number(words[1])));
                     return null;
@@ -140,6 +145,15 @@ namespace Novent.DevTools.Play
         private static void Cheat(DevCheatRequest request)
         {
             EventBus<DevCheatEvent>.Publish(new DevCheatEvent(Services.Get<INetSession>().LocalPlayer, request));
+        }
+
+        // Where most Driftlife fits on one screen.
+        private static Vector3 Crowd(out int near)
+        {
+            var all = Services.Get<ICreatures>().Active;
+            var best = all.OrderByDescending(one => all.Count(other => Vector2.Distance(one.Position, other.Position) < 8f)).First();
+            near = all.Count(other => Vector2.Distance(best.Position, other.Position) < 8f);
+            return new Vector3(best.Position.x, 0f, best.Position.y);
         }
 
         private static IEnumerator Measure(float seconds)
