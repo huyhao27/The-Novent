@@ -79,7 +79,7 @@ namespace Novent.Gameplay.Input
             SampleAim(input, projector, playerPosition, belt);
 
             _isFireStale |= isMapOpen;
-            _frame.FireHeld = Held(input, InputCommand.Attack, ref _isFireStale);
+            _frame.FireHeld = !isMapOpen && Held(input, InputCommand.Attack, ref _isFireStale);
             _frame.InteractHeld = Held(input, InputCommand.Interact, ref _isInteractStale);
             _frame.RecallHeld = Held(input, InputCommand.Recall, ref _isRecallStale);
             _frame.BottleHeld = Held(input, InputCommand.Bottle, ref _isBottleStale);
