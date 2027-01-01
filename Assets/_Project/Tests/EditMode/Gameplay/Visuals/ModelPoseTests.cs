@@ -12,6 +12,7 @@ namespace Novent.Tests.Gameplay.Visuals
         [TestCase(CharacterSuit.Space, CharacterPose.Fly, null, false, "Fly")]
         [TestCase(CharacterSuit.Space, CharacterPose.Stunned, "TOL-603", true, "Hit")]
         [TestCase(CharacterSuit.Space, CharacterPose.Dash, "TOL-603", false, "Dash")]
+        [TestCase(CharacterSuit.Space, CharacterPose.Suffocating, "TOL-603", true, "Suffocate")]
         [TestCase(CharacterSuit.Space, CharacterPose.Fly, "TOL-603", false, "Hold_TOL-603")]
         [TestCase(CharacterSuit.Space, CharacterPose.Idle, "TOL-604", true, "Use_TOL-604")]
         [TestCase(CharacterSuit.Station, CharacterPose.Idle, "TOL-603", false, "Stand")]

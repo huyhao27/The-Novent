@@ -14,6 +14,9 @@ namespace Novent.Gameplay.Shared.Visuals
         // Of the people of the station, in a 3D body.
         Work = 7,
         Rest = 8,
-        Sit = 9
+        Sit = 9,
+
+        /// <summary>Outside with no Oxy left, until the trip takes them back.</summary>
+        Suffocating = 10
     }
 }

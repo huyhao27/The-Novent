@@ -77,7 +77,7 @@ namespace Novent.Gameplay.TripViews
             body.SetPosition(position, -SinkDepth * sink);
             body.SetFacing(flyer.Facing);
             body.SetAim(aim, isLocal ? _aimLeft > 0f : remote?.IsAiming ?? false);
-            body.SetPose(PlayerLook.PoseOf(flyer.State, speed));
+            body.SetPose(PlayerLook.PoseOf(flyer.State, speed, PlayerLook.IsSuffocating(flyer)));
             body.SetHeldTool(tool, isLocal ? LevelOf(tool) : remote?.ToolLevel ?? 0);
             LeaveGhosts(flyer, body, seat, frame.DeltaTime);
             body.SetVisible(PlayerLook.IsShown(flyer.IsInvulnerable && !Kit.IsSteady, frame.Time));
