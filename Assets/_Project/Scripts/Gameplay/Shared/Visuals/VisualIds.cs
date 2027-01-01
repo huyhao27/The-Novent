@@ -10,6 +10,7 @@ namespace Novent.Gameplay.Shared.Visuals
         public const string CharacterNiamh = "Character/Niamh";
         public const string CharacterJonas = "Character/Jonas";
         public const string CharacterMei = "Character/Mei";
+        public const string ResidentPrefix = "Resident/";
         public const string PortraitPrefix = "Portrait/";
         public const string BossPartPrefix = "BS-1/";
         public const string KeelFloor = "KeelFloor";

@@ -10,6 +10,8 @@ namespace Novent.Gameplay.StationViews
     {
         private readonly MapSolid _postBlock;
         private readonly MapSolid _bunkBlock;
+        private Vector2? _roamed;
+        private string _roamedRoom;
 
         /// <param name="blockRadius">Of the solid at their feet, u.</param>
         public StationResident(ResidentPlan plan, float blockRadius)
@@ -32,9 +34,22 @@ namespace Novent.Gameplay.StationViews
 
         public bool IsAtPost { get; private set; }
 
-        public string RoomId => IsAtPost ? Plan.RoomId : StationRooms.CryoPods;
+        /// <summary>Null in the hub and the corridors, for one who walks about.</summary>
+        public string RoomId => _roamed.HasValue ? _roamedRoom : IsAtPost ? Plan.RoomId : StationRooms.CryoPods;
 
-        public Vector2 Position => IsAtPost ? Plan.Post : Plan.Bunk;
+        public Vector2 Position => _roamed ?? Home;
+
+        /// <summary>Their place: at work, or beside the cryo pods.</summary>
+        public Vector2 Home => IsAtPost ? Plan.Post : Plan.Bunk;
+
+        /// <summary>One who walks about is wherever they got to, and is in nobody's way.</summary>
+        public void Roam(Vector2 position, string roomId)
+        {
+            _roamed = position;
+            _roamedRoom = roomId;
+            _postBlock.IsBlocking = false;
+            _bunkBlock.IsBlocking = false;
+        }
 
         public void Refresh(IStation station, IStory story)
         {
@@ -50,8 +65,8 @@ namespace Novent.Gameplay.StationViews
         {
             IsHere = isHere;
             IsAtPost = isHere && isAtPost;
-            _postBlock.IsBlocking = IsAtPost;
-            _bunkBlock.IsBlocking = isHere && !IsAtPost;
+            _postBlock.IsBlocking = IsAtPost && !_roamed.HasValue;
+            _bunkBlock.IsBlocking = isHere && !IsAtPost && !_roamed.HasValue;
         }
     }
 }

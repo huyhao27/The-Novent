@@ -15,8 +15,8 @@ using UnityEngine.Rendering;
 namespace Novent.Editor.Art
 {
     /// <summary>
-    /// Builds the 3D bodies of the four player characters from the GLB files: controllers, materials, a
-    /// prefab each and a scene with painted walls. A switch in the menu puts them in the game or leaves the
+    /// Builds the 3D bodies of the four player characters and the two people of the station from the GLB
+    /// files: controllers, materials, a prefab each and a scene with painted walls. A switch in the menu puts them in the game or leaves the
     /// 2D sheets.
     /// </summary>
     public static class CharacterModelBuilder
@@ -34,6 +34,12 @@ namespace Novent.Editor.Art
         {
             ("Viet", VisualIds.CharacterViet), ("Jonas", VisualIds.CharacterJonas),
             ("Mei", VisualIds.CharacterMei), ("Niamh", VisualIds.CharacterNiamh)
+        };
+
+        // They walk the station and wear nothing but its clothes.
+        private static readonly (string Name, string Id)[] s_residents =
+        {
+            ("Ingrid", VisualIds.ResidentPrefix + "ingrid"), ("Linh", VisualIds.ResidentPrefix + "linh")
         };
 
         // Materials of this build by the file's material: a tool in four hands is painted once.
@@ -60,10 +66,18 @@ namespace Novent.Editor.Art
                 Load(ModelPath(name, "ngoai"));
                 Load(ModelPath(name, "tram"));
             }
+            foreach (var (name, _) in s_residents)
+            {
+                Load(ModelPath(name, "tram"));
+            }
 
             s_painted.Clear();
             Directory.CreateDirectory(Shared);
             foreach (var (name, _) in s_people)
+            {
+                Directory.CreateDirectory($"{Root}{name}/Built");
+            }
+            foreach (var (name, _) in s_residents)
             {
                 Directory.CreateDirectory($"{Root}{name}/Built");
             }
@@ -75,9 +89,10 @@ namespace Novent.Editor.Art
             var ghost = Faint("Ghost", faint, CompareFunction.LessEqual, CompareFunction.Always);
             var prefabs = s_people.Select(person => Person(person.Name, toon, seenThrough, ghost)).ToArray();
             BuildScene(prefabs);
-            PutInGame(prefabs);
+            var residents = s_residents.Select(person => Resident(person.Name, toon, seenThrough, ghost)).ToArray();
+            PutInGame(prefabs, residents);
             AssetDatabase.SaveAssets();
-            Debug.Log($"3D characters built: {s_people.Length} prefabs, {ScenePath}. Press Play in the scene.");
+            Debug.Log($"3D characters built: {s_people.Length + s_residents.Length} prefabs, {ScenePath}. Press Play in the scene.");
         }
 
         private static GameObject Person(string name, Shader toon, Material seenThrough, Material ghost)
@@ -90,6 +105,23 @@ namespace Novent.Editor.Art
             var body = root.AddComponent<ModelCharacter>();
             var fields = new SerializedObject(body);
             fields.FindProperty("_space").objectReferenceValue = space;
+            fields.FindProperty("_station").objectReferenceValue = station;
+            fields.FindProperty("_seenThrough").objectReferenceValue = seenThrough;
+            fields.FindProperty("_ghost").objectReferenceValue = ghost;
+            fields.ApplyModifiedPropertiesWithoutUndo();
+
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath(name));
+            UnityEngine.Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static GameObject Resident(string name, Shader toon, Material seenThrough, Material ghost)
+        {
+            var root = new GameObject(name + "3D");
+            var station = Suit(root.transform, name, "tram", "Station", toon, false);
+
+            var body = root.AddComponent<ModelCharacter>();
+            var fields = new SerializedObject(body);
             fields.FindProperty("_station").objectReferenceValue = station;
             fields.FindProperty("_seenThrough").objectReferenceValue = seenThrough;
             fields.FindProperty("_ghost").objectReferenceValue = ghost;
@@ -116,13 +148,14 @@ namespace Novent.Editor.Art
         {
             var isOn = IsInGame();
             var prefabs = s_people.Select(person => isOn ? null : AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath(person.Name))).ToArray();
-            if (!isOn && prefabs.Any(prefab => prefab == null))
+            var residents = s_residents.Select(person => isOn ? null : AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath(person.Name))).ToArray();
+            if (!isOn && prefabs.Concat(residents).Any(prefab => prefab == null))
             {
                 Debug.LogError($"A prefab is missing; run {BuildMenu} first.");
                 return;
             }
 
-            PutInGame(prefabs);
+            PutInGame(prefabs, residents);
             AssetDatabase.SaveAssets();
         }
 
@@ -138,12 +171,16 @@ namespace Novent.Editor.Art
             return Catalog().TryGet(VisualIds.CharacterViet, VisualStates.Default, out var entry) && entry.Prefab != null;
         }
 
-        private static void PutInGame(GameObject[] prefabs)
+        private static void PutInGame(GameObject[] prefabs, GameObject[] residents)
         {
             var catalog = Catalog();
             for (var i = 0; i < s_people.Length; i++)
             {
                 catalog.SetPrefabOverride(s_people[i].Id, prefabs[i]);
+            }
+            for (var i = 0; i < s_residents.Length; i++)
+            {
+                catalog.SetPrefabOverride(s_residents[i].Id, residents[i]);
             }
             EditorUtility.SetDirty(catalog);
         }
@@ -154,7 +191,8 @@ namespace Novent.Editor.Art
             return catalog != null ? catalog : throw new InvalidOperationException($"No catalog at {CatalogPath}.");
         }
 
-        private static Animator Suit(Transform parent, string person, string file, string name, Shader toon)
+        private static Animator Suit(Transform parent, string person, string file, string name, Shader toon,
+            bool isPlayer = true)
         {
             var path = ModelPath(person, file);
             var folder = $"{Root}{person}/Built/";
@@ -163,12 +201,12 @@ namespace Novent.Editor.Art
             item.name = name;
             Paint(item, toon, folder);
             var animator = item.TryGetComponent<Animator>(out var found) ? found : item.AddComponent<Animator>();
-            animator.runtimeAnimatorController = Controller(path, folder + name, item.transform);
+            animator.runtimeAnimatorController = Controller(path, folder + name, item.transform, isPlayer);
             animator.applyRootMotion = false;
             return animator;
         }
 
-        private static AnimatorController Controller(string modelPath, string asset, Transform body)
+        private static AnimatorController Controller(string modelPath, string asset, Transform body, bool isPlayer)
         {
             var controller = AnimatorController.CreateAnimatorControllerAtPath(asset + ".controller");
             controller.AddParameter("Stride", AnimatorControllerParameterType.Float);
@@ -192,7 +230,8 @@ namespace Novent.Editor.Art
                     state.timeParameter = "Once";
                 }
                 // A walk is placed by the distance walked, not by time.
-                if (clip.name == "Walk" || clip.name == "Run")
+                // The people of the station walk at one speed, that of their clip.
+                if (isPlayer && (clip.name == "Walk" || clip.name == "Run"))
                 {
                     state.timeParameterActive = true;
                     state.timeParameter = "Stride";
