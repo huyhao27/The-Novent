@@ -61,7 +61,7 @@ namespace Novent.Gameplay.Map
             _section = new WorldSection<MapDaySaveData>(
                 Services.Get<SaveService>(), MapDaySaveData.Key, _map.Capture, _map.Restore);
             var fog = new MapFog();
-            _scout = new MapScout(_map, Services.Get<IStation>(), Find<IFlyers>, fog, builder.RevealRadius);
+            _scout = new MapScout(_map, Services.Get<IStation>(), Find<IFlyers>, fog, builder.RevealRadius, builder.Regions);
             simulation.Add(_scout);
             Services.Register<IMapFog>(fog);
             _fogSection = new WorldSection<MapFogSaveData>(

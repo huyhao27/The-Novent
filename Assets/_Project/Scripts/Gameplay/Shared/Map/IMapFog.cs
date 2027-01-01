@@ -9,6 +9,9 @@ namespace Novent.Gameplay.Shared.Map
         /// <summary>The grid of this scene, made fully covered the first time. Another grid after Restore.</summary>
         FogGrid Of(MapScene scene);
 
+        /// <summary>Name marks of the regions somebody has been in. Always the same set.</summary>
+        ISet<string> Areas { get; }
+
         MapFogSaveData Capture();
 
         /// <param name="data">Null = all covered: a new world, or a save made before the fog was kept.</param>
@@ -22,6 +25,8 @@ namespace Novent.Gameplay.Shared.Map
         public const string Key = "mapFog";
 
         public List<SavedFog> Scenes = new();
+
+        public List<string> Areas = new();
     }
 
     /// <summary>One scene's open cells as bits, base64.</summary>

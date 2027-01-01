@@ -10,6 +10,11 @@ namespace Novent.UI.Map
     {
         private const int CircleSides = 10;
         private const float CorridorAlpha = 0.55f;
+        // Web 164 ve.mjs, in window pixels at the whole-map scale.
+        private const float DashLength = 12f;
+        private const float DashGap = 9f;
+        private const float DashWidth = 2.5f;
+        private const float DashAlpha = 0.45f;
 
         private readonly List<int> _triangles = new();
         private readonly List<Vector2> _outline = new();
@@ -52,12 +57,75 @@ namespace Novent.UI.Map
                     Add(_outline, projection, mass);
                 }
             }
-            if (scene.ReturnArea.HasValue)
+            AddCorridor(scene, projection, theme);
+        }
+
+        /// <summary>What lies over the fog: the way home, and on the whole map a faint dashed shore.</summary>
+        public void BuildOverFog(MapScene scene, MapProjection projection, UiTheme theme, bool isDashed)
+        {
+            Points.Clear();
+            Colors.Clear();
+            Indices.Clear();
+            AddCorridor(scene, projection, theme);
+            if (!isDashed)
             {
-                var area = scene.ReturnArea.Value;
-                var corridor = theme.Color(ColorRole.Oxygen);
-                corridor.a = CorridorAlpha;
-                Add(new[] { area.min, new Vector2(area.xMax, area.yMin), area.max, new Vector2(area.xMin, area.yMax) }, projection, corridor);
+                return;
+            }
+            var color = theme.Color(ColorRole.TextSecondary);
+            color.a = DashAlpha;
+            // Carried over from edge to edge, so the many short edges still read as dashes.
+            var along = 0f;
+            for (var i = 0; i < scene.Outline.Count; i++)
+            {
+                var from = projection.ToMap(scene.Outline[i]);
+                var to = projection.ToMap(scene.Outline[(i + 1) % scene.Outline.Count]);
+                var length = Vector2.Distance(from, to);
+                if (length <= 0f)
+                {
+                    continue;
+                }
+                var step = (to - from) / length;
+                var side = new Vector2(-step.y, step.x) * (DashWidth / 2f);
+                for (var at = 0f; at < length;)
+                {
+                    var isDash = along < DashLength;
+                    var run = Mathf.Min(length - at, (isDash ? DashLength : DashLength + DashGap) - along);
+                    if (isDash)
+                    {
+                        Quad(from + step * at, from + step * (at + run), side, color);
+                    }
+                    at += Mathf.Max(run, 0.01f);
+                    along = Mathf.Repeat(along + run, DashLength + DashGap);
+                }
+            }
+        }
+
+        private void AddCorridor(MapScene scene, MapProjection projection, UiTheme theme)
+        {
+            if (!scene.ReturnArea.HasValue)
+            {
+                return;
+            }
+            var area = scene.ReturnArea.Value;
+            var corridor = theme.Color(ColorRole.Oxygen);
+            corridor.a = CorridorAlpha;
+            Add(new[] { area.min, new Vector2(area.xMax, area.yMin), area.max, new Vector2(area.xMin, area.yMax) }, projection, corridor);
+        }
+
+        private void Quad(Vector2 from, Vector2 to, Vector2 side, Color color)
+        {
+            var first = Points.Count;
+            Points.Add(from - side);
+            Points.Add(from + side);
+            Points.Add(to + side);
+            Points.Add(to - side);
+            for (var i = 0; i < 4; i++)
+            {
+                Colors.Add(color);
+            }
+            foreach (var corner in new[] { 0, 1, 2, 2, 3, 0 })
+            {
+                Indices.Add(first + corner);
             }
         }
 

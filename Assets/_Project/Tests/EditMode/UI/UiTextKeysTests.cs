@@ -88,8 +88,8 @@ namespace Novent.Tests.UI
         {
             foreach (MapSign sign in Enum.GetValues(typeof(MapSign)))
             {
-                // Places carry their own name on the map; web 164 lists no ore or boxes in its legend.
-                if (sign is not (MapSign.Place or MapSign.Container or MapSign.Ore))
+                // Places carry their own name on the map and have no legend line.
+                if (sign != MapSign.Place)
                 {
                     Assert.That(_text.Has("ui.map.legend." + sign), Is.True, sign.ToString());
                 }

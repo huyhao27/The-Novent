@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using Novent.Gameplay.Shared.Map;
+
 namespace Novent.Gameplay.Map.Data
 {
     /// <summary>The parsed map files.</summary>
@@ -14,5 +17,7 @@ namespace Novent.Gameplay.Map.Data
 
         /// <summary>u around each flyer that the map screens uncover.</summary>
         public double RevealRadius;
+
+        public List<MapRegion> Regions;
     }
 }

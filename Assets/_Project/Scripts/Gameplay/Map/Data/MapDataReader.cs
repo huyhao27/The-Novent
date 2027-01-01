@@ -11,6 +11,7 @@ namespace Novent.Gameplay.Map.Data
         public const string MapFile = "BeltAndCinder";
         public const string ShapeFile = "BeltShape";
         public const string NamesFile = "BeltNames";
+        public const string RegionFile = "BeltRegions";
 
         public static MapData Read(IContentFiles files, IContentDatabase content)
         {
@@ -25,8 +26,18 @@ namespace Novent.Gameplay.Map.Data
                 Cinder = CinderDataReader.Read(map),
                 BeaconDiscoveryRadius = map["ExtractionProfile"].Items()[0]["RecallDiscoveryRadius"].Number(),
                 PickupRadius = map["InventoryRules"].Items()[0]["PickupInteractionRadius"].Number(),
-                RevealRadius = map["NavigationProfile"].Items()[0]["RevealRadius"].Number()
+                RevealRadius = map["NavigationProfile"].Items()[0]["RevealRadius"].Number(),
+                Regions = ReadRegions(new JsonNode(JObject.Parse(files.Map(RegionFile)), RegionFile))
             };
+        }
+
+        // The regions of the painted map; each is named like the area label it belongs to.
+        private static List<Shared.Map.MapRegion> ReadRegions(JsonNode file)
+        {
+            return file["vung"].Map(region => new Shared.Map.MapRegion(
+                "AREA:" + region["ten"].Text(),
+                region["vong_u"].Map(ring => new Shared.Map.MapOutline(
+                    ring.Map(point => point.Point().ToVector()).ToArray()))));
         }
 
         /// <summary>A solid written with Shape, Center and Radius, or Size and RotationDeg.</summary>
