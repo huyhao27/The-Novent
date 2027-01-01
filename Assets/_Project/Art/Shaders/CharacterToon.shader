@@ -10,6 +10,7 @@ Shader "Novent/Character Toon"
         _LineColor ("Line", Color) = (0.1216, 0.1333, 0.2196, 1)
         _LineWidth ("Line width, px at 1080", Float) = 2.2
         _Alpha ("Alpha, dithered", Range(0, 1)) = 1
+        _Choke ("Out of Oxy, pale red", Range(0, 1)) = 0
     }
     SubShader
     {
@@ -36,6 +37,7 @@ Shader "Novent/Character Toon"
             float4 _LineColor;
             float _LineWidth;
             float _Alpha;
+            float _Choke;
         CBUFFER_END
 
         struct Attributes
@@ -56,6 +58,9 @@ Shader "Novent/Character Toon"
         {
             clip(_Alpha - frac(52.9829189 * frac(dot(positionCS.xy, float2(0.06711056, 0.00583715)))) - 0.001);
         }
+
+        // The web build's colour for a body out of Oxy.
+        static const float3 ChokeColor = float3(1.0, 0.69, 0.69);
 
         // The main lamp of the place, set by RimLight for every character.
         float4 _NoventRimColor;
@@ -92,7 +97,7 @@ Shader "Novent/Character Toon"
                 float edge = smoothstep(0.45, 0.75, 1.0 - abs(normal.z));
                 float side = smoothstep(0.1, 0.4, dot(normalWS, _NoventRimDirection.xyz));
                 tone = 1.0 - (1.0 - tone) * (1.0 - saturate(_NoventRimColor.rgb) * edge * side);
-                color = SRGBToLinear(tone);
+                color = SRGBToLinear(lerp(tone, ChokeColor, _Choke));
                 return half4(color, 1);
             }
             ENDHLSL
@@ -123,7 +128,7 @@ Shader "Novent/Character Toon"
             half4 Frag(Varyings input) : SV_Target
             {
                 Dither(input.positionCS);
-                return half4(_LineColor.rgb, 1);
+                return half4(lerp(_LineColor.rgb, SRGBToLinear(ChokeColor), _Choke), 1);
             }
             ENDHLSL
         }

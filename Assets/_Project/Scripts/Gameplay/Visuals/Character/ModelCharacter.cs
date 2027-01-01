@@ -21,12 +21,17 @@ namespace Novent.Gameplay.Visuals
         private const float ChestHeight = 0.9f;
         private const float GhostSeconds = 0.32f;
         private const float GhostAlpha = 0.8f;
+        // Web 164 while out of Oxy: a pale red over the whole body and a fast, small roll of the trunk.
+        private const float ChokeTint = 0.45f;
+        private const float ChokeShake = 0.04f * Mathf.Rad2Deg;
+        private const float ChokeShakeRate = 26f;
 
         private static readonly string[] s_spine = { "song1", "song2", "song3", "dau" };
         private static readonly int s_stride = Animator.StringToHash("Stride");
         private static readonly int s_once = Animator.StringToHash("Once");
         private static readonly int s_alpha = Shader.PropertyToID("_Alpha");
         private static readonly int s_color = Shader.PropertyToID("_Color");
+        private static readonly int s_choke = Shader.PropertyToID("_Choke");
 
         [SerializeField] private Animator _space;
         [SerializeField] private Animator _station;
@@ -199,6 +204,7 @@ namespace Novent.Gameplay.Visuals
         public void SetAlpha(float alpha)
         {
             _block.SetFloat(s_alpha, alpha);
+            _block.SetFloat(s_choke, _pose == CharacterPose.Suffocating ? ChokeTint : 0f);
             foreach (var body in _bodies)
             {
                 body.SetPropertyBlock(_block);
@@ -424,6 +430,12 @@ namespace Novent.Gameplay.Visuals
                 var turn = Quaternion.AngleAxis(twist, Vector3.up);
                 var pivot = spine[0].position;
                 _socket.SetPositionAndRotation(pivot + turn * (_socket.position - pivot), turn * _socket.rotation);
+            }
+
+            if (_pose == CharacterPose.Suffocating && !ViewComfort.Current.IsMotionReduced)
+            {
+                var roll = Mathf.Sin(Time.time * ChokeShakeRate) * ChokeShake;
+                spine[0].rotation = Quaternion.AngleAxis(roll, transform.forward) * spine[0].rotation;
             }
 
             var share = Quaternion.AngleAxis(twist / spine.Length, Vector3.up);

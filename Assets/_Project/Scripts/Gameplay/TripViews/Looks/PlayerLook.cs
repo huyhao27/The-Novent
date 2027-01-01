@@ -15,14 +15,24 @@ namespace Novent.Gameplay.TripViews
 
         private const float BlinkRate = 16f;
 
-        public static CharacterPose PoseOf(FlyerState state, float speed)
+        public static CharacterPose PoseOf(FlyerState state, float speed, bool isSuffocating = false)
         {
+            if (isSuffocating)
+            {
+                return CharacterPose.Suffocating;
+            }
             return state switch
             {
                 FlyerState.Stunned => CharacterPose.Stunned,
                 FlyerState.Dashing => CharacterPose.Dash,
                 _ => speed > FlySpeed ? CharacterPose.Fly : CharacterPose.Idle
             };
+        }
+
+        /// <summary>Out of Oxy, on this machine or a crewmate's. A remote one not heard from yet has no tank.</summary>
+        public static bool IsSuffocating(IFlyer flyer)
+        {
+            return flyer.MaxOxygen > 0f && flyer.Oxygen <= 0f;
         }
 
         /// <summary>A flyer that cannot be hurt blinks.</summary>
