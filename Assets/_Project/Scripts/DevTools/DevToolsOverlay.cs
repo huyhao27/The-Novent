@@ -81,7 +81,10 @@ namespace Novent.DevTools
 
         private void OnGUI()
         {
-            DrawOverlay();
+            if (Debug.isDebugBuild)
+            {
+                DrawOverlay();
+            }
             if (_isMenuOpen)
             {
                 DrawMenu();
