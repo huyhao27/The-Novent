@@ -11,6 +11,7 @@ using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Gear;
+using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Station;
@@ -251,7 +252,8 @@ namespace Novent.Tests.Play
             yield return Until(() => Services.Get<IStation>().IsWorking(GameIds.RoomMooring), "the repair", 5f);
             yield return Wait(2f);
             yield return Look("repaired");
-            if (PlayDriver.FindButton("Esc") != null && PlayDriver.FindButton("Tiếp E") == null)
+            // The station's own top line has an Esc button too, so the input tells whether the screen is still open.
+            if (Services.Get<IGameInput>().Context != InputContext.Walk && PlayDriver.FindButton("Tiếp E") == null)
             {
                 yield return Tap(Key.Escape);
             }
