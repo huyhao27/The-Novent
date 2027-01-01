@@ -7,6 +7,8 @@ using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Story;
+using Novent.Gameplay.Shared.Trade;
+using Novent.UI.Menu;
 using Novent.UI.Screens;
 using Novent.UI.Theme;
 using UnityEngine;
@@ -36,6 +38,10 @@ namespace Novent.UI.Story
         private DialogueScript _script;
         private float _timeLeft;
         private bool _isWaitingForLine;
+        private VipPortBackdrop _backdrop;
+
+        // Elonko's rocket works: before he says so it flies round the port.
+        private const string FlightLine = "VO_FIZ_09";
 
         private void Awake()
         {
@@ -62,16 +68,49 @@ namespace Novent.UI.Story
             _text ??= new UiText(Services.Get<IGameText>());
             _timeLeft = 0f;
             _isWaitingForLine = false;
+            CloseBackdrop();
+            if (_script != null && VipPortBackdrop.IsNeeded(_script.SceneId))
+            {
+                var isCalm = Services.TryGet<UiSettings>(out var settings) && settings.IsMotionReduced;
+                _backdrop = VipPortBackdrop.Open(_script.SceneId, _theme, isCalm);
+            }
             Show();
         }
 
         protected override void OnClosed()
         {
+            CloseBackdrop();
             Tell(null, null, null);
+        }
+
+        private void CloseBackdrop()
+        {
+            if (_backdrop != null)
+            {
+                Destroy(_backdrop.gameObject);
+                _backdrop = null;
+            }
+            SetHidden(false);
+        }
+
+        // The box steps aside while the ship flies; it still takes the click that skips the flight.
+        private void SetHidden(bool isHidden)
+        {
+            GetComponent<CanvasGroup>().alpha = isHidden ? 0f : 1f;
+        }
+
+        private void EndFlight()
+        {
+            _backdrop.SkipFlight();
+            _timeLeft = 0f;
+            _isWaitingForLine = false;
+            SetHidden(false);
+            Show();
         }
 
         private void OnDestroy()
         {
+            CloseBackdrop();
             if (IsOpen)
             {
                 Tell(null, null, null);
@@ -99,6 +138,7 @@ namespace Novent.UI.Story
                     if (_isWaitingForLine)
                     {
                         _isWaitingForLine = false;
+                        SetHidden(false);
                         Show();
                     }
                     else
@@ -115,6 +155,11 @@ namespace Novent.UI.Story
 
         private void Advance()
         {
+            if (_script != null && _isWaitingForLine && _backdrop != null && _backdrop.IsFlying)
+            {
+                EndFlight();
+                return;
+            }
             if (_script == null || _isWaitingForLine)
             {
                 return;
@@ -134,6 +179,12 @@ namespace Novent.UI.Story
             if (_script.Advance())
             {
                 _timeLeft = _script.PauseBeforeLine;
+                if (_backdrop != null && _script.Current?.LineId == FlightLine && Services.TryGet<IVipTrade>(out var vip))
+                {
+                    _backdrop.Fly(vip.ElonkoFlightLaps);
+                    _timeLeft = VipFlight.LapSeconds * vip.ElonkoFlightLaps;
+                    SetHidden(true);
+                }
                 _isWaitingForLine = _timeLeft > 0f;
                 if (_isWaitingForLine)
                 {

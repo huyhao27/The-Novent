@@ -125,7 +125,7 @@ namespace Novent.UI.Map
                 }
                 _fogCover.Show(_fog.Of(scene), scene, _projection, _theme, _span <= 0f);
             }
-            MapSigns.Collect(scene, _memory, _text, _signs);
+            MapSigns.Collect(scene, _memory, _text, _signs, flyers.Local?.Position);
             ShowSigns();
             FollowPlayers(flyers);
         }

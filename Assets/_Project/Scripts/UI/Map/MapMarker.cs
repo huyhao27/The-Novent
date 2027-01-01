@@ -45,7 +45,7 @@ namespace Novent.UI.Map
             }
             if (_note != null)
             {
-                _note.SetOrHide(sign.Note);
+                _note.SetOrHide(sign.IsNoteForChosen && !isChosen ? null : sign.Note);
             }
         }
 
