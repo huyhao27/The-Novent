@@ -484,6 +484,7 @@ namespace Novent.Gameplay.Expedition
                         _isRecalled |= request.ByBeacon;
                         if (_crew.IsLocal(sender) && !IsNobodyStillOut())
                         {
+                            _waysHome.Close();
                             _crew.BoardLocal();
                         }
                     }
@@ -677,6 +678,7 @@ namespace Novent.Gameplay.Expedition
                 _returned[home] = 0f;
                 if (_crew.IsLocal(home))
                 {
+                    _waysHome.Close();
                     _crew.BoardLocal();
                 }
             }

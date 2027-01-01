@@ -401,6 +401,28 @@ namespace Novent.Tests.Gameplay.Expedition
         }
 
         [Test]
+        public void ReadSync_TheLocalGuestIsHome_OffersNoSecondWayHome()
+        {
+            _rig.Session.IsHost = false;
+            _rig.Expedition.Follow(new TripHeader { IsRunning = true, TripIndex = 3, Seed = 9u, SceneId = SceneIds.Belt });
+            _rig.Step(FakeTripMap.Outside);
+            _rig.Step(FakeTripMap.InCorridor);
+            Assert.That(_rig.Prompts(FakeTripMap.InCorridor), Is.Not.Empty);
+            var bytes = new System.IO.MemoryStream();
+            using (var writer = new System.IO.BinaryWriter(bytes, System.Text.Encoding.UTF8, true))
+            {
+                writer.Write(1);
+                writer.Write(PlayerId.Local.Value);
+                writer.Write(0);
+            }
+
+            bytes.Position = 0;
+            _rig.Expedition.ReadSync(new System.IO.BinaryReader(bytes));
+
+            Assert.That(_rig.Prompts(FakeTripMap.InCorridor), Is.Empty);
+        }
+
+        [Test]
         public void Follow_OnTheHost_DoesNothing()
         {
             _rig.Expedition.Follow(new TripHeader { IsRunning = true, TripIndex = 3, SceneId = SceneIds.Belt });

@@ -21,6 +21,7 @@ namespace Novent.Gameplay.Expedition
         private readonly RecallNumbers _recall;
         private readonly RoundDoor _door;
         private bool _hasLeftCorridor;
+        private bool _isHome;
         private Vector2? _last;
 
         /// <param name="door">Null leaves only the press in the corridor.</param>
@@ -36,14 +37,25 @@ namespace Novent.Gameplay.Expedition
 
         public void BeginTrip()
         {
+            _isHome = false;
             _hasLeftCorridor = false;
             _last = null;
             _door?.Reset();
         }
 
+        /// <summary>The local player is home and waits for the crew: no second way home.</summary>
+        public void Close()
+        {
+            _isHome = true;
+        }
+
         /// <summary>The trip starts inside the corridor, so it only counts as a way home after leaving it once.</summary>
         public void Track(Vector2 position, float deltaTime = 0f)
         {
+            if (_isHome)
+            {
+                return;
+            }
             _hasLeftCorridor |= !IsInCorridor(position);
             // Staying over the round door goes home too. Only where the corridor is, so not inside Cinder.
             var speed = _last is { } last && deltaTime > 0f ? Vector2.Distance(position, last) / deltaTime : float.MaxValue;
@@ -81,7 +93,7 @@ namespace Novent.Gameplay.Expedition
         public void Collect(IInteractionActor actor, List<InteractionOption> options)
         {
             var scene = Scene;
-            if (scene == null)
+            if (scene == null || _isHome)
             {
                 return;
             }

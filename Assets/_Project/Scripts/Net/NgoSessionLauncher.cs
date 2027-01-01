@@ -300,6 +300,8 @@ namespace Novent.Net
             var root = new GameObject("[Network]");
             Object.DontDestroyOnLoad(root);
             _transport = root.AddComponent<UnityTransport>();
+            // A guest that loads a scene for a second falls behind the default 128.
+            _transport.MaxPacketQueueSize = 512;
             _network = root.AddComponent<NetworkManager>();
             // AddComponent leaves NetworkConfig null; the Inspector normally creates it.
             var config = _network.NetworkConfig ??= new NetworkConfig();
