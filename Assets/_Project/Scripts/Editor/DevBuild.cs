@@ -5,23 +5,44 @@ using UnityEngine;
 
 namespace Novent.Editor
 {
-    /// <summary>A development build for Windows outside the repository, to run two games on one machine.</summary>
+    /// <summary>Windows builds outside the repository: one to run two games on a machine, and the one players get.</summary>
     public static class DevBuild
     {
         public const string Output = "F:/novent-build/dev/Novent.exe";
+        public const string ReleaseOutput = "F:/novent-build/release/TheNovent.exe";
+        // The release code with DevDrive in it, so that a script can play it. Never for players.
+        public const string DrivenOutput = "F:/novent-build/release-drive/TheNovent.exe";
 
         [MenuItem("Novent/Build/Dev Windows")]
         public static void Windows()
         {
+            Build(Output, BuildOptions.Development);
+        }
+
+        [MenuItem("Novent/Build/Release Windows")]
+        public static void Release()
+        {
+            Build(ReleaseOutput, BuildOptions.None);
+        }
+
+        [MenuItem("Novent/Build/Release Windows, driven by a script")]
+        public static void ReleaseDriven()
+        {
+            Build(DrivenOutput, BuildOptions.None, "NOVENT_DRIVE");
+        }
+
+        private static void Build(string output, BuildOptions options, params string[] defines)
+        {
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray(),
-                locationPathName = Output,
+                scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled && !scene.path.Contains("/Dev/")).Select(scene => scene.path).ToArray(),
+                locationPathName = output,
                 target = BuildTarget.StandaloneWindows64,
-                options = BuildOptions.Development
+                options = options,
+                extraScriptingDefines = defines
             });
             var summary = report.summary;
-            var line = $"[Build] {summary.result}: {Output}, {summary.totalErrors} error(s), {summary.totalTime.TotalSeconds:0} s";
+            var line = $"[Build] {summary.result}: {output}, {summary.totalSize / 1048576} MB, {summary.totalErrors} error(s), {summary.totalTime.TotalSeconds:0} s";
             if (summary.result == BuildResult.Succeeded)
             {
                 Debug.Log(line);
