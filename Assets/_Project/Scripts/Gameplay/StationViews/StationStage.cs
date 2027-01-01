@@ -68,7 +68,10 @@ namespace Novent.Gameplay.StationViews
         private StationCameraTarget _view;
         private StationRoomViews _rooms;
         private OxygenPumpView _pump;
+        // The walker's own size (PlayerExtra), so the way never leads where one cannot stand.
+        private const float BodyRadius = 0.4f;
         private HatchView _hatch;
+        private TrailView _trail;
         private IStationOxygen _oxygen;
         private StationCanvas _canvas;
         private StationLight _light;
@@ -155,6 +158,7 @@ namespace Novent.Gameplay.StationViews
             _pump?.Dispose();
             _rooms?.Dispose();
             _hatch?.Dispose();
+            _trail?.Dispose();
         }
 
         private void Update()
@@ -188,6 +192,8 @@ namespace Novent.Gameplay.StationViews
             }
             _light.Draw(_canvas, _rooms, window, time, Time.deltaTime, _walker.Position, _presence.IsInside);
             DrawPeople(time);
+            _trail?.Refresh(_walker.Position, _presence.IsInside ? GoalOf(_guide.Hint.RoomId) : null, time, Time.deltaTime,
+                _canvas.Comfort.IsMotionReduced);
             DrawSigns(window, time);
             _canvas.End(_camera);
         }
@@ -208,6 +214,8 @@ namespace Novent.Gameplay.StationViews
             if (_paintingShader != null)
             {
                 _hatch = new HatchView(Services.Get<IVisualCatalog>(), transform, _paintingShader);
+                _trail = new TrailView(Services.Get<IVisualCatalog>(), transform, _paintingShader, _plan.Geometry,
+                    BodyRadius);
             }
             foreach (var spot in _plan.Spots)
             {
@@ -305,6 +313,19 @@ namespace Novent.Gameplay.StationViews
             _pump.Refresh(_rooms.IsPainted ? _rooms.ShareOf(StationRooms.Airlock) : 0f, tank.Amount / tank.Capacity, Time.deltaTime);
         }
 
+        // Where one stands to use the room.
+        private Vector2? GoalOf(string roomId)
+        {
+            foreach (var spot in _plan.Spots)
+            {
+                if (spot.RoomId == roomId)
+                {
+                    return spot.Position;
+                }
+            }
+            return null;
+        }
+
         private void DrawPeople(float time)
         {
             _body.SetSeenThrough(_presence.IsInside && _rooms.Hides(_walker.Position));
@@ -354,11 +375,6 @@ namespace Novent.Gameplay.StationViews
             var isNamed = _doors != null ? sign.RoomId == _rooms.NamedRoom || (sign.IsHinted && !isHere) : isHere || sign.IsHinted;
             // The prompt says where one is and hangs in the same place.
             sign.Refresh(window, ref taken, time, isHere, isAtSpot, isNamed && !isAtSpot, door, _rooms.RoofHeightOf(sign.RoomId));
-            // With doors in place the name at the door is the mark.
-            if (_doors == null && sign.IsHinted && !isHere)
-            {
-                _rooms.DrawHint(_canvas.Top, sign.RoomId);
-            }
         }
 
         private void HandleRoomLitUp(string roomId)

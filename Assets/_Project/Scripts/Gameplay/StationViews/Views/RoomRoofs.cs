@@ -43,26 +43,6 @@ namespace Novent.Gameplay.StationViews
             }
         }
 
-        /// <summary>A dashed line around the room to go to.</summary>
-        public void DrawHint(ShapeBatch batch, string roomId, string current)
-        {
-            var points = Find(roomId).Rim.Points;
-            var height = HeightOf(roomId, current);
-            var line = _settings.HintLine;
-            for (var i = 0; i < points.Length; i++)
-            {
-                var from = points[i];
-                var to = points[(i + 1) % points.Length];
-                var length = Vector2.Distance(from, to);
-                var along = (to - from) / length;
-                for (var start = 0f; start < length; start += line.y + line.z)
-                {
-                    batch.AddTopLine((from + along * start).ToWorld(height),
-                        (from + along * Mathf.Min(length, start + line.y)).ToWorld(height), line.x, _settings.SignColor);
-                }
-            }
-        }
-
         /// <summary>Height in u of a room's roof seen from the space the walker is in.</summary>
         public float HeightOf(string roomId, string current)
         {

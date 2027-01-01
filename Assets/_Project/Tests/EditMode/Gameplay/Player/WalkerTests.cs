@@ -149,6 +149,30 @@ namespace Novent.Tests.Gameplay.Player
             Assert.That(_walker.Position.x, Is.GreaterThan(4.5f));
         }
 
+        // A notch: pushing straight into the end of a wall that reaches just past the walker's middle.
+        [Test]
+        public void Step_PushingIntoTheEndOfAWall_GoesRoundIt()
+        {
+            Enter(new Vector2(0f, 0.1f), WalkPace.Station,
+                MapSolid.Box("wall", "Wall", new Vector2(2f, -1f), new Vector2(0.5f, 3f), 0f, 1f));
+
+            Walk(Vector2.right, 150);
+
+            Assert.That(_walker.Position.x, Is.GreaterThan(2.7f));
+        }
+
+        [Test]
+        public void Step_PushingIntoAWideWall_StaysThere()
+        {
+            Enter(Vector2.zero, WalkPace.Station,
+                MapSolid.Box("wall", "Wall", new Vector2(2f, 0f), new Vector2(0.5f, 20f), 0f, 1f));
+
+            Walk(Vector2.right, 150);
+
+            Assert.That(_walker.Position.x, Is.EqualTo(1.35f).Within(0.02f));
+            Assert.That(_walker.Position.y, Is.EqualTo(0f).Within(0.02f));
+        }
+
         [Test]
         public void IsMovementEnabled_False_FreezesAndBlocksInteraction()
         {
