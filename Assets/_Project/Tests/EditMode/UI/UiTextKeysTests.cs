@@ -147,14 +147,13 @@ namespace Novent.Tests.UI
             Assert.That(DialogueScript.WakeExitDelay, Is.EqualTo(0.8f));
         }
 
-        [TestCase(InteractionKinds.Recall, InteractionButton.Recall, "Giữ F về trạm")]
-        [TestCase(InteractionKinds.Bottle, InteractionButton.Bottle, "Giữ G dùng bình")]
-        [TestCase(InteractionKinds.Loose, InteractionButton.Interact, "E nhặt")]
-        [TestCase(InteractionKinds.ShareOxygen, InteractionButton.Share, "Giữ V chia Oxy")]
-        public void Prompt_InlineKey_UsesTheInteractionButton(string kind, InteractionButton button, string expected)
+        [TestCase(InteractionKinds.Recall, "Giữ để về trạm")]
+        [TestCase(InteractionKinds.Bottle, "Giữ để dùng bình")]
+        [TestCase(InteractionKinds.Loose, "Nhặt")]
+        [TestCase(InteractionKinds.ShareOxygen, "Giữ để chia Oxy")]
+        public void Prompt_Text_LeavesTheKeyToItsCap(string kind, string expected)
         {
-            var option = new InteractionOption(kind, "test", Vector2.zero, 0, button: button);
-            Assert.That(PromptText.IncludesKey(option), Is.True);
+            var option = new InteractionOption(kind, "test", Vector2.zero, 0);
             Assert.That(PromptText.Of(new UiText(_text), option), Is.EqualTo(expected));
         }
 
