@@ -1,3 +1,5 @@
+using Novent.Gameplay.Shared.Expedition;
+using System.IO;
 using System;
 using System.Collections.Generic;
 using Novent.Core.Events;
@@ -21,7 +23,7 @@ namespace Novent.Gameplay.Gear.Cargo
     /// either, so one item never ends up in two hands. On a client nothing here runs; its Cargo and
     /// drops come from synced state.
     /// </summary>
-    public sealed class LootDesk : IDisposable
+    public sealed class LootDesk : IDisposable, ITripSynced
     {
         private readonly IContentDatabase _content;
         private readonly IRequestChannel _requests;
@@ -33,6 +35,10 @@ namespace Novent.Gameplay.Gear.Cargo
         private MapScene _scene;
         private GroundDrops _drops;
         private readonly HashSet<string> _visited = new();
+
+        // How often each player's hold was too full, so that a client can be told on its own screen.
+        private readonly Dictionary<PlayerId, int> _fulls = new();
+        private bool _hasHostLoot;
 
         public LootDesk(
             IContentDatabase content,
@@ -71,7 +77,20 @@ namespace Novent.Gameplay.Gear.Cargo
 
         public CargoHold HoldOf(PlayerId player)
         {
-            return _holds.TryGetValue(player, out var hold) ? hold : null;
+            if (_holds.TryGetValue(player, out var hold))
+            {
+                return hold;
+            }
+
+            // Someone who joined after departure gets an empty hold the first time it is asked for.
+            if (_drops == null || !IsInSession(player))
+            {
+                return null;
+            }
+
+            hold = new CargoHold(_content, _equipment.StatsOf(player).CargoGrams, _equipment.BottlesOf(player));
+            _holds.Add(player, hold);
+            return hold;
         }
 
         public void BeginTrip(IFlyers flyers)
@@ -80,6 +99,8 @@ namespace Novent.Gameplay.Gear.Cargo
             _drops = new GroundDrops(_content, _settings);
             _holds.Clear();
             _visited.Clear();
+            _fulls.Clear();
+            _hasHostLoot = false;
             var players = _session().Players;
             for (var i = 0; i < players.Count; i++)
             {
@@ -116,6 +137,96 @@ namespace Novent.Gameplay.Gear.Cargo
         public void Step(float deltaTime)
         {
             _drops.Step(_scene, deltaTime);
+        }
+
+        public string SyncKey => "loot";
+
+        public void WriteSync(BinaryWriter writer)
+        {
+            var players = _session().Players;
+            writer.Write(players.Count);
+            for (var i = 0; i < players.Count; i++)
+            {
+                writer.Write(players[i].Value);
+                HoldOf(players[i]).Write(writer);
+                writer.Write(_fulls.TryGetValue(players[i], out var fulls) ? fulls : 0);
+            }
+
+            _drops.Write(writer);
+        }
+
+        public void ReadSync(BinaryReader reader)
+        {
+            var local = _session().LocalPlayer;
+            var gained = new List<(string Id, int Quantity, bool IsSpecimen)>();
+            var isFull = false;
+            for (var count = reader.ReadInt32(); count > 0; count--)
+            {
+                var player = new PlayerId(reader.ReadUInt64());
+                var hold = HoldOf(player)
+                    ?? new CargoHold(_content, _equipment.StatsOf(player).CargoGrams, 0);
+                var before = player == local ? new List<ItemAmount>(hold.Items) : null;
+                var held = player == local ? new List<Specimen>(hold.Specimens) : null;
+                hold.Read(reader);
+                _holds[player] = hold;
+                var fulls = reader.ReadInt32();
+                if (player != local)
+                {
+                    continue;
+                }
+
+                foreach (var item in hold.Items)
+                {
+                    var had = before.Find(other => other.ItemId == item.ItemId).Quantity;
+                    if (item.Quantity > had)
+                    {
+                        gained.Add((item.ItemId, item.Quantity - had, false));
+                    }
+                }
+
+                foreach (var specimen in hold.Specimens)
+                {
+                    if (!held.Exists(other => other.Id == specimen.Id))
+                    {
+                        gained.Add((specimen.SpeciesId, 1, true));
+                    }
+                }
+
+                isFull = fulls > (_fulls.TryGetValue(local, out var seen) ? seen : 0);
+                _fulls[local] = fulls;
+            }
+
+            _drops.Read(reader);
+
+            // What was already there when this machine arrived is not news.
+            if (_hasHostLoot)
+            {
+                foreach (var (id, quantity, isSpecimen) in gained)
+                {
+                    PublishCollected(local, id, quantity, isSpecimen);
+                }
+
+                if (isFull)
+                {
+                    NoteCargoFull(local);
+                }
+            }
+
+            _hasHostLoot = true;
+        }
+
+        private bool IsInSession(PlayerId player)
+        {
+            var players = _session().Players;
+            for (var i = 0; i < players.Count; i++)
+            {
+                if (players[i] == player)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void HandleNodeTaken(NodeTakenEvent e)
@@ -268,6 +379,11 @@ namespace Novent.Gameplay.Gear.Cargo
 
         private void NoteCargoFull(PlayerId player)
         {
+            if (_session().IsHost)
+            {
+                _fulls[player] = (_fulls.TryGetValue(player, out var fulls) ? fulls : 0) + 1;
+            }
+
             if (player == _session().LocalPlayer)
             {
                 EventBus<NoticePostedEvent>.Publish(

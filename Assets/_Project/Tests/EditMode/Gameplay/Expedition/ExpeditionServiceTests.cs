@@ -315,6 +315,22 @@ namespace Novent.Tests.Gameplay.Expedition
         }
 
         [Test]
+        public void Follow_HostEndedTheTrip_ClientGetsTheReport()
+        {
+            var ended = 0;
+            EventBus<TripEndedEvent>.Subscribe(_ => ended++);
+            _rig.Session.IsHost = false;
+            _rig.Expedition.Follow(new TripHeader { IsRunning = true, TripIndex = 3, Seed = 9u, SceneId = SceneIds.Belt });
+
+            _rig.Expedition.Follow(
+                new TripHeader { SceneId = "", EndedTripIndex = 3, Outcome = (int)TripOutcome.Returned });
+
+            Assert.That(ended, Is.EqualTo(1));
+            Assert.That(_rig.Expedition.LastResult.TripIndex, Is.EqualTo(3));
+            Assert.That(_rig.Expedition.Current, Is.Null);
+        }
+
+        [Test]
         public void Follow_OnTheHost_DoesNothing()
         {
             _rig.Expedition.Follow(new TripHeader { IsRunning = true, TripIndex = 3, SceneId = SceneIds.Belt });
