@@ -21,6 +21,9 @@ namespace Novent.UI.Hints
 
         public Func<HintFacts, Vector2?> Target { get; set; }
 
+        /// <summary>The smaller of the two marks round the target.</summary>
+        public bool IsSmallTarget { get; set; }
+
         /// <summary>Text key suffix when it differs from the id.</summary>
         public Func<HintFacts, string> TextId { get; set; }
 
