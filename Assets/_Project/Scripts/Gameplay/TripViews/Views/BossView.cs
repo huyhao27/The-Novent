@@ -41,6 +41,11 @@ namespace Novent.Gameplay.TripViews
         private Vector2 _wallFrom;
         private string _chargeId;
         private float _sinceCharge = float.PositiveInfinity;
+        // Leaving the nest: the rules hold it at the pillar and do not say for how long it has.
+        private BossPose _coil;
+        private BossLeave _leave;
+        private Vector2 _nest;
+        private double? _leaving;
         private bool _hasPaintedChains;
         private int _phase;
         private float _sinceLoose = float.PositiveInfinity;
@@ -69,6 +74,13 @@ namespace Novent.Gameplay.TripViews
                 }
                 else if (boss.Phase <= 1)
                 {
+                    _leaving = null;
+                    _leave = null;
+                    DrawModel(boss, body, position, frame);
+                }
+                else if (StillCoiled(body, position, frame.DeltaTime))
+                {
+                    // The first moment off the anchors is still phase 1 motion, every arm torn.
                     DrawModel(boss, body, position, frame);
                 }
                 else
@@ -121,6 +133,9 @@ namespace Novent.Gameplay.TripViews
             _motion = null;
             _motion2 = null;
             _chargeId = null;
+            _coil = null;
+            _leave = null;
+            _leaving = null;
             ReturnSprite();
         }
 
@@ -133,6 +148,30 @@ namespace Novent.Gameplay.TripViews
             _bodyShader.Apply(_body, Vector3.zero, 0f, 0f);
             Kit.Sprites.Return(_body);
             _body = null;
+        }
+
+        // Seen on the pillar and now loose: the leaving scene starts. True while it has not yet slid off.
+        private bool StillCoiled(ICreature body, Vector2 position, float deltaTime)
+        {
+            if (_leaving == null)
+            {
+                if (_motion == null || _phase > 1)
+                {
+                    return false;
+                }
+                _leaving = 0;
+                _nest = position;
+            }
+            else
+            {
+                _leaving += deltaTime;
+            }
+            // An attack means the rules have moved on, and the warning matters more than the scene.
+            if (body.Attack != null)
+            {
+                _leaving = BossMotion2Tables.LeaveEnd + 1;
+            }
+            return _leaving < BossMotion2Tables.LeaveOff && _coil != null;
         }
 
         private void DrawModel(IBoss boss, ICreature body, Vector2 position, in TripFrame frame)
@@ -195,7 +234,8 @@ namespace Novent.Gameplay.TripViews
                 input.Wall = ToWall(position, attack.Direction, attack.Length);
                 _attacks.Draw(attack, frame.Time);
             }
-            _model.Draw(_motion.Step(input), position);
+            _coil = _motion.Step(input);
+            _model.Draw(_coil, _leaving == null ? position : _nest);
         }
 
         private void DrawModelLoose(IBoss boss, ICreature body, Vector2 position, in TripFrame frame)
@@ -203,7 +243,26 @@ namespace Novent.Gameplay.TripViews
             ReturnSprite();
             _phase = boss.Phase;
             _motion = null;
+            var roi = _leaving;
+            // Off the pillar as one line, from the coil to where it lands, towards the door.
+            if (roi < BossMotion2Tables.LeaveLand && _coil != null)
+            {
+                _leave ??= _model.LeaveFrom(_coil);
+                for (var i = 0; i < _model.White.Length; i++)
+                {
+                    _model.White[i] = 0f;
+                }
+                _model.Draw(_leave.At(roi.Value), _nest, _nest);
+                return;
+            }
             _motion2 ??= new BossMotion2();
+            var landing = _nest + new Vector2(-(float)BossMotion2Tables.LeaveAway, 0f);
+            if (roi < BossMotion2Tables.LeaveEnd + 0.5)
+            {
+                // The rules never left the pillar: the picture eases back onto them after the scene.
+                var back = Mathf.SmoothStep(0f, 1f, (float)(roi.Value - BossMotion2Tables.LeaveEnd) * 2f);
+                position = Vector2.LerpUnclamped(landing, position, back);
+            }
             _wallFrom = position;
             var flyer = Kit.Game.Flyers.Local;
             var target = flyer != null ? flyer.Position : position + body.Facing;
@@ -225,8 +284,13 @@ namespace Novent.Gameplay.TripViews
                 CoreZ = boss.RoomCorePosition.y,
                 Attack = -1,
                 Wall = _wall,
-                IsReduced = Kit.Comfort.IsMotionReduced
+                IsReduced = Kit.Comfort.IsMotionReduced,
+                Leaving = roi < BossMotion2Tables.LeaveEnd ? roi : null
             };
+            if (input.Leaving is { } scene)
+            {
+                input.FaceDeg = scene < 1.55 ? 180f : Mathf.Atan2(target.y - position.y, target.x - position.x) * Mathf.Rad2Deg;
+            }
             if (boss.LastImpact is { } impact)
             {
                 input.HasRam = true;
@@ -269,7 +333,7 @@ namespace Novent.Gameplay.TripViews
             }
             var own = WhiteAt(body.Id, frame.Time);
             _model.White[0] = _model.White[1] = _model.White[2] = _model.White[3] = _model.White[7] = own;
-            _model.Draw(_motion2.Step(input), position);
+            _model.Draw(_motion2.Step(input), position, boss.RoomCorePosition);
         }
 
         // The zone the pillar stands in, as the web clips a strike; the whole map when none holds it.

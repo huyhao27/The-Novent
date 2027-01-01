@@ -5,8 +5,9 @@ import { resolve, join, dirname } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const web = resolve(process.argv[2]);
-const { createDongTac2 } = await import(pathToFileURL(join(web, 'src/trum-3d/dong-tac-2.mjs')).href);
-const dongTac = createDongTac2();
+const { createDongTac2, createRoiTo } = await import(pathToFileURL(join(web, 'src/trum-3d/dong-tac-2.mjs')).href);
+const { CHO_THAN } = await import(pathToFileURL(join(web, 'src/trum-3d/so.mjs')).href);
+let dongTac = createDongTac2();
 
 const TEN = ['C1', 'C2', 'C3'];
 const NAMES = ['scrapmaw_charge_long', 'scrapmaw_charge_repeat', 'scrapmaw_charge_wall', 'scrapmaw_stab', 'scrapmaw_tail'];
@@ -62,6 +63,35 @@ for (let frame = 0; frame <= 60 * 32; frame++) {
   row('back', d.dang.len.filter((_, i) => i % 4 === 0 || i === d.dang.len.length - 1).flat());
   TEN.forEach((n, i) => row(`arm${i}`, d.dang.cang[n].flat()));
   row('head', [...d.dang.dau.slice(0, 3), d.dang.ngua, d.dang.dai, d.mat, d.ham, d.xoe, d.vo, d.nac, d.sangLoi, d.trang.loi, d.huong, d.mo]);
+  row('numbers', Object.values(d.P));
+  row('claws', TEN.flatMap((n) => d.chan[n].p));
+}
+// Leaving the nest: the slide off the pillar from a scripted coil, then the landing with a fresh motion.
+const coil = CHO_THAN.map(([v]) => [3 * Math.cos(6 * v), 0.6 + 2 * v, 3 * Math.sin(6 * v), 0.3 + 0.4 * v]);
+const leave = createRoiTo({ hang0: coil, dau0: [0.5, 2.9, -1.2], mat0: -2, ngua0: 0.3, ham0: 1 });
+for (let i = 0; i <= 15; i++) {
+  const T = 0.75 + i * 0.05;
+  const d = leave.dang(T);
+  row('leave', [T]);
+  row('body', d.dang.hang.filter((_, k) => k % 4 === 0 || k === d.dang.hang.length - 1).flat());
+  row('back', d.dang.len.filter((_, k) => k % 4 === 0 || k === d.dang.len.length - 1).flat());
+  TEN.forEach((n, k) => row(`arm${k}`, d.dang.cang[n].flat()));
+  row('scene', [...d.dang.dau.slice(0, 3), d.dang.ngua, d.dang.dai, d.mat, d.ham, d.xoe, d.moc, d.co.tu, d.co.lui, Number(d.giap1)]);
+}
+dongTac = createDongTac2();
+out.push('reset');
+for (let frame = 0; frame <= 60; frame++) {
+  const time = 90 + frame * dt;
+  const roi = 1.5 + frame * dt;
+  const boss = { x: core.x - 3.2, z: core.z, exposed: false, exposedTime: 9, cracks: 0, core };
+  const player = { x: core.x - 8, z: core.z + 2 };
+  const faceDeg = roi < 1.55 ? 180 : (Math.atan2(player.z - boss.z, player.x - boss.x) * 180) / Math.PI;
+  const left = roi < 2 ? roi : null;
+  out.push(`in ${[time, dt, boss.x, boss.z, player.x, player.z, faceDeg, 900, 0, 9, 0, -1, 0, 0, 0, 0, 0, 0, 0, left ?? -1].join(' ')}`);
+  const d = dongTac.capNhat({ boss, don: null, faceDeg, mauThan: 900, player, D: (g) => wall(g), time, dt, roi: left });
+  if (frame % 5 !== 0) continue;
+  row('body', d.dang.hang.filter((_, i) => i % 4 === 0 || i === d.dang.hang.length - 1).flat());
+  TEN.forEach((n, i) => row(`arm${i}`, d.dang.cang[n].flat()));
   row('numbers', Object.values(d.P));
   row('claws', TEN.flatMap((n) => d.chan[n].p));
 }

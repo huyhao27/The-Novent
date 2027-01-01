@@ -73,6 +73,7 @@ namespace Novent.Tests
             var motion = new BossMotion2();
             var wall = new Func<double, double>(Wall);
             BossPose2 pose = null;
+            BossLeave leave = null;
             foreach (var line in lines)
             {
                 if (line.Length == 0 || Failure != null)
@@ -86,14 +87,33 @@ namespace Novent.Tests
                 {
                     v[i] = double.Parse(words[i + 1], CultureInfo.InvariantCulture);
                 }
-                if (name == "in")
+                if (name == "reset")
+                {
+                    motion = new BossMotion2();
+                }
+                else if (name == "leave")
+                {
+                    leave ??= ScriptedLeave();
+                    pose = leave.At(v[0]);
+                }
+                else if (name == "scene")
+                {
+                    var s = pose.Shape;
+                    Check(name, v, new[]
+                    {
+                        s.Head.X, s.Head.Y, s.Head.Z, s.Tilt, s.Length, pose.Mat, pose.Ham, pose.Xoe, pose.Grown,
+                        pose.GatherFrom, pose.GatherBack, pose.IsArmoured ? 1.0 : 0.0
+                    }, 2e-4);
+                }
+                else if (name == "in")
                 {
                     pose = motion.Step(new BossMotion2Input
                     {
                         Time = v[0], Dt = v[1], X = v[2], Z = v[3], PlayerX = v[4], PlayerZ = v[5], FaceDeg = v[6],
                         BodyHp = v[7], IsExposed = v[8] > 0, ExposedTime = v[9], Cracks = (int)v[10], HasCore = true,
                         CoreX = 48, CoreZ = 6, Attack = (int)v[11], Part = (int)v[12], T = v[13], Telegraph = v[14],
-                        DirDeg = v[15], HasRam = v[16] > 0, RamX = v[17], RamZ = v[18], Wall = wall
+                        DirDeg = v[15], HasRam = v[16] > 0, RamX = v[17], RamZ = v[18], Wall = wall,
+                        Leaving = v.Length > 19 && v[19] >= 0 ? v[19] : (double?)null
                     });
                 }
                 else
@@ -101,6 +121,18 @@ namespace Novent.Tests
                     Check(name, v, Mine(name, motion, pose), 2e-4);
                 }
             }
+        }
+
+        // The coil golden2.mjs scripts.
+        private static BossLeave ScriptedLeave()
+        {
+            var coil = new P4[BossShape.BodyRings];
+            for (var i = 0; i < coil.Length; i++)
+            {
+                var v = BossShape.BodyPlaces[i];
+                coil[i] = new P4(3 * Math.Cos(6 * v), 0.6 + 2 * v, 3 * Math.Sin(6 * v), 0.3 + 0.4 * v);
+            }
+            return new BossLeave(coil, new P4(0.5, 2.9, -1.2), -2, 0.3, 1);
         }
 
         private static List<double> Mine(string name, BossMotion2 motion, BossPose2 p)

@@ -324,6 +324,10 @@ namespace Novent.Gameplay.TripViews
             Render(_painting, _paintingMaterial, around);
             foreach (var part in _parts)
             {
+                if (part.Index < 0)
+                {
+                    part.Material.SetVector(s_pillar, ground);
+                }
                 var isClaw = part.IsTube ? part.Index == 4 : part.Index >= 2;
                 if (isClaw && !pose.HasClaw)
                 {

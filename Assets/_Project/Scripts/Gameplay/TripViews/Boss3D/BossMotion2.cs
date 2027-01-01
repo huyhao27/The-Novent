@@ -44,6 +44,9 @@ namespace Novent.Gameplay.TripViews
         public Func<double, double> Wall;
 
         public bool IsReduced;
+
+        /// <summary>Seconds since the last anchor broke while it is still leaving the nest.</summary>
+        public double? Leaving;
     }
 
     /// <summary>One frame of phase 2: the rings, web axes around (X, Z), and what the head, shell and core do.</summary>
@@ -61,6 +64,15 @@ namespace Novent.Gameplay.TripViews
 
         /// <summary>Glow of the core 0 to 1, white flash of the core.</summary>
         public double CoreGlow, Flash;
+
+        /// <summary>How far spikes, shell and claws have grown out, 1 once loose.</summary>
+        public double Grown = 1;
+
+        /// <summary>Still wearing the plates of phase 1.</summary>
+        public bool IsArmoured;
+
+        /// <summary>The neck gathers behind the mouth from this place, stopping this far behind it.</summary>
+        public double GatherFrom = 0.8, GatherBack = 0.2 * NO;
     }
 
     /// <summary>
@@ -275,7 +287,16 @@ namespace Novent.Gameplay.TripViews
             double? whip = null;
             var isCharging = isAttacking && part == 1 && Table.IsCharge(attack);
             var dir = input.DirDeg * Rad;
-            if (isCharging)
+            var roi = input.Leaving;
+            if (roi.HasValue)
+            {
+                foreach (var track in Table.Roar)
+                {
+                    _goal[track.What] = Value(track.Keys, roi.Value);
+                }
+                tau = 0.03;
+            }
+            else if (isCharging)
             {
                 foreach (var (what, value) in Table.Lao[attack])
                 {
@@ -379,7 +400,7 @@ namespace Novent.Gameplay.TripViews
                 mo = _mo * Math.Exp(-dt / 0.08);
                 vo = _vo * Math.Exp(-dt / 0.05);
             }
-            var isIdle = !isAttacking && !_sit.HasValue && !_brakeAt.HasValue;
+            var isIdle = !isAttacking && !_sit.HasValue && !_brakeAt.HasValue && !roi.HasValue;
             if (isIdle)
             {
                 // Lurking: breathing, the tail drawing a figure eight, the body bobbing with the steps.
@@ -415,6 +436,11 @@ namespace Novent.Gameplay.TripViews
             if (time - _flashAt < 0.25 && _sit.HasValue)
             {
                 _goal[Table.Toi] -= 0.15 * _jolt * muc * (time - _flashAt < 0.05 ? (time - _flashAt) / 0.05 : 1 - (time - _flashAt - 0.05) / 0.2);
+            }
+            // Just landed: straight into the pose of the leaving scene.
+            if (roi.HasValue && _p[Table.Phong] == 1 && roi.Value < Table.LeaveLand + 0.1)
+            {
+                Array.Copy(_goal, _p, Table.Count);
             }
             var blend = 1 - Math.Exp(-dt / tau);
             for (var i = 0; i < Table.Count; i++)
@@ -477,7 +503,7 @@ namespace Novent.Gameplay.TripViews
             {
                 _orders[t] = new Command { Kind = Order.Walk };
             }
-            var isHurried = Math.Abs(_spin) > 2;
+            var isHurried = Math.Abs(_spin) > 2 || roi.HasValue;
             double? ownStab = null;
             if (_sit.HasValue)
             {
@@ -645,6 +671,11 @@ namespace Novent.Gameplay.TripViews
                         _orders[0] = new Command { Kind = Order.Pin };
                     }
                 }
+            }
+
+            if (roi.HasValue && roi.Value > Table.LiftFrom && roi.Value < Table.LiftTo)
+            {
+                _orders[0] = Holding(new P4(2.4, 2.2, Table.LiftHigh), 0.05);
             }
 
             var walking = 0;

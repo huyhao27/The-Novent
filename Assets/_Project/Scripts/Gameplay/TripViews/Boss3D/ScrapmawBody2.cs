@@ -124,7 +124,16 @@ namespace Novent.Gameplay.TripViews
             return Basis(t, n, b, p);
         }
 
-        public void Draw(BossPose2 pose, Vector2 centre)
+        /// <summary>The leaving scene, starting from the coil phase 1 was last drawn with.</summary>
+        public BossLeave LeaveFrom(BossPose coil)
+        {
+            var mouth = new P4(_frame.HongX, _frame.HongY, -_frame.HongZ);
+            return new BossLeave(coil.Body, mouth, coil.Mat, DauNgua - coil.Cui, coil.Ham);
+        }
+
+        /// <param name="centre">Where the rules have it, the rings are around this.</param>
+        /// <param name="pillar">The pillar of the room, which stays behind.</param>
+        public void Draw(BossPose2 pose, Vector2 centre, Vector2 pillar)
         {
             var shape = pose.Shape;
             var ground = new Vector3(centre.x, 0f, centre.y);
@@ -135,7 +144,10 @@ namespace Novent.Gameplay.TripViews
             var hz = Math.Sin(pose.Mat) * Math.Cos(nod);
 
             // chumCo: the neck gathers behind the mouth.
-            const double from = 0.8, back = 0.2 * NO;
+            var from = pose.GatherFrom;
+            var back = pose.GatherBack;
+            var grown = Math.Max(0.001, pose.Grown);
+            var scale = Matrix4x4.Scale(Vector3.one * (float)grown);
             var spread = 1 - back / ((1 - from) * shape.Length);
             for (var i = 0; i < BodyRings; i++)
             {
@@ -170,7 +182,11 @@ namespace Novent.Gameplay.TripViews
                 Array.Copy(k, _curve, 4);
                 for (var i = 0; i < ClawTubeRings; i++)
                 {
-                    _clawRings[i] = Cong(_curve, s_clawPlaces[i]);
+                    var q = Cong(_curve, s_clawPlaces[i]);
+                    // Still growing out of the shoulder.
+                    _clawRings[i] = pose.Grown < 1
+                        ? new P4(k[0].X + (q.X - k[0].X) * grown, k[0].Y + (q.Y - k[0].Y) * grown, k[0].Z + (q.Z - k[0].Z) * grown, q.W * grown)
+                        : q;
                 }
                 _claws2[t].Set(_clawRings);
 
@@ -182,31 +198,35 @@ namespace Novent.Gameplay.TripViews
                 var heading = (wrist - Three(k[2])).normalized;
                 var x = (heading - z * Vector3.Dot(heading, z)).normalized;
                 var y = Vector3.Cross(z, x);
-                _many[Tip + t] = Basis(x, y, z * (length / (float)BossShape2.Arms[t].Claw), wrist);
-                _many[Wrist + t] = Basis(x, y, z, wrist);
+                if (pose.Grown < 1)
+                {
+                    wrist = Vector3.LerpUnclamped(wrist, Three(k[0]), (float)(1 - grown));
+                }
+                _many[Tip + t] = Basis(x, y, z * (length / (float)BossShape2.Arms[t].Claw), wrist) * scale;
+                _many[Wrist + t] = Basis(x, y, z, wrist) * scale;
             }
             for (var i = 0; i < s_spikes.Length; i++)
             {
-                _many[Spike + i] = OnSkin(s_spikes[i], 0);
+                _many[Spike + i] = OnSkin(s_spikes[i], 0) * scale;
             }
             for (var i = 0; i < s_stumps.Length; i++)
             {
-                _many[Stump + i] = OnSkin(s_stumps[i].v, s_stumps[i].a);
+                _many[Stump + i] = OnSkin(s_stumps[i].v, s_stumps[i].a) * scale;
             }
             for (var i = 0; i < s_hinges.Length; i++)
             {
                 var (v, a) = s_hinges[i];
-                _many[Door + i] = OnSkin(v, a) * Matrix4x4.Scale(Vector3.one * (float)shape.Puff)
+                _many[Door + i] = OnSkin(v, a) * scale * Matrix4x4.Scale(Vector3.one * (float)shape.Puff)
                     * Turn(Math.Sign(a) * DoorOpen * pose.Vo * Rad, Vector3.right);
             }
 
-            var isOpen = pose.Vo > 0.02;
+            var isOpen = !pose.IsArmoured && pose.Vo > 0.02;
             Skin(ChestPlace, 180, out var chestAt, out var along, out var outwards, out _);
             _chest = Basis(Vector3.Cross(along, outwards), along, outwards, chestAt);
             _crystal = _chest * Matrix4x4.Translate(new Vector3(0f, 0f, (float)(-CrystalDepth * NO)));
 
             Shader.SetGlobalVector(s_pillar, ground);
-            Shader.SetGlobalFloat(s_pha, 1f);
+            Shader.SetGlobalFloat(s_pha, pose.IsArmoured ? 0f : 1f);
             Shader.SetGlobalVector(s_thung, new Vector4(chestAt.x, chestAt.y, chestAt.z, isOpen ? (float)(ChestRadius * NO) : -1f));
             Shader.SetGlobalVector(s_thungDir, outwards);
             Shader.SetGlobalVector(s_hong, new Vector4((float)mouth.X, (float)mouth.Y, (float)-mouth.Z, (float)(DauR * NO)));
@@ -227,10 +247,12 @@ namespace Novent.Gameplay.TripViews
             }
 
             var around = new Bounds(ground, Vector3.one * Reach);
-            // The body skin and the mouth with its teeth are shared with phase 1; its plates and spots stay behind.
+            DrawPillar(new Vector3(pillar.x, 0f, pillar.y), around);
+            // The body skin and the mouth with its teeth are shared with phase 1; its plates and spots stay behind,
+            // but for the moment of leaving the nest before they drop.
             foreach (var part in _parts)
             {
-                if (part.Index == 0 && (!part.IsTube || part.IsSkin))
+                if (part.Index == 0 && (!part.IsTube || part.IsSkin || pose.IsArmoured))
                 {
                     Show(part, around, _mouth);
                 }
@@ -238,6 +260,10 @@ namespace Novent.Gameplay.TripViews
             var hasCore = pose.Cracks < 4;
             foreach (var part in _second)
             {
+                if (pose.IsArmoured)
+                {
+                    break;
+                }
                 var isChest = !part.IsTube && part.Index >= Chest;
                 if (((isChest || part.IsInside) && !isOpen) || (!part.IsTube && part.Index >= Crystal && !hasCore))
                 {
@@ -252,6 +278,21 @@ namespace Novent.Gameplay.TripViews
             {
                 var c = _crystal.GetColumn(3);
                 Glow(ground + new Vector3(c.x, c.y, -c.z), (float)pose.CoreGlow, around);
+            }
+        }
+
+        // The painted pillar and the depth that hides what passes behind it, wherever the animal has gone.
+        private void DrawPillar(Vector3 ground, Bounds around)
+        {
+            PlacePainting(ground);
+            Render(_painting, _paintingMaterial, around);
+            foreach (var part in _parts)
+            {
+                if (part.Index < 0)
+                {
+                    part.Material.SetVector(s_pillar, ground);
+                    Render(part.Mesh, part.Material, around);
+                }
             }
         }
 

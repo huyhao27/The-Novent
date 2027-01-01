@@ -147,6 +147,29 @@ namespace Novent.Gameplay.TripViews
         public static readonly Key[] KhepHam = { K(0, 1), K(0.08, 1.2), K(0.25, 1) };
         public static readonly Key[] KhepNgua = { K(0, 0), K(0.05, -10), K(0.35, 0) };
 
+        // ROI: leaving the nest, seconds from the last anchor breaking.
+        public const double LeaveEnd = 2, LeaveOff = 0.75, LeavePillar = 1.3, LeaveLand = 1.5, LeaveAway = 3.2, LeaveTop = 5;
+        public const double DropArmour = 1.12, GrowFrom = 1.12, GrowTo = 1.32, LeavePuff = 1.15;
+        public const double LiftHigh = 3.5, LiftFrom = 1.52, LiftTo = 1.88;
+
+        /// <summary>How far along the new path the head and the tail tip are.</summary>
+        public static readonly Key[] LeaveHead = { K(0.75, 0), K(1.1, 0.42, Ease.In), K(1.3, 0.8, Ease.Even), K(1.5, 1, Ease.Out) };
+
+        public static readonly Key[] LeaveTail = { K(0.75, 0), K(1.02, 0.12, Ease.In), K(1.3, 0.72, Ease.Even), K(1.5, 1, Ease.Out) };
+
+        /// <summary>Rearing, roaring and settling once landed.</summary>
+        public static readonly Track[] Roar =
+        {
+            T(Ngua, K(1.5, 0), K(1.6, 30), K(1.78, 30), K(2, 0)),
+            T(Dau, K(1.5, -10), K(1.6, 18), K(1.78, 18), K(2, 0)),
+            T(Ham, K(1.5, 1), K(1.58, 1.25), K(1.78, 1.25), K(2, 1)),
+            T(Rang, K(1.5, 0), K(1.6, 38), K(1.78, 38), K(2, 0)),
+            T(Ha, K(1.42, 0.12), K(1.5, 0.37), K(1.6, 0), K(1.78, 0), K(2, 0.12)),
+            T(Phong, K(1.5, 1.15), K(1.72, 1.15), K(1.95, 1)),
+            T(Nang, K(1.5, 0), K(1.55, -30), K(1.75, -30), K(2, 0)),
+            T(Thang, K(1.5, 0.3), K(1.55, 0.7), K(1.75, 0.7), K(2, 0))
+        };
+
         // DAM2: the stab of C1, points (ahead, aside, height) along the lane.
         public const double DamXa = 10.7, DamMong = 1.62, DamTruGan = 1.5, DamTruCao = 3.3, DamTruTon = 1.6;
 
