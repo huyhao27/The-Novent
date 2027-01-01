@@ -15,6 +15,13 @@ namespace Novent.Gameplay.Expedition
 
         public List<string> FlyingProfiles;
 
+        public List<SavedCrewMember> Crew;
+
+        public ulong[] SuffocatedPlayers;
+        public List<SavedTripReport> Reports;
+        public float ChoiceSecondsRemaining;
+        public bool HasChoiceDeadline;
+
         /// <summary>Saved while the crew was out. Loading such a world counts the trip as lost.</summary>
         public bool IsTripRunning;
 

@@ -5,12 +5,13 @@ namespace Novent.Gameplay.Input
     /// <summary>What pressing instead of holding has to know about the game in one step.</summary>
     public readonly struct HoldFacts
     {
-        public HoldFacts(bool isTapToHold, InteractionButton? running, bool doesToolHold, bool isToolWorking)
+        public HoldFacts(bool isTapToHold, InteractionButton? running, bool doesToolHold, bool isToolWorking, bool isSharing = false)
         {
             IsTapToHold = isTapToHold;
             Running = running;
             DoesToolHold = doesToolHold;
             IsToolWorking = isToolWorking;
+            IsSharing = isSharing;
         }
 
         public bool IsTapToHold { get; }
@@ -22,5 +23,7 @@ namespace Novent.Gameplay.Input
         public bool DoesToolHold { get; }
 
         public bool IsToolWorking { get; }
+
+        public bool IsSharing { get; }
     }
 }

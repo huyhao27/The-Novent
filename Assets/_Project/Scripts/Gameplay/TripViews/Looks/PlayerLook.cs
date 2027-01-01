@@ -29,10 +29,10 @@ namespace Novent.Gameplay.TripViews
             };
         }
 
-        /// <summary>Out of Oxy, on this machine or a crewmate's. A remote one not heard from yet has no tank.</summary>
+        /// <summary>Co-op rescue state, with the original zero-Oxy pose in solo.</summary>
         public static bool IsSuffocating(IFlyer flyer)
         {
-            return flyer.MaxOxygen > 0f && flyer.Oxygen <= 0f;
+            return flyer.IsSuffocating || (!flyer.UsesHostOxygen && flyer.MaxOxygen > 0f && flyer.Oxygen <= 0f);
         }
 
         /// <summary>A flyer that cannot be hurt blinks.</summary>

@@ -44,7 +44,8 @@ namespace Novent.UI.Flow
         public StationScreen Next()
         {
             // Nothing comes up over someone still climbing out of the airlock.
-            if (_expedition.Current != null || _trade.Session != null || TripCut.Playing != null)
+            if (_expedition.Current != null || _expedition.IsWaitingForCrewReport
+                || _trade.Session != null || TripCut.Playing != null)
             {
                 return StationScreen.None;
             }

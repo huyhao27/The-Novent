@@ -6,6 +6,7 @@ namespace Novent.Gameplay.Shared.Player
     public struct CrewSample
     {
         public ulong Player;
+        public int TripIndex;
         public byte Character;
         /// <summary>Scene id outside, GameScene name on foot, empty when nowhere. Only the same place is drawn.</summary>
         public string Place;

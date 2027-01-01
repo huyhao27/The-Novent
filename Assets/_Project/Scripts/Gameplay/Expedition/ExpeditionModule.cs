@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 using Novent.Core;
 using Novent.Core.Modules;
 using Novent.Core.Requests;
@@ -33,6 +34,8 @@ namespace Novent.Gameplay.Expedition
             typeof(IEquipmentAuthority), typeof(ISimulation), typeof(IInteractions)
         };
 
+        [SerializeField] private RescueSettings _rescueSettings = new();
+
         [NonSerialized] private ExpeditionService _expedition;
         [NonSerialized] private WaysHome _waysHome;
         [NonSerialized] private WorldSection<ExpeditionSaveData> _section;
@@ -56,8 +59,8 @@ namespace Novent.Gameplay.Expedition
                 equipment,
                 new TripLoot(content, Services.Get<IStorageAuthority>(), equipment),
                 _waysHome,
-                new TripCrew(() => Services.Get<INetSession>(), Find<ITripMap>, Find<IFlyers>, Find<IGearAuthority>),
-                Services.Get<IStation>());
+                new TripCrew(() => Services.Get<INetSession>(), Find<ITripMap>, Find<IFlyers>, Find<IGearAuthority>, Find<IRescuePods>),
+                Services.Get<IStation>(), _rescueSettings);
             _section = new WorldSection<ExpeditionSaveData>(
                 Services.Get<SaveService>(), ExpeditionSaveData.Key, _expedition.Capture, _expedition.Restore);
             Services.Get<ISimulation>().Add(_expedition);

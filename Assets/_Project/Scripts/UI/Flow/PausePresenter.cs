@@ -55,7 +55,7 @@ namespace Novent.UI.Flow
             var model = new ScreenModel
             {
                 Title = Text.Get("ui.pause.title"),
-                Note = _session().Players.Count > 1 ? Text.Get("ui.pause.time-runs") : null
+                Note = _expedition.IsCrewTrip || _session().Players.Count > 1 ? Text.Get("ui.pause.time-runs") : null
             };
             Add(model, Resume);
             Add(model, Notebook);
@@ -142,6 +142,11 @@ namespace Novent.UI.Flow
             if (!IsOut && _trade.Session == null && _session().IsHost)
             {
                 _worlds.SaveCurrent();
+            }
+            if (!_session().IsHost && ((_expedition.IsCrewTrip && _expedition.IsFlying(_session().LocalPlayer))
+                || _expedition.PendingCrewChoice != null || _expedition.LastResult is { IsCrewReport: true, IsAwaitingChoice: true }))
+            {
+                _requests.Send(new EndTripRequest { Outcome = TripOutcome.Abandoned });
             }
             _flow.GoTo(GameScene.MainMenu);
         }

@@ -61,10 +61,11 @@ namespace Novent.Gameplay.Player
                     Hazards = Services.Get<IHazards>,
                     Equipment = Services.Get<IEquipment>,
                     Story = Services.Get<IStory>
-                });
+                }, Services.Get<IExpedition>(), requests);
 
             _crew = new CrewMirror(roster, _walker, numbers.BodyRadius, Services.Get<INetSession>,
-                () => SceneManager.GetActiveScene().name, Services.Get<ITripMap>);
+                () => SceneManager.GetActiveScene().name, Services.Get<ITripMap>,
+                Services.Get<IExpedition>(), Services.Get<IEquipment>, numbers, _pods);
 
             Services.Register<ICrewMirror>(_crew);
             Services.Register<IRemoteWalkers>(_crew);

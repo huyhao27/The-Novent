@@ -124,7 +124,12 @@ namespace Novent.Gameplay.Expedition
 
         public void RecordTripEnd(PlayerId player, float? remaining)
         {
-            _amounts[_crew.ProfileOf(player)] = remaining ?? Of(player).Amount;
+            RecordTripEnd(_crew.ProfileOf(player), remaining ?? Of(player).Amount);
+        }
+
+        public void RecordTripEnd(string profile, float remaining)
+        {
+            _amounts[profile] = remaining;
             Announce();
         }
 

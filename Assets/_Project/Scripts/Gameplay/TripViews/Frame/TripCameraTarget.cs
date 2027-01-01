@@ -69,14 +69,14 @@ namespace Novent.Gameplay.TripViews
             get
             {
                 var local = _game.Flyers.Local;
-                if (local == null || !_game.Expedition.IsHome(local.Owner))
+                if (local == null || (_game.Expedition.IsFlying(local.Owner) && !_game.Expedition.IsHome(local.Owner)))
                 {
                     return null;
                 }
                 var all = _game.Flyers.All;
                 for (var i = 0; i < all.Count; i++)
                 {
-                    if (!_game.Expedition.IsHome(all[i].Owner))
+                    if (all[i] != local && _game.Expedition.IsFlying(all[i].Owner) && !_game.Expedition.IsHome(all[i].Owner))
                     {
                         return all[i];
                     }

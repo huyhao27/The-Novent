@@ -41,7 +41,7 @@ namespace Novent.UI.Trips
 
         public override ScreenModel Build()
         {
-            var result = _expedition.LastResult;
+            var result = _expedition.PendingCrewChoice ?? _expedition.LastResult;
             if (result == null)
             {
                 return new ScreenModel { Title = Text.Get("ui.trip.returned"), Primary = Continue() };
@@ -89,13 +89,13 @@ namespace Novent.UI.Trips
             }
             model.Subtitle = Text.Get("ui.trip.keep-title");
             model.CanClose = false;
-            model.Primary = new ActionModel { Text = Text.Get("ui.trip.keep"), Pressed = () => Keep(selected.Id) };
+            model.Primary = new ActionModel { Text = Text.Get("ui.trip.keep"), IsEnabled = selected != null, Pressed = () => Keep(result.TripIndex, selected.Id) };
         }
 
-        private void Keep(string id)
+        private void Keep(int tripIndex, string id)
         {
             ItemIds.Read(id, out var itemId, out var specimenId);
-            _requests.Send(new KeepItemRequest { ItemId = itemId, SpecimenId = specimenId });
+            _requests.Send(new KeepItemRequest { TripIndex = tripIndex, ItemId = itemId, SpecimenId = specimenId });
         }
 
         private void MarkKept(List<ItemModel> items, TripResult result)

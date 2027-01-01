@@ -214,7 +214,7 @@ namespace Novent.Gameplay.Input
             command.InteractHeld = _interactTap.Step(command.InteractPressed, facts.Running == InteractionButton.Interact, deltaTime);
             command.RecallHeld = _recallTap.Step(_isRecallPressed, facts.Running == InteractionButton.Recall, deltaTime);
             command.BottleHeld = _bottleTap.Step(_isBottlePressed, facts.Running == InteractionButton.Bottle, deltaTime);
-            command.ShareHeld = _shareTap.Step(_isSharePressed, facts.Running == InteractionButton.Share, deltaTime);
+            command.ShareHeld = _shareTap.Step(_isSharePressed, facts.IsSharing || facts.Running == InteractionButton.Share, deltaTime);
             if (facts.DoesToolHold)
             {
                 command.FireHeld = _fireTap.Step(command.FirePressed, facts.IsToolWorking, deltaTime);

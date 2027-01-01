@@ -19,6 +19,16 @@ namespace Novent.Gameplay.Player
         [Tooltip("How deep in a solid (u) still counts as touching it, not being stuck.")]
         [SerializeField, Min(0f)] private float _stuckDepth = 0.02f;
 
+        [Tooltip("Maximum thrust speed as a fraction of normal while suffocating (GDD 2.3.2).")]
+        [SerializeField, Range(0f, 1f)] private float _suffocationSpeed = 0.4f;
+
+        [Tooltip("Maximum speed as a fraction of normal when two players tow the same pod (GDD 2.4).")]
+        [SerializeField, Range(0f, 1f)] private float _sharedTowSpeed = 0.80f;
+
+        public float SharedTowSpeed => _sharedTowSpeed;
+
+        public float SuffocationSpeed => _suffocationSpeed;
+
         public float AimHoldSeconds => _aimHoldSeconds;
 
         public float TurnSpeed => _turnSpeed;

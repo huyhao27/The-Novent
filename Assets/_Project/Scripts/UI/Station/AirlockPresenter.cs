@@ -144,6 +144,10 @@ namespace Novent.UI.Station
                     });
                 }
             }
+            if (_hasDepartureIntent && _player() != PlayerId.Local && !_oxygen.OxygenOf(PlayerId.Local).IsFull)
+            {
+                model.Note = Text.Get("ui.airlock.wait-host-oxygen");
+            }
             model.Stepper = Bottles();
 
             var verdict = _expedition.CheckDepart();
@@ -203,6 +207,7 @@ namespace Novent.UI.Station
         {
             _hasDepartureIntent = true;
             _requests.Send(new StartTripRequest());
+            Host.Refresh();
         }
 
         private void StartPump()

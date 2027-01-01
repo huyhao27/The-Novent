@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using Novent.Core.Requests;
 using Novent.Core.Events;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
@@ -17,7 +19,7 @@ using Novent.Gameplay.Shared.Story;
 namespace Novent.Gameplay.Player
 {
     /// <summary>Gives the local player a flyer for each trip and steps it, then the pods behind the flyers.</summary>
-    public sealed class TripPlayer : ITripParticipant, ISimulationSystem, IDisposable
+    public sealed class TripPlayer : ITripParticipant, ISimulationSystem, IDisposable, ITripSynced
     {
         private readonly FlyerRoster _roster;
         private readonly RescuePods _pods;
@@ -29,7 +31,10 @@ namespace Novent.Gameplay.Player
         private readonly Func<INetSession> _session;
         private readonly TripServices _services;
 
+        private readonly IExpedition _expedition;
+        private readonly IRequestChannel _requests;
         private LocalFlyer _flyer;
+        private PlayerId? _shareTarget;
 
         public TripPlayer(
             FlyerRoster roster,
@@ -40,7 +45,7 @@ namespace Novent.Gameplay.Player
             IPlayerCommands commands,
             IInteractions interactions,
             Func<INetSession> session,
-            TripServices services)
+            TripServices services, IExpedition expedition = null, IRequestChannel requests = null)
         {
             _roster = roster ?? throw new ArgumentNullException(nameof(roster));
             _pods = pods ?? throw new ArgumentNullException(nameof(pods));
@@ -51,6 +56,8 @@ namespace Novent.Gameplay.Player
             _interactions = interactions ?? throw new ArgumentNullException(nameof(interactions));
             _session = session ?? throw new ArgumentNullException(nameof(session));
             _services = services ?? throw new ArgumentNullException(nameof(services));
+            _expedition = expedition;
+            _requests = requests;
             EventBus<ToolFiredEvent>.Subscribe(HandleToolFired);
             EventBus<CacheUsedEvent>.Subscribe(HandleCacheUsed);
             EventBus<DevCheatEvent>.Subscribe(HandleDevCheat);
@@ -73,16 +80,23 @@ namespace Novent.Gameplay.Player
             EndTrip();
             var player = _session().LocalPlayer;
             var map = _services.Map();
-            _pods.BeginTrip(map, _services.Story());
+            _pods.BeginTrip(map, _services.Story(), _expedition?.IsCrewTrip == true);
             _flyer = new LocalFlyer(
                 player,
                 _services.Equipment().StatsOf(player),
                 _numbers,
                 _settings,
-                new FlyerWorld(_commands, _interactions, map, _services.Hazards(), _pods));
+                new FlyerWorld(_commands, _interactions, map, _services.Hazards(), _pods),
+                _expedition?.IsCrewTrip == true, !_session().IsHost && _expedition?.IsCrewTrip == true);
             _roster.SetLocal(_flyer);
             _interactions.SetActor(_flyer);
         }
+
+        public string SyncKey => "pods";
+
+        public void WriteSync(BinaryWriter writer) => _pods.WriteSync(writer);
+
+        public void ReadSync(BinaryReader reader) => _pods.ReadSync(reader);
 
         public void EnterScene(MapScene scene)
         {
@@ -101,6 +115,7 @@ namespace Novent.Gameplay.Player
                 _interactions.SetActor(null);
             }
             _flyer = null;
+            _shareTarget = null;
             _roster.Clear();
             _pods.EndTrip();
         }
@@ -110,6 +125,26 @@ namespace Novent.Gameplay.Player
             // Running out of Oxy may end the trip inside this call.
             _flyer.Step(deltaTime);
             _pods.Step();
+            if (_flyer != null && _expedition?.IsCrewTrip == true)
+            {
+                StepShare();
+            }
+        }
+
+        private void StepShare()
+        {
+            var target = _commands.Current.ShareHeld ? _expedition.ShareTarget(_flyer) : null;
+            if (_shareTarget == target)
+            {
+                return;
+            }
+            _shareTarget = target;
+            _requests.Send(new ShareOxygenRequest
+            {
+                TripIndex = _expedition.Current.TripIndex,
+                IsHeld = target.HasValue,
+                Recipient = target?.Value ?? 0UL
+            });
         }
 
         private void HandleToolFired(ToolFiredEvent e)

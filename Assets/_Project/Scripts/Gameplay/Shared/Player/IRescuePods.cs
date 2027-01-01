@@ -6,5 +6,7 @@ namespace Novent.Gameplay.Shared.Player
     {
         /// <summary>Pods still out there this trip.</summary>
         IReadOnlyList<IRescuePod> All { get; }
+
+        void DeliverDocked() { }
     }
 }

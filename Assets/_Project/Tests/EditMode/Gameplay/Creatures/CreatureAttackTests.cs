@@ -75,6 +75,17 @@ namespace Novent.Tests.Gameplay.Creatures
         }
 
         [Test]
+        public void SuffocatingFlyerWithSomeOxygen_IsNotATarget()
+        {
+            var player = StartEel(24f);
+            player.SuffocationSeconds = 10f;
+            _world.Run(2f);
+
+            Assert.That(player.Hits, Is.Empty);
+            Assert.That(_world.Animal(0).Mood, Is.EqualTo(CreatureMood.Calm));
+        }
+
+        [Test]
         public void Attack_DuringTheWarning_IsShown()
         {
             StartEel(24f);

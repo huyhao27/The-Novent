@@ -4,6 +4,7 @@ using Novent.Core.Events;
 using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Interaction;
+using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Simulation;
 
 namespace Novent.Gameplay.Interaction
@@ -182,7 +183,7 @@ namespace Novent.Gameplay.Interaction
             _options.Clear();
             _owners.Clear();
             _prompts.Clear();
-            if (Actor == null)
+            if (Actor == null || Actor is IFlyer { UsesHostOxygen: true, CanInteract: false })
             {
                 return;
             }

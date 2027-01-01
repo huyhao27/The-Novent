@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Novent.Core;
 using Novent.Core.Session;
+using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Equipment;
 using Novent.Gameplay.Shared.Player;
@@ -44,7 +45,10 @@ namespace Novent.Gameplay.TripViews
             var flyers = Kit.Game.Flyers.All;
             for (var i = 0; i < flyers.Count; i++)
             {
-                Draw(flyers[i], SeatIndex(flyers[i].Owner, i), frame);
+                if ((!flyers[i].UsesHostOxygen || flyers[i].IsOutside) && Kit.Game.Expedition.IsFlying(flyers[i].Owner))
+                {
+                    Draw(flyers[i], SeatIndex(flyers[i].Owner, i), frame);
+                }
             }
             _bodies.End();
         }
@@ -78,10 +82,11 @@ namespace Novent.Gameplay.TripViews
             body.SetFacing(flyer.Facing);
             body.SetAim(aim, isLocal ? _aimLeft > 0f : remote?.IsAiming ?? false);
             body.SetPose(PlayerLook.PoseOf(flyer.State, speed, PlayerLook.IsSuffocating(flyer)));
-            body.SetHeldTool(tool, isLocal ? LevelOf(tool) : remote?.ToolLevel ?? 0);
+            body.SetHeldTool(flyer.IsSuffocating ? null : tool, isLocal ? LevelOf(tool) : remote?.ToolLevel ?? 0);
             LeaveGhosts(flyer, body, seat, frame.DeltaTime);
-            body.SetVisible(PlayerLook.IsShown(flyer.IsInvulnerable && !Kit.IsSteady, frame.Time));
-            body.SetAlpha(flyer.IsInvulnerable && Kit.IsSteady ? PlayerLook.SafeAlpha : 1f);
+            var showsProtection = flyer.IsInvulnerable && !flyer.IsSuffocating;
+            body.SetVisible(PlayerLook.IsShown(showsProtection && !Kit.IsSteady, frame.Time));
+            body.SetAlpha(showsProtection && Kit.IsSteady ? PlayerLook.SafeAlpha : 1f);
 
             if (Kit.ActorShadows.IsOn && Kit.Comfort.HasLights && sink <= 0f &&
                 frame.Window.Contains(position, 0.5f, flyer.Radius))
@@ -92,6 +97,13 @@ namespace Novent.Gameplay.TripViews
             if (flyer.State == FlyerState.Stunned)
             {
                 DrawStun(position, flyer.Radius * StunRadius);
+            }
+
+            if (flyer.IsSuffocating && !isLocal)
+            {
+                var marker = position.ToWorld(StunHeight);
+                var halfWidth = IsoView.Right * flyer.Radius;
+                Kit.Shapes.AddTopLine(marker - halfWidth, marker + halfWidth, StunWidth, Kit.Settings.Colors.Danger);
             }
 
             if (isLocal)

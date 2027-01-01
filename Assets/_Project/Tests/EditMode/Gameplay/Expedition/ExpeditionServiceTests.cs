@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.IO;
 using Novent.Core.Events;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
@@ -11,6 +13,7 @@ using Novent.Gameplay.Shared.Storage;
 using Novent.Tests.Gameplay.Chapter;
 using Novent.Gameplay.Shared.Map;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Novent.Tests.Gameplay.Expedition
 {
@@ -245,15 +248,29 @@ namespace Novent.Tests.Gameplay.Expedition
         }
 
         [Test]
-        public void Crew_OneOutOfOxygen_TripGoesOnUntilAllAre()
+        public void Crew_DeathAfterTwelveSeconds_TripWaitsForTheOtherPlayer()
         {
-            var guest = _rig.Session.Join(7);
-            _rig.Depart();
-            _rig.RunOutOfOxygen();
+            var guest = DepartWithGuest();
+            var dead = new List<PlayerId>();
+            EventBus<PlayerSuffocatedEvent>.Subscribe(e => dead.Add(e.Player));
+            _rig.Me.Oxygen = 0f;
+            _rig.Step();
+
+            Assert.That(_rig.Me.SuffocationSeconds, Is.EqualTo(12f));
+            _rig.Expedition.Step(11.98f);
+            Assert.That(dead, Is.Empty);
+            _rig.Expedition.Step(0.02f);
+            Assert.That(dead, Is.EqualTo(new[] { PlayerId.Local }));
             Assert.That(_rig.Expedition.Current, Is.Not.Null);
 
-            _rig.Requests.Deliver(guest, new EndTripRequest { Outcome = TripOutcome.OutOfOxygen });
+            _rig.Requests.Deliver(guest.Owner, new EndTripRequest { Outcome = TripOutcome.OutOfOxygen });
             _rig.Step();
+            Assert.That(_rig.Expedition.Current, Is.Not.Null, "only the host tank can cause depletion");
+            guest.Oxygen = 0f;
+            _rig.Step();
+            _rig.Expedition.Step(12f);
+
+            Assert.That(dead, Is.EqualTo(new[] { PlayerId.Local, guest.Owner }));
             Assert.That(_rig.Expedition.LastResult.Outcome, Is.EqualTo(TripOutcome.OutOfOxygen));
         }
 
@@ -275,7 +292,7 @@ namespace Novent.Tests.Gameplay.Expedition
         }
 
         [Test]
-        public void Crew_OneHomeAndOneOutOfOxygen_KeepsWhatWasFlownHome()
+        public void Crew_HostHomeAndGuestDead_KeepsHostCargoAndOneGuestUnit()
         {
             var guest = _rig.Session.Join(7);
             _rig.Depart();
@@ -283,39 +300,409 @@ namespace Novent.Tests.Gameplay.Expedition
             ((FakeCargo)_rig.Gear.CargoOf(guest)).ItemList.Add(new ItemAmount("RES-101", 3));
             _rig.FlyHome();
 
-            _rig.Requests.Deliver(guest, new EndTripRequest { Outcome = TripOutcome.OutOfOxygen });
+            _rig.Flyers.TryGet(guest, out var flyer);
+            flyer.Teleport(FakeTripMap.Outside);
+            ((FakeFlyer)flyer).Oxygen = 0f;
+            _rig.Step();
+            Assert.That(flyer.SuffocationSeconds, Is.EqualTo(12f), "departure count still applies when a mate is home");
+            _rig.Expedition.Step(12f);
+
+            Assert.That(_rig.Expedition.Current, Is.Not.Null, "waits for the guest's choice");
+            Assert.That(ReportOf(guest).IsAwaitingChoice, Is.True);
+            Choose(guest, "RES-101");
             _rig.Step();
 
+            Assert.That(_rig.Expedition.Current, Is.Null);
             Assert.That(_rig.Expedition.LastResult.Outcome, Is.EqualTo(TripOutcome.Returned));
-            Assert.That(_rig.Storage.Count("RES-101"), Is.EqualTo(2));
+            Assert.That(_rig.Expedition.LastResult.Items[0].Quantity, Is.EqualTo(2));
+            Assert.That(ReportOf(guest).KeptItemId, Is.EqualTo("RES-101"));
+            Assert.That(_rig.Storage.Count("RES-101"), Is.EqualTo(3));
         }
 
         [Test]
-        public void Crew_GuestRejoinsWithAFullTank_HostStillTellsTheOldOxygen()
+        public void Crew_HostDeadCanChooseBeforeGuestReturns()
         {
-            var guest = _rig.Session.Join(7, "returning-player");
-            _rig.Depart();
-            _rig.Flyers.TryGet(guest, out var flyer);
-            ((FakeFlyer)flyer).Oxygen = 50f;
+            var guest = DepartWithGuest();
+            Carry("RES-101", 5);
+            ((FakeCargo)_rig.Gear.CargoOf(guest.Owner)).ItemList.Add(new ItemAmount("RES-102", 3));
+            Suffocate(_rig.Me);
+
+            Assert.That(_rig.Expedition.IsFlying(PlayerId.Local), Is.False);
+            Assert.That(_rig.Expedition.IsFlying(guest.Owner), Is.True);
+            Assert.That(_rig.Expedition.PendingCrewChoice.IsAwaitingChoice, Is.True);
+            Choose(PlayerId.Local, "RES-101");
+            Assert.That(_rig.Storage.Count("RES-101"), Is.Zero);
+            guest.Teleport(FakeTripMap.InCorridor);
+            _rig.Requests.Deliver(guest.Owner, new EndTripRequest { Outcome = TripOutcome.Returned });
             _rig.Step();
 
-            _rig.Session.Leave(guest);
-            _rig.Session.Join(7, "returning-player");
-            ((FakeFlyer)flyer).Oxygen = 100f;
+            Assert.That(_rig.Expedition.Current, Is.Null);
+            Assert.That(_rig.Expedition.LastResult.Outcome, Is.EqualTo(TripOutcome.OutOfOxygen));
+            Assert.That(ReportOf(guest.Owner).Outcome, Is.EqualTo(TripOutcome.Returned));
+            Assert.That(_rig.Storage.Count("RES-101"), Is.EqualTo(1));
+            Assert.That(_rig.Storage.Count("RES-102"), Is.EqualTo(3));
+        }
+
+        [Test]
+        public void Crew_BothDead_RejectsOtherCargoAndDuplicateChoice()
+        {
+            var guest = DepartWithGuest();
+            Carry("RES-101", 4);
+            var cargo = (FakeCargo)_rig.Gear.CargoOf(guest.Owner);
+            cargo.ItemList.Add(new ItemAmount("RES-102", 3));
+            cargo.ItemList.Add(new ItemAmount("RES-103", 3));
+            cargo.ItemList.Add(new ItemAmount(GameIds.BossCore, 1));
+            Suffocate(_rig.Me, guest);
+
+            Choose(guest.Owner, "RES-101");
+            Choose(guest.Owner, GameIds.BossCore);
+            Assert.That(ReportOf(guest.Owner).IsAwaitingChoice, Is.True);
+            Choose(guest.Owner, "RES-102");
+            Choose(guest.Owner, "RES-103");
+            Choose(PlayerId.Local, "RES-101");
             _rig.Step();
 
-            var bytes = new System.IO.MemoryStream();
-            using (var writer = new System.IO.BinaryWriter(bytes, System.Text.Encoding.UTF8, true))
+            Assert.That(_rig.Expedition.Current, Is.Null);
+            Assert.That(_rig.Storage.Count("RES-101"), Is.EqualTo(1));
+            Assert.That(_rig.Storage.Count("RES-102"), Is.EqualTo(1));
+            Assert.That(_rig.Storage.Count("RES-103"), Is.Zero);
+        }
+
+        [Test]
+        public void Crew_ChoiceDeadlineStartsWhenAllStopFlying_ThenKeepsHighestUnitPrice()
+        {
+            var guest = DepartWithGuest();
+            Carry("RES-101", 10);
+            Carry("RES-104", 2);
+            Carry(GameIds.BossCore, 1);
+            Suffocate(_rig.Me);
+            _rig.Expedition.Step(20f);
+            Assert.That(_rig.Expedition.PendingCrewChoice.IsAwaitingChoice, Is.True);
+            guest.Teleport(FakeTripMap.InCorridor);
+            _rig.Requests.Deliver(guest.Owner, new EndTripRequest { Outcome = TripOutcome.Returned });
+            _rig.Step();
+            _rig.Expedition.Step(14f);
+            Assert.That(_rig.Expedition.Current, Is.Not.Null);
+
+            _rig.Expedition.Step(1f);
+
+            Assert.That(_rig.Expedition.Current, Is.Null);
+            Assert.That(_rig.Expedition.LastResult.KeptItemId, Is.EqualTo("RES-104"));
+            Assert.That(_rig.Storage.Count("RES-104"), Is.EqualTo(1));
+            Assert.That(_rig.Storage.Count("RES-101"), Is.Zero);
+            Assert.That(_rig.Storage.Count(GameIds.BossCore), Is.Zero);
+        }
+
+        [Test]
+        public void Crew_GuestCanResumeChoiceAfterReloadWithADifferentSeatId()
+        {
+            var guest = DepartWithGuest();
+            ((FakeCargo)_rig.Gear.CargoOf(guest.Owner)).ItemList.Add(new ItemAmount("RES-102", 4));
+            Suffocate(guest);
+            Carry("RES-101", 3);
+            _rig.FlyHome();
+            _rig = _rig.Reload();
+            var rejoined = _rig.Session.Join(9, "guest");
+
+            Assert.That(ReportOf(rejoined).IsAwaitingChoice, Is.True);
+            Assert.That(_rig.Storage.Count("RES-101"), Is.EqualTo(3));
+            Choose(rejoined, "RES-102");
+            _rig = _rig.Reload();
+
+            Assert.That(_rig.Storage.Count("RES-101"), Is.EqualTo(3));
+            Assert.That(_rig.Storage.Count("RES-102"), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Crew_GuestLeaves_AutoKeepsOneFromTheirOwnCargo()
+        {
+            var guest = DepartWithGuest();
+            var cargo = (FakeCargo)_rig.Gear.CargoOf(guest.Owner);
+            cargo.ItemList.Add(new ItemAmount("RES-102", 8));
+            cargo.ItemList.Add(new ItemAmount("RES-104", 2));
+            _rig.Requests.Deliver(guest.Owner, new EndTripRequest { Outcome = TripOutcome.Abandoned });
+            _rig.Session.Leave(guest.Owner);
+            _rig.FlyHome();
+
+            Assert.That(_rig.Expedition.Current, Is.Null);
+            Assert.That(_rig.Storage.Count("RES-104"), Is.EqualTo(1));
+            Assert.That(_rig.Storage.Count("RES-102"), Is.Zero);
+        }
+
+        [Test]
+        public void Crew_SyncShowsTheGuestOnlyTheirChoiceWhileHostIsStillFlying()
+        {
+            var guest = DepartWithGuest();
+            Carry("RES-101", 2);
+            ((FakeCargo)_rig.Gear.CargoOf(guest.Owner)).ItemList.Add(new ItemAmount("RES-102", 4));
+            Suffocate(guest);
+
+            var header = _rig.Expedition.ReadHeader();
+            using var stream = new MemoryStream();
+            using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true))
             {
                 _rig.Expedition.WriteSync(writer);
             }
 
+            _rig.Dispose();
+            _rig = new ChapterRig();
+            _rig.Session.IsHost = false;
+            _rig.Session.LocalPlayer = guest.Owner;
+            _rig.Expedition.Follow(header);
+            stream.Position = 0;
+            using var reader = new BinaryReader(stream);
+            _rig.Expedition.ReadSync(reader);
+
+            Assert.That(_rig.Expedition.IsFlying(PlayerId.Local), Is.True);
+            Assert.That(_rig.Expedition.IsFlying(guest.Owner), Is.False);
+            var choice = _rig.Expedition.PendingCrewChoice;
+            Assert.That(choice, Is.Not.Null);
+            Assert.That(choice.Items, Is.EqualTo(new[] { new ItemAmount("RES-102", 4) }));
+        }
+
+        [Test]
+        public void Solo_CargoChoiceNeverTimesOut()
+        {
+            _rig.Depart();
+            Carry("RES-101", 4);
+            Carry("RES-102", 3);
+            _rig.RunOutOfOxygen();
+
+            _rig.Expedition.Step(120f);
+
+            Assert.That(_rig.Expedition.LastResult.IsAwaitingChoice, Is.True);
+            Assert.That(_rig.Storage.Count("RES-101"), Is.Zero);
+            Assert.That(_rig.Storage.Count("RES-102"), Is.Zero);
+        }
+
+        private TripResult ReportOf(PlayerId player) =>
+            _rig.Expedition.Capture().Reports.Find(report => report.Profile == _rig.Session.ProfileOf(player)).Result;
+
+        private void Choose(PlayerId player, string item) =>
+            _rig.Requests.Deliver(player, new KeepItemRequest
+            {
+                TripIndex = _rig.Expedition.Capture().TripIndex, ItemId = item
+            });
+
+        private void Suffocate(params FakeFlyer[] flyers)
+        {
+            foreach (var flyer in flyers)
+            {
+                flyer.Teleport(FakeTripMap.Outside);
+                flyer.Oxygen = 0f;
+            }
+            _rig.Step();
+            _rig.Expedition.Step(12f);
+        }
+
+        [Test]
+        public void Crew_ShareConservesOxygen_PausesOnlyWhileThereIsFlow_AndRescues()
+        {
+            var donor = DepartWithGuest();
+            _rig.Me.Oxygen = 0f;
+            donor.Oxygen = 60f;
+            _rig.Step();
+
+            RequestShare(donor, _rig.Me);
+            _rig.Expedition.Step(1f);
+            Assert.That(_rig.Me.Oxygen, Is.EqualTo(10f));
+            Assert.That(donor.Oxygen, Is.EqualTo(50f));
+            Assert.That(_rig.Me.SuffocationSeconds, Is.EqualTo(12f));
+
+            donor.Position += Vector2.right * 2f;
+            _rig.Expedition.Step(1f);
+            Assert.That(_rig.Me.Oxygen, Is.EqualTo(10f));
+            Assert.That(_rig.Me.SuffocationSeconds, Is.EqualTo(11f));
+
+            donor.Position = _rig.Me.Position + Vector2.right;
+            RequestShare(donor, _rig.Me);
+            _rig.Expedition.Step(2f);
+            Assert.That(donor.Oxygen + _rig.Me.Oxygen, Is.EqualTo(60f));
+            Assert.That(_rig.Me.IsSuffocating, Is.False);
+            Assert.That(_rig.Me.ProtectionSeconds, Is.EqualTo(2f));
+            _rig.Expedition.Step(2f);
+            Assert.That(_rig.Me.ProtectionSeconds, Is.Zero);
+        }
+
+        [Test]
+        public void Crew_ShareStopsAtDonorMinimum_ThenClockResumes()
+        {
+            var donor = DepartWithGuest();
+            donor.Oxygen = 21f;
+            _rig.Me.Oxygen = 0f;
+            _rig.Step();
+
+            RequestShare(donor, _rig.Me);
+            _rig.Expedition.Step(1f);
+            Assert.That(donor.Oxygen, Is.EqualTo(20f));
+            Assert.That(_rig.Me.Oxygen, Is.EqualTo(1f));
+            Assert.That(_rig.Me.SuffocationSeconds, Is.EqualTo(12f));
+
+            _rig.Expedition.Step(1f);
+            Assert.That(_rig.Me.Oxygen, Is.EqualTo(1f));
+            Assert.That(_rig.Me.SuffocationSeconds, Is.EqualTo(11f));
+        }
+
+        [Test]
+        public void Crew_RejectsDistantGuest_AndTwoSuffocatingPlayersCannotShare()
+        {
+            var donor = DepartWithGuest();
+            _rig.Me.Oxygen = 0f;
+            donor.Position = _rig.Me.Position + Vector2.right * 1.51f;
+            _rig.Step();
+            RequestShare(donor, _rig.Me);
+
+            donor.Position = _rig.Me.Position;
+            _rig.Expedition.Step(1f);
+            Assert.That(_rig.Me.Oxygen, Is.Zero, "a refused request cannot start once the guest walks closer");
+
+            RequestShare(donor, _rig.Me);
+            _rig.Expedition.Step(1f);
+            Assert.That(_rig.Me.Oxygen, Is.EqualTo(10f));
+            donor.Oxygen = 0f;
+            _rig.Step();
+            RequestShare(donor, _rig.Me);
+            RequestShare(_rig.Me, donor);
+            _rig.Expedition.Step(1f);
+            Assert.That(donor.Oxygen, Is.Zero);
+            Assert.That(_rig.Me.Oxygen, Is.EqualTo(10f));
+            Assert.That(donor.SuffocationSeconds, Is.EqualTo(11f));
+        }
+
+        [Test]
+        public void Crew_ConsciousPlayerReceivesOxygen_AndAHitBreaksTheShare()
+        {
+            var donor = DepartWithGuest();
+            _rig.Me.Oxygen = 50f;
+            RequestShare(donor, _rig.Me);
+            _rig.Expedition.Step(1f);
+
+            Assert.That(_rig.Me.Oxygen, Is.EqualTo(60f));
+            Assert.That(donor.Oxygen, Is.EqualTo(90f));
+            EventBus<PlayerHitEvent>.Publish(new PlayerHitEvent(donor.Owner, default));
+            _rig.Expedition.Step(1f);
+            Assert.That(_rig.Me.Oxygen, Is.EqualTo(60f));
+        }
+
+        [Test]
+        public void Crew_DonorDisconnectBreaksFlow_AndDisconnectedSuffocationFreezes()
+        {
+            var guest = DepartWithGuest();
+            _rig.Me.Oxygen = 0f;
+            _rig.Step();
+            RequestShare(guest, _rig.Me);
+            _rig.Expedition.Step(1f);
+
+            _rig.Session.Leave(guest.Owner);
+            _rig.Expedition.Step(1f);
+            Assert.That(_rig.Me.Oxygen, Is.EqualTo(10f));
+            Assert.That(_rig.Me.SuffocationSeconds, Is.EqualTo(11f));
+
+            _rig.Session.Join(7, "guest");
+            guest.Oxygen = 0f;
+            _rig.Step();
+            _rig.Session.Leave(guest.Owner);
+            Assert.That(_rig.Expedition.IsFlying(guest.Owner), Is.False);
+            Assert.That(_rig.Expedition.Capture().Crew.Find(member => member.Profile == "guest").HasFailed, Is.True);
+        }
+
+        [Test]
+        public void Crew_SuffocatingGuest_RejoinsWithTheSameClock()
+        {
+            var guest = DepartWithGuest();
+            guest.Oxygen = 0f;
+            _rig.Step();
+            _rig.Expedition.Step(2f);
+
+            _rig.Session.Leave(guest.Owner);
+            _rig.Expedition.Step(5f);
+            Assert.That(guest.SuffocationSeconds, Is.EqualTo(10f));
+            _rig.Session.Join(7, "guest");
+
+            _rig.Expedition.Step(1f);
+            Assert.That(guest.SuffocationSeconds, Is.EqualTo(9f));
+            Assert.That(guest.Oxygen, Is.Zero);
+        }
+
+        [Test]
+        public void Crew_SuffocatingPlayerReachesCorridor_AndBringsAllCargo()
+        {
+            var guest = DepartWithGuest();
+            Carry("RES-101", 4);
+            _rig.Me.Oxygen = 0f;
+            _rig.Step();
+            Assert.That(_rig.Me.IsSuffocating, Is.True);
+
+            _rig.Step(FakeTripMap.InCorridor);
+            Assert.That(_rig.Expedition.IsHome(PlayerId.Local), Is.True);
+            Assert.That(_rig.Storage.Count("RES-101"), Is.Zero, "settled when the whole crew is done");
+            FlyHome(guest.Owner);
+            Assert.That(_rig.Storage.Count("RES-101"), Is.EqualTo(4));
+        }
+
+        [Test]
+        public void Crew_CaptureAndSync_PreservePartialOxygenAndSuffocationClock()
+        {
+            var donor = DepartWithGuest();
+            _rig.Me.Oxygen = 0f;
+            _rig.Step();
+            _rig.Expedition.Step(2f);
+            RequestShare(donor, _rig.Me);
+            _rig.Expedition.Step(1f);
+
+            var save = _rig.Capture();
+            Assert.That(save.Expedition.Crew.Exists(member => member.Oxygen == 10f && member.SuffocationSeconds == 10f), Is.True);
+
+            var header = _rig.Expedition.ReadHeader();
+            using var bytes = new MemoryStream();
+            using (var writer = new BinaryWriter(bytes, System.Text.Encoding.UTF8, true))
+            {
+                _rig.Expedition.WriteSync(writer);
+            }
+            _rig.Dispose();
+            _rig = new ChapterRig();
+            _rig.Session.IsHost = false;
+            _rig.Expedition.Follow(header);
             bytes.Position = 0;
-            var reader = new System.IO.BinaryReader(bytes);
-            Assert.That(reader.ReadInt32(), Is.Zero, "nobody is home");
-            Assert.That(reader.ReadInt32(), Is.EqualTo(1));
-            Assert.That(reader.ReadUInt64(), Is.EqualTo(7UL));
-            Assert.That(reader.ReadSingle(), Is.EqualTo(50f));
+            using var reader = new BinaryReader(bytes);
+            _rig.Expedition.ReadSync(reader);
+            Assert.That(_rig.Me.Oxygen, Is.EqualTo(10f));
+            Assert.That(_rig.Me.SuffocationSeconds, Is.EqualTo(10f));
+            _rig.Expedition.Step(12f);
+            Assert.That(_rig.Me.SuffocationSeconds, Is.EqualTo(10f), "guests wait for the host clock");
+        }
+
+        [Test]
+        public void Crew_ReloadAnAbandonedTrip_KeepsCargoThatWasAlreadyFlownHome()
+        {
+            DepartWithGuest();
+            Carry("RES-101", 4);
+            _rig.FlyHome();
+            _rig = _rig.Reload();
+
+            Assert.That(_rig.Expedition.Current, Is.Null);
+            Assert.That(_rig.Expedition.Capture().LastResult.Outcome, Is.EqualTo(TripOutcome.Abandoned));
+            Assert.That(_rig.Expedition.LastResult.Outcome, Is.EqualTo(TripOutcome.Returned));
+            Assert.That(_rig.Storage.Count("RES-101"), Is.EqualTo(4));
+        }
+
+        private FakeFlyer DepartWithGuest()
+        {
+            var guest = _rig.Session.Join(7, "guest");
+            _rig.Depart();
+            _rig.Flyers.TryGet(guest, out var flyer);
+            flyer.Teleport(_rig.Me.Position + Vector2.right);
+            return (FakeFlyer)flyer;
+        }
+
+        private void RequestShare(FakeFlyer from, FakeFlyer to)
+        {
+            _rig.Requests.Deliver(from.Owner, new ShareOxygenRequest
+            {
+                TripIndex = _rig.Expedition.Current.TripIndex,
+                Recipient = to.Owner.Value,
+                IsHeld = true
+            });
         }
 
         // The guest's flyer is put where the host's one came home.
