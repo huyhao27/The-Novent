@@ -5,7 +5,7 @@ using System.Linq;
 using NUnit.Framework;
 using Novent.Core;
 using Novent.Core.Session;
-using Novent.Editor.Play;
+using Novent.DevTools.Play;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.DayCycle;

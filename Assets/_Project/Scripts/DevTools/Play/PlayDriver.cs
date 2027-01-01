@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using Novent.Core;
+using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Gear;
@@ -13,15 +14,14 @@ using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Storage;
 using TMPro;
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-namespace Novent.Editor.Play
+namespace Novent.DevTools.Play
 {
     /// <summary>
-    /// Plays the running game from an Editor script: steers through IPlayerCommands and presses real buttons,
+    /// Plays the running game from an Editor script or a development build's command file (DevDrive): steers through IPlayerCommands and presses real buttons,
     /// so a play check goes through the same path as a player. One job at a time; a new one replaces it.
     /// </summary>
     public static class PlayDriver
@@ -45,11 +45,13 @@ namespace Novent.Editor.Play
             Hands.Apply(Next());
         }
 
-        [InitializeOnLoadMethod]
+#if UNITY_EDITOR
+        [UnityEditor.InitializeOnLoadMethod]
         private static void Register()
         {
-            EditorApplication.playModeStateChanged += _ => Stop();
+            UnityEditor.EditorApplication.playModeStateChanged += _ => Stop();
         }
+#endif
 
         public static string Status()
         {
@@ -133,6 +135,12 @@ namespace Novent.Editor.Play
         public static void Fight()
         {
             Run(FightBoss());
+        }
+
+        /// <summary>Holds the trigger on a place with the tool of that belt slot, 1 to 4.</summary>
+        public static void Fire(float x, float z, int slot, float seconds)
+        {
+            Run(FireAt(new Vector2(x, z), slot, seconds));
         }
 
         public static void GoHome()
@@ -299,10 +307,20 @@ namespace Novent.Editor.Play
             }
         }
 
+        private static IEnumerator<PlayerCommand> FireAt(Vector2 target, int slot, float seconds)
+        {
+            for (var end = Time.time + seconds; Time.time < end;)
+            {
+                var isReady = Services.Get<IGear>().Belt.ActiveIndex == slot - 1;
+                yield return new PlayerCommand { IsAiming = true, AimPoint = target, Slot = isReady ? 0 : slot, FireHeld = isReady };
+            }
+        }
+
         private static PlayerCommand Mine(MapNode node)
         {
             var slots = Services.Get<IGear>().Belt;
-            var slot = 1 + slots.Slots.ToList().FindIndex(s => !string.IsNullOrEmpty(s));
+            var drill = slots.Slots.ToList().IndexOf(GameIds.MiningDrill);
+            var slot = 1 + (drill >= 0 ? drill : slots.Slots.ToList().FindIndex(s => !string.IsNullOrEmpty(s)));
             return new PlayerCommand
             {
                 IsAiming = true,
