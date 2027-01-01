@@ -33,10 +33,6 @@ namespace Novent.Net
                 return;
             }
             _network.CustomMessagingManager.RegisterNamedMessageHandler(MessageName, Receive);
-            if (Services.TryGet<ISyncedStory>(out var story))
-            {
-                story.ResetMirror();
-            }
         }
 
         public void Dispose()
