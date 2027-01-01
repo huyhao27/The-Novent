@@ -1,6 +1,8 @@
 using Novent.Core;
 using Novent.Core.Events;
+using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Expedition;
@@ -14,6 +16,7 @@ using Novent.UI.Hints;
 using Novent.UI.Hud;
 using Novent.UI.Map;
 using Novent.UI.Menu;
+using Novent.UI.Menu.Opening;
 using Novent.UI.Station;
 using Novent.UI.Story;
 using Novent.UI.Trade;
@@ -41,7 +44,6 @@ namespace Novent.UI.Flow
         private StationQueue _queue;
         private RoomDoor _door;
         private StationScreen _shown;
-        private string _wakeAfterFilm;
 
         private void Start()
         {
@@ -63,7 +65,7 @@ namespace Novent.UI.Flow
             _story = Services.Get<IStory>();
             _inbox = Services.Get<UiInbox>();
             Services.TryGet(out _map);
-            _queue = new StationQueue(_inbox, _expedition, _trade, _story);
+            _queue = new StationQueue(_inbox, _expedition, _trade, _story, Services.Get<INetSession>);
             _door = new RoomDoor(Services.Get<IStation>(), _trade);
             _panels.Open<HintPanel>();
             _inbox.RepeatOpeningNotices();
@@ -74,8 +76,6 @@ namespace Novent.UI.Flow
             _inbox.MarkPlace(_flow.Current);
             if (_flow.Current == GameScene.Station && Services.TryGet<WorldStarter>(out var starter) && starter.TakeOpeningFilm())
             {
-                // A guest can finish the shared wake-up while the host's local film is still playing.
-                _wakeAfterFilm = _story.PendingSceneId == DialogueScript.WakeUpSceneId ? _story.PendingSceneId : null;
                 _panels.PlayOpeningFilm();
             }
         }
@@ -84,6 +84,8 @@ namespace Novent.UI.Flow
         {
             EventBus<RoomOpenedEvent>.Subscribe(HandleRoomOpened);
             EventBus<ResidentTalkedEvent>.Subscribe(HandleResidentTalked);
+            EventBus<TradeStartedEvent>.Subscribe(HandleTradeStarted);
+            EventBus<TripStartedEvent>.Subscribe(HandleTripStarted);
             Application.focusChanged += HandleFocusChanged;
         }
 
@@ -91,6 +93,8 @@ namespace Novent.UI.Flow
         {
             EventBus<RoomOpenedEvent>.Unsubscribe(HandleRoomOpened);
             EventBus<ResidentTalkedEvent>.Unsubscribe(HandleResidentTalked);
+            EventBus<TradeStartedEvent>.Unsubscribe(HandleTradeStarted);
+            EventBus<TripStartedEvent>.Unsubscribe(HandleTripStarted);
             Application.focusChanged -= HandleFocusChanged;
         }
 
@@ -105,9 +109,14 @@ namespace Novent.UI.Flow
             if (_expedition != null)
             {
                 ShowHud();
+                HideDialogueDuringTrade();
                 if (_flow.Current == GameScene.Expedition)
                 {
                     Show<TripReportPanel>(_expedition.PendingCrewChoice != null);
+                    if (_expedition.Current != null && _panels.Top == null && _queue.Next() == StationScreen.Dialogue)
+                    {
+                        OpenDialogue();
+                    }
                 }
                 else if (_expedition.Current == null)
                 {
@@ -115,6 +124,39 @@ namespace Novent.UI.Flow
                 }
             }
             ReadKeys();
+        }
+
+        private void HideDialogueDuringTrade()
+        {
+            if (_trade?.Session == null)
+            {
+                return;
+            }
+            if (_panels.IsOpen<DialoguePanel>())
+            {
+                _panels.Close<DialoguePanel>();
+                _queue.SuspendDialogue();
+            }
+            if (_panels.IsOpen<ChapterEndPanel>())
+            {
+                _panels.Close<ChapterEndPanel>();
+                _queue.SuspendChapterEnd();
+            }
+        }
+
+        private void HandleTradeStarted(TradeStartedEvent e) => HideDialogueDuringTrade();
+
+        private void HandleTripStarted(TripStartedEvent e)
+        {
+            if (_queue == null || INetSession.IsAlone(Services.Get<INetSession>()))
+            {
+                return;
+            }
+            _panels.Close<OpeningFilmPanel>();
+            _panels.Close<DialoguePanel>();
+            _panels.Close<ChapterEndPanel>();
+            _queue.SuspendDialogue();
+            _queue.SuspendChapterEnd();
         }
 
         private void ShowHud()
@@ -170,19 +212,7 @@ namespace Novent.UI.Flow
             {
                 return;
             }
-            if (_wakeAfterFilm != null)
-            {
-                var wake = _wakeAfterFilm;
-                _wakeAfterFilm = null;
-                if (_story.PendingSceneId == wake)
-                {
-                    _queue.MarkShown(StationScreen.Dialogue);
-                }
-                _panels.Open<DialoguePanel>(panel => panel.Play(wake));
-                return;
-            }
             _shown = _queue.Next();
-            _queue.MarkShown(_shown);
             switch (_shown)
             {
                 case StationScreen.TripReport:
@@ -192,16 +222,27 @@ namespace Novent.UI.Flow
                     _panels.Open<TradeReportPanel>();
                     break;
                 case StationScreen.Dialogue:
-                    var sceneId = _story.PendingSceneId;
-                    _panels.Open<DialoguePanel>(panel => panel.Play(sceneId));
+                    OpenDialogue();
                     break;
                 case StationScreen.ChapterEnd:
+                    _queue.MarkShown(_shown);
                     _panels.Open<ChapterEndPanel>();
                     break;
                 default:
                     AnnounceDay();
                     break;
             }
+        }
+
+        private void OpenDialogue()
+        {
+            var sceneId = _story.PendingSceneId;
+            if (_inbox.ActiveDialogue?.SceneId != sceneId)
+            {
+                _inbox.ActiveDialogue = new DialogueScript(Services.Get<IContentDatabase>(), sceneId);
+            }
+            _queue.MarkShown(StationScreen.Dialogue);
+            _panels.Open<DialoguePanel>(panel => panel.Play(_inbox.ActiveDialogue));
         }
 
         // A report counts as read when it was closed here. If the scene goes first, the next one shows it again.
@@ -303,7 +344,7 @@ namespace Novent.UI.Flow
 
         private void HandleResidentTalked(ResidentTalkedEvent e)
         {
-            if (_story == null || _panels.Top != null || !Services.TryGet(out ISmallTalk talk))
+            if (_story == null || _trade.Session != null || _panels.Top != null || !Services.TryGet(out ISmallTalk talk))
             {
                 return;
             }

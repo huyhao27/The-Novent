@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using Novent.Core;
+using Novent.Core.Session;
 using Novent.Gameplay.Shared.Story;
 using Unity.Collections;
 using Unity.Netcode;
@@ -20,21 +22,25 @@ namespace Novent.Net
 
         private readonly NetworkManager _network;
         private readonly string _message;
-        private readonly Action<BinaryWriter> _write;
+        private readonly Action<BinaryWriter, ulong> _write;
         private readonly Action<BinaryReader> _read;
         private readonly Action _clear;
         private readonly MemoryStream _stream = new();
-        private byte[] _sent;
+        private readonly Dictionary<ulong, byte[]> _sent = new();
         private int _ticks;
-        private int _listeners;
 
-        public StoryRelay(NetworkManager network) : this(network, StoryMessage,
-            writer => { if (Services.TryGet<ISyncedStory>(out var story)) story.WriteSync(writer); },
+        public StoryRelay(NetworkManager network, Func<ulong, PlayerId> playerOf) : this(network, StoryMessage,
+            (writer, client) => { if (Services.TryGet<ISyncedStory>(out var story)) story.WriteSync(writer, playerOf(client)); },
             reader => { if (Services.TryGet<ISyncedStory>(out var story)) story.ReadSync(reader); }, null)
         {
         }
 
         public StoryRelay(NetworkManager network, string message, Action<BinaryWriter> write,
+            Action<BinaryReader> read, Action clear) : this(network, message, (writer, _) => write(writer), read, clear)
+        {
+        }
+
+        private StoryRelay(NetworkManager network, string message, Action<BinaryWriter, ulong> write,
             Action<BinaryReader> read, Action clear)
         {
             _message = message;
@@ -67,38 +73,43 @@ namespace Novent.Net
         private void Send()
         {
             var connected = _network.ConnectedClientsIds;
-            if (connected.Count != _listeners || ++_ticks % ResendEveryTicks == 0)
+            if (++_ticks % ResendEveryTicks == 0)
             {
-                _listeners = connected.Count;
-                _sent = null;
+                _sent.Clear();
             }
             if (connected.Count < 2 || _ticks % SendEveryTicks != 0)
             {
                 return;
             }
+            foreach (var client in connected)
+            {
+                if (client != NetworkManager.ServerClientId)
+                {
+                    SendTo(client);
+                }
+            }
+        }
+
+        private void SendTo(ulong client)
+        {
             _stream.SetLength(0);
+            _stream.Position = 0;
             using (var binary = new BinaryWriter(_stream, Encoding.UTF8, true))
             {
-                _write(binary);
+                _write(binary, client);
             }
             var data = _stream.ToArray();
-            if (data.Length == 0 || (_sent != null && data.AsSpan().SequenceEqual(_sent)))
+            if (data.Length == 0 || (_sent.TryGetValue(client, out var last) && data.AsSpan().SequenceEqual(last)))
             {
                 return;
             }
-            _sent = data;
+            _sent[client] = data;
 
             using var writer = new FastBufferWriter(sizeof(int) + data.Length, Allocator.Temp);
             writer.WriteValueSafe(data.Length);
             writer.WriteBytesSafe(data);
-            for (var i = 0; i < connected.Count; i++)
-            {
-                if (connected[i] != NetworkManager.ServerClientId)
-                {
-                    _network.CustomMessagingManager.SendNamedMessage(
-                        _message, connected[i], writer, NetworkDelivery.ReliableFragmentedSequenced);
-                }
-            }
+            _network.CustomMessagingManager.SendNamedMessage(
+                _message, client, writer, NetworkDelivery.ReliableFragmentedSequenced);
         }
 
         private void Receive(ulong senderId, FastBufferReader reader)

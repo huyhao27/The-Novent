@@ -250,6 +250,78 @@ namespace Novent.Tests.Gameplay.Trade
         }
 
         [Test]
+        public void FinishScene_SoloMainSceneTakesTheEvening_DeliveryComesBackNextDay()
+        {
+            using var chapter = new ChapterRig();
+            using var trade = ElonkoCoreCrafted(chapter);
+            chapter.Day.Set(5, DayPhase.Evening);
+            Assert.That(trade.TryQueueBeforeSleep(), Is.True);
+            Assert.That(chapter.Story.PendingSceneId, Is.EqualTo("fizzo-nhan"));
+            chapter.Story.QueueScene(StoryScenes.PerfectCatch);
+
+            chapter.Requests.Send(new FinishSceneRequest { SceneId = StoryScenes.PerfectCatch });
+            Assert.That(chapter.Story.PendingSceneId, Is.Null);
+
+            chapter.Day.Set(6, DayPhase.Evening);
+            Assert.That(trade.TryQueueBeforeSleep(), Is.True);
+            Assert.That(chapter.Story.PendingSceneId, Is.EqualTo("fizzo-nhan"));
+        }
+
+        // Elonko's order is crafted on the evening of day 4; the delivery scene is the next one due.
+        private static TradeService ElonkoCoreCrafted(ChapterRig chapter)
+        {
+            var trade = new TradeService(chapter.Requests, chapter.Content, chapter.Storage, chapter.Story,
+                chapter.Day, chapter.Station, new SaveService(new MemorySaveStore()), () => chapter.Session,
+                _ => new FixedRandom(), _ => new FixedRandom(), _ => new FixedRandom(), new TradeSettings());
+            chapter.Story.VipTrade = () => trade;
+            foreach (var room in new[] { GameIds.RoomMooring, GameIds.RoomWorkshop, GameIds.RoomComms, GameIds.RoomPort })
+            {
+                chapter.Cheat(DevCheat.RepairRoom, room);
+            }
+            chapter.Story.Reach(GameIds.MilestoneFirstOrder);
+            chapter.Story.Reach(GameIds.MilestoneLinh);
+            chapter.Day.Set(3, DayPhase.Evening);
+            chapter.ReadScenes();
+            chapter.Day.Set(4, DayPhase.Evening);
+            chapter.Storage.Add("CGO-101", 1);
+            chapter.Requests.Send(new OpenTradeRequest { Menu = new[] { TradeRig.Line("CGO-101", 1) } });
+            Assert.That(trade.Session, Is.Not.Null);
+            trade.Step(300f);
+            Assert.That(chapter.ReadScenes(), Is.EqualTo(new[] { "fizzo-gap" }));
+            chapter.Storage.AddSpecimen(Sample("eel", "DL-G05", 2));
+            chapter.Storage.Add("RES-106", 3);
+            chapter.Storage.Add("RES-104", 1);
+            Assert.That(trade.TryCraft(VipOrder.Core), Is.True);
+            return trade;
+        }
+
+        [Test]
+        public void FinishScene_CrewDeliveryPaysOnceAndTheOtherReaderKeepsTheScene()
+        {
+            using var chapter = new ChapterRig();
+            using var trade = ElonkoCoreCrafted(chapter);
+            var guest = chapter.Session.Join(7);
+            chapter.Day.Set(5, DayPhase.Evening);
+            Assert.That(trade.TryQueueBeforeSleep(), Is.True);
+            var scene = new FinishSceneRequest { SceneId = "fizzo-nhan" };
+            var oldReputation = trade.Reputation;
+            var oldCheckpoints = chapter.Checkpoints;
+
+            chapter.Requests.Deliver(guest, scene);
+            Assert.That(chapter.Storage.Count(VipOrder.Core), Is.Zero);
+            Assert.That(trade.Reputation, Is.EqualTo(oldReputation + trade.Balance.VipRewardRp));
+            Assert.That(chapter.Story.PendingSceneId, Is.EqualTo(scene.SceneId));
+            var tallyAfterDelivery = chapter.Storage.Tally;
+
+            chapter.Requests.Send(scene);
+            chapter.Requests.Deliver(guest, scene);
+            Assert.That(chapter.Story.PendingSceneId, Is.Null);
+            Assert.That(chapter.Storage.Tally, Is.EqualTo(tallyAfterDelivery));
+            Assert.That(trade.Reputation, Is.EqualTo(oldReputation + trade.Balance.VipRewardRp));
+            Assert.That(chapter.Checkpoints, Is.EqualTo(oldCheckpoints + 1));
+        }
+
+        [Test]
         public void Requests_StoryWorkshopAndSleepUseTheSameVipProgress()
         {
             using var chapter = new ChapterRig();

@@ -14,6 +14,7 @@ namespace Novent.Gameplay.Simulation
         private const float Epsilon = 1e-6f;
 
         private readonly int _maxSteps;
+        private readonly Func<bool> _canPause;
         private readonly List<ISimulationSystem> _systems = new();
         private readonly List<ISimulationSystem> _added = new();
         private readonly HashSet<object> _pauses = new();
@@ -21,7 +22,8 @@ namespace Novent.Gameplay.Simulation
         private float _accumulated;
         private bool _isStepping;
 
-        public Simulation(float stepSeconds = DefaultStepSeconds, int maxStepsPerFrame = DefaultMaxStepsPerFrame)
+        public Simulation(float stepSeconds = DefaultStepSeconds, int maxStepsPerFrame = DefaultMaxStepsPerFrame,
+            Func<bool> canPause = null)
         {
             if (stepSeconds <= 0f || maxStepsPerFrame < 1)
             {
@@ -29,6 +31,7 @@ namespace Novent.Gameplay.Simulation
             }
             StepSeconds = stepSeconds;
             _maxSteps = maxStepsPerFrame;
+            _canPause = canPause ?? (() => true);
         }
 
         public float StepSeconds { get; }
@@ -37,9 +40,9 @@ namespace Novent.Gameplay.Simulation
 
         public float InterpolationAlpha => Math.Min(1f, Math.Max(0f, _accumulated / StepSeconds));
 
-        public bool IsPaused => _pauses.Count > 0;
+        public bool IsPaused => _pauses.Count > 0 && _canPause();
 
-        public bool IsPausedForAudio => _audioPauses.Count > 0;
+        public bool IsPausedForAudio => _audioPauses.Count > 0 && _canPause();
 
         public void SetPaused(object token, bool isPaused, bool affectsAudio = true)
         {
