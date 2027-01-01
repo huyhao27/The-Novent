@@ -10,6 +10,7 @@ namespace Novent.Gameplay.Shared.Map
     public sealed class Detour
     {
         private const float Ahead = 1.2f;
+        private const float Longest = 3f * Ahead;
         private const float CellSize = 0.25f;
         private const float RetrySeconds = 0.2f;
 
@@ -59,7 +60,7 @@ namespace Novent.Gameplay.Shared.Map
             _push = push;
             _wait = RetrySeconds;
             _path.Clear();
-            if (!_paths.SetTarget(position + push * Ahead) || !_paths.TryGetPath(position, _path))
+            if (!_paths.SetTarget(position + push * Ahead, Longest) || !_paths.TryGetPath(position, _path))
             {
                 return;
             }
@@ -70,7 +71,7 @@ namespace Novent.Gameplay.Shared.Map
                 length += Vector2.Distance(last, point);
                 last = point;
             }
-            if (Vector2.Dot(last - position, push) <= Ahead / 3f || length > 3f * Ahead)
+            if (Vector2.Dot(last - position, push) <= Ahead / 3f || length > Longest)
             {
                 _path.Clear();
             }

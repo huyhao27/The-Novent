@@ -43,8 +43,9 @@ namespace Novent.Gameplay.Shared.Map
             Clear();
         }
 
-        /// <summary>Measures the whole space from the target. False when the target is walled in.</summary>
-        public bool SetTarget(Vector2 target)
+        /// <summary>Measures the space from the target. False when the target is walled in.</summary>
+        /// <param name="furthest">Ways longer than this are not looked for, u.</param>
+        public bool SetTarget(Vector2 target, float furthest = float.PositiveInfinity)
         {
             Clear();
             if (!TryNearestOpen(target, out int start))
@@ -59,6 +60,10 @@ namespace Novent.Gameplay.Shared.Map
             while (_heap.Count > 0)
             {
                 Entry entry = Pop();
+                if (entry.Distance > furthest)
+                {
+                    break;
+                }
                 if (entry.Distance > _distance[entry.Cell])
                 {
                     continue;
