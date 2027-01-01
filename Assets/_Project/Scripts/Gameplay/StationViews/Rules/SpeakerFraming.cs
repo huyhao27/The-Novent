@@ -27,7 +27,9 @@ namespace Novent.Gameplay.StationViews
         /// <returns>What to add to the focus.</returns>
         public static Vector2 OffsetOf(Vector2 speaker, Vector2 focus, Vector2 halfView, bool isPortraitLeft)
         {
-            var scale = FrameHeight * 0.5f / Mathf.Max(0.01f, halfView.y);
+            // The dialogue's centred frame fits the screen via the Expand canvas scaler.
+            var scale = Mathf.Max(FrameWidth * 0.5f / Mathf.Max(0.01f, halfView.x),
+                FrameHeight * 0.5f / Mathf.Max(0.01f, halfView.y));
             var way = IsoView.ToScreen(speaker - focus) * scale;
             var x = FrameWidth * 0.5f + way.x;
             var y = FrameHeight * 0.5f - way.y;

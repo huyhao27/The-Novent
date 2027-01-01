@@ -110,6 +110,23 @@ namespace Novent.Tests.Gameplay.StationViews
             }
         }
 
+        // The HUD band over the station is 100 of the 1080 canvas units on 16:9 and wider, of 1200 on 16:10.
+        [TestCase(16f / 9f, 1080f)]
+        [TestCase(16f / 10f, 1200f)]
+        [TestCase(64f / 27f, 1080f)]
+        [TestCase(43f / 18f, 1080f)]
+        public void PictureFrame_AnyScreen_ShowsNoMoreAboveThePictureThanTheHudBandCovers(float aspect, float canvasHeight)
+        {
+            const float size = 5.7f;
+            var halfView = new Vector2(size * aspect, size);
+
+            var top = IsoView.ToScreen(PictureFrame.Clamp(new Vector2(30f, 30f), _settings.PictureHalf, halfView, _settings.TopShare)).y;
+
+            var above = (top + size - _settings.PictureHalf.y) / (2f * size);
+            Assert.That(above, Is.EqualTo(100f / canvasHeight).Within(0.001f));
+            Assert.That(halfView.x, Is.LessThan(_settings.PictureHalf.x));
+        }
+
         [Test]
         public void PictureFrame_AtTheEdge_StopsTheView()
         {

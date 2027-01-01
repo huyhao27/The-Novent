@@ -10,6 +10,16 @@ namespace Novent.Tests.Gameplay.Cameras
     {
         private const float Tolerance = 0.001f;
 
+        [TestCase(1920, 1080)]
+        [TestCase(1920, 1200)]
+        [TestCase(2560, 1600)]
+        [TestCase(2560, 1080)]
+        [TestCase(3440, 1440)]
+        public void Viewport_SupportedScreens_HaveNoBars(int width, int height)
+        {
+            Assert.That(CameraFraming.Viewport((float)width / height, CameraSettings.MaxAspect), Is.EqualTo(new Rect(0f, 0f, 1f, 1f)));
+        }
+
         [TestCase(16f / 9f)]
         [TestCase(4f / 3f)]
         [TestCase(2.4f)]

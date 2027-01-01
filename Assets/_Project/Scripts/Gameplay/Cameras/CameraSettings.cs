@@ -19,8 +19,8 @@ namespace Novent.Gameplay.Cameras
         [Tooltip("Seconds the slide towards the aim takes.")]
         [Min(0f)] public float LookAheadTime = 0.45f;
 
-        [Tooltip("Wider screens get bars at the sides, so nobody sees more of the map. 2.4 fits 21:9.")]
-        [Min(1f)] public float MaxAspect = 2.4f;
+        /// <summary>Wider screens get bars at the sides, so nobody sees more of the map (GD-152).</summary>
+        public const float MaxAspect = 3f;
 
         [Tooltip("Distance from the focus point back to the camera; only needs to clear every object.")]
         [Min(1f)] public float Distance = 80f;
