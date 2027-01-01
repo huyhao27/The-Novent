@@ -12,11 +12,7 @@ namespace Novent.Gameplay.Shared.Looks
 
         private readonly IReadOnlyList<string> _results;
 
-        public VfxDef(ITableRow row) : this(row, null)
-        {
-        }
-
-        internal VfxDef(ITableRow row, string[] ramp)
+        public VfxDef(ITableRow row)
         {
             Id = row.Id;
             Event = row.Text("Event");
@@ -35,33 +31,11 @@ namespace Novent.Gameplay.Shared.Looks
             Spin = row.Float("SpinDegPerSec") * Mathf.Deg2Rad;
             Size = row.Float("Size");
             SizeEnd = row.Float("SizeEnd", Size);
-            Ramp = HexColor.Ramp(ramp ?? row.List("ColorRamp"), RampSteps);
+            Ramp = HexColor.Ramp(row.List("ColorRamp"), RampSteps);
             IsPlainBlend = row.Text("Blend", "Normal") == "Normal";
             IsAdded = row.Text("Blend") == "Add";
             LightRadius = row.Float("LightRadius");
             IsUnder = row.Text("Layer") == "Under";
-        }
-
-        internal VfxDef(string id, string eventId, VfxShape shape, int count, float life, float speed,
-            float drag, float spread, float size, float sizeEnd, float light, params string[] colors)
-        {
-            Id = id;
-            Event = eventId;
-            _results = Array.Empty<string>();
-            Shape = shape;
-            ShapeName = shape.ToString();
-            Anchor = VfxAnchor.Target;
-            Count = count;
-            Life = life;
-            Speed = speed;
-            Drag = drag;
-            Direction = shape is VfxShape.Spark or VfxShape.Plate or VfxShape.Puff ? Mathf.PI : 0f;
-            Spread = spread * Mathf.Deg2Rad;
-            Size = size;
-            SizeEnd = sizeEnd;
-            LightRadius = light;
-            Ramp = HexColor.Ramp(colors, RampSteps);
-            IsPlainBlend = true;
         }
 
         public string Id { get; }

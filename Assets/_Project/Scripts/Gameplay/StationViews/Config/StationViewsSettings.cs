@@ -51,9 +51,6 @@ namespace Novent.Gameplay.StationViews
         [Tooltip("Size of a puff at the pipe and where it is gone, u, and how high it rises.")]
         public Vector3 SteamPuff = new(0.12f, 0.42f, 0.95f);
 
-        [Tooltip("How fast light runs from a repaired machine to the walls, u/s.")]
-        [Min(0.1f)] public float RepairWaveSpeed = 5f;
-
         [Header("Rooms next door")]
         [Tooltip("Seconds in which one room gives way to the next.")]
         [Min(0f)] public float FadeSeconds = 0.3f;

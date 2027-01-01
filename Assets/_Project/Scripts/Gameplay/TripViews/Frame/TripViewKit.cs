@@ -43,7 +43,7 @@ namespace Novent.Gameplay.TripViews
             Glow = new ShapeBatch();
             UnderActors = new ShapeBatch();
             Shapes = new ShapeBatch();
-            Vfx = new VfxPlayer(new VfxTable(game.Content.Rows("VfxProfile"), useWeb164Boss: true), UnderActors, Shapes);
+            Vfx = new VfxPlayer(new VfxTable(game.Content.Rows("VfxProfile")), UnderActors, Shapes);
             Lighting = new PlaceLighting(settings.Light, Lights, Vfx) { RoomGain = settings.Light.RoomGain };
             foreach (var row in Vfx.Undrawable)
             {

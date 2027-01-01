@@ -20,7 +20,7 @@ namespace Novent.Gameplay.StationViews
 
         public StationCanvas(Transform root, Shader shader, IContentDatabase content)
         {
-            Vfx = new VfxPlayer(new VfxTable(content.Rows("VfxProfile"), useWeb164Station: true), UnderActors, Top);
+            Vfx = new VfxPlayer(new VfxTable(content.Rows("VfxProfile")), UnderActors, Top);
             _batches = new[] { Back, Floor, LightSheet, Glow, UnderActors, Top };
             var sheet = new ShapeBatchRenderer(root, shader, "Light", DrawOrder.LightSheet);
             sheet.Multiply();

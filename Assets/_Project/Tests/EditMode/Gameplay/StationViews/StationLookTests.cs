@@ -134,7 +134,7 @@ namespace Novent.Tests.Gameplay.StationViews
             var hub = RepairWave.Center(_plan.Space(StationLayoutSettings.Hub).Rim.Points);
             foreach (var spot in _plan.Spots)
             {
-                var table = new VfxTable(StationRig.Content.Rows("VfxProfile"), useWeb164Station: true);
+                var table = new VfxTable(StationRig.Content.Rows("VfxProfile"));
                 var vfx = new VfxPlayer(table, new ShapeBatch(), new ShapeBatch());
                 vfx.Step(0f, new FakeCalm());
                 var rim = _plan.Space(spot.RoomId).Rim.Points;
