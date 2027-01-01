@@ -14,6 +14,9 @@ namespace Novent.Gameplay.Shared.Cameras
         /// <summary>Half width and half height of the picture, u on screen.</summary>
         Vector2 HalfView { get; }
 
+        Vector2 NormalHalfView => HalfView;
+        Vector2 NormalFocus => Focus;
+
         /// <summary>Follows the target from now on; null = stay where it is.</summary>
         void Follow(ICameraTarget target);
 

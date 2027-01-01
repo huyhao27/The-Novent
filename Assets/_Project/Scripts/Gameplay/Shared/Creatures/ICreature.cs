@@ -30,6 +30,9 @@ namespace Novent.Gameplay.Shared.Creatures
 
         CreatureMood Mood { get; }
 
+        /// <summary>In alert or pursuit, independently of the current pose.</summary>
+        bool IsPursuing => Mood is CreatureMood.Alert or CreatureMood.Chasing;
+
         /// <summary>Seconds of stasis left; 0 = moving freely.</summary>
         float StasisRemaining { get; }
 

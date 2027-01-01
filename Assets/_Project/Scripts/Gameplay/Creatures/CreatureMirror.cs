@@ -10,6 +10,8 @@ namespace Novent.Gameplay.Creatures
     /// <summary>A creature or boss part the host simulates, as a client last heard of it.</summary>
     public sealed class CreatureMirror : ICreature
     {
+        private const byte PursuitBit = 0x80;
+
         private readonly RemoteTrack _track = new();
 
         public CreatureMirror(string id)
@@ -29,6 +31,7 @@ namespace Novent.Gameplay.Creatures
         public float MaxHp { get; private set; }
         public int WeightGrams { get; private set; }
         public CreatureMood Mood { get; private set; }
+        public bool IsPursuing { get; private set; }
         public float StasisRemaining { get; private set; }
         public bool IsTargetable { get; private set; }
         public AttackView? Attack { get; private set; }
@@ -49,7 +52,7 @@ namespace Novent.Gameplay.Creatures
             writer.Write(creature.Hp);
             writer.Write(creature.MaxHp);
             writer.Write(creature.WeightGrams);
-            writer.Write((byte)creature.Mood);
+            writer.Write((byte)((byte)creature.Mood | (creature.IsPursuing ? PursuitBit : 0)));
             writer.Write(creature.StasisRemaining);
             writer.Write(creature.IsTargetable);
             WriteAttack(writer, creature.Attack);
@@ -70,7 +73,9 @@ namespace Novent.Gameplay.Creatures
             Hp = reader.ReadSingle();
             MaxHp = reader.ReadSingle();
             WeightGrams = reader.ReadInt32();
-            Mood = (CreatureMood)reader.ReadByte();
+            var mood = reader.ReadByte();
+            Mood = (CreatureMood)(mood & ~PursuitBit);
+            IsPursuing = (mood & PursuitBit) != 0;
             StasisRemaining = reader.ReadSingle();
             IsTargetable = reader.ReadBoolean();
             Attack = ReadAttack(reader);

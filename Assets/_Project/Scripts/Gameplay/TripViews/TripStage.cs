@@ -27,6 +27,7 @@ namespace Novent.Gameplay.TripViews
         private TripContracts _game;
         private TripViewKit _kit;
         private TripCameraTarget _target;
+        private TripCameraFilm _film;
         private GameObject _root;
         // Over, but still on screen: the player is sinking into the door and the scene has not changed yet.
         private bool _isHeld;
@@ -46,6 +47,8 @@ namespace Novent.Gameplay.TripViews
             EventBus<TripStartedEvent>.Subscribe(HandleTripStarted);
             EventBus<TripSceneChangedEvent>.Subscribe(HandleSceneChanged);
             EventBus<TripEndedEvent>.Subscribe(HandleTripEnded);
+            EventBus<PlayerHitEvent>.Subscribe(HandlePlayerHit);
+            EventBus<OxygenWarningEvent>.Subscribe(HandleOxygenWarning);
         }
 
         private void Start()
@@ -54,6 +57,14 @@ namespace Novent.Gameplay.TripViews
             if (Services.TryGet<IExpedition>(out var expedition) && expedition.Current != null)
             {
                 Begin();
+            }
+        }
+
+        private void Update()
+        {
+            if (!_isHeld)
+            {
+                _film?.Step(Time.unscaledDeltaTime);
             }
         }
 
@@ -84,7 +95,19 @@ namespace Novent.Gameplay.TripViews
             EventBus<TripStartedEvent>.Unsubscribe(HandleTripStarted);
             EventBus<TripSceneChangedEvent>.Unsubscribe(HandleSceneChanged);
             EventBus<TripEndedEvent>.Unsubscribe(HandleTripEnded);
+            EventBus<PlayerHitEvent>.Unsubscribe(HandlePlayerHit);
+            EventBus<OxygenWarningEvent>.Unsubscribe(HandleOxygenWarning);
             End();
+        }
+
+        private void HandlePlayerHit(PlayerHitEvent e)
+        {
+            _film?.Hit(e.Player);
+        }
+
+        private void HandleOxygenWarning(OxygenWarningEvent e)
+        {
+            _film?.Hit(e.Player);
         }
 
         private void HandleTripStarted(TripStartedEvent e)
@@ -109,6 +132,7 @@ namespace Novent.Gameplay.TripViews
             if (e.Result.Outcome == TripOutcome.Returned && !e.Result.ByBeacon
                 && Services.TryGet<ISceneFlow>(out var scenes) && scenes.Current == GameScene.Expedition)
             {
+                _film?.Leave();
                 _isHeld = true;
                 return;
             }
@@ -139,6 +163,10 @@ namespace Novent.Gameplay.TripViews
             // Every trip begins at the airlock.
             _kit.Space.Home = _game.Map.Current.Spawn;
             _target = new TripCameraTarget(_game, _settings.Combat);
+            if (_game.Film is { } film)
+            {
+                _film = new TripCameraFilm(_game, _target, film, _kit.Paintings);
+            }
             TripViewSet.AddTo(_views, _kit);
             _game.Camera.Follow(_target);
             Enter();
@@ -157,6 +185,7 @@ namespace Novent.Gameplay.TripViews
 
         private void Leave()
         {
+            _film?.Leave();
             foreach (var view in _views)
             {
                 view.Leave();
@@ -167,6 +196,8 @@ namespace Novent.Gameplay.TripViews
         private void End()
         {
             _isHeld = false;
+            _film?.Leave();
+            _film = null;
             if (_kit == null)
             {
                 return;

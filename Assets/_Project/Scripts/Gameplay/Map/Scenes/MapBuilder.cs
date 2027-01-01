@@ -203,7 +203,8 @@ namespace Novent.Gameplay.Map.Scenes
                 var center = new MapPoint((place.From.X + place.To.X) / 2, (place.From.Z + place.To.Z) / 2);
                 // A long place is measured from its middle, so the radius grows by half its length.
                 double radius = place.DiscoveryRadius > 0 ? place.DiscoveryRadius + center.DistanceTo(place.To) : 0;
-                return new MapMark(place.Id, kind, center.ToVector(), Vector2.zero, 0f, 0f, place.Name, place.Note, (float)radius);
+                return new MapMark(place.Id, kind, center.ToVector(), Vector2.zero, 0f, 0f, place.Name, place.Note,
+                    (float)radius, place.From.ToVector(), place.To.ToVector());
             });
             marks.AddRange(plan.Sights.ConvertAll(sight => new MapMark(
                 sight.Id,

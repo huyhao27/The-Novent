@@ -485,7 +485,8 @@ namespace Novent.Gameplay.StationViews
             {
                 RoutineOf(e.SpeakerId)?.Talk(true);
             }
-            _view?.Listen(speaker, true);
+            var isLocalSpeaker = e.LineId != null && string.Equals(e.SpeakerId, CharacterId(), StringComparison.OrdinalIgnoreCase);
+            _view?.Listen(speaker, isLocalSpeaker);
         }
 
         private void HandlePhaseChanged(DayPhaseChangedEvent e)

@@ -17,6 +17,7 @@ namespace Novent.Gameplay.Simulation
         private readonly List<ISimulationSystem> _systems = new();
         private readonly List<ISimulationSystem> _added = new();
         private readonly HashSet<object> _pauses = new();
+        private readonly HashSet<object> _audioPauses = new();
         private float _accumulated;
         private bool _isStepping;
 
@@ -38,7 +39,9 @@ namespace Novent.Gameplay.Simulation
 
         public bool IsPaused => _pauses.Count > 0;
 
-        public void SetPaused(object token, bool isPaused)
+        public bool IsPausedForAudio => _audioPauses.Count > 0;
+
+        public void SetPaused(object token, bool isPaused, bool affectsAudio = true)
         {
             if (token == null)
             {
@@ -51,6 +54,14 @@ namespace Novent.Gameplay.Simulation
             else
             {
                 _pauses.Remove(token);
+            }
+            if (isPaused && affectsAudio)
+            {
+                _audioPauses.Add(token);
+            }
+            else
+            {
+                _audioPauses.Remove(token);
             }
         }
 

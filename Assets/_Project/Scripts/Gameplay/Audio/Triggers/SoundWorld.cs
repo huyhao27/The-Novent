@@ -64,7 +64,7 @@ namespace Novent.Gameplay.Audio
             _ => null
         };
 
-        public bool IsPaused => Simulation != null && Simulation.IsPaused;
+        public bool IsPaused => Simulation != null && Simulation.IsPausedForAudio;
 
         /// <summary>In a world, not in the main menu.</summary>
         public bool IsInGame => Flow != null && Flow.Current.HasValue && Flow.Current.Value != GameScene.MainMenu;

@@ -172,6 +172,10 @@ namespace Novent.Gameplay.TripViews
 
         // CHET and XAC: dying, seconds from the core breaking, and the pose the corpse keeps.
         public const double DeathEnd = 1.75, CorpseTilt = -10, CorpseTurn = 22;
+        public const double DeathHoldAt = 0.42, DeathHoldWobble = 5, DeathHoldHz = 0.9;
+        public const double DeathStepNear = 2, DeathStepSeconds = 0.8, DeathStepBob = 0.16;
+
+        public static readonly P4[] DeathStepClaws = { new(2.3, 2.1, 0), new(2.3, -2, 0) };
 
         public static readonly Track[] Death =
         {
@@ -188,7 +192,7 @@ namespace Novent.Gameplay.TripViews
         };
 
         public static readonly Key[] DeathDoors = { K(0.1, 1), K(0.3, 1.4), K(0.45, 1.4), K(0.8, 1.75) };
-        public static readonly Key[] DeathFall = { K(0.42, 0), K(1.05, 1, Ease.In), K(1.12, 0.94), K(1.24, 1) };
+        public static readonly Key[] DeathFall = { K(DeathHoldAt, 0), K(1.05, 1, Ease.In), K(1.12, 0.94), K(1.24, 1) };
         public static readonly Key[] DeathHead = { K(0.62, 0), K(1.24, 1, Ease.In), K(1.32, 0.93), K(1.45, 1) };
         public static readonly Key[] DeathPale = { K(0.7, 0), K(1.6, 1) };
         public static readonly Key[] DeathWings = { K(0.4, 0), K(1.0, 1) };

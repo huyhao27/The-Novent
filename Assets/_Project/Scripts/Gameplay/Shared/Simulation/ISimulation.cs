@@ -15,12 +15,15 @@ namespace Novent.Gameplay.Shared.Simulation
         float InterpolationAlpha { get; }
 
         /// <summary>
-        /// Holds every system (single-player menus). Each caller passes its own token, so closing one
+        /// Holds every system for solo menus and camera shots. Each caller passes its own token, so closing one
         /// menu does not release another's pause.
         /// </summary>
         bool IsPaused { get; }
 
-        void SetPaused(object token, bool isPaused);
+        /// <summary>Whether the pause also calls for muted effects and ducked music.</summary>
+        bool IsPausedForAudio => IsPaused;
+
+        void SetPaused(object token, bool isPaused, bool affectsAudio = true);
 
         void Add(ISimulationSystem system);
 
