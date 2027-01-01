@@ -778,6 +778,7 @@ namespace Novent.Tests.Gameplay.Expedition
                 writer.Write(1);
                 writer.Write(7UL);
                 writer.Write(0);
+                writer.Write(0);
             }
 
             bytes.Position = 0;
@@ -800,6 +801,7 @@ namespace Novent.Tests.Gameplay.Expedition
             {
                 writer.Write(1);
                 writer.Write(PlayerId.Local.Value);
+                writer.Write(0);
                 writer.Write(0);
             }
 
