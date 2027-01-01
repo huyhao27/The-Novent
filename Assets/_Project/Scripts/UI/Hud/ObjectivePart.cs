@@ -1,4 +1,4 @@
-using System.Text;
+using System.Collections.Generic;
 using Novent.Core;
 using Novent.Core.Events;
 using Novent.Gameplay.Shared.Audio;
@@ -7,6 +7,7 @@ using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Story;
 using Novent.UI.Theme;
 using Novent.UI.Menu;
+using Novent.UI.Screens;
 using Novent.UI.Widgets;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -29,14 +30,14 @@ namespace Novent.UI.Hud
         [Header("Station card (web 164, GD-205); empty outside.")]
         [SerializeField] private Button _button;
         [SerializeField] private Image _picture;
-        [SerializeField] private ThemedText _needs;
+        [SerializeField] private UiItemList _needs;
         [SerializeField] private ThemedText _how;
         [SerializeField] private UiTheme _theme;
 
         private const float PopSeconds = 0.45f;
         private const float PopSize = 0.12f;
 
-        private readonly StringBuilder _list = new();
+        private readonly List<ItemModel> _rows = new();
         private UiSettings _preferences;
         private bool _isOpen;
         private float _popLeft;
@@ -134,24 +135,30 @@ namespace Novent.UI.Hud
             {
                 return;
             }
-            _list.Clear();
+            _rows.Clear();
             Sprite picture = null;
-            var shown = 0;
             foreach (var need in _guide.Needs)
             {
                 if (picture == null && need.Have < need.Need)
                 {
                     picture = UiIcons.Find(_theme, need.ItemId);
                 }
-                if (shown++ < 3)
+                if (_rows.Count < 3)
                 {
-                    _list.Append(shown > 1 ? "\n" : "").Append(Text.Name(need.ItemId)).Append("  ")
-                        .Append(Text.Get("ui.have-need", need.Have, need.Need));
+                    _rows.Add(new ItemModel
+                    {
+                        Id = need.ItemId,
+                        IconId = need.ItemId,
+                        Title = Text.Name(need.ItemId),
+                        Value = Text.Get("ui.have-need", need.Have, need.Need),
+                        Mark = need.Have < need.Need ? ItemMark.Missing : ItemMark.Enough
+                    });
                 }
             }
             _picture.sprite = picture;
             _picture.gameObject.SetActive(picture != null);
-            _needs.SetOrHide(_list.Length > 0 ? _list.ToString() : null);
+            _needs.gameObject.SetActive(_rows.Count > 0);
+            _needs.Bind(_rows);
             _how.SetOrHide(_isOpen ? Text.Get(HowOf(_guide.Hint.RoomId)) : null);
         }
 
