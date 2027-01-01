@@ -10,6 +10,8 @@ namespace Novent.Gameplay.Shared.Equipment
 
         void Grant(PlayerId player, string toolId);
 
+        void GrantForProfile(string profile, string toolId);
+
         /// <summary>
         /// Departure: takes the player's chosen bottles out of storage. Until UnpackBottles, BottlesOf
         /// is the number packed.

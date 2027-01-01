@@ -21,6 +21,11 @@ namespace Novent.UI.Hud
 
         public OxygenLevel LevelOf(IFlyer flyer)
         {
+            // Back in the station or out of the trip: the tank is nobody's worry any more.
+            if (!flyer.IsOutside || (flyer.UsesHostOxygen && !flyer.IsSuffocating && flyer.Oxygen <= 0f))
+            {
+                return OxygenLevel.Fine;
+            }
             var ratio = RatioOf(flyer);
             return ratio <= _settings.OxygenCriticalRatio ? OxygenLevel.Critical
                 : ratio <= _settings.OxygenLowRatio ? OxygenLevel.Low

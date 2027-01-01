@@ -54,20 +54,29 @@ namespace Novent.Gameplay.TripViews
             }
         }
 
+        public IFlyer LocalOutside
+        {
+            get
+            {
+                var local = _game.Flyers.Local;
+                return local != null && !_game.Expedition.IsHome(local.Owner) ? local : null;
+            }
+        }
+
         // Null while the local player is still out.
         private IFlyer Watched
         {
             get
             {
                 var local = _game.Flyers.Local;
-                if (local == null || !_game.Expedition.IsHome(local.Owner))
+                if (local == null || (_game.Expedition.IsFlying(local.Owner) && !_game.Expedition.IsHome(local.Owner)))
                 {
                     return null;
                 }
                 var all = _game.Flyers.All;
                 for (var i = 0; i < all.Count; i++)
                 {
-                    if (!_game.Expedition.IsHome(all[i].Owner))
+                    if (all[i] != local && _game.Expedition.IsFlying(all[i].Owner) && !_game.Expedition.IsHome(all[i].Owner))
                     {
                         return all[i];
                     }
@@ -95,7 +104,7 @@ namespace Novent.Gameplay.TripViews
                 return Vector2.zero;
             }
             return AimSlide.Of(
-                pointer - position, pointer - _game.Camera.Focus, _game.Camera.HalfView,
+                pointer - position, pointer - _game.Camera.NormalFocus, _game.Camera.NormalHalfView,
                 belt.Range + _settings.ReachMargin, _settings.MaxLookAhead);
         }
 

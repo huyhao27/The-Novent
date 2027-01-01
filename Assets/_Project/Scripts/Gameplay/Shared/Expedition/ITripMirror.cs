@@ -6,6 +6,9 @@ namespace Novent.Gameplay.Shared.Expedition
     public struct TripHeader
     {
         public bool IsRunning;
+        public bool IsCrewTrip;
+        public ulong SoloPilot;
+        public ulong[] SuffocatedPlayers;
         public int TripIndex;
         public uint Seed;
         public int Phase;

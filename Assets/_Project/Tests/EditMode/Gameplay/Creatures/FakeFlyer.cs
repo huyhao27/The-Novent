@@ -19,6 +19,8 @@ namespace Novent.Tests.Gameplay.Creatures
         public PlayerId Owner { get; }
         public Vector2 Position { get; set; }
         public bool IsInvulnerable { get; set; }
+        public float SuffocationSeconds { get; set; }
+
         public float Oxygen { get; set; } = 330f;
         public float Radius => 0.4f;
 

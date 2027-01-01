@@ -25,6 +25,7 @@ namespace Novent.Gameplay.Shared.Expedition
 
         /// <summary>After running out of Oxy: true until the player picked the one unit to keep.</summary>
         public bool IsAwaitingChoice;
+        public bool IsCrewReport;
 
         public string KeptItemId;
         public string KeptSpecimenId;

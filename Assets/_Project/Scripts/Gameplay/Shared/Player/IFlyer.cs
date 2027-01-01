@@ -11,10 +11,20 @@ namespace Novent.Gameplay.Shared.Player
 
         Vector2 Velocity { get; }
 
+        Vector2 RequestPosition => Position;
+
         /// <summary>The part of Velocity that comes from its own thrusters, without vents, pushes and the rim.</summary>
         Vector2 OwnVelocity => Velocity;
 
         bool IsBraking => false;
+
+        bool UsesHostOxygen => false;
+
+        bool IsOutside => true;
+
+        bool IsSuffocating => SuffocationSeconds > 0f;
+
+        float SuffocationSeconds => 0f;
 
         bool IsDrilling => false;
 
@@ -36,6 +46,9 @@ namespace Novent.Gameplay.Shared.Player
         float Oxygen { get; }
 
         float MaxOxygen { get; }
+
+        /// <summary>The first Oxy warning, as a share of capacity.</summary>
+        float OxygenWarningRatio => 0.5f;
 
         /// <summary>Oxy lost per second right now, for the fast-drain warning.</summary>
         float OxygenDrain { get; }

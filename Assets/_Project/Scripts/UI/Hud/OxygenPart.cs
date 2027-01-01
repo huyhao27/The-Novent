@@ -56,7 +56,7 @@ namespace Novent.UI.Hud
         private IGear _gear;
         private UiSettings _preferences;
         private OxygenReader _reader;
-        private Shown<(int, int)> _oxygen;
+        private Shown<(int, int, int)> _oxygen;
         private Shown<OxygenLevel> _level;
         private Shown<(int?, string)> _distance;
         private Shown<(int Bottles, int Left, bool CanRefill)> _bottleState;
@@ -106,9 +106,11 @@ namespace Novent.UI.Hud
             }
             var whole = Mathf.CeilToInt(flyer.Oxygen);
             var capacity = Mathf.RoundToInt(flyer.MaxOxygen);
-            if (_oxygen.Changes((whole, capacity)))
+            var seconds = Mathf.CeilToInt(flyer.SuffocationSeconds);
+            if (_oxygen.Changes((whole, capacity, seconds)))
             {
-                _number.Set(Text.Get("ui.hud.oxygen", whole, capacity));
+                _number.Set(seconds > 0 ? Text.Get("ui.hud.suffocation-clock", seconds)
+                    : Text.Get("ui.hud.oxygen", whole, capacity));
             }
             var level = _reader.LevelOf(flyer);
             if (_level.Changes(level))

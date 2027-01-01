@@ -34,6 +34,15 @@ namespace Novent.Gameplay.Player
 
         public float Current => (float)_current;
 
+        public double Exact { get => _current; set => _current = Math.Max(0d, Math.Min(value, _capacity)); }
+
+        public void ApplySnapshot(float oxygen, float bottleRestoreLeft)
+        {
+            Exact = oxygen;
+            _bottleRestoreLeft = bottleRestoreLeft;
+            Drain(0d);
+        }
+
         public float Capacity => (float)_capacity;
 
         public float BottleRestoreLeft => (float)_bottleRestoreLeft;

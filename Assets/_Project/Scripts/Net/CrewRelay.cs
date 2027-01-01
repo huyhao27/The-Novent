@@ -45,6 +45,7 @@ namespace Novent.Net
         private readonly MemoryStream _stream = new();
         private int _ticks;
         private int _listeners;
+        private int _sentStateIndex;
 
         private readonly Func<ulong, PlayerId> _playerOf;
 
@@ -65,6 +66,7 @@ namespace Novent.Net
             if (_network.IsServer)
             {
                 _network.CustomMessagingManager.RegisterNamedMessageHandler(UpName, HandleUp);
+                _network.OnClientDisconnectCallback += ForgetClient;
                 EventBus<WorldSoundEvent>.Subscribe(SendSound);
             }
             else
@@ -82,6 +84,7 @@ namespace Novent.Net
             {
                 _network.NetworkTickSystem.Tick -= Send;
             }
+            _network.OnClientDisconnectCallback -= ForgetClient;
             _network.CustomMessagingManager?.UnregisterNamedMessageHandler(UpName);
             _network.CustomMessagingManager?.UnregisterNamedMessageHandler(DownName);
             _network.CustomMessagingManager?.UnregisterNamedMessageHandler(StateName);
@@ -222,10 +225,11 @@ namespace Novent.Net
                 return;
             }
             var header = trip.ReadHeader();
-            if (!header.IsRunning)
+            var stateIndex = header.IsRunning ? header.TripIndex : -header.EndedTripIndex;
+            if (_sentStateIndex != stateIndex)
             {
                 _sent.Clear();
-                return;
+                _sentStateIndex = stateIndex;
             }
             var parts = trip.Synced;
             for (var i = 0; i < parts.Count; i++)
@@ -236,7 +240,7 @@ namespace Novent.Net
                     continue;
                 }
                 _sent[parts[i].SyncKey] = data;
-                Send(parts[i].SyncKey, header.TripIndex, data);
+                Send(parts[i].SyncKey, stateIndex, data);
             }
         }
 
@@ -276,6 +280,10 @@ namespace Novent.Net
 
         private void HandleState(ulong senderId, FastBufferReader reader)
         {
+            if (senderId != NetworkManager.ServerClientId)
+            {
+                return;
+            }
             reader.ReadValueSafe(out int tripIndex);
             reader.ReadValueSafe(out string key, true);
             reader.ReadValueSafe(out int length);
@@ -293,15 +301,12 @@ namespace Novent.Net
                 return;
             }
             var header = trip.ReadHeader();
-            if (!header.IsRunning)
-            {
-                return;
-            }
+            var stateIndex = header.IsRunning ? header.TripIndex : -header.EndedTripIndex;
             var parts = trip.Synced;
             _applied.Clear();
             for (var i = 0; i < parts.Count; i++)
             {
-                if (_pending.TryGetValue(parts[i].SyncKey, out var state) && state.Trip == header.TripIndex)
+                if (_pending.TryGetValue(parts[i].SyncKey, out var state) && state.Trip == stateIndex)
                 {
                     using var reader = new BinaryReader(new MemoryStream(state.Data));
                     parts[i].ReadSync(reader);
@@ -314,6 +319,12 @@ namespace Novent.Net
             }
         }
 
+        private void ForgetClient(ulong client)
+        {
+            _latest.Remove(client);
+            _sent.Clear();
+        }
+
         // The sender is the connection, never what the message says.
         private void HandleUp(ulong senderId, FastBufferReader reader)
         {
@@ -321,6 +332,7 @@ namespace Novent.Net
             {
                 var sample = CrewCodec.Read(ref reader);
                 sample.Player = _playerOf(senderId).Value;
+                sample.HeardAt = Time.realtimeSinceStartup;
                 _latest[senderId] = sample;
             }
             catch (OverflowException)
@@ -331,6 +343,10 @@ namespace Novent.Net
 
         private void HandleDown(ulong senderId, FastBufferReader reader)
         {
+            if (senderId != NetworkManager.ServerClientId)
+            {
+                return;
+            }
             var header = CrewCodec.ReadTrip(ref reader);
             reader.ReadValueSafe(out byte count);
             _others.Clear();

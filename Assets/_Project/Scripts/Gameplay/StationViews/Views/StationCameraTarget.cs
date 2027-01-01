@@ -9,13 +9,15 @@ namespace Novent.Gameplay.StationViews
     /// Follows the walker without showing what lies beyond the picture of the station, and keeps whoever
     /// speaks clear of the dialogue box.
     /// </summary>
-    public sealed class StationCameraTarget : ICameraTarget
+    public sealed class StationCameraTarget : IDialogueCameraTarget
     {
         private readonly ICameraTarget _walker;
         private readonly ICameraRig _camera;
         private readonly StationViewsSettings _settings;
         private Vector2? _speaker;
         private bool _isPortraitLeft;
+
+        public Vector2? Partner { get; private set; }
 
         public StationCameraTarget(ICameraTarget walker, ICameraRig camera, StationViewsSettings settings)
         {
@@ -28,12 +30,17 @@ namespace Novent.Gameplay.StationViews
         {
             get
             {
-                var focus = PictureFrame.Clamp(_walker.Position, _settings.PictureHalf, _camera.HalfView, _settings.TopShare);
-                return _speaker.HasValue && !ViewComfort.Current.IsMotionReduced
-                    ? focus + SpeakerFraming.OffsetOf(_speaker.Value, focus, _camera.HalfView, _isPortraitLeft)
-                    : focus;
+                var halfView = _camera.NormalHalfView;
+                var focus = PictureFrame.Clamp(_walker.Position, _settings.PictureHalf, halfView, _settings.TopShare);
+                return Application.isMobilePlatform && !ViewComfort.Current.IsMotionReduced
+                    ? focus + SpeakerOffset(focus, halfView) : focus;
             }
         }
+
+        public Vector2 DialogueCenter(Vector2 partner) => (partner + _walker.Position) * 0.5f;
+
+        public Vector2 SpeakerOffset(Vector2 focus, Vector2 halfView) => _speaker.HasValue
+            ? SpeakerFraming.OffsetOf(_speaker.Value, focus, halfView, _isPortraitLeft) : Vector2.zero;
 
         public Vector2 LookAhead => Vector2.zero;
 
@@ -45,10 +52,14 @@ namespace Novent.Gameplay.StationViews
         }
 
         /// <param name="speaker">Where the one who speaks stands; null = nobody in sight.</param>
-        public void Listen(Vector2? speaker, bool isPortraitLeft)
+        public void Listen(Vector2? speaker, bool isLocalSpeaker)
         {
-            _speaker = speaker;
-            _isPortraitLeft = isPortraitLeft;
+            _speaker = isLocalSpeaker ? _walker.Position : speaker;
+            _isPortraitLeft = !isLocalSpeaker;
+            if (!isLocalSpeaker)
+            {
+                Partner = speaker;
+            }
         }
     }
 }

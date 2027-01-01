@@ -6,6 +6,7 @@ namespace Novent.Gameplay.Shared.Player
     public struct CrewSample
     {
         public ulong Player;
+        public int TripIndex;
         public byte Character;
         /// <summary>Scene id outside, GameScene name on foot, empty when nowhere. Only the same place is drawn.</summary>
         public string Place;
@@ -31,5 +32,8 @@ namespace Novent.Gameplay.Shared.Player
         public bool IsRecalling;
         public byte RecallCancellations;
         public float RecallProgress;
+
+        /// <summary>When the host received it, in its own real time. Not sent; 0 everywhere else.</summary>
+        public float HeardAt;
     }
 }

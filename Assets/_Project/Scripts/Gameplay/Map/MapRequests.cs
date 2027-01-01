@@ -42,7 +42,7 @@ namespace Novent.Gameplay.Map
         private void HandleDamageNode(PlayerId sender, DamageNodeRequest request)
         {
             // Written so that NaN is refused too.
-            if (!(request.Amount > 0f) || !_map.TryFindHere(request.NodeId, out MapNode node) || node.Durability <= 0f)
+            if (!CanAct(sender) || !(request.Amount > 0f) || !_map.TryFindHere(request.NodeId, out MapNode node) || node.Durability <= 0f)
             {
                 return;
             }
@@ -85,6 +85,10 @@ namespace Novent.Gameplay.Map
 
         private void HandleOpenDoor(PlayerId sender, OpenDoorRequest request)
         {
+            if (!CanAct(sender))
+            {
+                return;
+            }
             if (!_map.TryFindSocket(request.DoorId, out DoorSocket socket))
             {
                 _map.TryOpenDoor(request.DoorId);
@@ -131,11 +135,20 @@ namespace Novent.Gameplay.Map
             return TryGetPosition(player, out Vector2 position) && (position - target).sqrMagnitude <= reach * reach;
         }
 
+        private bool CanAct(PlayerId player)
+        {
+            var flyers = _flyers();
+            return flyers?.Local?.UsesHostOxygen != true
+                || (flyers.TryGet(player, out var flyer) && CrewCanAct(flyer));
+        }
+
+        private static bool CrewCanAct(IFlyer flyer) => flyer.IsOutside && !flyer.IsSuffocating && flyer.Oxygen > 0f;
+
         private bool TryGetPosition(PlayerId player, out Vector2 position)
         {
             position = default;
             IFlyers flyers = _flyers();
-            if (flyers == null || !flyers.TryGet(player, out IFlyer flyer))
+            if (flyers == null || !flyers.TryGet(player, out IFlyer flyer) || (flyer.UsesHostOxygen && !CrewCanAct(flyer)))
             {
                 return false;
             }

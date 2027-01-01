@@ -11,29 +11,21 @@ using UnityEngine;
 
 namespace Novent.Gameplay.TripViews
 {
-    /// <summary>Scrapmaw: body, the anchors and chains holding it, its open core and the core of the room.</summary>
+    /// <summary>Scrapmaw: the web model in both phases, the anchors holding it and the core of the room.</summary>
     public sealed class BossView : TripView
     {
         private const string AnchorKind = "BossAnchor";
-        // Its picture shows the chains as well.
-        private const string ChainedState = "Phase1";
-        private const float ChainHeight = 0.6f;
-        private const float ChainWidth = 0.09f;
-        private const float InkWidth = 0.17f;
+        private const float AnchorForward = 1.4f;
+        private const float CoreHeight = 0.6f;
         private const float RoomCoreRingWidth = 0.05f;
         private const float RoomCoreAlpha = 0.8f;
         private const float RoomCoreGlow = 1.6f;
-        private const float CoreGlowAlpha = 0.6f;
         private const float PulseSpeed = 5f;
 
         private readonly List<(MapMark Mark, string CreatureId, BodyShader Shader)> _anchors = new();
         private readonly MarkerSet _anchorPictures;
         private readonly AttackPainter _attacks;
-        private readonly BodyShader _bodyShader = new();
-        private ISpriteView _body;
         private readonly Dictionary<string, BossHitFlash> _flashes = new();
-        private bool _isRight;
-        // Phases 1 and 2 are the web model; the painted sprite stays as the way back.
         private ScrapmawBody _model;
         private BossMotion _motion;
         private BossMotion2 _motion2;
@@ -46,12 +38,11 @@ namespace Novent.Gameplay.TripViews
         private BossLeave _leave;
         private Vector2 _nest;
         private double? _leaving;
-        // The rules drop the boss the moment its core breaks; the corpse is drawn from what was last seen.
         private BossMotion2Input? _last;
-        private Vector2 _lastCentre, _lastPillar;
-        private bool _hasPaintedChains;
+        private (Vector2 Center, bool IsMirrored)? _corpse;
+        private double _corpseTime;
         private int _phase;
-        private float _sinceLoose = float.PositiveInfinity;
+
         public BossView(TripViewKit kit)
             : base(kit)
         {
@@ -64,18 +55,19 @@ namespace Novent.Gameplay.TripViews
 
         public override void Refresh(in TripFrame frame)
         {
-            _sinceLoose += frame.DeltaTime;
+            Kit.IsBossCoiled = false;
             var boss = Kit.Game.Creatures.Boss;
             var position = Vector2.zero;
             var isAlive = Kit.Game.Creatures.TryGet(GameIds.Boss, out var body) && boss != null;
             if (isAlive)
             {
-                position = Vector2.LerpUnclamped(body.PreviousPosition, body.Position, frame.Alpha);
-                if (_model == null)
+                if (_corpse.HasValue)
                 {
-                    DrawBody(boss, body, position, frame);
+                    _corpse = null;
+                    _motion2 = null;
                 }
-                else if (boss.Phase <= 1)
+                position = Vector2.LerpUnclamped(body.PreviousPosition, body.Position, frame.Alpha);
+                if (boss.Phase <= 1)
                 {
                     _leaving = null;
                     _leave = null;
@@ -92,12 +84,11 @@ namespace Novent.Gameplay.TripViews
                 }
                 DrawRoomCore(boss, frame);
             }
-            else
+            else if (Scene.Id == SceneIds.Cinder && Kit.Game.Creatures.BossDeathPosition is { } death)
             {
-                ReturnSprite();
-                DrawCorpse(frame);
+                DrawCorpse(death, Kit.Game.Film?.BossFall, frame);
             }
-            DrawAnchors(isAlive, position, frame);
+            DrawAnchors(frame);
         }
 
         public override void Dispose()
@@ -116,13 +107,11 @@ namespace Novent.Gameplay.TripViews
                 }
             }
             _anchorPictures.Resize(_anchors.Count);
-            _hasPaintedChains = Kit.HasArt(GameIds.Boss, ChainedState);
         }
 
         protected override void OnLeave()
         {
             _phase = 0;
-            _sinceLoose = float.PositiveInfinity;
             _flashes.Clear();
             for (var i = 0; i < _anchors.Count; i++)
             {
@@ -141,18 +130,7 @@ namespace Novent.Gameplay.TripViews
             _leave = null;
             _leaving = null;
             _last = null;
-            ReturnSprite();
-        }
-
-        private void ReturnSprite()
-        {
-            if (_body == null)
-            {
-                return;
-            }
-            _bodyShader.Apply(_body, Vector3.zero, 0f, 0f);
-            Kit.Sprites.Return(_body);
-            _body = null;
+            _corpse = null;
         }
 
         // Seen on the pillar and now loose: the leaving scene starts. True while it has not yet slid off.
@@ -181,7 +159,6 @@ namespace Novent.Gameplay.TripViews
 
         private void DrawModel(IBoss boss, ICreature body, Vector2 position, in TripFrame frame)
         {
-            ReturnSprite();
             _phase = boss.Phase;
             _motion ??= new BossMotion();
             _motion2 = null;
@@ -239,13 +216,13 @@ namespace Novent.Gameplay.TripViews
                 input.Wall = ToWall(position, attack.Direction, attack.Length);
                 _attacks.Draw(attack, frame.Time);
             }
+            Kit.IsBossCoiled = true;
             _coil = _motion.Step(input);
             _model.Draw(_coil, _leaving == null ? position : _nest);
         }
 
         private void DrawModelLoose(IBoss boss, ICreature body, Vector2 position, in TripFrame frame)
         {
-            ReturnSprite();
             _phase = boss.Phase;
             _motion = null;
             var roi = _leaving;
@@ -257,7 +234,7 @@ namespace Novent.Gameplay.TripViews
                 {
                     _model.White[i] = 0f;
                 }
-                _model.Draw(_leave.At(roi.Value), _nest, _nest);
+                _model.Draw(_leave.At(roi.Value), _nest);
                 return;
             }
             _motion2 ??= new BossMotion2();
@@ -339,29 +316,36 @@ namespace Novent.Gameplay.TripViews
             var own = WhiteAt(body.Id, frame.Time);
             _model.White[0] = _model.White[1] = _model.White[2] = _model.White[3] = _model.White[7] = own;
             _last = input;
-            _lastCentre = position;
-            _lastPillar = boss.RoomCorePosition;
-            _model.Draw(_motion2.Step(input), position, _lastPillar);
+            _model.Draw(_motion2.Step(input), position);
         }
 
-        // Falls where it was fighting and lies there until the room is left.
-        private void DrawCorpse(in TripFrame frame)
+        private void DrawCorpse(Vector2 death, BossFallFrame? fall, in TripFrame frame)
         {
-            if (_model == null || _motion2 == null || _last is not { } input)
-            {
-                return;
-            }
+            var isFirstFrame = !_corpse.HasValue;
+            _corpse ??= fall is { } shot ? (shot.Landing, shot.IsMirrored) : BossFilmLanding.Find(Scene, death);
+            var (landing, isMirrored) = _corpse.Value;
+            _motion2 ??= new BossMotion2();
+            var input = _last ?? new BossMotion2Input { X = death.x, Z = death.y };
             input.IsDead = true;
             input.IsExposed = false;
             input.Attack = -1;
+            input.HasRam = false;
             input.Leaving = null;
-            input.Time = frame.Time;
-            input.Dt = frame.DeltaTime;
+            input.IsReduced = Kit.Comfort.IsMotionReduced;
+            input.DeathLanding = (landing.x, landing.y);
+            input.IsCorpseMirrored = isMirrored;
+            input.IsDeathFilmed = fall.HasValue;
+            input.IsCameraApproaching = fall?.IsCameraApproaching == true;
+            // A late arrival has no living pose to fall from.
+            input.IsCorpseSettled = isFirstFrame && !_last.HasValue && !fall.HasValue;
+            input.Dt = input.IsCorpseSettled ? BossMotion2Tables.DeathEnd : frame.DeltaTime * (fall?.MotionRate ?? 1f);
+            _corpseTime = isFirstFrame ? frame.Time : _corpseTime + input.Dt;
+            input.Time = _corpseTime;
             for (var i = 0; i < _model.White.Length; i++)
             {
                 _model.White[i] = 0f;
             }
-            _model.Draw(_motion2.Step(input), _lastCentre, _lastPillar);
+            _model.Draw(_motion2.Step(input), new Vector2((float)input.X, (float)input.Z));
         }
 
         // The zone the pillar stands in, as the web clips a strike; the whole map when none holds it.
@@ -399,45 +383,6 @@ namespace Novent.Gameplay.TripViews
             return Mathf.Max(0f, length);
         }
 
-        private void DrawBody(IBoss boss, ICreature body, Vector2 position, in TripFrame frame)
-        {
-            _isRight = CreatureLook.FacesRight(body.Facing, _isRight, Kit.Settings.Motion.FlipDeadZone);
-            _body ??= Kit.Sprites.Rent();
-            _body.Show(GameIds.Boss, BossLook.BodyState(boss.Phase, body.Mood, boss.IsCoreOpen, boss.IsStunned, _isRight));
-            _body.SetPosition(position);
-            Move(boss.Phase, frame.Time);
-            _bodyShader.Apply(_body, Vector3.zero, WhiteAt(body.Id, frame.Time), 0f);
-
-            if (body.Attack is { } attack)
-            {
-                _attacks.Draw(attack, frame.Time);
-            }
-            if (boss.IsCoreOpen)
-            {
-                var core = Kit.Settings.Colors.Valid;
-                Kit.Shapes.AddTopRing(position, body.HitRadius, Kit.Settings.Combat.TargetRingWidth, core);
-                core.a = CoreGlowAlpha * Pulse(Kit.IsSteady ? 0f : frame.Time);
-                Kit.Shapes.AddGlow(position.ToWorld(ChainHeight), body.HitRadius * 2f, core);
-            }
-        }
-
-        private void Move(int phase, float time)
-        {
-            if (_phase == 1 && phase > 1)
-            {
-                _sinceLoose = 0f;
-            }
-
-            _phase = phase;
-            var posture = Posture.Rest;
-            if (!Kit.Comfort.IsMotionReduced)
-            {
-                posture.Stretch = CreatureFlourish.BossStretch(time, _sinceLoose, Kit.Settings.Flourish);
-            }
-
-            posture.ApplyStretch(_body, 1f);
-        }
-
         private void DrawRoomCore(IBoss boss, in TripFrame frame)
         {
             if (boss.IsRoomCoreReady)
@@ -445,7 +390,7 @@ namespace Novent.Gameplay.TripViews
                 var ring = Kit.Settings.Colors.Slipping;
                 ring.a = RoomCoreAlpha * Pulse(Kit.IsSteady ? 0f : frame.Time);
                 Kit.Shapes.AddTopRing(boss.RoomCorePosition, boss.RoomCoreRange, RoomCoreRingWidth, ring);
-                Kit.Shapes.AddGlow(boss.RoomCorePosition.ToWorld(ChainHeight), RoomCoreGlow, ring);
+                Kit.Shapes.AddGlow(boss.RoomCorePosition.ToWorld(CoreHeight), RoomCoreGlow, ring);
             }
             if (boss.RoomCoreAttack is { } blast)
             {
@@ -453,7 +398,7 @@ namespace Novent.Gameplay.TripViews
             }
         }
 
-        private void DrawAnchors(bool isBossAlive, Vector2 body, in TripFrame frame)
+        private void DrawAnchors(in TripFrame frame)
         {
             for (var i = 0; i < _anchors.Count; i++)
             {
@@ -469,18 +414,15 @@ namespace Novent.Gameplay.TripViews
 
                 if (_anchorPictures.Draw(i, marker, frame.Window))
                 {
-                    shader.Apply(_anchorPictures.ViewAt(i), Vector3.zero, white, 0f);
+                    var picture = _anchorPictures.ViewAt(i);
+                    shader.Apply(picture, Vector3.zero, white, 0f);
+                    // The flat picture faces the camera: on the spot, the wall it hangs on would cut it in half.
+                    var front = IsoView.PushBack(marker.Position.ToWorld(marker.Height), -AnchorForward);
+                    picture.SetPosition(front.ToPlane(), front.y);
                 }
                 if (!stands)
                 {
                     continue;
-                }
-                if (isBossAlive && _phase <= 1 && !_hasPaintedChains)
-                {
-                    var from = mark.Position.ToWorld(ChainHeight);
-                    var to = body.ToWorld(ChainHeight);
-                    Kit.Shapes.AddLine(from, to, InkWidth, Kit.Settings.Colors.Ink);
-                    Kit.Shapes.AddLine(from, to, ChainWidth, Kit.Settings.Colors.Locked);
                 }
                 if (anchor.Attack is { } attack)
                 {

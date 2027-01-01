@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using Novent.Gameplay.Shared.Expedition;
 using System.Collections.Generic;
 using Novent.Core.Events;
 using Novent.Core.Requests;
@@ -38,6 +40,7 @@ namespace Novent.Gameplay.Player
         private readonly List<RescuePod> _pods = new();
 
         private Vector2? _dock;
+        private bool _isCrewTrip;
 
         public RescuePods(IFlyers flyers, IRequestChannel requests, Func<INetSession> session, PlayerNumbers numbers)
         {
@@ -59,9 +62,10 @@ namespace Novent.Gameplay.Player
             _requests.Unregister<DeliverPodRequest>(HandleDeliver);
         }
 
-        public void BeginTrip(ITripMap map, IStory story)
+        public void BeginTrip(ITripMap map, IStory story, bool isCrewTrip = false)
         {
             EndTrip();
+            _isCrewTrip = isCrewTrip;
             if (!map.TryGetScene(SceneIds.Cinder, out var scene))
             {
                 return;
@@ -87,7 +91,7 @@ namespace Novent.Gameplay.Player
         {
             for (var i = 0; i < _pods.Count; i++)
             {
-                _pods[i].Tower = null;
+                _pods[i].Towers.Clear();
             }
         }
 
@@ -102,7 +106,7 @@ namespace Novent.Gameplay.Player
         {
             for (var i = 0; i < _pods.Count; i++)
             {
-                if (_pods[i].Tower == player)
+                if (_pods[i].Towers.Contains(player))
                 {
                     return _pods[i];
                 }
@@ -122,6 +126,9 @@ namespace Novent.Gameplay.Player
             return null;
         }
 
+        internal bool CanAttach(IRescuePod pod) => pod is RescuePod rescue
+            && rescue.Towers.Count < (_isCrewTrip ? 2 : 1);
+
         /// <summary>Asks the host to let go of whatever the player tows; nothing when they tow nothing.</summary>
         public void RequestRelease(PlayerId player)
         {
@@ -140,25 +147,59 @@ namespace Novent.Gameplay.Player
             {
                 var pod = _pods[i];
                 pod.BeginStep();
-                if (!pod.Tower.HasValue)
+                if (!_isCrewTrip)
                 {
+                    StepSoloPod(pod);
                     continue;
                 }
-                if (!_flyers.TryGet(pod.Tower.Value, out var tower))
+                var pull = Vector2.zero;
+                var pulling = 0;
+                for (var j = pod.Towers.Count - 1; j >= 0; j--)
                 {
-                    // The tower went home or left the session.
-                    if (_session().IsHost)
+                    if (!_flyers.TryGet(pod.Towers[j], out var tower) || !tower.IsOutside
+                        || tower.IsSuffocating || (tower.UsesHostOxygen && tower.Oxygen <= 0f))
                     {
-                        pod.Tower = null;
+                        if (_session().IsHost)
+                        {
+                            pod.Towers.RemoveAt(j);
+                        }
+                        continue;
                     }
-                    continue;
+
+                    var offset = tower.Position - pod.Position;
+                    var movement = offset - Vector2.ClampMagnitude(offset, _numbers.RopeLength);
+                    if (movement.sqrMagnitude > 0f)
+                    {
+                        pulling++;
+                        pull += movement;
+                    }
                 }
-                pod.DragBehind(tower.Position, _numbers.RopeLength);
-                if (ReferenceEquals(tower, _flyers.Local) && !pod.IsDeliveryAsked && IsAtDock(pod.Position))
+                if (pulling > 0)
                 {
-                    pod.IsDeliveryAsked = true;
-                    _requests.Send(new DeliverPodRequest { PodId = pod.Id, Position = pod.Position });
+                    pod.PlaceAt(pod.Position + pull / pulling);
                 }
+            }
+        }
+
+        private void StepSoloPod(RescuePod pod)
+        {
+            if (!pod.IsTowed)
+            {
+                return;
+            }
+            if (!_flyers.TryGet(pod.Towers[0], out var tower) || !tower.IsOutside || tower.IsSuffocating)
+            {
+                if (_session().IsHost)
+                {
+                    pod.Towers.Clear();
+                }
+                return;
+            }
+            pod.PlaceAt(tower.Position + Vector2.ClampMagnitude(pod.Position - tower.Position, _numbers.RopeLength));
+            if (ReferenceEquals(tower, _flyers.Local) && !pod.IsDeliveryAsked && IsAtDock(pod.Position))
+            {
+                pod.IsDeliveryAsked = true;
+                _requests.Send(new DeliverPodRequest { PodId = pod.Id, Position = pod.Position });
             }
         }
 
@@ -175,39 +216,95 @@ namespace Novent.Gameplay.Player
         private void HandleAttach(PlayerId sender, AttachPodRequest request)
         {
             var pod = Find(request.PodId);
-            if (pod == null || pod.IsTowed || TowedBy(sender) != null || !_flyers.TryGet(sender, out var flyer))
+            if (!CanAttach(pod) || TowedBy(sender) != null || !_flyers.TryGet(sender, out var flyer)
+                || (flyer.UsesHostOxygen && (!flyer.IsOutside || flyer.IsSuffocating || flyer.Oxygen <= 0f)))
             {
                 return;
             }
-            // The rope length on top forgives how far a remote sender moved while the request travelled.
-            if (Vector2.Distance(flyer.Position, pod.Position) > _numbers.TowAttachRange + _numbers.RopeLength)
+            var reach = _numbers.TowAttachRange + (_isCrewTrip ? 0f : _numbers.RopeLength);
+            var position = _isCrewTrip ? flyer.RequestPosition : flyer.Position;
+            if (Vector2.Distance(position, pod.Position) > reach)
             {
                 return;
             }
             pod.IsDeliveryAsked = false;
-            pod.Tower = sender;
+            pod.Towers.Add(sender);
         }
 
         private void HandleRelease(PlayerId sender, ReleasePodRequest request)
         {
             var pod = Find(request.PodId);
-            if (pod == null || pod.Tower != sender)
+            if (pod == null || !pod.Towers.Remove(sender))
             {
                 return;
             }
-            pod.PlaceAt(request.Position);
-            pod.Tower = null;
+            if (!_isCrewTrip)
+            {
+                pod.PlaceAt(request.Position);
+            }
         }
 
         private void HandleDeliver(PlayerId sender, DeliverPodRequest request)
         {
             var pod = Find(request.PodId);
-            if (pod == null || pod.Tower != sender || !IsAtDock(request.Position))
+            if (_isCrewTrip || pod == null || !pod.Towers.Contains(sender) || !IsAtDock(request.Position))
+            {
+                return;
+            }
+            if (_flyers.TryGet(sender, out var flyer) && flyer.UsesHostOxygen
+                && (!flyer.IsOutside || flyer.IsSuffocating || flyer.Oxygen <= 0f))
             {
                 return;
             }
             _pods.Remove(pod);
             EventBus<PodDeliveredEvent>.Publish(new PodDeliveredEvent(pod.Id));
+        }
+
+        public void DeliverDocked()
+        {
+            if (!_isCrewTrip || !_session().IsHost)
+            {
+                return;
+            }
+            for (var i = _pods.Count - 1; i >= 0; i--)
+            {
+                var pod = _pods[i];
+                if (IsAtDock(pod.Position))
+                {
+                    _pods.RemoveAt(i);
+                    EventBus<PodDeliveredEvent>.Publish(new PodDeliveredEvent(pod.Id, isCrewDelivery: true));
+                }
+            }
+        }
+
+        internal void WriteSync(BinaryWriter writer)
+        {
+            writer.Write(_pods.Count);
+            foreach (var pod in _pods)
+            {
+                writer.Write(pod.Id);
+                writer.Write(pod.SceneId);
+                writer.Write(pod.Position);
+                writer.Write(pod.Towers.Count);
+                foreach (var tower in pod.Towers)
+                {
+                    writer.Write(tower.Value);
+                }
+            }
+        }
+
+        internal void ReadSync(BinaryReader reader)
+        {
+            _pods.Clear();
+            for (var count = reader.ReadInt32(); count > 0; count--)
+            {
+                var pod = new RescuePod(reader.ReadString(), reader.ReadString(), reader.ReadVector2());
+                for (var towers = reader.ReadInt32(); towers > 0; towers--)
+                {
+                    pod.Towers.Add(new PlayerId(reader.ReadUInt64()));
+                }
+                _pods.Add(pod);
+            }
         }
     }
 }

@@ -347,7 +347,7 @@ namespace Novent.Editor.UI
         private static void Crew(UiKit kit, RectTransform part)
         {
             const int maxMates = 3;
-            var column = UiNodes.At(part, "Mates", UiNodes.TopLeft, SideMargin, EdgeMargin, 240f, 160f);
+            var column = UiNodes.At(part, "Mates", UiNodes.TopLeft, SideMargin, EdgeMargin, 560f, 160f);
             UiNodes.Column(column, 10f);
             var mates = new List<Object>();
             for (var i = 0; i < maxMates; i++)

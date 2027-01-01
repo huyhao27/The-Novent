@@ -83,11 +83,29 @@ namespace Novent.Gameplay.Creatures
             ? _bossMirror
             : _current?.Boss == null || _current.Boss.IsDefeated ? null : _current.Boss;
 
+        private Vector2? _bossFall;
+        private Vector2? _mirroredBossDeath;
+        private bool _canShowMirroredFall;
+
+        public Vector2? BossFall => _session().IsHost ? _bossFall : _canShowMirroredFall ? _mirroredBossDeath : null;
+
+        public Vector2? BossDeathPosition => _session().IsHost ? _bossFall : _mirroredBossDeath;
+
         public int Order => SimulationOrder.Creatures;
 
         public bool IsRunning => _session().IsHost ? _current != null : _mirrors.Count > 0;
 
         public PlayerId LocalPlayer => _session().LocalPlayer;
+
+        internal bool CanUseTools(PlayerId player)
+        {
+            var flyer = _targets.Of(player);
+            if (_flyers.Local?.UsesHostOxygen != true)
+            {
+                return true;
+            }
+            return flyer != null && flyer.IsOutside && !flyer.IsSuffocating && flyer.Oxygen > 0f;
+        }
 
         public bool TryGet(string id, out ICreature creature)
         {
@@ -114,6 +132,8 @@ namespace Novent.Gameplay.Creatures
             _remoteHits.Clear();
             _hitSequence = 0;
             _lastHitTaken = 0;
+            _bossFall = _mirroredBossDeath = null;
+            _canShowMirroredFall = false;
             _hasHostState = false;
             RefreshActive();
         }
@@ -297,6 +317,12 @@ namespace Novent.Gameplay.Creatures
                 BossMirror.Write(writer, boss);
             }
 
+            writer.Write(_bossFall.HasValue);
+            if (_bossFall is Vector2 fall)
+            {
+                writer.Write(fall);
+            }
+
             writer.Write(_remoteHits.Count);
             foreach (var (sequence, player, hit) in _remoteHits)
             {
@@ -360,6 +386,16 @@ namespace Novent.Gameplay.Creatures
             else
             {
                 _bossMirror = null;
+            }
+
+            if (reader.ReadBoolean())
+            {
+                if (!_mirroredBossDeath.HasValue)
+                {
+                    // A first snapshot can describe a defeat that happened before the client joined.
+                    _canShowMirroredFall = _hasHostState;
+                }
+                _mirroredBossDeath = reader.ReadVector2();
             }
 
             TakeHits(reader);
@@ -495,6 +531,7 @@ namespace Novent.Gameplay.Creatures
             EventBus<CreatureHitEvent>.Publish(new CreatureHitEvent(partId, dealt, part.Position));
             if (boss.IsDefeated)
             {
+                _bossFall = boss.Position;
                 EventBus<BossDefeatedEvent>.Publish(new BossDefeatedEvent(boss.Id, boss.Position));
             }
             return true;

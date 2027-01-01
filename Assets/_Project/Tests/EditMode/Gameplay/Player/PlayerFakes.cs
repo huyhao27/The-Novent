@@ -292,10 +292,12 @@ namespace Novent.Tests.Gameplay.Player
             return new MapGeometry(solids, new Rect(-500f, -500f, 1000f, 1000f));
         }
 
-        public LocalFlyer Launch(params MapSolid[] solids)
+        public LocalFlyer Launch(params MapSolid[] solids) => Launch(false, solids);
+
+        public LocalFlyer Launch(bool isCrewTrip, params MapSolid[] solids)
         {
             Map.Current = new MapScene { Id = SceneIds.Cinder, Geometry = Space(solids) };
-            Flyer = new LocalFlyer(Me, Stats, Numbers, new PlayerSettings(), World);
+            Flyer = new LocalFlyer(Me, Stats, Numbers, new PlayerSettings(), World, isCrewTrip);
             Roster.SetLocal(Flyer);
             Interactions.SetActor(Flyer);
             Flyer.Enter(Map.Current.Geometry, Vector2.zero, 0f);

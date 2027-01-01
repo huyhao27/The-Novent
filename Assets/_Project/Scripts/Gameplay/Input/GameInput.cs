@@ -35,6 +35,10 @@ namespace Novent.Gameplay.Input
         private InputAction _aimStick;
         private InputAction _aimPointerDelta;
         private InputAction _aimPointerClick;
+        private bool _isCameraFilm;
+        private int _filmReleasedFrame = -1;
+        private readonly HashSet<InputCommand> _filmHeld = new();
+        private readonly HashSet<InputControl> _filmMoveHeld = new();
 
         public GameInput(InputActionAsset actions, InputContext baseContext)
         {
@@ -50,7 +54,138 @@ namespace Novent.Gameplay.Input
 
         public InputContext Context => _uiDepth > 0 ? InputContext.UI : _baseContext;
 
-        public Vector2 Move => ReadVector(MoveAction);
+        public Vector2 Move
+        {
+            get
+            {
+                if (IsCameraFilmBlocking)
+                {
+                    return Vector2.zero;
+                }
+                var action = _liveMap?.FindAction(MoveAction);
+                if (action == null || _filmMoveHeld.Count == 0)
+                {
+                    return ReadVector(MoveAction);
+                }
+
+                return ReadFreshMove(action);
+            }
+        }
+
+        public bool IsCameraFilmBlocking => _isCameraFilm || _filmReleasedFrame == Time.frameCount;
+
+        public bool WasCameraFilmSkipPressed
+        {
+            get
+            {
+                if (Keyboard.current is { } keyboard)
+                {
+                    foreach (var key in keyboard.allKeys)
+                    {
+                        if (key != null && key.wasPressedThisFrame)
+                        {
+                            return true;
+                        }
+                    }
+                }
+                var mouse = Mouse.current;
+                return mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame
+                    || mouse.middleButton.wasPressedThisFrame || mouse.forwardButton.wasPressedThisFrame
+                    || mouse.backButton.wasPressedThisFrame)
+                    || FindLive(InputCommand.Dash)?.WasPressedThisFrame() == true
+                    || FindLive(InputCommand.Interact)?.WasPressedThisFrame() == true
+                    || FindLive(InputCommand.Attack)?.WasPressedThisFrame() == true
+                    || FindLive(InputCommand.Decline)?.WasPressedThisFrame() == true;
+            }
+        }
+
+        public void SetCameraFilmInput(bool isPlaying)
+        {
+            if (_isCameraFilm == isPlaying)
+            {
+                return;
+            }
+            _isCameraFilm = isPlaying;
+            if (!isPlaying)
+            {
+                _filmReleasedFrame = Time.frameCount;
+                _filmMoveHeld.Clear();
+                var move = _liveMap?.FindAction(MoveAction);
+                if (move != null)
+                {
+                    foreach (var control in move.controls)
+                    {
+                        if (IsMoveControlHeld(control))
+                        {
+                            _filmMoveHeld.Add(control);
+                        }
+                    }
+                }
+                _filmHeld.Clear();
+                for (var i = 0; i < s_commandNames.Length; i++)
+                {
+                    var command = (InputCommand)i;
+                    if (FindLive(command)?.IsPressed() == true)
+                    {
+                        _filmHeld.Add(command);
+                    }
+                }
+            }
+        }
+
+        private Vector2 ReadFreshMove(InputAction action)
+        {
+            var keyboard = Vector2.zero;
+            var stick = Vector2.zero;
+            foreach (var control in action.controls)
+            {
+                if (!IsMoveControlHeld(control))
+                {
+                    _filmMoveHeld.Remove(control);
+                    continue;
+                }
+                if (control is ButtonControl tapped && tapped.wasPressedThisFrame)
+                {
+                    _filmMoveHeld.Remove(control);
+                }
+                if (_filmMoveHeld.Contains(control))
+                {
+                    continue;
+                }
+
+                if (control is StickControl freshStick)
+                {
+                    var vector = freshStick.ReadValue();
+                    if (vector.sqrMagnitude > stick.sqrMagnitude)
+                    {
+                        stick = vector;
+                    }
+                }
+                else if (action.GetBindingForControl(control) is { } binding)
+                {
+                    keyboard += binding.name switch
+                    {
+                        "up" => Vector2.up,
+                        "down" => Vector2.down,
+                        "left" => Vector2.left,
+                        "right" => Vector2.right,
+                        _ => Vector2.zero
+                    };
+                }
+            }
+
+            if (_filmMoveHeld.Count == 0)
+            {
+                return action.ReadValue<Vector2>();
+            }
+            return keyboard == Vector2.zero ? stick : Vector2.ClampMagnitude(keyboard, 1f);
+        }
+
+        private static bool IsMoveControlHeld(InputControl control)
+        {
+            return control is ButtonControl button && button.isPressed
+                || control is StickControl stick && stick.ReadValue() != Vector2.zero;
+        }
 
         public Vector2 PointerPosition => ReadVector(PointAction);
 
@@ -61,9 +196,9 @@ namespace Novent.Gameplay.Input
         public bool DidUseAimPointer => (_aimPointerDelta != null && _aimPointerDelta.ReadValue<Vector2>() != Vector2.zero)
             || (_aimPointerClick != null && _aimPointerClick.WasPressedThisFrame());
 
-        public int DigitPressed => _digits.Pressed;
+        public int DigitPressed => IsCameraFilmBlocking ? 0 : _digits.Pressed;
 
-        public float Scroll => ReadVector(ScrollAction).y;
+        public float Scroll => IsCameraFilmBlocking ? 0f : ReadVector(ScrollAction).y;
 
         public void SetBaseContext(InputContext context)
         {
@@ -88,12 +223,29 @@ namespace Novent.Gameplay.Input
         public bool IsHeld(InputCommand command)
         {
             var action = FindLive(command);
-            return action != null && action.IsPressed();
+            if (IsCameraFilmBlocking || action == null)
+            {
+                return false;
+            }
+            if (!action.IsPressed())
+            {
+                _filmHeld.Remove(command);
+                return false;
+            }
+            return !_filmHeld.Contains(command);
         }
 
         public bool WasPressed(InputCommand command)
         {
             var action = FindLive(command);
+            if (IsCameraFilmBlocking)
+            {
+                return false;
+            }
+            if (action != null && action.WasPressedThisFrame())
+            {
+                _filmHeld.Remove(command);
+            }
             if (command == InputCommand.FilmAdvance && action != null)
             {
                 return FilmKeyPressed(action);
@@ -186,6 +338,8 @@ namespace Novent.Gameplay.Input
         private void EnableMap(InputContext context)
         {
             _filmRepeatAt.Clear();
+            _filmMoveHeld.Clear();
+            _filmHeld.Clear();
             _liveMap?.Disable();
             _liveMap = _actions.FindActionMap(context.ToString(), throwIfNotFound: true);
             _aimStick = _liveMap.FindAction("AimStick");

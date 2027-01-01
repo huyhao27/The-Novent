@@ -59,7 +59,10 @@ namespace Novent.Gameplay.Gear.Interaction
                 return;
             }
             _requests.Send(new UseBottleRequest());
-            flyer.RestoreOxygen(_content.Number(Table, GameIds.OxygenBottle, "RestoreAmount"));
+            if (!flyer.UsesHostOxygen)
+            {
+                flyer.RestoreOxygen(_content.Number(Table, GameIds.OxygenBottle, "RestoreAmount"));
+            }
         }
     }
 }

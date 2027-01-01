@@ -6,6 +6,7 @@ namespace Novent.Gameplay.Shared.Expedition
     [Serializable]
     public struct KeepItemRequest
     {
+        public int TripIndex;
         public string ItemId;
         public string SpecimenId;
     }

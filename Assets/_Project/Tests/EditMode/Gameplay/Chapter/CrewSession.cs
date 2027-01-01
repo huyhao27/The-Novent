@@ -13,7 +13,7 @@ namespace Novent.Tests.Gameplay.Chapter
         public IReadOnlyList<PlayerId> Players => _players;
         public int WorldSeed => 1;
 
-        public event Action<PlayerId> PlayerJoined { add { } remove { } }
+        public event Action<PlayerId> PlayerJoined;
         public event Action<PlayerId> PlayerLeft;
 
         private readonly Dictionary<PlayerId, string> _profiles = new();
@@ -38,6 +38,7 @@ namespace Novent.Tests.Gameplay.Chapter
             {
                 _profiles[player] = profile;
             }
+            PlayerJoined?.Invoke(player);
             return player;
         }
     }

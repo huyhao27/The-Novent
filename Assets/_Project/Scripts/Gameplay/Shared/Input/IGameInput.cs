@@ -42,5 +42,11 @@ namespace Novent.Gameplay.Shared.Input
 
         /// <summary>1–6 when that number key went down this frame, else 0. On foot only: outside they pick tools.</summary>
         int DigitPressed { get; }
+
+        bool IsCameraFilmBlocking => false;
+
+        bool WasCameraFilmSkipPressed => false;
+
+        void SetCameraFilmInput(bool isPlaying) { }
     }
 }

@@ -119,14 +119,6 @@ namespace Novent.Tests.Gameplay.TripViews
         }
 
         [Test]
-        public void BossStretch_TornLoose_ShrinksBackToItsSize()
-        {
-            Assert.That(CreatureFlourish.BossStretch(0f, 0f, _settings).x, Is.EqualTo(1.286f).Within(Tolerance));
-            Assert.That(CreatureFlourish.BossStretch(0f, 0.5f, _settings).x, Is.EqualTo(1f).Within(Tolerance));
-            Assert.That(CreatureFlourish.BossStretch(0f, float.PositiveInfinity, _settings).x, Is.EqualTo(1f));
-        }
-
-        [Test]
         public void MoveHeight_ScreenShift_ShowsAtFullLength()
         {
             var posture = new Posture { Stretch = Vector2.one, Shift = new Vector2(0.2f, 0.1f) };

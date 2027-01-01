@@ -209,9 +209,46 @@ namespace Novent.Tests.Gameplay.Player
             Assert.That(_rig.Interactions.CancelCount, Is.EqualTo(cancels + 1));
         }
 
-        private void Begin(Vector2 near = default)
+        [Test]
+        public void Crew_TwoRopesUseSharedSpeed_AndReleaseLeavesTheOtherRope()
         {
-            _rig.Launch();
+            Begin(new Vector2(16f, 15f), isCrewTrip: true);
+            var mate = new FakeFlyer(new PlayerId(7)) { Position = _rig.Flyer.Position };
+            _rig.Roster.AddRemote(mate);
+            Attach();
+            _rig.Requests.Deliver(mate.Owner, new AttachPodRequest { PodId = GameIds.PodIngrid });
+
+            _rig.Run(60, new PlayerCommand { Move = Vector2.right });
+
+            Assert.That(_rig.Flyer.Velocity.x, Is.EqualTo(4.8f).Within(Close));
+            _rig.Requests.Deliver(mate.Owner, new ReleasePodRequest { PodId = GameIds.PodIngrid });
+            _rig.Run(60, new PlayerCommand { Move = Vector2.right });
+
+            Assert.That(_rig.Flyer.Velocity.x, Is.EqualTo(3.75f).Within(Close));
+            Assert.That(_rig.Flyer.TowedPodId, Is.EqualTo(GameIds.PodIngrid));
+            Assert.That(_rig.Pods.TowedBy(mate.Owner), Is.Null);
+        }
+
+        [Test]
+        public void Crew_BothRopesAtDock_DeliveryOnlyCountsOnce()
+        {
+            Begin(new Vector2(16f, 15f), isCrewTrip: true);
+            var mate = new FakeFlyer(new PlayerId(7)) { Position = _rig.Flyer.Position };
+            _rig.Roster.AddRemote(mate);
+            Attach();
+            _rig.Requests.Deliver(mate.Owner, new AttachPodRequest { PodId = GameIds.PodIngrid });
+            var pod = _rig.Pods.TowedBy(mate.Owner);
+            pod.PlaceAt(new Vector2(4f, 4f));
+
+            _rig.Pods.DeliverDocked();
+            _rig.Pods.DeliverDocked();
+
+            Assert.That(_delivered, Is.EqualTo(new[] { GameIds.PodIngrid }));
+        }
+
+        private void Begin(Vector2 near = default, bool isCrewTrip = false)
+        {
+            _rig.Launch(isCrewTrip);
             _rig.Map.Scenes[SceneIds.Cinder] = new MapScene
             {
                 Id = SceneIds.Cinder,
@@ -223,7 +260,7 @@ namespace Novent.Tests.Gameplay.Player
                 },
                 Beacons = new[] { new BeaconPoint(RescuePods.DockBeaconId, new Vector2(4f, 4f), null) }
             };
-            _rig.Pods.BeginTrip(_rig.Map, _story);
+            _rig.Pods.BeginTrip(_rig.Map, _story, isCrewTrip);
             _rig.Flyer.Teleport(near);
         }
 

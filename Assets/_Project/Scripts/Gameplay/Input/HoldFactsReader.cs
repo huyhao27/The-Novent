@@ -1,4 +1,6 @@
 using Novent.Core;
+using Novent.Core.Session;
+using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.Gear;
@@ -27,7 +29,11 @@ namespace Novent.Gameplay.Input
                 running = hold.Option.Button;
             }
             var belt = Services.TryGet<IGear>(out var gear) ? gear.Belt : null;
-            return new HoldFacts(true, running, belt != null && DoesHold(belt.ActiveToolId), belt != null && belt.IsBeamActive);
+            var isSharing = Services.TryGet<IExpedition>(out var expedition)
+                && Services.TryGet<INetSession>(out var session)
+                && expedition.TryReadCrewOxygen(session.LocalPlayer, out var oxygen) && oxygen.IsSharing;
+            return new HoldFacts(true, running, belt != null && DoesHold(belt.ActiveToolId),
+                belt != null && belt.IsBeamActive, isSharing);
         }
 
         private static bool DoesHold(string toolId)

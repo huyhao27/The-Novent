@@ -112,9 +112,20 @@ namespace Novent.Gameplay.Hazards
                 var hazard = _hazards[i];
                 var isOff = IsOff(hazard);
                 hazard.MoveTo(_step, _stepSeconds, isOff);
-                if (!isOff && flyer != null)
+                if (isOff || flyer == null)
                 {
-                    hazard.TryHit(flyer, _step, _stepSeconds);
+                    continue;
+                }
+                hazard.TryHit(flyer, _step, _stepSeconds);
+                if (flyer.UsesHostOxygen)
+                {
+                    foreach (var guest in _flyers.All)
+                    {
+                        if (guest != flyer && guest.UsesHostOxygen)
+                        {
+                            hazard.TryHit(guest, _step, _stepSeconds);
+                        }
+                    }
                 }
             }
         }

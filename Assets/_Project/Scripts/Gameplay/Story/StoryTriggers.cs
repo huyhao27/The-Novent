@@ -118,6 +118,17 @@ namespace Novent.Gameplay.Story
             {
                 _towedPods.Add(e.PodId);
             }
+            if (e.IsCrewDelivery && IsHost)
+            {
+                if (e.PodId == GameIds.PodIngrid)
+                {
+                    Reach(GameIds.MilestoneIngrid);
+                }
+                else if (e.PodId == GameIds.PodLinh)
+                {
+                    Reach(GameIds.MilestoneLinh);
+                }
+            }
         }
 
         // Saved on the spot: Scrapmaw is down for good even if the crew does not make it home.
@@ -145,7 +156,8 @@ namespace Novent.Gameplay.Story
                 }
             }
             // Before the pods: Ingrid can only comment on a catch if they were already awake.
-            if (_story.HasReached(GameIds.MilestoneIngrid) && !_story.HasFlag(StoryFlags.FirstPerfectCatch)
+            if (_story.HasReached(GameIds.MilestoneIngrid) && !_towedPods.Contains(GameIds.PodIngrid)
+                && !_story.HasFlag(StoryFlags.FirstPerfectCatch)
                 && HasPerfectCatch(e.Result))
             {
                 _story.SetFlag(StoryFlags.FirstPerfectCatch);

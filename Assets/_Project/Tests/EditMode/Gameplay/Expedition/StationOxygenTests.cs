@@ -206,9 +206,9 @@ namespace Novent.Tests.Gameplay.Expedition
         {
             var guest = _rig.Session.Join(7);
             _rig.Depart();
-            _rig.Me.Oxygen = 0f;
+            _rig.Me.Oxygen = 1f;
             _rig.Flyers.TryGet(guest, out var guestFlyer);
-            ((FakeFlyer)guestFlyer).Oxygen = 0f;
+            ((FakeFlyer)guestFlyer).Oxygen = 1f;
             _rig.FlyHome();
             guestFlyer.Teleport(_rig.Flyers.Local.Position);
             _rig.Requests.Deliver(guest, new EndTripRequest { Outcome = TripOutcome.Returned });

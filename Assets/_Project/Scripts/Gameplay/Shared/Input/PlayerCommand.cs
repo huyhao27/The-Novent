@@ -28,6 +28,9 @@ namespace Novent.Gameplay.Shared.Input
 
         public bool RunHeld;
         public bool DashPressed;
+
+        /// <summary>The local camera cleared input, including any queued dash.</summary>
+        public bool IsInputReset;
         public bool InteractPressed;
         public bool InteractHeld;
         public bool RecallHeld;

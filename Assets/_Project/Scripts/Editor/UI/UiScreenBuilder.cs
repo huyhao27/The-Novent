@@ -153,6 +153,7 @@ namespace Novent.Editor.UI
             UiNodes.Column(suit, 18f, (int)Padding);
             draft.Show("_linesTitle", kit.Write(UiNodes.Item(suit, "Title"), TextStyle.Heading, ColorRole.Text));
             draft.Show("_lines", draft.FlowList(suit, "Lines", UiItemBuilder.PlainLineOnNavy));
+            draft.Show("_note", kit.Write(UiNodes.Item(suit, "Note"), TextStyle.Body, ColorRole.Warning));
             draft.Show("_stepper", kit.Add<Novent.UI.Widgets.UiStepper>(suit, UiWidgetBuilder.Stepper, "Stepper"));
             draft.Footer();
             draft.Save();

@@ -36,8 +36,14 @@ namespace Novent.Gameplay.Creatures
 
         private bool IsFromCrew(PlayerId sender) => _equipment != null && sender != _creatures.LocalPlayer;
 
+        private bool CanUseTools(PlayerId sender) => _creatures.CanUseTools(sender);
+
         private void HandleDamage(PlayerId sender, DamageCreatureRequest request)
         {
+            if (!CanUseTools(sender))
+            {
+                return;
+            }
             if (IsFromCrew(sender))
             {
                 _creatures.CrewDamage(sender, request.CreatureId, request.ToolId, _equipment.LevelOf(sender, request.ToolId));
@@ -49,6 +55,10 @@ namespace Novent.Gameplay.Creatures
 
         private void HandleStun(PlayerId sender, StunCreatureRequest request)
         {
+            if (!CanUseTools(sender))
+            {
+                return;
+            }
             if (IsFromCrew(sender))
             {
                 _creatures.CrewStun(sender, request.CreatureId, _equipment.LevelOf(sender, GameIds.StasisGun));
@@ -62,6 +72,10 @@ namespace Novent.Gameplay.Creatures
         {
             if (request.IsHeld)
             {
+                if (!CanUseTools(sender))
+                {
+                    return;
+                }
                 if (IsFromCrew(sender))
                 {
                     _creatures.CrewHold(sender, request.CreatureId);
@@ -79,7 +93,10 @@ namespace Novent.Gameplay.Creatures
 
         private void HandleCapture(PlayerId sender, CaptureCreatureRequest request)
         {
-            _creatures.Capture(sender, request.CreatureId);
+            if (CanUseTools(sender))
+            {
+                _creatures.Capture(sender, request.CreatureId);
+            }
         }
     }
 }

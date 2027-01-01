@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Novent.Core.Events;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Flow;
+using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Player;
 using NUnit.Framework;
 using UnityEngine;
@@ -26,6 +27,23 @@ namespace Novent.Tests.Gameplay.Player
         {
             TripCut.Playing = null;
             EventBusRegistry.ClearAll();
+        }
+
+        [Test]
+        public void Suffocating_CanOnlyFlyAtReducedSpeed_WithoutDamageOrDrain()
+        {
+            var flyer = _rig.Launch(isCrewTrip: true);
+            flyer.TankOxygen = 10d;
+            flyer.ApplyRescueTimers(12f, 0f);
+
+            _rig.Run(100, new PlayerCommand { Move = Vector2.right, DashPressed = true });
+
+            Assert.That(flyer.OwnVelocity.magnitude, Is.EqualTo(_rig.Stats.MaxSpeed * 0.4f).Within(Close));
+            Assert.That(flyer.IsDashing, Is.False);
+            Assert.That(flyer.CanInteract, Is.False);
+            Assert.That(flyer.RestoreOxygen(40f), Is.Zero);
+            Assert.That(flyer.Oxygen, Is.EqualTo(10f));
+            Assert.That(flyer.TakeHit(new FlyerHit { OxygenDamage = 10f }), Is.False);
         }
 
         [Test]

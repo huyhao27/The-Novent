@@ -81,6 +81,8 @@ namespace Novent.Gameplay.Creatures
 
         public CreatureMode Mode { get; private set; }
 
+        public bool IsPursuing => Mode is CreatureMode.Alert or CreatureMode.Chasing;
+
         /// <summary>Seconds left in a mode that ends by itself.</summary>
         public float ModeSeconds { get; private set; }
 

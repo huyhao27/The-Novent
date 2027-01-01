@@ -136,11 +136,12 @@ namespace Novent.UI.Trips
 
         private string BlockedReason()
         {
-            if (_flyers.Local != null && _flyers.Local.Oxygen <= 0f)
+            var flyer = _flyers.Local;
+            if (flyer != null && (flyer.IsSuffocating || flyer.Oxygen <= 0f))
             {
                 return Text.Get("ui.cargo.suffocating");
             }
-            if (_expedition.Current == null)
+            if (_expedition.Current == null || (flyer != null && !_expedition.IsFlying(flyer.Owner)))
             {
                 return Text.Get("ui.cargo.trip-over");
             }

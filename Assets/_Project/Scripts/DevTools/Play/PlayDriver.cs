@@ -143,6 +143,12 @@ namespace Novent.DevTools.Play
             Run(FireAt(new Vector2(x, z), slot, seconds));
         }
 
+        /// <summary>Holds the key that gives Oxygen to the crewmate next to the player.</summary>
+        public static void Share(float seconds)
+        {
+            Run(HoldShare(seconds));
+        }
+
         public static void GoHome()
         {
             var area = Services.Get<ITripMap>().Current.ReturnArea.Value;
@@ -313,6 +319,14 @@ namespace Novent.DevTools.Play
             {
                 var isReady = Services.Get<IGear>().Belt.ActiveIndex == slot - 1;
                 yield return new PlayerCommand { IsAiming = true, AimPoint = target, Slot = isReady ? 0 : slot, FireHeld = isReady };
+            }
+        }
+
+        private static IEnumerator<PlayerCommand> HoldShare(float seconds)
+        {
+            for (var end = Time.time + seconds; Time.time < end;)
+            {
+                yield return new PlayerCommand { ShareHeld = true };
             }
         }
 

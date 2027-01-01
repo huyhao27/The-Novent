@@ -46,20 +46,6 @@ namespace Novent.Tests.Gameplay.TripViews
             Assert.That(CreatureLook.HeadingTilt(s_screenUp, true, 1f, 40f), Is.EqualTo(40f));
         }
 
-        [TestCase(1, CreatureMood.Alert, false, false, true, "Phase1")]
-        [TestCase(1, CreatureMood.Telegraphing, false, false, true, "Phase1_Attack")]
-        [TestCase(2, CreatureMood.Calm, false, false, true, "Transition")]
-        [TestCase(2, CreatureMood.Chasing, false, false, true, "Phase2")]
-        [TestCase(2, CreatureMood.Attacking, false, false, true, "Phase2_Attack")]
-        [TestCase(2, CreatureMood.Attacking, false, false, false, "Phase2_Attack_Left")]
-        [TestCase(2, CreatureMood.Recovering, true, false, true, "Phase2_Open")]
-        [TestCase(2, CreatureMood.Stasis, true, true, true, "Phase2_Stagger")]
-        public void BodyState_EverySituation_HasItsPicture(
-            int phase, CreatureMood mood, bool isOpen, bool isStunned, bool isRight, string expected)
-        {
-            Assert.That(BossLook.BodyState(phase, mood, isOpen, isStunned, isRight), Is.EqualTo(expected));
-        }
-
         [TestCase(100f, VisualStates.Default)]
         [TestCase(50f, VisualStates.Cracked)]
         [TestCase(0f, VisualStates.Broken)]

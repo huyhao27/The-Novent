@@ -22,6 +22,13 @@ namespace Novent.Gameplay.Shared.Stage
             }
         }
 
+        /// <summary>Whether this painting's resource request has resolved, including an absent painting.</summary>
+        public bool IsReady(string id)
+        {
+            Request(id);
+            return _places.ContainsKey(id) || _requests[id].isDone;
+        }
+
         /// <returns>False while loading and when the place has no painting.</returns>
         public bool TryGet(string id, out PaintedPlace place)
         {

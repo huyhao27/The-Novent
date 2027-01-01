@@ -7,6 +7,9 @@ namespace Novent.Gameplay.Shared.Input
     {
         PlayerCommand Current { get; }
 
+        /// <summary>Cancels buffered gameplay actions on the first simulation step after the shot.</summary>
+        void ResetAfterCameraFilm() { }
+
         /// <summary>Replaces the keyboard and mouse (bots, tests). Null gives control back.</summary>
         void SetOverride(Func<PlayerCommand> source);
     }
