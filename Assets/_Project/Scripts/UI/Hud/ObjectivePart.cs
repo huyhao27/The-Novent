@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using Novent.Core;
 using Novent.Core.Events;
 using Novent.Gameplay.Shared.Audio;
+using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.Creatures;
 using Novent.Gameplay.Shared.Station;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Story;
@@ -46,6 +48,8 @@ namespace Novent.UI.Hud
 
         private IStory _story;
         private IStationGuide _guide;
+        private ICreatures _creatures;
+        private Shown<int> _shownFight;
         private Shown<string> _shownObjective;
         private Shown<string> _shownHint;
         private bool _isDirty;
@@ -55,6 +59,8 @@ namespace Novent.UI.Hud
         {
             _story = Services.Get<IStory>();
             Services.TryGet(out _guide);
+            Services.TryGet(out _creatures);
+            _shownFight.Forget();
             Services.TryGet(out _preferences);
             _isOpen = false;
             _popLeft = 0f;
@@ -83,15 +89,31 @@ namespace Novent.UI.Hud
             EventBus<RoomRepairedEvent>.Unsubscribe(HandleRoom);
         }
 
+        /// <summary>What to do right now in the boss fight. Bosses have no health bar (D-EXP-30).</summary>
+        public static TextRef FightLine(IBoss boss)
+        {
+            if (boss == null || !boss.IsFighting)
+            {
+                return default;
+            }
+            return boss.Phase == 1 ? new TextRef("ui.hud.boss-anchors", boss.AnchorsLeft) : new TextRef("ui.hud.boss-loose");
+        }
+
         public override void Refresh(float deltaTime)
         {
+            var boss = _creatures?.Boss;
+            var isFighting = boss != null && boss.IsFighting;
+            if (_shownFight.Changes(!isFighting ? -1 : boss.Phase == 1 ? boss.AnchorsLeft : 0))
+            {
+                _isDirty = true;
+            }
             if (_isDirty)
             {
                 _isDirty = false;
                 Rewrite();
             }
             _left -= deltaTime;
-            SetActive(_card, _staysOpen || _left > 0f);
+            SetActive(_card, _staysOpen || isFighting || _left > 0f);
             if (_popLeft > 0f)
             {
                 _popLeft = Mathf.Max(0f, _popLeft - deltaTime);
@@ -102,7 +124,9 @@ namespace Novent.UI.Hud
 
         private void Rewrite()
         {
-            var objective = _story.Objective.IsEmpty ? null : Text.Get("ui.hud.goal", _story.Objective);
+            var fight = FightLine(_creatures?.Boss);
+            var task = fight.IsEmpty ? _story.Objective : fight;
+            var objective = task.IsEmpty ? null : Text.Get("ui.hud.goal", task);
             if (_shownObjective.Changes(objective))
             {
                 _isOpen = false;

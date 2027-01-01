@@ -3,6 +3,7 @@ using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Map;
 using Novent.UI.Hints;
 using Novent.Tests.UI.Fakes;
+using Novent.Tests.Gameplay.Audio;
 using Novent.UI.Hud;
 using NUnit.Framework;
 using UnityEngine;
@@ -250,6 +251,20 @@ namespace Novent.Tests.UI
 
             Assert.That(alongBottom, Is.EqualTo(corner + new Vector2(40f, 0f)));
             Assert.That(alongRight, Is.EqualTo(side + new Vector2(0f, -20f)));
+        }
+
+        [Test]
+        public void FightLine_OnlyDuringTheFight_SaysWhatToDoNow()
+        {
+            var boss = new FakeBoss { AnchorsLeft = 2 };
+            Assert.That(ObjectivePart.FightLine(null).IsEmpty, Is.True);
+            Assert.That(ObjectivePart.FightLine(boss).IsEmpty, Is.True);
+
+            boss.IsFighting = true;
+            Assert.That(ObjectivePart.FightLine(boss).ToString(), Is.EqualTo("ui.hud.boss-anchors(2)"));
+
+            boss.Phase = 2;
+            Assert.That(ObjectivePart.FightLine(boss).Key, Is.EqualTo("ui.hud.boss-loose"));
         }
 
         [Test]
