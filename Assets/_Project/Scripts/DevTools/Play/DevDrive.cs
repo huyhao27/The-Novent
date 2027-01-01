@@ -47,6 +47,10 @@ namespace Novent.DevTools.Play
 
         private void Update()
         {
+            if (Time.unscaledDeltaTime > 0.03f)
+            {
+                Debug.Log($"[Hitch] {Time.unscaledDeltaTime * 1000f:0}ms at {Time.time:0.00}");
+            }
             if (Time.unscaledTime < _nextPoll)
             {
                 return;
