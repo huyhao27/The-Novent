@@ -26,6 +26,11 @@ namespace Novent.Gameplay.Visuals
         private const float ChokeShake = 0.04f * Mathf.Rad2Deg;
         private const float ChokeShakeRate = 26f;
 
+        // StationMovement FootContactLength: u the floor passes under one foot.
+        private const float FootContact = 0.5f;
+        private const float MostContact = 0.64f;
+
+        private static readonly string[] s_legs = { "P", "T" };
         private static readonly string[] s_spine = { "song1", "song2", "song3", "dau" };
         private static readonly int s_stride = Animator.StringToHash("Stride");
         private static readonly int s_once = Animator.StringToHash("Once");
@@ -45,6 +50,13 @@ namespace Novent.Gameplay.Visuals
         private readonly Dictionary<string, Transform> _tools = new();
         private readonly Transform[][] _spines = new Transform[2][];
         private Transform _socket;
+        // Station legs of a player, right then left: thigh, shin, foot, the helper at the knee.
+        private readonly Transform[][] _legs = new Transform[2][];
+        private readonly FootLock[] _feet = { new(), new() };
+        private float _stride;
+        private float _lastStride;
+        private float _contact = MostContact;
+        private float _speed;
         private Transform _tool;
         private MaterialPropertyBlock _block;
         private CharacterSuit _suit;
@@ -110,6 +122,14 @@ namespace Novent.Gameplay.Visuals
                 animators[suit].cullingMode = AnimatorCullingMode.AlwaysAnimate;
             }
 
+            // Residents have no space suit and keep their clips as they are.
+            for (var i = 0; i < 2 && _space != null && _station != null; i++)
+            {
+                var root = _station.transform;
+                var side = s_legs[i];
+                _legs[i] = new[] { Find(root, "dui" + side), Find(root, "ongChan" + side), Find(root, "banChan" + side), Find(root, "goiPhu" + side) };
+            }
+
             GetComponentsInChildren(true, _bodies);
             _station.gameObject.SetActive(_space == null);
         }
@@ -151,6 +171,7 @@ namespace Novent.Gameplay.Visuals
 
         public void SetStride(float phase)
         {
+            _stride = phase;
             if (Body.isActiveAndEnabled)
             {
                 Body.SetFloat(s_stride, Mathf.Repeat(phase, 1f));
@@ -320,7 +341,67 @@ namespace Novent.Gameplay.Visuals
         private void LateUpdate()
         {
             Twist();
+            PlantFeet(Time.deltaTime);
             DrawFaint();
+        }
+
+        private void PlantFeet(float delta)
+        {
+            if (_legs[0] == null || _suit != CharacterSuit.Station || (_clip != "Stand" && _clip != "Walk" && _clip != "Run"))
+            {
+                _feet[0].Reset();
+                _feet[1].Reset();
+                return;
+            }
+
+            for (var i = 0; i < 2; i++)
+            {
+                var leg = _legs[i];
+                if (leg[0] == null || leg[1] == null || leg[2] == null)
+                {
+                    continue;
+                }
+
+                var ankle = leg[2].position;
+                var phase = Mathf.Repeat(_stride - FootLock.ClipLead - 0.5f * i, 1f);
+                var at = _feet[i].Step(new Vector2(ankle.x, ankle.z), _speed > MovingSpeed, phase, _contact,
+                    _feet[1 - i].IsPlanted, delta, out var lift);
+                Reach(leg, new Vector3(at.x, ankle.y + lift * leg[0].lossyScale.y, at.y));
+            }
+        }
+
+        // Two bones to a point, the knee bending the way the clip had it; the sole keeps its angle.
+        private void Reach(Transform[] leg, Vector3 target)
+        {
+            var (thigh, shin, foot, knee) = (leg[0], leg[1], leg[2], leg[3]);
+            var flat = foot.rotation;
+            var upper = shin.position - thigh.position;
+            var lower = foot.position - shin.position;
+            var a = upper.magnitude;
+            var b = lower.magnitude;
+            if (a < 1e-5f || b < 1e-5f)
+            {
+                return;
+            }
+
+            var far = Mathf.Clamp((target - thigh.position).magnitude, Mathf.Abs(a - b) + 1e-4f, (a + b) * 0.9995f);
+            var axis = Vector3.Cross(upper, lower);
+            if (axis.sqrMagnitude < 1e-10f)
+            {
+                axis = transform.right;
+            }
+
+            var bend = 180f - Mathf.Acos(Mathf.Clamp((a * a + b * b - far * far) / (2f * a * b), -1f, 1f)) * Mathf.Rad2Deg;
+            var before = shin.localRotation;
+            shin.rotation = Quaternion.AngleAxis(bend - Vector3.Angle(upper, lower), axis.normalized) * shin.rotation;
+            if (knee != null)
+            {
+                knee.localRotation = Quaternion.Slerp(Quaternion.identity, shin.localRotation * Quaternion.Inverse(before), 0.5f)
+                    * knee.localRotation;
+            }
+
+            thigh.rotation = Quaternion.FromToRotation(foot.position - thigh.position, target - thigh.position) * thigh.rotation;
+            foot.rotation = flat;
         }
 
         // Legs go the way of travel, else where the body faces.
@@ -331,6 +412,21 @@ namespace Novent.Gameplay.Visuals
             var isMoving = !isJump && delta > 0f && step.magnitude > MovingSpeed * delta;
             _lastPlane = _plane;
             _isPlaced = true;
+            _speed = isMoving ? step.magnitude / delta : 0f;
+            if (isJump)
+            {
+                _feet[0].Reset();
+                _feet[1].Reset();
+            }
+
+            // How long a double step is follows from how far the body went while the clip advanced.
+            var advanced = Mathf.Repeat(_stride - _lastStride, 1f);
+            _lastStride = _stride;
+            if (isMoving && advanced > 0.001f && advanced < 0.5f)
+            {
+                var length = step.magnitude / advanced;
+                _contact = Mathf.Lerp(_contact, Mathf.Min(MostContact, FootContact / Mathf.Max(0.12f, length)), 1f - Mathf.Exp(-10f * delta));
+            }
 
             var wanted = isMoving ? step : _facing;
             var from = new Vector3(_hips.x, 0f, _hips.y);
