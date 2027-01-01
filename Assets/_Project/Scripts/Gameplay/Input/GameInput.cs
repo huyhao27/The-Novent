@@ -98,16 +98,9 @@ namespace Novent.Gameplay.Input
             var now = Time.unscaledTimeAsDouble;
             foreach (var control in action.controls)
             {
-                if (control is KeyControl key)
+                if (control.device is Keyboard keyboard)
                 {
-                    var keyboard = (Keyboard)key.device;
-                    if (key.wasPressedThisFrame && key.keyCode != Key.Escape && key.keyCode != Key.Tab
-                        && (key.keyCode < Key.F1 || key.keyCode > Key.F12)
-                        && !keyboard.ctrlKey.isPressed && !keyboard.altKey.isPressed && !keyboard.leftMetaKey.isPressed
-                        && !keyboard.rightMetaKey.isPressed)
-                    {
-                        isPressed = true;
-                    }
+                    isPressed |= FilmKeyPressed(keyboard);
                 }
                 else if (control.device is Gamepad pad && control is ButtonControl button)
                 {
@@ -120,6 +113,25 @@ namespace Novent.Gameplay.Input
                 }
             }
             return isPressed;
+        }
+
+        // The binding only selects the keyboard: a wildcard over its keys does not resolve.
+        private static bool FilmKeyPressed(Keyboard keyboard)
+        {
+            if (keyboard.ctrlKey.isPressed || keyboard.altKey.isPressed || keyboard.leftMetaKey.isPressed
+                || keyboard.rightMetaKey.isPressed)
+            {
+                return false;
+            }
+            foreach (var key in keyboard.allKeys)
+            {
+                if (key != null && key.wasPressedThisFrame && key.keyCode != Key.Escape && key.keyCode != Key.Tab
+                    && (key.keyCode < Key.F1 || key.keyCode > Key.F12))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private bool ReadFilmRepeat(ButtonControl button, float threshold, double now)

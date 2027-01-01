@@ -163,7 +163,7 @@ namespace Novent.Tests.Gameplay.Input
         {
             var action = _actions.FindActionMap("UI").FindAction("FilmAdvance");
             Assert.That(action, Is.Not.Null);
-            Assert.That(action.bindings.Select(binding => binding.path), Does.Contain("<Keyboard>/*"));
+            Assert.That(action.bindings.Select(binding => binding.path), Does.Contain("<Keyboard>/anyKey"));
             Assert.That(action.bindings.Select(binding => binding.path), Does.Contain("<Gamepad>/buttonSouth"));
             Assert.That(_actions.FindActionMap("Flight").FindAction("FilmAdvance"), Is.Null);
             Assert.That(_actions.FindActionMap("Walk").FindAction("FilmAdvance"), Is.Null);
