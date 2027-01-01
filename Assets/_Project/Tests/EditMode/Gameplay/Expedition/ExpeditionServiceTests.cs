@@ -264,8 +264,66 @@ namespace Novent.Tests.Gameplay.Expedition
             Carry("RES-101", 2);
             ((FakeCargo)_rig.Gear.CargoOf(guest)).ItemList.Add(new ItemAmount("RES-101", 3));
             _rig.FlyHome();
+            Assert.That(_rig.Expedition.Current, Is.Not.Null, "the guest is still out");
+            Assert.That(_rig.Storage.Count("RES-101"), Is.Zero);
 
+            FlyHome(guest);
+
+            Assert.That(_rig.Expedition.Current, Is.Null);
             Assert.That(_rig.Storage.Count("RES-101"), Is.EqualTo(5));
+        }
+
+        [Test]
+        public void Crew_OneHomeAndOneOutOfOxygen_KeepsWhatWasFlownHome()
+        {
+            var guest = _rig.Session.Join(7);
+            _rig.Depart();
+            Carry("RES-101", 2);
+            ((FakeCargo)_rig.Gear.CargoOf(guest)).ItemList.Add(new ItemAmount("RES-101", 3));
+            _rig.FlyHome();
+
+            _rig.Requests.Deliver(guest, new EndTripRequest { Outcome = TripOutcome.OutOfOxygen });
+            _rig.Step();
+
+            Assert.That(_rig.Expedition.LastResult.Outcome, Is.EqualTo(TripOutcome.Returned));
+            Assert.That(_rig.Storage.Count("RES-101"), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Crew_GuestRejoinsWithAFullTank_HostStillTellsTheOldOxygen()
+        {
+            var guest = _rig.Session.Join(7, "returning-player");
+            _rig.Depart();
+            _rig.Flyers.TryGet(guest, out var flyer);
+            ((FakeFlyer)flyer).Oxygen = 50f;
+            _rig.Step();
+
+            _rig.Session.Leave(guest);
+            _rig.Session.Join(7, "returning-player");
+            ((FakeFlyer)flyer).Oxygen = 100f;
+            _rig.Step();
+
+            var bytes = new System.IO.MemoryStream();
+            using (var writer = new System.IO.BinaryWriter(bytes, System.Text.Encoding.UTF8, true))
+            {
+                _rig.Expedition.WriteSync(writer);
+            }
+
+            bytes.Position = 0;
+            var reader = new System.IO.BinaryReader(bytes);
+            Assert.That(reader.ReadInt32(), Is.Zero, "nobody is home");
+            Assert.That(reader.ReadInt32(), Is.EqualTo(1));
+            Assert.That(reader.ReadUInt64(), Is.EqualTo(7UL));
+            Assert.That(reader.ReadSingle(), Is.EqualTo(50f));
+        }
+
+        // The guest's flyer is put where the host's one came home.
+        private void FlyHome(PlayerId guest)
+        {
+            _rig.Flyers.TryGet(guest, out var flyer);
+            flyer.Teleport(_rig.Flyers.Local.Position);
+            _rig.Requests.Deliver(guest, new EndTripRequest { Outcome = TripOutcome.Returned });
+            _rig.Step();
         }
 
         [Test]
@@ -281,6 +339,22 @@ namespace Novent.Tests.Gameplay.Expedition
 
             _rig.Expedition.Follow(new TripHeader { SceneId = "" });
 
+            Assert.That(_rig.Expedition.Current, Is.Null);
+        }
+
+        [Test]
+        public void Follow_HostEndedTheTrip_ClientGetsTheReport()
+        {
+            var ended = 0;
+            EventBus<TripEndedEvent>.Subscribe(_ => ended++);
+            _rig.Session.IsHost = false;
+            _rig.Expedition.Follow(new TripHeader { IsRunning = true, TripIndex = 3, Seed = 9u, SceneId = SceneIds.Belt });
+
+            _rig.Expedition.Follow(
+                new TripHeader { SceneId = "", EndedTripIndex = 3, Outcome = (int)TripOutcome.Returned });
+
+            Assert.That(ended, Is.EqualTo(1));
+            Assert.That(_rig.Expedition.LastResult.TripIndex, Is.EqualTo(3));
             Assert.That(_rig.Expedition.Current, Is.Null);
         }
 

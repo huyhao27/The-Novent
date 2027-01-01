@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text;
 using Novent.Core;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Expedition;
@@ -20,6 +22,11 @@ namespace Novent.Net
         private const string DownName = "Novent.CrewAll";
         private const int MaxPlayers = 8;
         private const int BufferSize = 1200;
+        private const string StateName = "Novent.Trip";
+        // 10 states a second at the default tick, and all of them again every 3 s: a client that
+        // was not listening yet, or joined just now, needs nothing else.
+        private const int StateEveryTicks = 3;
+        private const int ResendEveryTicks = 90;
 
         private readonly NetworkManager _network;
         private readonly Func<ICrewMirror> _crew;
@@ -27,6 +34,13 @@ namespace Novent.Net
         private readonly Dictionary<ulong, CrewSample> _latest = new();
         private readonly List<CrewSample> _all = new(MaxPlayers);
         private readonly List<CrewSample> _others = new(MaxPlayers);
+        private readonly Dictionary<string, byte[]> _sent = new();
+        // Client side: states that arrived before this machine's trip was up.
+        private readonly Dictionary<string, (int Trip, byte[] Data)> _pending = new();
+        private readonly List<string> _applied = new();
+        private readonly MemoryStream _stream = new();
+        private int _ticks;
+        private int _listeners;
 
         private readonly Func<ulong, PlayerId> _playerOf;
 
@@ -51,6 +65,7 @@ namespace Novent.Net
             else
             {
                 _network.CustomMessagingManager.RegisterNamedMessageHandler(DownName, HandleDown);
+                _network.CustomMessagingManager.RegisterNamedMessageHandler(StateName, HandleState);
             }
             _network.NetworkTickSystem.Tick += Send;
         }
@@ -63,6 +78,8 @@ namespace Novent.Net
             }
             _network.CustomMessagingManager?.UnregisterNamedMessageHandler(UpName);
             _network.CustomMessagingManager?.UnregisterNamedMessageHandler(DownName);
+            _network.CustomMessagingManager?.UnregisterNamedMessageHandler(StateName);
+            _pending.Clear();
             _latest.Clear();
             _others.Clear();
             _crew()?.Apply(_others);
@@ -78,6 +95,7 @@ namespace Novent.Net
             if (_network.IsServer)
             {
                 SendDown(crew);
+                SendStates();
             }
             else if (_network.IsConnectedClient)
             {
@@ -141,6 +159,112 @@ namespace Novent.Net
             }
         }
 
+        private void SendStates()
+        {
+            var connected = _network.ConnectedClientsIds;
+            if (connected.Count != _listeners || ++_ticks % ResendEveryTicks == 0)
+            {
+                _listeners = connected.Count;
+                _sent.Clear();
+            }
+            var trip = _trip();
+            if (connected.Count < 2 || _ticks % StateEveryTicks != 0 || trip == null)
+            {
+                return;
+            }
+            var header = trip.ReadHeader();
+            if (!header.IsRunning)
+            {
+                _sent.Clear();
+                return;
+            }
+            var parts = trip.Synced;
+            for (var i = 0; i < parts.Count; i++)
+            {
+                var data = Capture(parts[i]);
+                if (_sent.TryGetValue(parts[i].SyncKey, out var last) && Same(last, data))
+                {
+                    continue;
+                }
+                _sent[parts[i].SyncKey] = data;
+                Send(parts[i].SyncKey, header.TripIndex, data);
+            }
+        }
+
+        private byte[] Capture(ITripSynced part)
+        {
+            _stream.SetLength(0);
+            using (var writer = new BinaryWriter(_stream, Encoding.UTF8, true))
+            {
+                part.WriteSync(writer);
+            }
+            return _stream.ToArray();
+        }
+
+        private void Send(string key, int tripIndex, byte[] data)
+        {
+            var size = sizeof(int) * 2 + FastBufferWriter.GetWriteSize(key, true) + data.Length;
+            using var writer = new FastBufferWriter(size, Allocator.Temp);
+            writer.WriteValueSafe(tripIndex);
+            writer.WriteValueSafe(key, true);
+            writer.WriteValueSafe(data.Length);
+            writer.WriteBytesSafe(data);
+            var connected = _network.ConnectedClientsIds;
+            for (var i = 0; i < connected.Count; i++)
+            {
+                if (connected[i] != NetworkManager.ServerClientId)
+                {
+                    _network.CustomMessagingManager.SendNamedMessage(
+                        StateName, connected[i], writer, NetworkDelivery.ReliableFragmentedSequenced);
+                }
+            }
+        }
+
+        private static bool Same(byte[] a, byte[] b)
+        {
+            return a.AsSpan().SequenceEqual(b);
+        }
+
+        private void HandleState(ulong senderId, FastBufferReader reader)
+        {
+            reader.ReadValueSafe(out int tripIndex);
+            reader.ReadValueSafe(out string key, true);
+            reader.ReadValueSafe(out int length);
+            var data = new byte[length];
+            reader.ReadBytesSafe(ref data, length);
+            _pending[key] = (tripIndex, data);
+            ApplyPending();
+        }
+
+        private void ApplyPending()
+        {
+            var trip = _trip();
+            if (trip == null || _pending.Count == 0)
+            {
+                return;
+            }
+            var header = trip.ReadHeader();
+            if (!header.IsRunning)
+            {
+                return;
+            }
+            var parts = trip.Synced;
+            _applied.Clear();
+            for (var i = 0; i < parts.Count; i++)
+            {
+                if (_pending.TryGetValue(parts[i].SyncKey, out var state) && state.Trip == header.TripIndex)
+                {
+                    using var reader = new BinaryReader(new MemoryStream(state.Data));
+                    parts[i].ReadSync(reader);
+                    _applied.Add(parts[i].SyncKey);
+                }
+            }
+            foreach (var key in _applied)
+            {
+                _pending.Remove(key);
+            }
+        }
+
         // The sender is the connection, never what the message says.
         private void HandleUp(ulong senderId, FastBufferReader reader)
         {
@@ -167,6 +291,7 @@ namespace Novent.Net
             }
             // The trip first: flyers are only drawn once this machine has its own.
             _trip()?.Follow(header);
+            ApplyPending();
             _crew()?.Apply(_others);
         }
     }

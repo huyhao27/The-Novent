@@ -1,3 +1,5 @@
+using Novent.Gameplay.Shared.Equipment;
+using Novent.Gameplay.Shared.Common;
 using System;
 using Novent.Core.Requests;
 using Novent.Core.Session;
@@ -11,8 +13,11 @@ namespace Novent.Gameplay.Creatures
         private readonly IRequestChannel _requests;
         private readonly CreatureSystem _creatures;
 
-        public CreatureRequests(IRequestChannel requests, CreatureSystem creatures)
+        private readonly IEquipment _equipment;
+
+        public CreatureRequests(IRequestChannel requests, CreatureSystem creatures, IEquipment equipment = null)
         {
+            _equipment = equipment;
             _requests = requests;
             _creatures = creatures;
             _requests.Register<DamageCreatureRequest>(HandleDamage);
@@ -29,13 +34,27 @@ namespace Novent.Gameplay.Creatures
             _requests.Unregister<CaptureCreatureRequest>(HandleCapture);
         }
 
+        private bool IsFromCrew(PlayerId sender) => _equipment != null && sender != _creatures.LocalPlayer;
+
         private void HandleDamage(PlayerId sender, DamageCreatureRequest request)
         {
+            if (IsFromCrew(sender))
+            {
+                _creatures.CrewDamage(sender, request.CreatureId, request.ToolId, _equipment.LevelOf(request.ToolId));
+                return;
+            }
+
             _creatures.Damage(sender, request.CreatureId, request.Amount, request.ToolId);
         }
 
         private void HandleStun(PlayerId sender, StunCreatureRequest request)
         {
+            if (IsFromCrew(sender))
+            {
+                _creatures.CrewStun(sender, request.CreatureId, _equipment.LevelOf(GameIds.StasisGun));
+                return;
+            }
+
             _creatures.Stun(request.CreatureId, request.Seconds);
         }
 
@@ -43,7 +62,14 @@ namespace Novent.Gameplay.Creatures
         {
             if (request.IsHeld)
             {
-                _creatures.Hold(sender, request.CreatureId);
+                if (IsFromCrew(sender))
+                {
+                    _creatures.CrewHold(sender, request.CreatureId);
+                }
+                else
+                {
+                    _creatures.Hold(sender, request.CreatureId);
+                }
             }
             else
             {

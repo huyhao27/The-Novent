@@ -1,3 +1,4 @@
+using System.IO;
 using System;
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Common;
@@ -14,7 +15,7 @@ namespace Novent.Gameplay.Hazards
     /// The hazards of the space the crew is in. The clock runs through scene changes, so a hazard is
     /// where it would have been.
     /// </summary>
-    public sealed class HazardField : IHazards, ITripParticipant, ISimulationSystem
+    public sealed class HazardField : IHazards, ITripParticipant, ISimulationSystem, ITripSynced
     {
         private readonly IReadOnlyDictionary<string, HazardProfile> _profiles;
         private readonly Func<IFlyers> _flyersSource;
@@ -41,6 +42,22 @@ namespace Novent.Gameplay.Hazards
         public bool IsRunning { get; private set; }
 
         public IReadOnlyList<IHazard> Active => _hazards;
+
+        // Cycles count steps from departure, so the host's count puts both machines on the same beat.
+        private const long DriftSteps = 5;
+
+        public string SyncKey => "hazards";
+
+        public void WriteSync(BinaryWriter writer) => writer.Write(_step);
+
+        public void ReadSync(BinaryReader reader)
+        {
+            var step = reader.ReadInt64();
+            if (Math.Abs(step - _step) > DriftSteps)
+            {
+                _step = step;
+            }
+        }
 
         public Vector2 FlowAt(Vector2 point, float radius)
         {

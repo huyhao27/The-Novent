@@ -180,6 +180,9 @@ namespace Novent.Tests.Gameplay.Expedition
             _rig.Flyers.TryGet(guest, out var guestFlyer);
             ((FakeFlyer)guestFlyer).Oxygen = 120f;
             _rig.FlyHome();
+            guestFlyer.Teleport(_rig.Flyers.Local.Position);
+            _rig.Requests.Deliver(guest, new EndTripRequest { Outcome = TripOutcome.Returned });
+            _rig.Step();
 
             RequestPump(true);
             _rig.Requests.Deliver(guest, new PumpOxygenRequest { IsPumping = true });
@@ -207,6 +210,9 @@ namespace Novent.Tests.Gameplay.Expedition
             _rig.Flyers.TryGet(guest, out var guestFlyer);
             ((FakeFlyer)guestFlyer).Oxygen = 0f;
             _rig.FlyHome();
+            guestFlyer.Teleport(_rig.Flyers.Local.Position);
+            _rig.Requests.Deliver(guest, new EndTripRequest { Outcome = TripOutcome.Returned });
+            _rig.Step();
 
             RequestPump(true, departWhenFull: true);
             _rig.Expedition.Step(2f);

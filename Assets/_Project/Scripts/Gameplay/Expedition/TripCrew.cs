@@ -50,6 +50,8 @@ namespace Novent.Gameplay.Expedition
 
         public void MoveTo(string sceneId) => (_map() as IMovableMap)?.MoveTo(sceneId);
 
+        public void FollowMap(bool isFirstMap) => (_map() as IMovableMap)?.FollowHost(isFirstMap);
+
         public bool IsLocal(PlayerId player)
         {
             return player == _session().LocalPlayer;
@@ -73,6 +75,10 @@ namespace Novent.Gameplay.Expedition
         }
 
         /// <summary>Null when that player carries nothing at all.</summary>
+        public void BoardLocal() => (_flyers()?.Local as ICrewFlyer)?.Board();
+
+        public void ResumeLocalOxygen(float oxygen) => (_flyers()?.Local as ICrewFlyer)?.ResumeOxygen(oxygen);
+
         public ICargo CargoOf(PlayerId player)
         {
             return _gear()?.CargoOf(player);

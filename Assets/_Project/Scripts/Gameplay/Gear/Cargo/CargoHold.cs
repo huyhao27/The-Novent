@@ -1,3 +1,4 @@
+using System.IO;
 using System;
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Common;
@@ -124,6 +125,63 @@ namespace Novent.Gameplay.Gear.Cargo
             Bottles--;
             Recount();
             return true;
+        }
+
+        public void Write(BinaryWriter writer)
+        {
+            writer.Write(Bottles);
+            writer.Write(_items.Count);
+            foreach (var item in _items)
+            {
+                writer.Write(item.ItemId);
+                writer.Write(item.Quantity);
+            }
+
+            writer.Write(_specimens.Count);
+            foreach (var specimen in _specimens)
+            {
+                Write(writer, specimen);
+            }
+        }
+
+        /// <summary>Client: holds exactly what the host says.</summary>
+        public void Read(BinaryReader reader)
+        {
+            Bottles = reader.ReadInt32();
+            _items.Clear();
+            for (var count = reader.ReadInt32(); count > 0; count--)
+            {
+                _items.Add(new ItemAmount(reader.ReadString(), reader.ReadInt32()));
+            }
+
+            _specimens.Clear();
+            for (var count = reader.ReadInt32(); count > 0; count--)
+            {
+                _specimens.Add(ReadSpecimen(reader));
+            }
+
+            Recount();
+        }
+
+        public static void Write(BinaryWriter writer, in Specimen specimen)
+        {
+            writer.Write(specimen.Id);
+            writer.Write(specimen.SpeciesId);
+            writer.Write(specimen.WeightGrams);
+            writer.Write(specimen.IsLive);
+            writer.Write(specimen.Stars);
+        }
+
+        public static Specimen ReadSpecimen(BinaryReader reader)
+        {
+            return new Specimen
+            {
+                Id = reader.ReadString(),
+                SpeciesId = reader.ReadString(),
+                WeightGrams = reader.ReadInt32(),
+                IsLive = reader.ReadBoolean(),
+                Stars = reader.ReadInt32()
+            };
         }
 
         private int IndexOf(string itemId)

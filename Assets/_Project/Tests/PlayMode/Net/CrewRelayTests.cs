@@ -18,7 +18,7 @@ namespace Novent.Tests.Net
         private const ushort Port = 47772;
         private const float TimeoutSeconds = 10f;
 
-        private sealed class Mirror : ICrewMirror, ITripMirror
+        private sealed class Mirror : ICrewMirror, ITripMirror, ITripSynced
         {
             public CrewSample Local;
             public TripHeader Trip;
@@ -35,6 +35,12 @@ namespace Novent.Tests.Net
             public TripHeader ReadHeader() => Trip;
 
             public void Follow(in TripHeader header) => Trip = header;
+
+            public int Value;
+            public IReadOnlyList<ITripSynced> Synced => new ITripSynced[] { this };
+            public string SyncKey => "test";
+            public void WriteSync(System.IO.BinaryWriter writer) => writer.Write(Value);
+            public void ReadSync(System.IO.BinaryReader reader) => Value = reader.ReadInt32();
         }
 
         private readonly Mirror _onHost = new();
@@ -87,6 +93,16 @@ namespace Novent.Tests.Net
             Assert.That(host.Oxygen, Is.EqualTo(80f));
             Assert.That(_onClient.Trip.Seed, Is.EqualTo(77u));
             Assert.That(_onClient.Trip.SceneId, Is.EqualTo("belt"));
+        }
+
+        [UnityTest]
+        public IEnumerator Ticks_CarryATripPartAndItsChanges()
+        {
+            _onHost.Value = 5;
+            yield return Until(() => _onClient.Value == 5);
+
+            _onHost.Value = 9;
+            yield return Until(() => _onClient.Value == 9);
         }
 
         private static NetworkManager Create(string name)

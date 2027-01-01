@@ -1,3 +1,4 @@
+using System.IO;
 using System;
 using System.Collections.Generic;
 using Novent.Core.Events;
@@ -24,7 +25,7 @@ namespace Novent.Gameplay.Gear
     /// Gear on a trip: the local player's belt, everyone's Cargo and the drops. Steps before creatures and
     /// the flyer, so it works with where the flyer ended the step before.
     /// </summary>
-    public sealed class GearSystem : IGearAuthority, ISimulationSystem, ITripParticipant, IDisposable
+    public sealed class GearSystem : IGearAuthority, ISimulationSystem, ITripParticipant, IDisposable, ITripSynced
     {
         private const string CrewScalingTable = "CombatScalingProfile";
         private const string ResistanceField = "CaptureResistanceScale";
@@ -72,6 +73,12 @@ namespace Novent.Gameplay.Gear
         }
 
         public GearSettings Settings { get; }
+
+        public string SyncKey => _loot.SyncKey;
+
+        public void WriteSync(BinaryWriter writer) => _loot.WriteSync(writer);
+
+        public void ReadSync(BinaryReader reader) => _loot.ReadSync(reader);
         public ICargo Cargo => _belt != null ? _loot.HoldOf(_owner) : null;
         public IToolbelt Belt => _belt;
         public IReadOnlyList<GroundDrop> Drops => _loot.Drops;

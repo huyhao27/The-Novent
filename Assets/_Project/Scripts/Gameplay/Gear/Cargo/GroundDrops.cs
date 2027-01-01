@@ -1,3 +1,5 @@
+using System.IO;
+using Novent.Gameplay.Shared.Expedition;
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Content;
@@ -61,6 +63,63 @@ namespace Novent.Gameplay.Gear.Cargo
             if (!isDrifting)
             {
                 _drifts[_drifts.Count - 1] = default;
+            }
+        }
+
+        public void Write(BinaryWriter writer)
+        {
+            writer.Write(_drops.Count);
+            foreach (var drop in _drops)
+            {
+                writer.Write(drop.Id);
+                writer.Write(drop.SceneId);
+                writer.Write(drop.Position);
+                writer.Write(drop.Specimen.HasValue);
+                if (drop.Specimen.HasValue)
+                {
+                    CargoHold.Write(writer, drop.Specimen.Value);
+                }
+                else
+                {
+                    writer.Write(drop.Item.ItemId);
+                    writer.Write(drop.Item.Quantity);
+                }
+            }
+        }
+
+        /// <summary>Client: the drops the host has. They do not drift by themselves here.</summary>
+        public void Read(BinaryReader reader)
+        {
+            var known = new Dictionary<string, GroundDrop>();
+            foreach (var drop in _drops)
+            {
+                known[drop.Id] = drop;
+            }
+
+            _drops.Clear();
+            _drifts.Clear();
+            for (var count = reader.ReadInt32(); count > 0; count--)
+            {
+                var id = reader.ReadString();
+                var sceneId = reader.ReadString();
+                var position = reader.ReadVector2();
+                if (!known.TryGetValue(id, out var drop))
+                {
+                    drop = new GroundDrop(id, sceneId, position);
+                }
+
+                drop.Position = position;
+                if (reader.ReadBoolean())
+                {
+                    drop.Specimen = CargoHold.ReadSpecimen(reader);
+                }
+                else
+                {
+                    drop.Item = new ItemAmount(reader.ReadString(), reader.ReadInt32());
+                }
+
+                _drops.Add(drop);
+                _drifts.Add(default);
             }
         }
 
