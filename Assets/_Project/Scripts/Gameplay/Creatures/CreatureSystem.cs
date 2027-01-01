@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Novent.Core.Events;
 using Novent.Core.Rng;
 using Novent.Core.Session;
@@ -21,7 +22,7 @@ namespace Novent.Gameplay.Creatures
     /// Driftlife and the boss of the running trip. Every machine builds the same animals from the seed;
     /// only the host steps them and applies damage, stasis and capture.
     /// </summary>
-    public sealed class CreatureSystem : ICreatures, ISimulationSystem, ITripParticipant
+    public sealed class CreatureSystem : ICreatures, ISimulationSystem, ITripParticipant, ITripSynced
     {
         private const string RandomStream = "creatures";
         private const string ScalingTable = "CombatScalingProfile";
@@ -39,6 +40,20 @@ namespace Novent.Gameplay.Creatures
         private SeededRandom _random;
         private CreatureSpace _current;
         private bool _wasFightingAtTripEnd;
+        private float _stepSeconds;
+
+        // Client side: what the host last said is alive here.
+        private readonly Dictionary<string, CreatureMirror> _mirrors = new();
+        private BossMirror _bossMirror;
+        private bool _hasHostState;
+
+        // Blows on other players' flyers, which only their own machines can take. The last few are
+        // resent with every state; the sequence number keeps each from landing twice.
+        private const int HitsKept = 16;
+        private readonly List<(int Sequence, PlayerId Player, FlyerHit Hit)> _remoteHits = new(HitsKept);
+        private readonly IFlyers _flyers;
+        private int _hitSequence;
+        private int _lastHitTaken;
 
         internal int BossLosses { get; private set; }
 
@@ -52,18 +67,23 @@ namespace Novent.Gameplay.Creatures
             _story = story;
             _session = session;
             _settings = settings;
+            _flyers = flyers;
             _targets = new FlyerTargets(flyers);
-            _attacks = new AttackRunner(new FlyerStriker(flyers));
+            _attacks = new AttackRunner(new FlyerStriker(flyers, RememberHit));
             _spawner = new CreatureSpawner(new SpeciesCatalog(content, behaviors), settings);
         }
 
         public IReadOnlyList<ICreature> Active => _active;
 
-        public IBoss Boss => _current?.Boss == null || _current.Boss.IsDefeated ? null : _current.Boss;
+        public IBoss Boss => _bossMirror != null
+            ? _bossMirror
+            : _current?.Boss == null || _current.Boss.IsDefeated ? null : _current.Boss;
 
         public int Order => SimulationOrder.Creatures;
 
-        public bool IsRunning => _current != null && _session().IsHost;
+        public bool IsRunning => _session().IsHost ? _current != null : _mirrors.Count > 0;
+
+        public PlayerId LocalPlayer => _session().LocalPlayer;
 
         public bool TryGet(string id, out ICreature creature)
         {
@@ -86,11 +106,24 @@ namespace Novent.Gameplay.Creatures
             _random = new SeededRandom(unchecked((int)trip.Seed)).Fork(RandomStream);
             _spaces.Clear();
             _current = null;
+            ClearMirrors();
+            _remoteHits.Clear();
+            _hitSequence = 0;
+            _lastHitTaken = 0;
+            _hasHostState = false;
             RefreshActive();
         }
 
         public void EnterScene(MapScene scene)
         {
+            // A client only shows what the host tells it.
+            if (!_session().IsHost)
+            {
+                ClearMirrors();
+                RefreshActive();
+                return;
+            }
+
             _current?.ReleaseAll();
             if (!_spaces.TryGetValue(scene.Id, out _current))
             {
@@ -110,6 +143,7 @@ namespace Novent.Gameplay.Creatures
             _trip = null;
             _spaces.Clear();
             _current = null;
+            ClearMirrors();
             RefreshActive();
         }
 
@@ -132,6 +166,17 @@ namespace Novent.Gameplay.Creatures
 
         public void Step(float deltaTime)
         {
+            if (!_session().IsHost)
+            {
+                foreach (var mirror in _mirrors.Values)
+                {
+                    mirror.Step(deltaTime);
+                }
+
+                return;
+            }
+
+            _stepSeconds = deltaTime;
             _current.Step(deltaTime);
             foreach (var space in _spaces.Values)
             {
@@ -169,6 +214,183 @@ namespace Novent.Gameplay.Creatures
         }
 
         /// <param name="seconds">The gun's own duration; the species' multiplier is applied here.</param>
+        // A client's shot says which creature and which tool; the host decides reach and strength.
+        private const float ShotLeeway = 3f;
+
+        public void CrewDamage(PlayerId player, string creatureId, string toolId, int toolLevel)
+        {
+            var weapon = _content.Weapon(toolId, toolLevel);
+            if (weapon != null && IsInReach(player, creatureId, weapon.Range))
+            {
+                Damage(player, creatureId, weapon.Damage, toolId);
+            }
+        }
+
+        public void CrewStun(PlayerId player, string creatureId, int toolLevel)
+        {
+            var weapon = _content.Weapon(GameIds.StasisGun, toolLevel);
+            if (weapon != null && IsInReach(player, creatureId, weapon.Range))
+            {
+                Stun(creatureId, weapon.StasisSeconds);
+            }
+        }
+
+        public void CrewHold(PlayerId player, string creatureId)
+        {
+            var creature = _current?.Find(creatureId);
+            if (creature != null
+                && IsInReach(player, creatureId, creature.Species.Definition.Capture.Range))
+            {
+                Hold(player, creatureId);
+            }
+        }
+
+        private bool IsInReach(PlayerId player, string creatureId, float range)
+        {
+            var flyer = _targets.Of(player);
+            if (flyer == null || !TryGet(creatureId, out var creature))
+            {
+                return false;
+            }
+
+            var nearest = creature.Position;
+            if (creature.HitSegmentEnd is { } end)
+            {
+                var span = end - nearest;
+                var along = span.sqrMagnitude > 0f
+                    ? Mathf.Clamp01(Vector2.Dot(flyer.Position - nearest, span) / span.sqrMagnitude)
+                    : 0f;
+                nearest += span * along;
+            }
+
+            return Vector2.Distance(flyer.Position, nearest) <= range + creature.HitRadius + ShotLeeway;
+        }
+
+        public string SyncKey => "creatures";
+
+        public void WriteSync(BinaryWriter writer)
+        {
+            writer.Write(_active.Count);
+            foreach (var creature in _active)
+            {
+                CreatureMirror.Write(writer, creature, _stepSeconds);
+            }
+
+            var boss = Boss;
+            writer.Write(boss != null);
+            if (boss != null)
+            {
+                BossMirror.Write(writer, boss);
+            }
+
+            writer.Write(_remoteHits.Count);
+            foreach (var (sequence, player, hit) in _remoteHits)
+            {
+                writer.Write(sequence);
+                writer.Write(player.Value);
+                writer.Write(hit.SourceId ?? string.Empty);
+                writer.Write(hit.OxygenDamage);
+                writer.Write(hit.PushVelocity);
+                writer.Write(hit.PushSeconds);
+                writer.Write(hit.StunSeconds);
+                writer.Write(hit.InvulnerableSeconds);
+                writer.Write(hit.InterruptsInteraction);
+                writer.Write(hit.InterruptsMining);
+                writer.Write(hit.InterruptsCapture);
+            }
+        }
+
+        public void ReadSync(BinaryReader reader)
+        {
+            var seen = new List<CreatureMirror>();
+            var hurt = new List<CreatureHitEvent>();
+            for (var count = reader.ReadInt32(); count > 0; count--)
+            {
+                var id = reader.ReadString();
+                var isNew = !_mirrors.TryGetValue(id, out var mirror);
+                mirror ??= new CreatureMirror(id);
+                var before = mirror.Hp;
+                mirror.Read(reader);
+                seen.Add(mirror);
+                if (!isNew && mirror.Hp < before)
+                {
+                    hurt.Add(new CreatureHitEvent(id, before - mirror.Hp, mirror.Position));
+                }
+            }
+
+            _mirrors.Clear();
+            foreach (var mirror in seen)
+            {
+                _mirrors.Add(mirror.Id, mirror);
+            }
+
+            if (reader.ReadBoolean())
+            {
+                _bossMirror ??= new BossMirror();
+                _bossMirror.Read(reader);
+            }
+            else
+            {
+                _bossMirror = null;
+            }
+
+            TakeHits(reader);
+            _hasHostState = true;
+            _active = new List<ICreature>(seen);
+            foreach (var hit in hurt)
+            {
+                EventBus<CreatureHitEvent>.Publish(hit);
+            }
+        }
+
+        private void TakeHits(BinaryReader reader)
+        {
+            for (var count = reader.ReadInt32(); count > 0; count--)
+            {
+                var sequence = reader.ReadInt32();
+                var player = new PlayerId(reader.ReadUInt64());
+                var hit = new FlyerHit
+                {
+                    SourceId = reader.ReadString(),
+                    OxygenDamage = reader.ReadSingle(),
+                    PushVelocity = reader.ReadVector2(),
+                    PushSeconds = reader.ReadSingle(),
+                    StunSeconds = reader.ReadSingle(),
+                    InvulnerableSeconds = reader.ReadSingle(),
+                    InterruptsInteraction = reader.ReadBoolean(),
+                    InterruptsMining = reader.ReadBoolean(),
+                    InterruptsCapture = reader.ReadBoolean()
+                };
+                if (sequence <= _lastHitTaken)
+                {
+                    continue;
+                }
+
+                _lastHitTaken = sequence;
+                // The first state of a late joiner carries blows from before it arrived.
+                if (_hasHostState && player == LocalPlayer)
+                {
+                    _flyers.Local?.TakeHit(hit);
+                }
+            }
+        }
+
+        private void RememberHit(PlayerId player, FlyerHit hit)
+        {
+            if (_remoteHits.Count == HitsKept)
+            {
+                _remoteHits.RemoveAt(0);
+            }
+
+            _remoteHits.Add((++_hitSequence, player, hit));
+        }
+
+        private void ClearMirrors()
+        {
+            _mirrors.Clear();
+            _bossMirror = null;
+        }
+
         public void Stun(string creatureId, float seconds)
         {
             var creature = _current?.Find(creatureId);

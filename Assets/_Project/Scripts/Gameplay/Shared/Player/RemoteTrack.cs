@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Novent.Gameplay.Player
+namespace Novent.Gameplay.Shared.Player
 {
     /// <summary>Smooths a position that arrives now and then: runs on with the last velocity and eases onto the truth.</summary>
     public sealed class RemoteTrack

@@ -1,3 +1,5 @@
+using Novent.Core.Session;
+using System;
 using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
@@ -14,9 +16,13 @@ namespace Novent.Gameplay.Creatures
     {
         private readonly IFlyers _flyers;
 
-        public FlyerStriker(IFlyers flyers)
+        private readonly Action<PlayerId, FlyerHit> _onRemoteHit;
+
+        /// <param name="onRemoteHit">A blow on a flyer another machine runs; that machine has to apply it.</param>
+        public FlyerStriker(IFlyers flyers, Action<PlayerId, FlyerHit> onRemoteHit = null)
         {
             _flyers = flyers;
+            _onRemoteHit = onRemoteHit;
         }
 
         public void Strike(AttackRun run, CreatureBody attacker, IMapGeometry geometry, string sourceId, float nose = 0f)
@@ -31,9 +37,16 @@ namespace Novent.Gameplay.Creatures
                 {
                     continue;
                 }
-                if (ReferenceEquals(flyer, _flyers.Local) && !flyer.TakeHit(HitOn(flyer, run, attacker, sourceId)))
+                if (ReferenceEquals(flyer, _flyers.Local))
                 {
-                    continue;
+                    if (!flyer.TakeHit(HitOn(flyer, run, attacker, sourceId)))
+                    {
+                        continue;
+                    }
+                }
+                else
+                {
+                    _onRemoteHit?.Invoke(flyer.Owner, HitOn(flyer, run, attacker, sourceId));
                 }
                 run.MarkHit(flyer.Owner);
             }

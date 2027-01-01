@@ -1,3 +1,4 @@
+using Novent.Gameplay.Shared.Equipment;
 using System;
 using System.Collections.Generic;
 using Novent.Core;
@@ -25,7 +26,7 @@ namespace Novent.Gameplay.Creatures
         private static readonly Type[] s_required =
         {
             typeof(IContentDatabase), typeof(IFlyers), typeof(IStory), typeof(INetSession),
-            typeof(IRequestChannel), typeof(ISimulation), typeof(IExpedition), typeof(SaveService)
+            typeof(IRequestChannel), typeof(IEquipment), typeof(ISimulation), typeof(IExpedition), typeof(SaveService)
         };
 
         [Tooltip("Empty = default settings.")]
@@ -50,7 +51,7 @@ namespace Novent.Gameplay.Creatures
             _bossRetries = new WorldSection<BossRetrySaveData>(Services.Get<SaveService>(), "bossRetries",
                 _system.CaptureBossRetries, _system.RestoreBossRetries);
             EventBus<TripEndedEvent>.Subscribe(HandleTripEnded);
-            _requests = new CreatureRequests(Services.Get<IRequestChannel>(), _system);
+            _requests = new CreatureRequests(Services.Get<IRequestChannel>(), _system, Services.Get<IEquipment>());
             Services.Get<ISimulation>().Add(_system);
             Services.Get<IExpedition>().AddParticipant(_system);
             Services.Register<ICreatures>(_system);
