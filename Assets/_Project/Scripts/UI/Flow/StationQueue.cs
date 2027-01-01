@@ -1,4 +1,5 @@
 using System;
+using Novent.Gameplay.Shared.Flow;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Story;
@@ -42,7 +43,8 @@ namespace Novent.UI.Flow
 
         public StationScreen Next()
         {
-            if (_expedition.Current != null || _trade.Session != null)
+            // Nothing comes up over someone still climbing out of the airlock.
+            if (_expedition.Current != null || _trade.Session != null || TripCut.Playing != null)
             {
                 return StationScreen.None;
             }
