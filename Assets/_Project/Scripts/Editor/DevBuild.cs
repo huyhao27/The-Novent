@@ -35,7 +35,9 @@ namespace Novent.Editor
         {
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled && !scene.path.Contains("/Dev/")).Select(scene => scene.path).ToArray(),
+                scenes = DevScenesBuildFilter.FilterForRelease(
+                    EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray(),
+                    (options & BuildOptions.Development) != 0),
                 locationPathName = output,
                 target = BuildTarget.StandaloneWindows64,
                 options = options,
