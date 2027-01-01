@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Novent.Gameplay.Shared.Creatures;
 using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
@@ -39,6 +40,24 @@ namespace Novent.Gameplay.TripViews
                 _state = state;
                 Lift(Root);
             }
+        }
+
+        public bool HasJoints(string id) => _view.HasJoints(id);
+
+        public bool ShowJoints(string id, CreatureMood mood, float time, float sinceHit, float phaseOffset,
+            bool isReduced, in ViewWindow window)
+        {
+            if (!_view.ShowJoints(id, mood, time, sinceHit, phaseOffset, isReduced, window))
+            {
+                return false;
+            }
+            if (_id != id || _state != null)
+            {
+                _id = id;
+                _state = null;
+                Lift(Root);
+            }
+            return true;
         }
 
         public void SetPosition(Vector2 plane, float height = 0f)

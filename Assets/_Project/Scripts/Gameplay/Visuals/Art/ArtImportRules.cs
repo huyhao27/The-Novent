@@ -13,6 +13,13 @@ namespace Novent.Gameplay.Visuals.Art
 
         public const float UiPixelsPerUnit = 100f;
 
+        public static bool IsCreatureAtlas(string relativePath)
+        {
+            return relativePath.StartsWith("Creatures/", StringComparison.Ordinal) &&
+                (relativePath.EndsWith("_Parts.png", StringComparison.Ordinal) ||
+                    relativePath.EndsWith("_Parts_Outline.png", StringComparison.Ordinal));
+        }
+
         /// <summary>Meshes and tiled solids sample these, so they are textures rather than sprites.</summary>
         public static bool IsTexture(ArtRow row)
         {

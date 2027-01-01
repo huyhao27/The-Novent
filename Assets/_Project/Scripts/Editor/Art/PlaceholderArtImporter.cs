@@ -34,6 +34,21 @@ namespace Novent.Editor.Art
             context.DependsOnSourceAsset(PlaceholderArtFolder.Root + "AssetManifest.csv");
             var relative = assetPath.Substring(PlaceholderArtFolder.Root.Length);
             var importer = (TextureImporter)assetImporter;
+            // Parts use pixel-space atlas crops from the rig rather than sprite import geometry.
+            if (ArtImportRules.IsCreatureAtlas(relative))
+            {
+                importer.textureType = TextureImporterType.Default;
+                importer.maxTextureSize = MaxSize;
+                importer.npotScale = TextureImporterNPOTScale.None;
+                importer.alphaSource = TextureImporterAlphaSource.FromInput;
+                importer.alphaIsTransparency = true;
+                importer.mipmapEnabled = false;
+                importer.sRGBTexture = true;
+                importer.filterMode = FilterMode.Bilinear;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                return;
+            }
             var row = Find(relative);
             if (row == null)
             {

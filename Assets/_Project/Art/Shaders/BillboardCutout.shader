@@ -11,6 +11,7 @@ Shader "Novent/Billboard Cutout"
         _Wave ("Wave: height in u, phase, radians over the width", Vector) = (0, 0, 0, 0)
         _Flash ("White over the picture, rim", Vector) = (0, 0, 0, 0)
         _HasHole ("Opens round a hidden player", Float) = 0
+        _Jointed ("Premultiplied Driftlife composite", Float) = 0
     }
     SubShader
     {
@@ -19,6 +20,7 @@ Shader "Novent/Billboard Cutout"
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
 
         TEXTURE2D(_MainTex);
         SAMPLER(sampler_MainTex);
@@ -29,6 +31,7 @@ Shader "Novent/Billboard Cutout"
             float4 _Wave;
             float4 _Flash;
             float _HasHole;
+            float _Jointed;
         CBUFFER_END
 
         // The see-through hole round a hidden player, as in Solid Block.
@@ -72,9 +75,9 @@ Shader "Novent/Billboard Cutout"
         }
 
         // How far the picture reaches, looked for all round this spot.
-        half Rim(float2 uv, float2 stepX, float2 stepY)
+        half Rim(float2 uv, float2 stepX, float2 stepY, float pixels)
         {
-            float width = RIM_PIXELS * _ScreenParams.y / 1080.0;
+            float width = pixels * _ScreenParams.y / 1080.0;
             half most = 0;
             for (int i = 0; i < 8; i++)
             {
@@ -124,19 +127,26 @@ Shader "Novent/Billboard Cutout"
             }
 
             half4 color = Art(uv, stepX, stepY) * input.color * _Color;
-            if (_Flash.y > 0 && color.a < _Cutoff)
+            if (color.a < _Cutoff)
             {
-                // A cut-out cannot be half clear, so the rim fades by losing pixels.
-                clip(Rim(uv, stepX, stepY) - _Cutoff);
-                clip(_Flash.y - pattern);
-                color = 1;
+                if (_Flash.y > pattern && Rim(uv, stepX, stepY, RIM_PIXELS) >= _Cutoff)
+                    return 1;
+                if (_Jointed > 0)
+                {
+                    // Match dan.mjs: ink follows the finished silhouette, including the curved strips.
+                    clip(Rim(uv, stepX, stepY, 2.0) - _Cutoff);
+                    const half3 ink = half3(24, 24, 28) / 255.0;
+                    #if defined(UNITY_COLORSPACE_GAMMA)
+                        return half4(ink, 1);
+                    #else
+                        return half4(SRGBToLinear(ink), 1);
+                    #endif
+                }
+                clip(-1);
             }
-            else
-            {
-                clip(color.a - _Cutoff);
-                color.rgb = lerp(color.rgb, 1, _Flash.x);
-            }
-
+            if (_Jointed > 0)
+                color.rgb /= max(color.a, 0.001);
+            color.rgb = lerp(color.rgb, 1, _Flash.x);
             return color;
         }
         ENDHLSL
