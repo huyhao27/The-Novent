@@ -40,7 +40,7 @@ namespace Novent.Gameplay.Creatures
         {
             if (IsFromCrew(sender))
             {
-                _creatures.CrewDamage(sender, request.CreatureId, request.ToolId, _equipment.LevelOf(request.ToolId));
+                _creatures.CrewDamage(sender, request.CreatureId, request.ToolId, _equipment.LevelOf(sender, request.ToolId));
                 return;
             }
 
@@ -51,7 +51,7 @@ namespace Novent.Gameplay.Creatures
         {
             if (IsFromCrew(sender))
             {
-                _creatures.CrewStun(sender, request.CreatureId, _equipment.LevelOf(GameIds.StasisGun));
+                _creatures.CrewStun(sender, request.CreatureId, _equipment.LevelOf(sender, GameIds.StasisGun));
                 return;
             }
 

@@ -91,7 +91,7 @@ namespace Novent.Core.Requests
         /// Host only: runs the handler for a request that arrived as text. Only types with a registered
         /// handler are ever created, so a client cannot make the host build anything else.
         /// </summary>
-        public void DeliverJson(PlayerId sender, string typeName, string json)
+        public void DeliverJson(PlayerId sender, string typeName, string json, Func<PlayerId, object, bool> allow = null)
         {
             foreach (var type in _handlers.Keys)
             {
@@ -113,7 +113,10 @@ namespace Novent.Core.Requests
                     Debug.LogWarning($"{typeName} from {sender} dropped: unreadable data.");
                     return;
                 }
-                DeliverBoxed(sender, request);
+                if (allow == null || allow(sender, request))
+                {
+                    DeliverBoxed(sender, request);
+                }
                 return;
             }
             Debug.LogWarning($"{typeName} from {sender} dropped: no handler registered.");

@@ -40,10 +40,12 @@ namespace Novent.Gameplay.Shop
             _section = new WorldSection<ShopSaveData>(
                 Services.Get<SaveService>(), ShopSaveData.Key, _shop.Capture, _shop.Restore);
             Services.Register<IShop>(_shop);
+            Services.Register(StationStateSection<IShop>.Create(_shop.CaptureSnapshot, _shop.ApplySnapshot));
         }
 
         public void Uninstall()
         {
+            Services.Unregister<StationStateSection<IShop>>();
             Services.Unregister<IShop>();
             _section?.Dispose();
             _section = null;

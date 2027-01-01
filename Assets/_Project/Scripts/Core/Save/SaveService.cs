@@ -11,7 +11,7 @@ namespace Novent.Core.Save
     public sealed class SaveService
     {
         /// <summary>Bump when a saved shape changes, and add the step to Migrate.</summary>
-        public const int CurrentVersion = 3;
+        public const int CurrentVersion = 4;
 
         private readonly ISaveStore _store;
         private readonly Dictionary<string, string> _sections = new();
@@ -171,6 +171,11 @@ namespace Novent.Core.Save
             {
                 // Trade starts with both VIP guests unmet; UI settings read the character from their legacy boolean on load.
                 file.version = 3;
+            }
+            if (file.version == 3)
+            {
+                // Legacy levels and loadout are read as the host's kit by EquipmentService.
+                file.version = 4;
             }
         }
 

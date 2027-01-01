@@ -52,8 +52,9 @@ namespace Novent.Gameplay.Trade
                 () => Services.Get<INetSession>(), day => new SeededTradeRandom(StreamOf(day)),
                 day => new SeededTradeRandom(StreamOf(day).Fork("services")),
                 day => new SeededTradeRandom(StreamOf(day).Fork("nghe")), settings);
+            Services.TryGet<IRemoteWalkers>(out var remoteWalkers);
             var controls = new PortControls(_service, Services.Get<IWalker>(), Services.Get<IInteractions>(),
-                Services.Get<IPlayerCommands>(), requests, settings, _service.Balance);
+                Services.Get<IPlayerCommands>(), requests, settings, _service.Balance, remoteWalkers);
             _service.Presence = controls;
             // Optional services are looked up when used: they may register after this module.
             _service.SaveWorld = () =>
