@@ -15,6 +15,9 @@ namespace Novent.Core.Session
         public string Profile { get; private set; }
         public string SavesFolder { get; private set; }
 
+        /// <summary>Name of a new world to open to the LAN at once; the name must be free.</summary>
+        public string HostWorld { get; private set; }
+
         /// <summary>True when any switch was given.</summary>
         public bool IsAny { get; private set; }
 
@@ -36,6 +39,9 @@ namespace Novent.Core.Session
                             result.JoinPort = port;
                             i++;
                         }
+                        break;
+                    case "host":
+                        result.HostWorld = args[++i];
                         break;
                     case "profile":
                         result.Profile = args[++i];

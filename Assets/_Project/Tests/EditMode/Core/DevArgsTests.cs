@@ -11,13 +11,14 @@ namespace Novent.Tests.Core
             var args = DevArgs.Parse(new[]
             {
                 "Novent.exe", "-screen-width", "800", "-novent-join", "127.0.0.1", "7778",
-                "-novent-profile", "khach", "-novent-saves", "F:/tmp/khach"
+                "-novent-profile", "khach", "-novent-saves", "F:/tmp/khach", "-novent-host", "Chu"
             });
 
             Assert.That(args.JoinAddress, Is.EqualTo("127.0.0.1"));
             Assert.That(args.JoinPort, Is.EqualTo((ushort)7778));
             Assert.That(args.Profile, Is.EqualTo("khach"));
             Assert.That(args.SavesFolder, Is.EqualTo("F:/tmp/khach"));
+            Assert.That(args.HostWorld, Is.EqualTo("Chu"));
             Assert.That(args.IsAny, Is.True);
         }
 

@@ -12,7 +12,9 @@ namespace Novent.Gameplay.Shared.StationViews
         /// <returns>False when a world is already open or this is not the Editor: the scene was reached by playing.</returns>
         public static bool TryStart(string name, bool isFresh)
         {
-            if (!Application.isEditor || !Services.TryGet(out IWorldLibrary worlds) || worlds.Current != null)
+            if (!Application.isEditor || !Services.TryGet(out IWorldLibrary worlds) || worlds.Current != null
+                // A guest has no world of its own; the room it came into is the host's.
+                || Services.Get<ISessionLauncher>().Status.State is SessionState.Starting or SessionState.Running)
             {
                 return false;
             }
