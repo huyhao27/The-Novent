@@ -155,7 +155,7 @@ namespace Novent.Gameplay.TripViews
                     material.SetShaderPassEnabled("UniversalForwardOnly", false);
                     if ((flags & 2) != 0)
                     {
-                        UnityEngine.Object.Destroy(shadow);
+                        ScrapmawBody.Drop(shadow);
                         shadow = null;
                     }
                 }
@@ -366,17 +366,30 @@ namespace Novent.Gameplay.TripViews
             Graphics.RenderMesh(settings, mesh, 0, Matrix4x4.identity);
         }
 
+        // Tests load the meshes outside Play Mode, where Destroy is refused.
+        internal static void Drop(UnityEngine.Object item)
+        {
+            if (UnityEngine.Application.isPlaying)
+            {
+                UnityEngine.Object.Destroy(item);
+            }
+            else
+            {
+                UnityEngine.Object.DestroyImmediate(item);
+            }
+        }
+
         public void Dispose()
         {
             DisposeSecond();
             foreach (var part in _parts)
             {
-                UnityEngine.Object.Destroy(part.Mesh);
-                UnityEngine.Object.Destroy(part.Material);
-                UnityEngine.Object.Destroy(part.Shadow);
+                ScrapmawBody.Drop(part.Mesh);
+                ScrapmawBody.Drop(part.Material);
+                ScrapmawBody.Drop(part.Shadow);
             }
-            UnityEngine.Object.Destroy(_painting);
-            UnityEngine.Object.Destroy(_paintingMaterial);
+            ScrapmawBody.Drop(_painting);
+            ScrapmawBody.Drop(_paintingMaterial);
         }
     }
 }

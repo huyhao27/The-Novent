@@ -124,12 +124,12 @@ namespace Novent.Gameplay.TripViews
         {
             foreach (var part in _second)
             {
-                UnityEngine.Object.Destroy(part.Mesh);
-                UnityEngine.Object.Destroy(part.Material);
-                UnityEngine.Object.Destroy(part.Shadow);
+                ScrapmawBody.Drop(part.Mesh);
+                ScrapmawBody.Drop(part.Material);
+                ScrapmawBody.Drop(part.Shadow);
             }
-            UnityEngine.Object.Destroy(_glow);
-            UnityEngine.Object.Destroy(_glowMaterial);
+            ScrapmawBody.Drop(_glow);
+            ScrapmawBody.Drop(_glowMaterial);
         }
 
         private static Vector3 Three(P4 p) => new((float)p.X, (float)p.Y, (float)-p.Z);
