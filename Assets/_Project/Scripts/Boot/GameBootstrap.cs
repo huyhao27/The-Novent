@@ -18,13 +18,16 @@ namespace Novent.Boot
     /// </summary>
     public static class GameBootstrap
     {
+        internal static DevArgs Args { get; private set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Initialize()
         {
             var root = new GameObject("[Services]");
             Object.DontDestroyOnLoad(root);
 
-            var saveStore = new FileSaveStore();
+            Args = DevArgs.Parse(Debug.isDebugBuild ? Environment.GetCommandLineArgs() : Array.Empty<string>());
+            var saveStore = Args.SavesFolder == null ? new FileSaveStore() : new FileSaveStore(Args.SavesFolder);
             Services.Register<ISaveStore>(saveStore);
             Services.Register(new SaveService(saveStore));
             Services.Register(new LocalSaves(saveStore));
@@ -39,7 +42,7 @@ namespace Novent.Boot
             var requests = new RequestChannel(() => Services.Get<INetSession>().LocalPlayer);
             Services.Register(requests);
             Services.Register<IRequestChannel>(requests);
-            var launcher = new NgoSessionLauncher(Resources.Load<NetConfig>(NetConfig.ResourcesPath));
+            var launcher = new NgoSessionLauncher(Resources.Load<NetConfig>(NetConfig.ResourcesPath)) { ProfileName = Args.Profile };
             Services.Register<ISessionLauncher>(launcher);
             Services.Register<INetDiagnostics>(launcher);
 
