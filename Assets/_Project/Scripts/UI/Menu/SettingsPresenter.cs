@@ -67,6 +67,8 @@ namespace Novent.UI.Menu
 
         private SettingRow[] Rows => _rows[s_pages[_page]];
 
+        internal bool IsSoundPage => s_pages[_page] == Sound;
+
         private SettingRow Selected => Array.Find(Rows, row => row.Id == _picker.Id) ?? Rows[0];
 
         public override void Reset()

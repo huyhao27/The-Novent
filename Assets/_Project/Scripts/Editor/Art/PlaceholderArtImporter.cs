@@ -41,7 +41,9 @@ namespace Novent.Editor.Art
                 return;
             }
 
-            importer.maxTextureSize = row.Stem.EndsWith(SheetSuffix, StringComparison.Ordinal) ? MaxSheetSize : MaxSize;
+            // Opening film placements are in the original art pixels, including the 2400 px star field.
+            var needsOriginalSize = row.Path.StartsWith("Illustrations/Opening/", StringComparison.Ordinal);
+            importer.maxTextureSize = needsOriginalSize || row.Stem.EndsWith(SheetSuffix, StringComparison.Ordinal) ? MaxSheetSize : MaxSize;
             importer.alphaSource = TextureImporterAlphaSource.FromInput;
             importer.alphaIsTransparency = true;
             importer.sRGBTexture = true;

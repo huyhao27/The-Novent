@@ -80,7 +80,35 @@ namespace Novent.Editor.Audio
                     : new SoundDef(voice, SoundGroup.Voice, 1f, SoundTable.VoicePriority, true);
                 sounds.Add(line.With(Load("Voice", new[] { voice }, missing)));
             }
+            AddOpeningFilm(sounds, known);
             return sounds;
+        }
+
+        private static void AddOpeningFilm(List<SoundDef> sounds, Dictionary<string, SoundDef> known)
+        {
+            Add("MUS_Phim_1", "Music", SoundGroup.Music);
+            Add("MUS_Phim_5", "Music", SoundGroup.Music);
+            Add("SFX_Phim_1", "Sfx", SoundGroup.Effects);
+            for (var scene = 3; scene <= 8; scene++)
+            {
+                Add($"SFX_Phim_{scene}", "Sfx", SoundGroup.Effects);
+            }
+            for (var line = 1; line <= 6; line++)
+            {
+                Add($"intro.k{line}", "Voice", SoundGroup.Voice);
+            }
+
+            void Add(string id, string folder, SoundGroup group)
+            {
+                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>($"{SoundFileImporter.Root}{folder}/{id}.wav");
+                if (clip != null && !sounds.Exists(sound => sound.Id == id))
+                {
+                    var def = known.TryGetValue(id, out var tuned)
+                        ? tuned
+                        : new SoundDef(id, group, 1f, SoundTable.VoicePriority, hasSteadyPitch: true);
+                    sounds.Add(def.With(new[] { clip }));
+                }
+            }
         }
 
         private static List<SoundDef> Phrases(AudioManifest manifest, List<string> missing)

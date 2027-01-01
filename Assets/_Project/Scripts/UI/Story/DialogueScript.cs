@@ -35,7 +35,9 @@ namespace Novent.UI.Story
         /// <summary>Null for small talk, which the story does not wait for.</summary>
         public string SceneId { get; }
 
-        public bool IsWakeUp => SceneId == "UI-05";
+        internal const string WakeUpSceneId = "UI-05";
+
+        public bool IsWakeUp => SceneId == WakeUpSceneId;
 
         public float PauseBeforeLine => Current?.LineId == "VO_BRA_06" ? 2f : 0f;
 

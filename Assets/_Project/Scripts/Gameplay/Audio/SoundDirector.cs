@@ -58,16 +58,19 @@ namespace Novent.Gameplay.Audio
 
         /// <param name="audioTime">The clock the output schedules by, seconds.</param>
         /// <param name="levels">Null = full volume.</param>
-        public void Step(float deltaTime, double audioTime, IAudioLevels levels)
+        public void Step(float deltaTime, double audioTime, IAudioLevels levels, bool isShowingFilm = false)
         {
             _mixer.Levels.Follow(levels);
             _voice.Step(deltaTime);
             _port.Step();
-            _voice.Show(_dialogueLine ?? (_port.IsTikkoThanking ? PortSounds.ThanksLine : null));
+            _voice.Show(isShowingFilm ? null : _dialogueLine ?? (_port.IsTikkoThanking ? PortSounds.ThanksLine : null));
             _flight.Step(deltaTime);
             _creatures.Step(deltaTime);
-            _station.Step(deltaTime);
-            _music.Step(audioTime, _musicCues.Look(_mixer.Levels.IsMusicOff, _voice.SceneLine != null));
+            if (!isShowingFilm)
+            {
+                _station.Step(deltaTime);
+            }
+            _music.Step(audioTime, _musicCues.Look(isShowingFilm || _mixer.Levels.IsMusicOff, _voice.SceneLine != null));
             _mixer.Step(deltaTime);
         }
 

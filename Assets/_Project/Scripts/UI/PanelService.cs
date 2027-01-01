@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using Novent.UI.Menu;
+using Novent.UI.Menu.Opening;
+using Novent.UI.Theme;
+using TMPro;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -22,6 +26,28 @@ namespace Novent.UI
         {
             _registry = registry;
             _parent = parent;
+        }
+
+        internal TMP_FontAsset FilmFont
+        {
+            get
+            {
+                var menu = _registry != null ? _registry.Find<HowToPlayPanel>() : null;
+                var text = menu != null ? menu.GetComponentInChildren<ThemedText>(true) : null;
+                return text != null ? text.ThemeFont : TMP_Settings.defaultFontAsset;
+            }
+        }
+
+        internal void PlayOpeningFilm()
+        {
+            if (!_instances.ContainsKey(typeof(OpeningFilmPanel)))
+            {
+                var panel = OpeningFilmPanel.Stretch(_parent, "Opening film").gameObject.AddComponent<OpeningFilmPanel>();
+                panel.Attach(this);
+                panel.HideImmediate();
+                _instances.Add(typeof(OpeningFilmPanel), panel);
+            }
+            Open<OpeningFilmPanel>();
         }
 
         public Panel Top
@@ -157,6 +183,11 @@ namespace Novent.UI
                 return;
             }
             opened.transform.SetAsLastSibling();
+            if (opened is OpeningFilmPanel)
+            {
+                // The film covers the overlay as well as the menu and station HUD.
+                return;
+            }
             if (opened.Layer == PanelLayer.Overlay)
             {
                 return;

@@ -24,6 +24,7 @@ namespace Novent.UI.Theme
         private bool _isFitted;
 
         public string Text => Label.text;
+        internal TMP_FontAsset ThemeFont => _theme != null ? _theme.Text(_style).Font : Label.font;
 
         private TextMeshProUGUI Label
         {

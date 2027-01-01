@@ -1,6 +1,10 @@
 using Novent.Core;
+using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Input;
+using Novent.UI.Menu.Opening;
 using Novent.UI.Screens;
+using TMPro;
+using UnityEngine;
 
 namespace Novent.UI.Menu
 {
@@ -8,6 +12,7 @@ namespace Novent.UI.Menu
     {
         private SettingsPresenter _settings;
         private bool _wasFullScreen;
+        private TextMeshProUGUI _filmCredit;
 
         protected override ScreenPresenter CreatePresenter(UiText text)
         {
@@ -20,6 +25,23 @@ namespace Novent.UI.Menu
         {
             base.OnOpened();
             _wasFullScreen = GameWindow.IsFullScreen;
+        }
+
+        protected override void Render(ScreenModel model)
+        {
+            base.Render(model);
+            if (_filmCredit == null)
+            {
+                _filmCredit = OpeningFilmPanel.Label(transform, "Opening music credit", Panels.FilmFont);
+                var rect = _filmCredit.rectTransform;
+                rect.anchorMin = new Vector2(0.1f, 0);
+                rect.anchorMax = new Vector2(0.9f, 0);
+                rect.offsetMin = new Vector2(0, 16);
+                rect.offsetMax = new Vector2(0, 80);
+                _filmCredit.text = Services.Get<IGameText>().Get("ui.intro.music-credit");
+            }
+            _filmCredit.fontSize = Services.Get<UiSettings>().TextSize(20);
+            _filmCredit.gameObject.SetActive(_settings.IsSoundPage);
         }
 
         private void Update()
