@@ -15,6 +15,7 @@ namespace Novent.Gameplay.TripViews
     public sealed class BossView : TripView
     {
         private const string AnchorKind = "BossAnchor";
+        private const float AnchorForward = 1.4f;
         // Its picture shows the chains as well.
         private const string ChainedState = "Phase1";
         private const float ChainHeight = 0.6f;
@@ -504,7 +505,11 @@ namespace Novent.Gameplay.TripViews
 
                 if (_anchorPictures.Draw(i, marker, frame.Window))
                 {
-                    shader.Apply(_anchorPictures.ViewAt(i), Vector3.zero, white, 0f);
+                    var picture = _anchorPictures.ViewAt(i);
+                    shader.Apply(picture, Vector3.zero, white, 0f);
+                    // The flat picture faces the camera: on the spot, the wall it hangs on would cut it in half.
+                    var front = IsoView.PushBack(marker.Position.ToWorld(marker.Height), -AnchorForward);
+                    picture.SetPosition(front.ToPlane(), front.y);
                 }
                 if (!stands)
                 {
