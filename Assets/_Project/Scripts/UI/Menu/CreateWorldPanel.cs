@@ -68,7 +68,7 @@ namespace Novent.UI.Menu
             BuildModes();
             var start = MakeButton("Start", new Rect(760, 900, 400, 66), _text.Get("ui.menu.start"), "ButtonPrimary_Normal", MenuCanvas.Accent, MenuCanvas.Ink);
             start.onClick.AddListener(Create);
-            var back = MakeButton("Close", new Rect(1862, 10, 48, 48), "×", null, new Color32(43, 49, 97, 255), MenuCanvas.Paper);
+            var back = CloseButton();
             back.onClick.AddListener(() => Panels.Close(this));
             UiSounds.MarkBack(back);
             _error = _canvas.Label(frame, "Error", new Rect(1180, 912, 640, 43), "", 24, TextAlignmentOptions.MidlineLeft);
@@ -182,6 +182,24 @@ namespace Novent.UI.Menu
             var (corners, turn) = CharacterCards.Sign(index);
             MenuSign.Add(card, "Sign", new Vector2(middle + width / 2f + gap / 2f, 587f), radius, corners, turn, 3f, MenuCanvas.Paper);
         }
+
+        // The X of the other screens (UiPanelDraft.CornerClose): 94 u, its centre 58 u in from the corner.
+        private MenuButton CloseButton()
+        {
+            var rect = MenuCanvas.Rect(_canvas.Frame, "Close", MenuCanvas.Width - 105f, 11f, 94f, 94f);
+            var image = MenuCanvas.Image(rect, "Background", new Rect(0, 0, 94, 94), ThemeSprite("ButtonClose_Normal"), Color.white);
+            var button = MenuCanvas.Button(rect, image);
+            button.transition = Selectable.Transition.SpriteSwap;
+            button.spriteState = new SpriteState
+            {
+                highlightedSprite = ThemeSprite("ButtonClose_Hover"),
+                selectedSprite = ThemeSprite("ButtonClose_Hover"),
+                pressedSprite = ThemeSprite("ButtonClose_Pressed")
+            };
+            return button;
+        }
+
+        private Sprite ThemeSprite(string name) => _canvas.Theme != null ? _canvas.Theme.Sprite(name) : null;
 
         private MenuButton MakeButton(string name, Rect bounds, string text, string spriteName, Color fill, Color ink)
         {
