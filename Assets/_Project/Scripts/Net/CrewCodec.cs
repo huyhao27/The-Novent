@@ -68,6 +68,8 @@ namespace Novent.Net
             writer.WriteValueSafe(trip.Phase);
             writer.WriteValueSafe(trip.Elapsed);
             writer.WriteValueSafe(trip.IsFirstMap);
+            writer.WriteValueSafe(trip.EndedTripIndex);
+            writer.WriteValueSafe(trip.Outcome);
             writer.WriteValueSafe(trip.SceneId ?? "", true);
         }
 
@@ -80,6 +82,8 @@ namespace Novent.Net
             reader.ReadValueSafe(out trip.Phase);
             reader.ReadValueSafe(out trip.Elapsed);
             reader.ReadValueSafe(out trip.IsFirstMap);
+            reader.ReadValueSafe(out trip.EndedTripIndex);
+            reader.ReadValueSafe(out trip.Outcome);
             reader.ReadValueSafe(out trip.SceneId, true);
             return trip;
         }

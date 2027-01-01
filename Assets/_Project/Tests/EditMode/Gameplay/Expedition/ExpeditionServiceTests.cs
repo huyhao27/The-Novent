@@ -264,8 +264,38 @@ namespace Novent.Tests.Gameplay.Expedition
             Carry("RES-101", 2);
             ((FakeCargo)_rig.Gear.CargoOf(guest)).ItemList.Add(new ItemAmount("RES-101", 3));
             _rig.FlyHome();
+            Assert.That(_rig.Expedition.Current, Is.Not.Null, "the guest is still out");
+            Assert.That(_rig.Storage.Count("RES-101"), Is.Zero);
 
+            FlyHome(guest);
+
+            Assert.That(_rig.Expedition.Current, Is.Null);
             Assert.That(_rig.Storage.Count("RES-101"), Is.EqualTo(5));
+        }
+
+        [Test]
+        public void Crew_OneHomeAndOneOutOfOxygen_KeepsWhatWasFlownHome()
+        {
+            var guest = _rig.Session.Join(7);
+            _rig.Depart();
+            Carry("RES-101", 2);
+            ((FakeCargo)_rig.Gear.CargoOf(guest)).ItemList.Add(new ItemAmount("RES-101", 3));
+            _rig.FlyHome();
+
+            _rig.Requests.Deliver(guest, new EndTripRequest { Outcome = TripOutcome.OutOfOxygen });
+            _rig.Step();
+
+            Assert.That(_rig.Expedition.LastResult.Outcome, Is.EqualTo(TripOutcome.Returned));
+            Assert.That(_rig.Storage.Count("RES-101"), Is.EqualTo(2));
+        }
+
+        // The guest's flyer is put where the host's one came home.
+        private void FlyHome(PlayerId guest)
+        {
+            _rig.Flyers.TryGet(guest, out var flyer);
+            flyer.Teleport(_rig.Flyers.Local.Position);
+            _rig.Requests.Deliver(guest, new EndTripRequest { Outcome = TripOutcome.Returned });
+            _rig.Step();
         }
 
         [Test]

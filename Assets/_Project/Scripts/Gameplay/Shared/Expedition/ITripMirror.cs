@@ -13,6 +13,9 @@ namespace Novent.Gameplay.Shared.Expedition
         public float Elapsed;
         /// <summary>The host's map is still the first-trip one, fully stocked.</summary>
         public bool IsFirstMap;
+        /// <summary>The trip that last ended with a report, 0 for none, and how it ended.</summary>
+        public int EndedTripIndex;
+        public int Outcome;
     }
 
     public interface ITripMirror

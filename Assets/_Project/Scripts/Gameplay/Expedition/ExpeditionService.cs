@@ -1,3 +1,5 @@
+using UnityEngine;
+using System.IO;
 using System;
 using System.Collections.Generic;
 using Novent.Core.Events;
@@ -22,7 +24,7 @@ namespace Novent.Gameplay.Expedition
     /// The life of a trip: departure, moving between spaces, and the three ways it ends. It knows the
     /// modules that take part only as ITripParticipant.
     /// </summary>
-    public sealed class ExpeditionService : IExpedition, ITripMirror, ISyncedStationOxygen, ISimulationSystem, IDisposable
+    public sealed class ExpeditionService : IExpedition, ITripMirror, ISyncedStationOxygen, ISimulationSystem, IDisposable, ITripSynced
     {
         private readonly IRequestChannel _requests;
         private readonly IDayCycleAuthority _day;
@@ -42,7 +44,13 @@ namespace Novent.Gameplay.Expedition
         private readonly HashSet<PlayerId> _outOfOxygen = new();
         private readonly HashSet<PlayerId> _readyToDepart = new();
         private int _tripIndex;
-        private bool _isReturning;
+        // Who flew home; the trip goes on until nobody is still out.
+        private readonly Dictionary<PlayerId, float> _returned = new();
+
+        // What each player last had, so that dropping out and back in does not refill the tank.
+        private readonly Dictionary<PlayerId, float> _lastOxygen = new();
+        private readonly HashSet<PlayerId> _lost = new();
+        private bool _hasHostCrew;
         private bool _isRecalled;
         private bool _hasRescued;
 
@@ -170,13 +178,10 @@ namespace Novent.Gameplay.Expedition
             {
                 _waysHome.Track(position, deltaTime);
             }
-            if (_isReturning)
+            TrackCrewOxygen();
+            if ((_returned.Count > 0 || _outOfOxygen.Count > 0) && IsNobodyStillOut())
             {
-                End(TripOutcome.Returned);
-            }
-            else if (_outOfOxygen.Count > 0 && IsEveryoneOutOfOxygen())
-            {
-                End(TripOutcome.OutOfOxygen);
+                End(_returned.Count > 0 ? TripOutcome.Returned : TripOutcome.OutOfOxygen);
             }
         }
 
@@ -418,7 +423,9 @@ namespace Novent.Gameplay.Expedition
             _tripIndex++;
             LastResult = null;
             Elapsed = 0f;
-            _isReturning = false;
+            _returned.Clear();
+            _lastOxygen.Clear();
+            _lost.Clear();
             _outOfOxygen.Clear();
             foreach (var player in _crew.Players)
             {
@@ -447,14 +454,24 @@ namespace Novent.Gameplay.Expedition
             switch (request.Outcome)
             {
                 case TripOutcome.Returned:
-                    if (!_isReturning && _crew.TryGetPosition(sender, out var position) && _waysHome.IsAtExit(position))
+                    if (!_returned.ContainsKey(sender)
+                        && _crew.TryGetPosition(sender, out var position) && _waysHome.IsAtExit(position))
                     {
-                        _isReturning = true;
-                        _isRecalled = request.ByBeacon;
+                        // Getting home beats running out in the same step.
+                        _outOfOxygen.Remove(sender);
+                        _returned[sender] = _crew.OxygenOf(sender) ?? 0f;
+                        _isRecalled |= request.ByBeacon;
+                        if (_crew.IsLocal(sender) && !IsNobodyStillOut())
+                        {
+                            _crew.BoardLocal();
+                        }
                     }
                     break;
                 case TripOutcome.OutOfOxygen:
-                    _outOfOxygen.Add(sender);
+                    if (!_returned.ContainsKey(sender))
+                    {
+                        _outOfOxygen.Add(sender);
+                    }
                     break;
                 case TripOutcome.Abandoned:
                     // Comes from the pause menu, where no step runs. A guest who quits leaves the trip to the others.
@@ -516,12 +533,12 @@ namespace Novent.Gameplay.Expedition
             }
         }
 
-        private bool IsEveryoneOutOfOxygen()
+        private bool IsNobodyStillOut()
         {
             var players = _crew.Players;
             for (var i = 0; i < players.Count; i++)
             {
-                if (!_outOfOxygen.Contains(players[i]))
+                if (!_outOfOxygen.Contains(players[i]) && !_returned.ContainsKey(players[i]))
                 {
                     return false;
                 }
@@ -538,14 +555,15 @@ namespace Novent.Gameplay.Expedition
             for (var i = 0; i < players.Count; i++)
             {
                 var player = players[i];
-                _oxygen.RecordTripEnd(player, outcome == TripOutcome.Returned && !_outOfOxygen.Contains(player)
-                    ? _crew.OxygenOf(player)
-                    : 0f);
+                var isHome = _returned.TryGetValue(player, out var oxygenHome);
+                _oxygen.RecordTripEnd(player, outcome == TripOutcome.Returned && isHome ? oxygenHome : 0f);
                 var cargo = _crew.CargoOf(player);
-                if (cargo != null)
+                // With nobody home the crew picks one thing from what everyone carried; otherwise
+                // only what was flown home counts.
+                if (cargo != null && (isHome || outcome != TripOutcome.Returned))
                 {
                     TripLoot.Record(result, cargo);
-                    bottlesLeft[i] = outcome == TripOutcome.Returned ? cargo.Bottles : 0;
+                    bottlesLeft[i] = isHome && outcome == TripOutcome.Returned ? cargo.Bottles : 0;
                 }
             }
 
@@ -572,7 +590,12 @@ namespace Novent.Gameplay.Expedition
         {
             var trip = Current;
             return trip == null
-                ? new TripHeader { SceneId = "" }
+                ? new TripHeader
+                {
+                    SceneId = "",
+                    EndedTripIndex = LastResult?.TripIndex ?? 0,
+                    Outcome = (int)(LastResult?.Outcome ?? default)
+                }
                 : new TripHeader
                 {
                     IsRunning = true,
@@ -590,6 +613,11 @@ namespace Novent.Gameplay.Expedition
             get
             {
                 _synced.Clear();
+                if (Current != null)
+                {
+                    _synced.Add(this);
+                }
+
                 for (var i = 0; Current != null && i < _participants.Count; i++)
                 {
                     if (_participants[i] is ITripSynced synced)
@@ -601,6 +629,97 @@ namespace Novent.Gameplay.Expedition
             }
         }
 
+        public string SyncKey => "crew";
+
+        public void WriteSync(BinaryWriter writer)
+        {
+            writer.Write(_returned.Count);
+            foreach (var player in _returned.Keys)
+            {
+                writer.Write(player.Value);
+            }
+
+            writer.Write(_lastOxygen.Count);
+            foreach (var (player, oxygen) in _lastOxygen)
+            {
+                writer.Write(player.Value);
+                // Whole units: the tank drains every step and this must not resend every time.
+                writer.Write(Mathf.Ceil(oxygen));
+            }
+        }
+
+        public void ReadSync(BinaryReader reader)
+        {
+            for (var count = reader.ReadInt32(); count > 0; count--)
+            {
+                if (_crew.IsLocal(new PlayerId(reader.ReadUInt64())))
+                {
+                    _crew.BoardLocal();
+                }
+            }
+
+            for (var count = reader.ReadInt32(); count > 0; count--)
+            {
+                var player = new PlayerId(reader.ReadUInt64());
+                var oxygen = reader.ReadSingle();
+                // Only the first word of a trip: later ones are this machine's own tank, echoed late.
+                if (!_hasHostCrew && _crew.IsLocal(player))
+                {
+                    _crew.ResumeLocalOxygen(oxygen);
+                }
+            }
+
+            _hasHostCrew = true;
+        }
+
+        private void TrackCrewOxygen()
+        {
+            var players = _crew.Players;
+            for (var i = 0; i < players.Count; i++)
+            {
+                var player = players[i];
+                if (_crew.IsLocal(player))
+                {
+                    continue;
+                }
+
+                if (_crew.OxygenOf(player) is not { } oxygen)
+                {
+                    if (_lastOxygen.ContainsKey(player))
+                    {
+                        _lost.Add(player);
+                    }
+                }
+                // Back with a full tank until its machine hears what it had.
+                else if (!_lost.Contains(player) || oxygen <= _lastOxygen[player] + 1f)
+                {
+                    _lost.Remove(player);
+                    _lastOxygen[player] = oxygen;
+                }
+            }
+        }
+
+        // The host settles the trip; a client only needs the report of what came home.
+        private void EndFollowed(TripOutcome outcome)
+        {
+            var result = new TripResult
+            {
+                Outcome = outcome, TripIndex = Current.TripIndex, Seconds = Elapsed, HasRescued = _hasRescued
+            };
+            var players = _crew.Players;
+            for (var i = 0; i < players.Count; i++)
+            {
+                if (_crew.CargoOf(players[i]) is { } cargo)
+                {
+                    TripLoot.Record(result, cargo);
+                }
+            }
+
+            Clear();
+            LastResult = result;
+            EventBus<TripEndedEvent>.Publish(new TripEndedEvent(result));
+        }
+
         // The client joins the trip to fly and to see it; the host alone steps and settles it.
         public void Follow(in TripHeader header)
         {
@@ -609,7 +728,11 @@ namespace Novent.Gameplay.Expedition
                 return;
             }
             FollowSession();
-            if (Current != null && (!header.IsRunning || Current.TripIndex != header.TripIndex))
+            if (Current != null && !header.IsRunning && header.EndedTripIndex == Current.TripIndex)
+            {
+                EndFollowed((TripOutcome)header.Outcome);
+            }
+            else if (Current != null && (!header.IsRunning || Current.TripIndex != header.TripIndex))
             {
                 Clear();
             }
@@ -621,6 +744,7 @@ namespace Novent.Gameplay.Expedition
             Elapsed = header.Elapsed;
             if (Current == null)
             {
+                _hasHostCrew = false;
                 _crew.FollowMap(header.IsFirstMap);
                 Current = new TripContext(header.TripIndex, header.Seed, (DayPhase)header.Phase);
                 for (var i = 0; i < _participants.Count; i++)
@@ -638,7 +762,7 @@ namespace Novent.Gameplay.Expedition
         {
             Current = null;
             _hasRescued = false;
-            _isReturning = false;
+            _returned.Clear();
             _outOfOxygen.Clear();
             for (var i = 0; i < _participants.Count; i++)
             {

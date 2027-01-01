@@ -18,7 +18,7 @@ namespace Novent.Gameplay.Player
     /// The player of this machine, outside: turns commands into flight, takes hits, spends Oxy. One
     /// instance per trip.
     /// </summary>
-    public sealed class LocalFlyer : IFlyer
+    public sealed class LocalFlyer : IFlyer, ICrewFlyer
     {
         private readonly PlayerNumbers _numbers;
         private readonly PlayerSettings _settings;
@@ -39,6 +39,7 @@ namespace Novent.Gameplay.Player
         private int _stunSteps;
         private int _controlLockSteps;
         private bool _isDepleted;
+        private bool _isAboard;
 
         public LocalFlyer(PlayerId owner, FlyerStats stats, PlayerNumbers numbers, PlayerSettings settings, FlyerWorld world)
         {
@@ -73,12 +74,12 @@ namespace Novent.Gameplay.Player
             : FlyerState.Flying;
 
         /// <summary>Losing control to a creature's hit is not a stun: a hold only breaks when the hit says so.</summary>
-        public bool CanInteract => !_isDepleted && _stunSteps == 0;
+        public bool CanInteract => !_isDepleted && !_isAboard && _stunSteps == 0;
 
         public bool IsDashing => _motor.IsDashing;
 
         // The timer drops before this step's hits are applied, so the last protected step does not cover the next one.
-        public bool IsInvulnerable => _invulnerableSteps > 1;
+        public bool IsInvulnerable => _isAboard || _invulnerableSteps > 1;
 
         public float Oxygen => _tank.Current;
 
@@ -86,7 +87,7 @@ namespace Novent.Gameplay.Player
 
         public float BottleRestoreLeft => _tank.BottleRestoreLeft;
 
-        public float OxygenDrain => _isDepleted || _tank.IsInfinite ? 0f : _numbers.OxygenPerSecond * DrainFactor;
+        public float OxygenDrain => _isDepleted || _isAboard || _tank.IsInfinite ? 0f : _numbers.OxygenPerSecond * DrainFactor;
 
         // The small slack lets a multiplier that lands exactly on a threshold count, despite float rounding.
         public int OxygenDrainMarks => DrainFactor + 1e-5f >= _numbers.TwoMarkMultiplier ? 2
@@ -117,7 +118,7 @@ namespace Novent.Gameplay.Player
 
         public float RestoreOxygen(float amount)
         {
-            return _isDepleted ? 0f : _tank.RestoreFromBottle(amount);
+            return _isDepleted || _isAboard ? 0f : _tank.RestoreFromBottle(amount);
         }
 
         /// <summary>Oxy from a cache; no cap per trip.</summary>
@@ -167,10 +168,33 @@ namespace Novent.Gameplay.Player
             _shotDirection = shotDirection;
         }
 
+        public void Board()
+        {
+            if (_isAboard || _isDepleted)
+            {
+                return;
+            }
+
+            _isAboard = true;
+            _hits.Clear();
+            _motor.Hold();
+            _motor.Stop();
+            CancelHold();
+            _world.Pods.RequestRelease(Owner);
+        }
+
+        public void ResumeOxygen(float oxygen)
+        {
+            if (oxygen < _tank.Current)
+            {
+                _tank.Drain(_tank.Current - oxygen);
+            }
+        }
+
         public void Step(float deltaTime)
         {
             _stepSeconds = deltaTime;
-            if (_isDepleted)
+            if (_isDepleted || _isAboard)
             {
                 _motor.Hold();
                 return;

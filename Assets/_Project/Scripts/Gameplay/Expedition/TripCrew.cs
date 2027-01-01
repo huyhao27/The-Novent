@@ -75,6 +75,10 @@ namespace Novent.Gameplay.Expedition
         }
 
         /// <summary>Null when that player carries nothing at all.</summary>
+        public void BoardLocal() => (_flyers()?.Local as ICrewFlyer)?.Board();
+
+        public void ResumeLocalOxygen(float oxygen) => (_flyers()?.Local as ICrewFlyer)?.ResumeOxygen(oxygen);
+
         public ICargo CargoOf(PlayerId player)
         {
             return _gear()?.CargoOf(player);
