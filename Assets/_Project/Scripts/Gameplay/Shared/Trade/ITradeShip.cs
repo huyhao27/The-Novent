@@ -15,6 +15,9 @@ namespace Novent.Gameplay.Shared.Trade
         /// <summary>True once the requested product was delivered, including during departure.</summary>
         bool IsRepaired => false;
 
+        /// <summary>The product it came for, known from the start of docking; null without one.</summary>
+        string ProductId => null;
+
         ShipState State { get; }
 
         /// <summary>Seconds left of docking, undocking or the stay after delivery; 0 otherwise.</summary>
