@@ -294,6 +294,12 @@ namespace Novent.Gameplay.Expedition
             }
             if (Current != null)
             {
+                // Even if no step sees them gone, the tank they come back with is not believed.
+                if (_lastOxygen.ContainsKey(player))
+                {
+                    _lost.Add(player);
+                }
+
                 _outOfOxygen.Remove(player);
                 _oxygen.RecordTripEnd(player, 0f);
                 SaveOxygen();

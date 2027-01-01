@@ -342,19 +342,18 @@ namespace Novent.Net
             {
                 reason = DisconnectReasons.Offline;
             }
-            else if (_network.ConnectedClientsIds.Count >= _hostOptions.MaxPlayers)
-            {
-                reason = DisconnectReasons.RoomFull;
-            }
             else if (payload.Length != 3 || payload[0] != Application.version
                 || !Guid.TryParseExact(payload[1], "N", out profile)
                 || !byte.TryParse(payload[2], out character) || character >= CharacterRoster.Count)
             {
                 reason = DisconnectReasons.VersionMismatch;
             }
-
-            else if (_playerProfiles.ContainsValue(profile.ToString("N"))
-                || _seats == null || !_seats.TryJoin(profile.ToString("N"), Time.realtimeSinceStartupAsDouble,
+            else if (!DropEarlierConnection(profile.ToString("N"))
+                && _network.ConnectedClientsIds.Count >= _hostOptions.MaxPlayers)
+            {
+                reason = DisconnectReasons.RoomFull;
+            }
+            else if (_seats == null || !_seats.TryJoin(profile.ToString("N"), Time.realtimeSinceStartupAsDouble,
                     out var player, out var seat))
             {
                 reason = DisconnectReasons.RoomFull;
@@ -373,6 +372,29 @@ namespace Novent.Net
                 response.CreatePlayerObject = false;
                 response.Reason = reason;
             }
+        }
+
+        // A machine that lost its connection can be back before the host has noticed.
+        private bool DropEarlierConnection(string profile)
+        {
+            foreach (var pair in _playerProfiles)
+            {
+                if (pair.Value != profile || pair.Key == NetworkManager.ServerClientId)
+                {
+                    continue;
+                }
+
+                var old = pair.Key;
+                _seats?.Leave(profile, Time.realtimeSinceStartupAsDouble);
+                _session?.Drop(old);
+                _playerProfiles.Remove(old);
+                _characters.Remove(old);
+                _members.Remove(old);
+                _network.DisconnectClient(old);
+                return true;
+            }
+
+            return false;
         }
 
         private static byte LocalCharacter()

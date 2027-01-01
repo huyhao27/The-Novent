@@ -289,6 +289,34 @@ namespace Novent.Tests.Gameplay.Expedition
             Assert.That(_rig.Storage.Count("RES-101"), Is.EqualTo(2));
         }
 
+        [Test]
+        public void Crew_GuestRejoinsWithAFullTank_HostStillTellsTheOldOxygen()
+        {
+            var guest = _rig.Session.Join(7, "returning-player");
+            _rig.Depart();
+            _rig.Flyers.TryGet(guest, out var flyer);
+            ((FakeFlyer)flyer).Oxygen = 50f;
+            _rig.Step();
+
+            _rig.Session.Leave(guest);
+            _rig.Session.Join(7, "returning-player");
+            ((FakeFlyer)flyer).Oxygen = 100f;
+            _rig.Step();
+
+            var bytes = new System.IO.MemoryStream();
+            using (var writer = new System.IO.BinaryWriter(bytes, System.Text.Encoding.UTF8, true))
+            {
+                _rig.Expedition.WriteSync(writer);
+            }
+
+            bytes.Position = 0;
+            var reader = new System.IO.BinaryReader(bytes);
+            Assert.That(reader.ReadInt32(), Is.Zero, "nobody is home");
+            Assert.That(reader.ReadInt32(), Is.EqualTo(1));
+            Assert.That(reader.ReadUInt64(), Is.EqualTo(7UL));
+            Assert.That(reader.ReadSingle(), Is.EqualTo(50f));
+        }
+
         // The guest's flyer is put where the host's one came home.
         private void FlyHome(PlayerId guest)
         {

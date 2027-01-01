@@ -94,6 +94,9 @@ namespace Novent.Net
         public event Action<PlayerId> PlayerLeft;
 
         /// <summary>Client side: the peers the host listed when this client connected.</summary>
+        /// <summary>Host: the same player is back on a new connection, so the old one is gone already.</summary>
+        public void Drop(ulong clientId) => Remove(clientId);
+
         public void AddKnownPlayers(IEnumerable<ulong> clientIds)
         {
             foreach (var clientId in clientIds)
@@ -143,6 +146,12 @@ namespace Novent.Net
 
         private void Remove(ulong clientId)
         {
+            // Dropped before: its number could now pass for another player's id.
+            if (_members != null && !_members.ContainsKey(clientId))
+            {
+                return;
+            }
+
             var player = PlayerOf(clientId);
             if (_players.Remove(player))
             {
