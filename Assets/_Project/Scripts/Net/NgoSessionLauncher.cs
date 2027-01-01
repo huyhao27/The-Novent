@@ -6,6 +6,7 @@ using Novent.Core;
 using Novent.Core.Requests;
 using Novent.Core.Scenes;
 using Novent.Core.Session;
+using Novent.Gameplay.Shared.Story;
 using Novent.Gameplay.Shared.Visuals;
 using Unity.Collections;
 using Unity.Netcode;
@@ -39,7 +40,9 @@ namespace Novent.Net
         private UnityTransport _transport;
         private NgoSession _session;
         private RequestRelay _requestRelay;
+        private StationStateNet _stationState;
         private CrewRelay _crewRelay;
+        private StoryRelay _storyRelay;
         private readonly Dictionary<ulong, (PlayerId Id, int Seat)> _members = new();
         private SeatBook _seats;
         private HostOptions _hostOptions;
@@ -242,6 +245,11 @@ namespace Novent.Net
             _network.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(
                 Application.version + ProfileSeparator + LocalProfile() + ProfileSeparator + LocalCharacter());
             _network.CustomMessagingManager?.UnregisterNamedMessageHandler(SessionDataMessage);
+            // Before the host's scene loads: a guest's own wake-up must not open there.
+            if (Services.TryGet<ISyncedStory>(out var story))
+            {
+                story.ResetMirror();
+            }
             if (!_network.StartClient())
             {
                 Fail(mode, false, SessionError.ConnectionFailed);
@@ -365,6 +373,11 @@ namespace Novent.Net
                 _members[request.ClientNetworkId] = (player, seat);
                 _playerProfiles[request.ClientNetworkId] = profile.ToString("N");
                 _characters[request.ClientNetworkId] = character;
+                // NGO can serialize the initial world before it reports ClientConnected.
+                if (_stationState != null)
+                {
+                    _stationState.Refresh();
+                }
             }
 
             if (reason != null)
@@ -566,9 +579,10 @@ namespace Novent.Net
             Services.Register<INetSession>(_session);
             if (Services.TryGet<RequestChannel>(out var requests))
             {
-                _requestRelay = new RequestRelay(_network, requests, _session.PlayerOf);
+                _requestRelay = new RequestRelay(_network, requests, _session.PlayerOf, _members.ContainsKey);
             }
             _crewRelay = new CrewRelay(_network, _session.PlayerOf);
+            _storyRelay = new StoryRelay(_network);
             if (Services.TryGet<SceneLoader>(out var scenes))
             {
                 // Clients never load gameplay scenes themselves; NGO moves them with the host.
@@ -585,6 +599,7 @@ namespace Novent.Net
             _characters.Clear();
             _members.Clear();
             _seats = null;
+            _stationState = null;
             if (_session == null)
             {
                 return;
@@ -602,6 +617,8 @@ namespace Novent.Net
             _requestRelay = null;
             _crewRelay?.Dispose();
             _crewRelay = null;
+            _storyRelay?.Dispose();
+            _storyRelay = null;
             if (Services.TryGet<SceneLoader>(out var scenes))
             {
                 scenes.NetworkLoader = null;
@@ -621,7 +638,9 @@ namespace Novent.Net
                 Debug.LogWarning($"{LogPrefix} NetConfig has no World State prefab with a NetworkObject; shared state (day…) will not reach clients.");
                 return;
             }
-            Object.Instantiate(prefab).GetComponent<NetworkObject>().Spawn(destroyWithScene: false);
+            var world = Object.Instantiate(prefab);
+            _stationState = world.GetComponent<StationStateNet>();
+            world.GetComponent<NetworkObject>().Spawn(destroyWithScene: false);
         }
 
         private void HandleSceneEvent(SceneEvent sceneEvent)

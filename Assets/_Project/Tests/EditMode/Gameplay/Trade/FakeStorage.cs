@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Storage;
@@ -37,6 +38,38 @@ namespace Novent.Tests.Gameplay.Trade
                 _items[item.ItemId] = Count(item.ItemId) - item.Quantity;
             }
             Tally -= tally;
+            return true;
+        }
+
+        public bool TryExchange(IReadOnlyList<ItemAmount> items, int tally, ItemAmount output = default,
+            IReadOnlyList<Specimen> specimens = null, Action commit = null)
+        {
+            if (specimens != null)
+            {
+                foreach (var specimen in specimens)
+                {
+                    if (!_specimens.Exists(stored => stored.Id == specimen.Id))
+                    {
+                        return false;
+                    }
+                }
+            }
+            if (!TryTake(items, tally))
+            {
+                return false;
+            }
+            if (specimens != null)
+            {
+                foreach (var specimen in specimens)
+                {
+                    TryTakeSpecimen(specimen.Id, out _);
+                }
+            }
+            if (output.Quantity > 0)
+            {
+                Add(output.ItemId, output.Quantity);
+            }
+            commit?.Invoke();
             return true;
         }
 

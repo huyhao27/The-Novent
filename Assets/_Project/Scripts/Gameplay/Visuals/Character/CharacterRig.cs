@@ -77,6 +77,10 @@ namespace Novent.Gameplay.Visuals
             }
         }
 
+        public void SetHeadTurn(float degrees)
+        {
+        }
+
         public void SetAim(Vector2 direction, bool isInUse)
         {
             _isToolInUse = isInUse;

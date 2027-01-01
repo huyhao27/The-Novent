@@ -29,6 +29,8 @@ namespace Novent.Gameplay.Player
 
         public Vector2 Position => _track.Position;
 
+        public Vector2 ReportedPosition => _last.Position;
+
         public Vector2 PreviousPosition => _track.PreviousPosition;
 
         public Vector2 Velocity => _last.Velocity;

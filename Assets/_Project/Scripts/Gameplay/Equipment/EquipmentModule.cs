@@ -45,12 +45,14 @@ namespace Novent.Gameplay.Equipment
             _section = new WorldSection<EquipmentSaveData>(
                 Services.Get<SaveService>(), EquipmentSaveData.Key, _equipment.Capture, _equipment.Restore);
             Services.Register<IEquipment>(_equipment);
+            Services.Register(StationStateSection<IEquipment>.Create(_equipment.CaptureSnapshot, _equipment.ApplySnapshot));
             Services.Register<IEquipmentAuthority>(_equipment);
         }
 
         public void Uninstall()
         {
             Services.Unregister<IEquipmentAuthority>();
+            Services.Unregister<StationStateSection<IEquipment>>();
             Services.Unregister<IEquipment>();
             _section?.Dispose();
             _section = null;

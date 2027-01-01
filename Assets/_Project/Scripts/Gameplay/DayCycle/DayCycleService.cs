@@ -50,7 +50,11 @@ namespace Novent.Gameplay.DayCycle
 
         public Verdict CheckSleep()
         {
-            var access = _access.CheckInside();
+            return CheckSleep(_access.CheckInside());
+        }
+
+        private Verdict CheckSleep(Verdict access)
+        {
             if (!access.IsOk)
             {
                 return access;
@@ -128,7 +132,8 @@ namespace Novent.Gameplay.DayCycle
 
         private void HandleSleep(PlayerId sender, SleepRequest request)
         {
-            if (CheckSleep().IsOk && TryQueueBeforeSleep?.Invoke() != true)
+            if (StationDenial.IsAllowed(sender, CheckSleep(_access.CheckInside(sender, StationRooms.CryoPods)))
+                && TryQueueBeforeSleep?.Invoke() != true)
             {
                 Set(Day + 1, DayPhase.Morning);
                 EventBus<CheckpointReachedEvent>.Publish(new CheckpointReachedEvent());

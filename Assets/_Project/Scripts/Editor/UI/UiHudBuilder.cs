@@ -100,19 +100,10 @@ namespace Novent.Editor.UI
         {
             var root = UiNodes.At(part, "Root", UiNodes.Center, 0f, 0f, 96f, 96f);
             var ring = kit.Paint(UiNodes.Fill(root, "Ring"), UiTheme.RingSprite, ColorRole.Accent, true);
-            var progress = RingGauge(kit, root, "Progress", 124f, ColorRole.Good);
-            var grace = RingGauge(kit, root, "Grace", 148f, ColorRole.Danger);
             var label = kit.Write(UiNodes.At(root, "Label", UiNodes.Top, 0f, -52f, 460f, 32f), TextStyle.Strong, ColorRole.Text, TextAnchor.MiddleCenter);
             var health = SlimBar(kit, UiNodes.At(root, "Health", UiNodes.Bottom, 0f, -40f, 120f, 10f), ColorRole.Danger);
-            Fill(part, "_area", part, "_root", root, "_ring", ring, "_progress", progress, "_grace", grace, "_label", label, "_health", health);
+            Fill(part, "_area", part, "_root", root, "_ring", ring, "_label", label, "_health", health);
             root.gameObject.SetActive(false);
-        }
-
-        private static UiGauge RingGauge(UiKit kit, Transform parent, string name, float size, ColorRole color)
-        {
-            var rect = UiNodes.At(parent, name, UiNodes.Center, 0f, 0f, size, size);
-            var fill = kit.PaintFill(rect, UiTheme.RingSprite, color, Image.FillMethod.Radial360, true);
-            return UiFields.Set(rect.gameObject.AddComponent<UiGauge>(), "_fill", fill);
         }
 
         /// <summary>A plain bar without frame art, for places too small for one.</summary>

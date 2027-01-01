@@ -3,10 +3,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using Novent.Core.Events;
+using Novent.Core.Requests;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Creatures;
 using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Creatures;
+using Novent.Tests.Gameplay.Gear.Fakes;
 using NUnit.Framework;
 
 namespace Novent.Tests.Gameplay.Creatures
@@ -110,6 +113,28 @@ namespace Novent.Tests.Gameplay.Creatures
             guest.Teleport(new UnityEngine.Vector2(23f, 20f));
             _host.System.CrewDamage(s_guest, animal.Id, tool, 1);
             Assert.That(animal.Hp, Is.LessThan(animal.MaxHp));
+        }
+
+        [Test]
+        public void DamageRequest_FromGuest_UsesTheGuestsOwnWeaponLevel()
+        {
+            Assert.That(DamageFromGuest(level: 2), Is.GreaterThan(DamageFromGuest(level: 1)));
+        }
+
+        private static float DamageFromGuest(int level)
+        {
+            using var world = new CreatureTestWorld(useProjectTables: true);
+            world.AddPlayer(5f, 35f);
+            world.Flyers.List.Add(new FakeFlyer(1, new UnityEngine.Vector2(23f, 20f)));
+            world.StartTrip(CreatureTestWorld.Belt(CreatureTestWorld.Site("DL-G05", 20f, 20f, 1)));
+            var animal = world.Animal(0);
+            var equipment = new FakeEquipment();
+            equipment.PlayerLevels[s_guest] = level;
+            var channel = new RequestChannel(() => PlayerId.Local);
+            using var requests = new CreatureRequests(channel, world.System, equipment);
+
+            channel.Deliver(s_guest, new DamageCreatureRequest { CreatureId = animal.Id, ToolId = GameIds.PlasmaRifle });
+            return animal.MaxHp - animal.Hp;
         }
 
         private void Remember(CreatureHitEvent e) => _hits.Add(e);

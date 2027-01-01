@@ -3,10 +3,7 @@ using System.Collections.Generic;
 
 namespace Novent.Gameplay.Equipment
 {
-    /// <summary>
-    /// The crew's levels and the host's own loadout. Guests have no identity that outlives a session,
-    /// so theirs starts from the default each time they join.
-    /// </summary>
+    /// <summary>Shared levels and the host's kit use the legacy fields. Guest kits are keyed by profile.</summary>
     [Serializable]
     public sealed class EquipmentSaveData
     {
@@ -15,5 +12,6 @@ namespace Novent.Gameplay.Equipment
         public List<EquipmentLevel> Levels = new();
         public List<string> Loadout = new();
         public int Bottles;
+        public List<PlayerKitSaveData> GuestKits = new();
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Station;
@@ -15,10 +16,24 @@ namespace Novent.Gameplay.Station
         private readonly Func<IExpedition> _expedition;
         private readonly Func<ITrade> _trade;
 
-        public StationAccess(Func<IExpedition> expedition, Func<ITrade> trade)
+        private readonly Func<IStationReach> _reach;
+
+        public StationAccess(Func<IExpedition> expedition, Func<ITrade> trade, Func<IStationReach> reach = null)
         {
             _expedition = expedition ?? throw new ArgumentNullException(nameof(expedition));
             _trade = trade ?? throw new ArgumentNullException(nameof(trade));
+            _reach = reach;
+        }
+
+        public Verdict CheckInside(PlayerId player, string roomId = null)
+        {
+            var inside = CheckInside();
+            if (!inside.IsOk)
+            {
+                return inside;
+            }
+            var reach = _reach?.Invoke();
+            return reach == null || reach.IsInReach(player, roomId) ? Verdict.Ok : Verdict.No("gear.too-far");
         }
 
         public Verdict CheckInside()

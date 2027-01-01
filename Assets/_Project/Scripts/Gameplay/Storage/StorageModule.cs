@@ -1,3 +1,4 @@
+using Novent.Gameplay.Shared.Station;
 using System;
 using System.Collections.Generic;
 using Novent.Core;
@@ -27,6 +28,7 @@ namespace Novent.Gameplay.Storage
             _section = new WorldSection<StorageSaveData>(
                 Services.Get<SaveService>(), StorageSaveData.Key, _storage.Capture, _storage.Restore);
             Services.Register<IStorage>(_storage);
+            Services.Register(StationStateSection<IStorage>.Create(_storage.Capture, _storage.Restore));
             Services.Register<IStorageAuthority>(_storage);
             Services.Register<IMaterialPlanner>(new MaterialPlanner(content, _storage));
         }
@@ -35,6 +37,7 @@ namespace Novent.Gameplay.Storage
         {
             Services.Unregister<IMaterialPlanner>();
             Services.Unregister<IStorageAuthority>();
+            Services.Unregister<StationStateSection<IStorage>>();
             Services.Unregister<IStorage>();
             _section?.Dispose();
             _section = null;

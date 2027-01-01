@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Novent.Core;
 using Novent.Core.Session;
@@ -39,6 +40,8 @@ namespace Novent.Gameplay.TradeViews
         private ITrade _trade;
         private INetSession _net;
         private IWalker _body;
+        private PortMark _aim;
+        private PortMark[] _jammed;
         private IInteractions _interactions;
         private WalkerView _walker;
         private CrewWalkers _others;
@@ -93,6 +96,11 @@ namespace Novent.Gameplay.TradeViews
         private void OnDestroy()
         {
             _canvas?.Dispose();
+            _aim?.Dispose();
+            foreach (var mark in _jammed ?? Array.Empty<PortMark>())
+            {
+                mark.Dispose();
+            }
             _painting?.Dispose();
         }
 
@@ -160,9 +168,13 @@ namespace Novent.Gameplay.TradeViews
             _watches = new DockWatch[layout.DockCount];
             var goodbye = Goodbye(content.Dialogue, texts);
             var hasInterpreter = Services.TryGet<IStory>(out var story) && story.HasReached(GameIds.MilestoneLinh);
+            var catalog = Services.Get<IVisualCatalog>();
+            _aim = new PortMark("UI_Aim_Orange", catalog, transform);
+            _jammed = new PortMark[layout.DockCount];
             for (var i = 0; i < _docks.Length; i++)
             {
-                _docks[i] = new DockView(kit, layout, i, goodbye, hasInterpreter);
+                _jammed[i] = new PortMark("UI_Aim_Blocked", catalog, transform);
+                _docks[i] = new DockView(kit, layout, i, goodbye, hasInterpreter, _jammed[i]);
                 _watches[i] = new DockWatch(_settings.RetroSeconds);
             }
             var body = factory.CreateCharacter(transform, CharacterId(), _settings.CharacterAccent);
@@ -233,7 +245,7 @@ namespace Novent.Gameplay.TradeViews
             for (var i = 0; i < _docks.Length && i < session.Docks.Count; i++)
             {
                 var dock = session.Docks[i];
-                _docks[i].DrawSpot(_canvas.UnderActors, dock);
+                _docks[i].DrawSpot(_canvas.UnderActors, dock, PortMark.Pulse(Time.time, _canvas.Comfort.IsMotionReduced));
                 _marks.Draw(_canvas.Top, dock, _docks[i].ShipPlace, player, _interactions);
                 if (dock.Ship != null)
                 {
@@ -242,10 +254,25 @@ namespace Novent.Gameplay.TradeViews
             }
         }
 
+        private bool IsJammedDock(Vector2 place)
+        {
+            var session = _trade.Session;
+            for (var i = 0; session != null && i < _docks.Length && i < session.Docks.Count; i++)
+            {
+                if (_docks[i].IsJammedAt(session.Docks[i], place))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private void DrawRing(float time)
         {
             var prompts = _interactions.Prompts;
-            if (!_body.IsActive || prompts.Count == 0)
+            var isShown = _body.IsActive && prompts.Count > 0 && !IsJammedDock(prompts[0].Position);
+            if (_aim.Draw(isShown, isShown ? prompts[0].Position : default, PortMark.Pulse(time, _canvas.Comfort.IsMotionReduced))
+                || !isShown)
             {
                 return;
             }

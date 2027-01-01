@@ -71,6 +71,25 @@ namespace Novent.Net
 
         public IReadOnlyList<PlayerId> Players => _players;
 
+        public IEnumerable<PlayerId> ApprovedPlayers
+        {
+            get
+            {
+                if (_members == null)
+                {
+                    foreach (var player in _players)
+                    {
+                        yield return player;
+                    }
+                    yield break;
+                }
+                foreach (var member in _members.Values)
+                {
+                    yield return member.Id;
+                }
+            }
+        }
+
         public int WorldSeed { get; }
 
         public string ProfileOf(PlayerId player)

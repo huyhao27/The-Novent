@@ -13,20 +13,22 @@ using UnityEngine;
 namespace Novent.UI.Hud
 {
     /// <summary>
-    /// Ring around what the tool points at, why the tool does not work on it, and the capture:
-    /// progress, slipping, lost.
+    /// Ring around what the tool points at, why the tool does not work on it, and the words of a capture:
+    /// held, slipping, lost.
     /// </summary>
     public sealed class TargetPart : HudPart
     {
         [SerializeField] private RectTransform _area;
         [SerializeField] private RectTransform _root;
         [SerializeField] private ThemedImage _ring;
-        [SerializeField] private UiGauge _progress;
-
-        [Tooltip("Grace left before the creature gets away.")]
-        [SerializeField] private UiGauge _grace;
         [SerializeField] private ThemedText _label;
         [SerializeField] private UiGauge _health;
+
+        [Tooltip("During a capture the words and the health stand over the ring of the trip view.")]
+        [SerializeField] private float _capturedLabelY = 130f;
+        [SerializeField] private float _capturedHealthY = 158f;
+        [Tooltip("Height of a held creature, u: the middle of its ring.")]
+        [SerializeField] private float _captureHeight = 0.55f;
 
         [Tooltip("Seconds the ring keeps saying that the creature got away.")]
         [SerializeField] private float _escapeSeconds = 1.2f;
@@ -37,6 +39,8 @@ namespace Novent.UI.Hud
         private Shown<string> _labelKey;
         private Vector2 _escapedAt;
         private float _escapeLeft;
+        private Vector2 _labelRest;
+        private Vector2 _healthRest;
 
         protected override void OnBegin()
         {
@@ -45,6 +49,11 @@ namespace Novent.UI.Hud
             _map = Services.Get<ITripMap>();
             _labelKey.Forget();
             _escapeLeft = 0f;
+            if (_labelRest == Vector2.zero)
+            {
+                _labelRest = _label.transform.localPosition;
+                _healthRest = _health.transform.localPosition;
+            }
             EventBus<CreatureEscapedEvent>.Subscribe(HandleEscaped);
         }
 
@@ -66,20 +75,18 @@ namespace Novent.UI.Hud
                 position = _escapedAt;
                 isShown = true;
             }
-            isShown = isShown && ScreenAnchor.TryProject(_area, position, 0f, out var local) && Place(local);
+            isShown = isShown && ScreenAnchor.TryProject(_area, position, isHeld || hasEscaped ? _captureHeight : 0f, out var local) && Place(local);
             SetActive(_root, isShown);
             if (!isShown)
             {
                 return;
             }
             var isCapturing = isHeld && creature != null && !hasEscaped;
-            _progress.SetVisible(isCapturing);
-            _grace.SetVisible(isCapturing && belt.BeamGrace < 1f);
-            if (isCapturing)
-            {
-                _progress.SetRatio(belt.CaptureProgress);
-                _grace.SetRatio(belt.BeamGrace);
-            }
+            // The trip view draws the capture itself: one ring and four claws (web 164).
+            var isRingDrawn = isCapturing || hasEscaped;
+            SetActive(_ring, !isRingDrawn);
+            _label.transform.localPosition = isRingDrawn ? new Vector2(0f, _capturedLabelY) : _labelRest;
+            _health.transform.localPosition = isRingDrawn ? new Vector2(0f, _capturedHealthY) : _healthRest;
             var isHurt = creature != null && creature.MaxHp > 0f && creature.Hp < creature.MaxHp;
             _health.SetVisible(isHurt && !hasEscaped);
             if (isHurt)

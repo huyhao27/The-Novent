@@ -9,6 +9,11 @@ namespace Novent.Gameplay.Shared.Visuals
         Stunned = 3,
         Walk = 4,
         Aim = 5,
-        Jog = 6
+        Jog = 6,
+
+        // Of the people of the station, in a 3D body.
+        Work = 7,
+        Rest = 8,
+        Sit = 9
     }
 }

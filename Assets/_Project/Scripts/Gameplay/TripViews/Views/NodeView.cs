@@ -14,11 +14,18 @@ namespace Novent.Gameplay.TripViews
         private const float DrillRate = 60f;
 
         private readonly MarkerSet _nodes;
+        private readonly MiningCracks _cracks;
 
         public NodeView(TripViewKit kit)
             : base(kit)
         {
             _nodes = new MarkerSet(kit);
+            _cracks = new MiningCracks(kit);
+        }
+
+        public override void Dispose()
+        {
+            _cracks.Dispose();
         }
 
         public override void Refresh(in TripFrame frame)
@@ -34,6 +41,7 @@ namespace Novent.Gameplay.TripViews
                 if (!NodeLook.IsVisible(node))
                 {
                     _nodes.Hide(i);
+                    _cracks.Hide(i);
                 }
                 else if (frame.Window.Contains(node.Position))
                 {
@@ -42,6 +50,7 @@ namespace Novent.Gameplay.TripViews
                 else
                 {
                     _nodes.Hide(i);
+                    _cracks.Hide(i);
                 }
             }
         }
@@ -49,6 +58,7 @@ namespace Novent.Gameplay.TripViews
         protected override void OnLeave()
         {
             _nodes.Clear();
+            _cracks.Dispose();
         }
 
         private void Draw(int index, MapNode node, bool isDrilled, in TripFrame frame)
@@ -72,7 +82,14 @@ namespace Novent.Gameplay.TripViews
                 marker.RingColor.a = RingAlpha;
                 marker.RingRadius = node.Definition.Kind == NodeLook.LooseKind ? LooseRing : LargeRing;
             }
-            _nodes.Draw(index, marker, frame.Window);
+            if (_nodes.Draw(index, marker, frame.Window))
+            {
+                _cracks.Draw(index, node, state, marker.Position, marker.Height, marker.Tilt, frame.Time);
+            }
+            else
+            {
+                _cracks.Hide(index);
+            }
         }
     }
 }

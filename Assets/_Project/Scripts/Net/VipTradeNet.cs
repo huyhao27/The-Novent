@@ -1,3 +1,5 @@
+using Novent.Core.Events;
+using Novent.Gameplay.Shared.Events;
 using Novent.Core;
 using Novent.Gameplay.Shared.Trade;
 using Unity.Collections;
@@ -82,6 +84,7 @@ namespace Novent.Net
                 HasTrumboSign = state.HasTrumboSign,
                 ElonkoFlightLaps = state.ElonkoFlightLaps
             });
+            EventBus<StationStateChangedEvent>.Publish(new StationStateChangedEvent());
         }
     }
 }

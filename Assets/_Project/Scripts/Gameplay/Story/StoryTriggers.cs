@@ -153,11 +153,11 @@ namespace Novent.Gameplay.Story
             }
             if (_towedPods.Contains(GameIds.PodIngrid))
             {
-                Wake(GameIds.MilestoneIngrid, "speaker.ingrid");
+                Reach(GameIds.MilestoneIngrid);
             }
             if (_towedPods.Contains(GameIds.PodLinh))
             {
-                Wake(GameIds.MilestoneLinh, "speaker.linh");
+                Reach(GameIds.MilestoneLinh);
             }
             _towedPods.Clear();
         }
@@ -206,22 +206,8 @@ namespace Novent.Gameplay.Story
             if (!_story.HasReached(milestoneId))
             {
                 _story.Reach(milestoneId);
-                Notify(new TextRef("story.milestone-reached", MilestoneName(milestoneId)));
+                Notify(StoryNotices.Reached(milestoneId));
             }
-        }
-
-        private void Wake(string milestoneId, string nameKey)
-        {
-            if (!_story.HasReached(milestoneId))
-            {
-                _story.Reach(milestoneId);
-                Notify(new TextRef("story.woke-up", new TextRef(nameKey), MilestoneName(milestoneId)));
-            }
-        }
-
-        private static TextRef MilestoneName(string milestoneId)
-        {
-            return new TextRef("milestone." + milestoneId);
         }
 
         private static void Notify(TextRef text)

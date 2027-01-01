@@ -115,7 +115,10 @@ namespace Novent.Gameplay.Creatures
                 Definition.Radius,
                 Definition.Angle,
                 duration > 0f ? Mathf.Clamp01(Elapsed / duration) : 1f,
-                isActive);
+                isActive,
+                Definition.Id,
+                Elapsed,
+                duration);
         }
     }
 }

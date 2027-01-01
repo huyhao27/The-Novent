@@ -53,6 +53,17 @@ namespace Novent.Tests.UI
         }
 
         [Test]
+        public void Close_PanelThatResetsItsOwnAlpha_StaysOutOfSight()
+        {
+            var panel = _panels.Open<TestPanel>();
+            panel.Closed = () => panel.GetComponent<CanvasGroup>().alpha = 1f;
+
+            _panels.Close(panel);
+
+            Assert.That(panel.GetComponent<CanvasGroup>().alpha, Is.Zero);
+        }
+
+        [Test]
         public void Open_Twice_ReusesInstance()
         {
             var first = _panels.Open<TestPanel>();

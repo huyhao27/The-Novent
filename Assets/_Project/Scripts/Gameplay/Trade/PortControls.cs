@@ -1,3 +1,4 @@
+using Novent.Gameplay.Shared.Flow;
 using System.Collections.Generic;
 using Novent.Core.Requests;
 using Novent.Core.Session;
@@ -35,13 +36,15 @@ namespace Novent.Gameplay.Trade
         private readonly IRequestChannel _requests;
         private readonly TradeSettings _settings;
         private readonly TradeBalance _balance;
+        private readonly IRemoteWalkers _remoteWalkers;
         private readonly Dictionary<string, TextRef> _labels = new();
         private bool _isWorking;
         private TradeWork _work;
         private int _workDock;
 
         public PortControls(TradeService trade, IWalker walker, IInteractions interactions,
-            IPlayerCommands commands, IRequestChannel requests, TradeSettings settings, TradeBalance balance)
+            IPlayerCommands commands, IRequestChannel requests, TradeSettings settings, TradeBalance balance,
+            IRemoteWalkers remoteWalkers = null)
         {
             _trade = trade;
             _walker = walker;
@@ -50,6 +53,7 @@ namespace Novent.Gameplay.Trade
             _requests = requests;
             _settings = settings;
             _balance = balance;
+            _remoteWalkers = remoteWalkers;
         }
 
         public int Dock { get; private set; } = Closed;
@@ -131,6 +135,34 @@ namespace Novent.Gameplay.Trade
         public bool IsLeakInReach(PlayerId sender, int dock, int leak)
         {
             return sender != _walker.Owner || ((TradeSession)_trade.Session).IsLeakInReach(_walker.Position, dock, leak);
+        }
+
+        public bool IsInReachForModuleOrWaste(PlayerId sender, PortSpotKind kind, int index)
+        {
+            return TryPosition(sender, out var position) && ((TradeSession)_trade.Session).IsInReach(position, kind, index);
+        }
+
+        private bool TryPosition(PlayerId sender, out Vector2 position)
+        {
+            if (sender == _walker.Owner)
+            {
+                position = _walker.Position;
+                return true;
+            }
+            if (_remoteWalkers != null)
+            {
+                foreach (var walker in _remoteWalkers.All)
+                {
+                    if (walker.Owner == sender && walker.IsActive && walker.CanInteract
+                        && walker.Place == nameof(GameScene.Port))
+                    {
+                        position = walker.ReportedPosition;
+                        return true;
+                    }
+                }
+            }
+            position = default;
+            return false;
         }
 
         public void Collect(IInteractionActor actor, List<InteractionOption> options)

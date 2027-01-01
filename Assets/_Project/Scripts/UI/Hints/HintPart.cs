@@ -1,10 +1,13 @@
 using Novent.Core;
 using Novent.Gameplay.Shared.Audio;
+using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Interaction;
+using Novent.Gameplay.Shared.Visuals;
 using Novent.UI.Hud;
 using Novent.UI.Menu;
 using Novent.UI.Theme;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Novent.UI.Hints
 {
@@ -39,12 +42,15 @@ namespace Novent.UI.Hints
         private Shown<bool> _isUrgent;
         private Shown<string> _heardStep;
         private float _height;
+        private IVisualCatalog _catalog;
+        private Image _mark;
 
         protected override void OnBegin()
         {
             _panels = Services.Get<PanelService>();
             _settings = Services.Get<UiSettings>();
             _interactions = Services.Get<IInteractions>();
+            Services.TryGet(out _catalog);
             ClearTarget();
             _height = _card.anchoredPosition.y;
             _director ??= new HintDirector(Services.Get<HintMemory>(), HintSteps.All);
@@ -74,7 +80,7 @@ namespace Novent.UI.Hints
             }
             if (step.IsSilent)
             {
-                ShowTarget(_panels.Top == null ? step.Target?.Invoke(_facts) : null);
+                ShowTarget(_panels.Top == null ? step.Target?.Invoke(_facts) : null, step.IsSmallTarget);
                 return;
             }
             if (_heardStep.Changes(step.Id))
@@ -92,7 +98,7 @@ namespace Novent.UI.Hints
             {
                 _text.Set(Text.Get(HintSteps.Line(textId, slot)));
             }
-            ShowTarget(_panels.Top == null ? step.Target?.Invoke(_facts) : null);
+            ShowTarget(_panels.Top == null ? step.Target?.Invoke(_facts) : null, step.IsSmallTarget);
         }
 
         private void ClearTarget()
@@ -102,7 +108,7 @@ namespace Novent.UI.Hints
             _hiddenAt = float.NegativeInfinity;
         }
 
-        private void ShowTarget(Vector2? target)
+        private void ShowTarget(Vector2? target, bool isSmall)
         {
             if (!target.HasValue || !ScreenAnchor.TryProject(_area, target.Value, 0f, out var point))
             {
@@ -122,6 +128,7 @@ namespace Novent.UI.Hints
                 var isSteady = _settings.IsFlickerReduced || _settings.IsMotionReduced;
                 var isDim = _director.IsBlinking && !isSteady && Mathf.Repeat(Time.unscaledTime * _blinkRate, 1f) > 0.5f;
                 _ring.alpha = isDim ? 0.25f : 1f;
+                ShowMark(target.Value, point, isSmall, isSteady);
             }
             if (!isOnScreen)
             {
@@ -145,6 +152,37 @@ namespace Novent.UI.Hints
             _targetArrow.localPosition = GuidancePlacement.Place(_area, origin, direction, 42f, 32f, obstacles, returnMarker, prompt);
             _targetArrow.localRotation = GuidancePlacement.Rotation(direction);
             SetActive(_targetArrow, true);
+        }
+
+        // The four corners of web 164 lie on the floor: the picture turned 45 degrees, then pressed flat.
+        private void ShowMark(Vector2 target, Vector2 point, bool isSmall, bool isSteady)
+        {
+            var id = isSmall ? "MARK_Target_Small_Orange" : "MARK_Target_Orange";
+            if (_catalog == null || !_catalog.TryGet(id, VisualStates.Default, out var entry) || entry.Sprite == null
+                || !ScreenAnchor.TryProject(_area, target + IsoView.PlaneRight, 0f, out var aside))
+            {
+                return;
+            }
+
+            if (_mark == null)
+            {
+                var item = new GameObject("Mark", typeof(RectTransform), typeof(Image));
+                item.transform.SetParent(_ring.transform, false);
+                item.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+                _mark = item.GetComponent<Image>();
+                _mark.raycastTarget = false;
+                _ring.transform.localScale = new Vector3(1f, IsoView.Squash, 1f);
+                if (_ring.TryGetComponent<Graphic>(out var drawn))
+                {
+                    drawn.enabled = false;
+                }
+            }
+
+            var beat = isSteady ? 0.5f : 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 3f);
+            _mark.sprite = entry.Sprite;
+            _mark.color = new Color(1f, 1f, 1f, 0.7f + 0.3f * beat);
+            // 216 px of the picture are 1 u.
+            _mark.rectTransform.sizeDelta = entry.Sprite.rect.size * ((aside - point).magnitude * (1f + 0.04f * beat) / 216f);
         }
     }
 }

@@ -33,6 +33,9 @@ namespace Novent.Gameplay.Shared.Visuals
         /// <param name="isInUse">Shooting, drilling or holding a beam: the tool is brought up level.</param>
         void SetAim(Vector2 direction, bool isInUse);
 
+        /// <summary>Degrees the head alone turns off the body. Only 3D bodies have a head to turn.</summary>
+        void SetHeadTurn(float degrees);
+
         /// <param name="toolId">Content id of the tool in hand; null = empty.</param>
         void SetHeldTool(string toolId, int level);
 

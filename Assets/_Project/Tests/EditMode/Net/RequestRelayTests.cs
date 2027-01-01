@@ -5,6 +5,10 @@ using System.Text;
 using Novent.Core.Requests;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.DayCycle;
+using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.DevTools;
+using Novent.Gameplay.Shared.Shop;
+using Novent.Tests.Gameplay.Chapter;
 using Novent.Net;
 using NUnit.Framework;
 using Unity.Collections;
@@ -20,6 +24,7 @@ namespace Novent.Tests.Net
 
         private GameObject _root;
         private RequestRelay _relay;
+        private RequestChannel _requests;
         // Who sits behind a connection: 11 is player 1 back on a new one.
         private static PlayerId PlayerOf(ulong connection) => new(connection % 10);
 
@@ -29,8 +34,8 @@ namespace Novent.Tests.Net
         public void SetUp()
         {
             _handled = 0;
-            var requests = new RequestChannel(() => PlayerId.Local);
-            requests.Register<SkipPhaseRequest>((_, _) => _handled++);
+            _requests = new RequestChannel(() => PlayerId.Local);
+            _requests.Register<SkipPhaseRequest>((_, _) => _handled++);
 
             // Configure the NGO callback surface without starting a transport. EditMode has no NGO reference.
             var constructor = typeof(RequestRelay).GetConstructors()[0];
@@ -47,7 +52,7 @@ namespace Novent.Tests.Net
             isServer.SetValue(localClient, true);
             try
             {
-                _relay = (RequestRelay)constructor.Invoke(new object[] { network, requests, (Func<ulong, PlayerId>)PlayerOf });
+                _relay = (RequestRelay)constructor.Invoke(new object[] { network, _requests, (Func<ulong, PlayerId>)PlayerOf, null });
             }
             finally
             {
@@ -111,6 +116,33 @@ namespace Novent.Tests.Net
             Receive(other, ValidRequest(1));
 
             Assert.That(_handled, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void HandleRequest_BuyPacketRepeated_StockAndWalletChangeOnce()
+        {
+            using var rig = new ChapterRig();
+            rig.Cheat(DevCheat.RepairRoom, GameIds.RoomComms);
+            rig.Storage.AddTally(1000);
+            var guest = rig.Session.Join(ClientId);
+            var offer = rig.Content.ShopEntries.Get("SHP-06");
+            _requests.Register<BuyRequest>(rig.Requests.Deliver);
+            using var stream = new MemoryStream();
+            using var writer = new BinaryWriter(stream);
+            writer.Write(5ul);
+            WriteString(writer, typeof(BuyRequest).FullName);
+            WriteString(writer, JsonUtility.ToJson(new BuyRequest { EntryId = offer.Id }));
+            var packet = stream.ToArray();
+            LogAssert.Expect(LogType.Warning,
+                $"[Net] {typeof(BuyRequest).FullName} #5 from client {ClientId} dropped: already handled.");
+
+            Receive(ClientId, packet);
+            Receive(ClientId, packet);
+
+            Assert.That(guest, Is.EqualTo(PlayerOf(ClientId)));
+            Assert.That(rig.Shop.Remaining(offer.Id), Is.EqualTo(1));
+            Assert.That(rig.Storage.Tally, Is.EqualTo(1000 - offer.Price));
+            Assert.That(rig.Storage.Count(offer.ItemId), Is.EqualTo(offer.Quantity));
         }
 
         private void Receive(ulong senderId, byte[] packet)

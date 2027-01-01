@@ -10,6 +10,7 @@ namespace Novent.Tests.Gameplay.Gear.Fakes
     public sealed class FakeEquipment : IEquipment
     {
         public Dictionary<string, int> Levels { get; } = new();
+        public Dictionary<PlayerId, int> PlayerLevels { get; } = new();
         public string[] Loadout { get; set; } = { GameIds.PlasmaTether, null, null, null };
         public int Bottles { get; set; }
         public int CargoGrams { get; set; } = 30000;
@@ -17,6 +18,8 @@ namespace Novent.Tests.Gameplay.Gear.Fakes
         public int MaxBottles => 2;
 
         public int LevelOf(string targetId) => Levels.TryGetValue(targetId, out var level) ? level : 1;
+        public int LevelOf(PlayerId player, string targetId)
+            => PlayerLevels.TryGetValue(player, out var level) ? level : LevelOf(targetId);
         public bool Owns(string toolId) => true;
         public IReadOnlyList<string> LoadoutOf(PlayerId player) => Loadout;
         public int BottlesOf(PlayerId player) => Bottles;
