@@ -31,6 +31,7 @@ namespace Novent.Gameplay.TripViews
             var screen = new GameObject("TripCut").AddComponent<TripCutScreen>();
             DontDestroyOnLoad(screen.gameObject);
             screen._cut = cut;
+            TripCut.Playing = cut.At(cut.Start);
             screen._swap = swap;
             screen._time = cut.Start;
             screen._light = Light();
@@ -45,6 +46,7 @@ namespace Novent.Gameplay.TripViews
         /// <summary>Ends now: the scene changes if it has not yet.</summary>
         public void Finish()
         {
+            TripCut.Playing = null;
             Swap();
             Release();
             Destroy(gameObject);
@@ -56,6 +58,7 @@ namespace Novent.Gameplay.TripViews
             var step = Mathf.Min(Time.unscaledDeltaTime, LongestFrame);
             _time += step;
             _age += step;
+            TripCut.Playing = _cut.At(_time);
             if (_time >= _cut.Swap)
             {
                 Swap();
@@ -79,6 +82,7 @@ namespace Novent.Gameplay.TripViews
 
         private void OnDestroy()
         {
+            TripCut.Playing = null;
             Release();
             Destroy(_light);
         }

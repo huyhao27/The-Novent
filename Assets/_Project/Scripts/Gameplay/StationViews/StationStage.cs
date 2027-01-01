@@ -68,6 +68,7 @@ namespace Novent.Gameplay.StationViews
         private StationCameraTarget _view;
         private StationRoomViews _rooms;
         private OxygenPumpView _pump;
+        private HatchView _hatch;
         private IStationOxygen _oxygen;
         private StationCanvas _canvas;
         private StationLight _light;
@@ -153,6 +154,7 @@ namespace Novent.Gameplay.StationViews
             _canvas?.Dispose();
             _pump?.Dispose();
             _rooms?.Dispose();
+            _hatch?.Dispose();
         }
 
         private void Update()
@@ -178,6 +180,12 @@ namespace Novent.Gameplay.StationViews
             _canvas.Begin(window, Time.deltaTime, _settings.Outside);
             _rooms.Draw(_canvas, window, time, Time.deltaTime);
             DrawPump();
+            // The walker was placed in Update; someone going through the roof stands higher.
+            var height = _hatch?.Refresh() ?? 0f;
+            if (height > 0f)
+            {
+                _body.SetPosition(_walker.Position, height);
+            }
             _light.Draw(_canvas, _rooms, window, time, Time.deltaTime, _walker.Position, _presence.IsInside);
             DrawPeople(time);
             DrawSigns(window, time);
@@ -196,6 +204,10 @@ namespace Novent.Gameplay.StationViews
             {
                 _oxygen = Services.Get<IStationOxygen>();
                 _pump = new OxygenPumpView(transform, _paintingShader, _oxygenPumpPicture, _oxygenPumpGlass);
+            }
+            if (_paintingShader != null)
+            {
+                _hatch = new HatchView(Services.Get<IVisualCatalog>(), transform, _paintingShader);
             }
             foreach (var spot in _plan.Spots)
             {

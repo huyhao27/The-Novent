@@ -48,8 +48,8 @@ namespace Novent.Gameplay.TripViews
             {
                 return;
             }
-            // Fainting or quitting is not a way home: no cut.
-            if (e.Result.Outcome == TripOutcome.Returned)
+            // As on the web: only flying home is cut, not a beacon, fainting or quitting.
+            if (e.Result.Outcome == TripOutcome.Returned && !e.Result.ByBeacon)
             {
                 _cut(false, () => Move(GameScene.Expedition, GameScene.Station));
                 return;

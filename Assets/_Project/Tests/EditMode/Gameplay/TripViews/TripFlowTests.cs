@@ -77,6 +77,21 @@ namespace Novent.Tests.Gameplay.TripViews
             Assert.That(_scenes.Requested, Is.EqualTo(isCut ? (GameScene?)null : GameScene.Station));
         }
 
+        [Test]
+        public void TripEnded_ByBeacon_IsNotCut()
+        {
+            _flow.Dispose();
+            var cuts = 0;
+            var session = new OfflineSession(1);
+            _flow = new TripFlow(_scenes, () => session, (_, swap) => cuts++);
+            _scenes.Current = GameScene.Expedition;
+
+            EventBus<TripEndedEvent>.Publish(new TripEndedEvent(new TripResult { Outcome = TripOutcome.Returned, ByBeacon = true }));
+
+            Assert.That(cuts, Is.Zero);
+            Assert.That(_scenes.Requested, Is.EqualTo(GameScene.Station));
+        }
+
         private sealed class FakeScenes : ISceneFlow
         {
             public GameScene? Current { get; set; }

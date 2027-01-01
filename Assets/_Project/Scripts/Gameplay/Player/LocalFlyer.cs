@@ -9,6 +9,7 @@ using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Interaction;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
+using Novent.Gameplay.Shared.Flow;
 using UnityEngine;
 
 namespace Novent.Gameplay.Player
@@ -215,7 +216,7 @@ namespace Novent.Gameplay.Player
                 deltaTime);
 
             oxygenCost += ApplyHits(deltaTime);
-            _tank.Drain((double)OxygenDrain * deltaTime + oxygenCost);
+            _tank.Drain((TripCut.HoldsPlayer ? 0d : (double)OxygenDrain * deltaTime) + oxygenCost);
         }
 
         // Straight line from the airlock, linear between the table's points, flat outside them. The suit cuts the extra.

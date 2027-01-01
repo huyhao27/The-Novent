@@ -5,6 +5,7 @@ using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Equipment;
 using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Visuals;
+using Novent.Gameplay.Shared.Flow;
 using UnityEngine;
 
 namespace Novent.Gameplay.TripViews
@@ -13,6 +14,7 @@ namespace Novent.Gameplay.TripViews
     public sealed class PlayerView : TripView
     {
         // The tool stays up this long after a shot, so single shots do not make it nod.
+        private const float SinkDepth = 2f;
         private const float AimSeconds = 0.2f;
 
         private const int StunPoints = 24;
@@ -69,7 +71,9 @@ namespace Novent.Gameplay.TripViews
             var speed = flyer.Velocity.magnitude;
             var aim = belt != null ? belt.Aim : flyer.Facing;
 
-            body.SetPosition(position);
+            var sink = isLocal && TripCut.Playing is { } cut ? cut.Sink : 0f;
+            // Under the floor the painted deck hides them.
+            body.SetPosition(position, -SinkDepth * sink);
             body.SetFacing(flyer.Facing);
             body.SetAim(aim, isLocal && _aimLeft > 0f);
             body.SetPose(PlayerLook.PoseOf(flyer.State, speed));

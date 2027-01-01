@@ -19,6 +19,36 @@ namespace Novent.Tests.Gameplay.TripViews
             Assert.That(new[] { cut.Start, cut.Swap, cut.Free, cut.End }, Is.EqualTo(new[] { start, swap, free, end }));
         }
 
+        [Test]
+        public void WayOut_RisesThroughTheLidThenOutOfTheDoor()
+        {
+            var cut = TripCut.Of(true, 1, false);
+
+            Assert.That(cut.At(1.1f).Hatch.Value.Height, Is.EqualTo(HatchPose.Top).Within(0.001f));
+            Assert.That(cut.At(1.1f).Leaves, Is.Null);
+            Assert.That(cut.At(1.3f).Hatch, Is.Null);
+            Assert.That(cut.At(1.3f).Sink, Is.EqualTo(1f));
+            Assert.That(cut.At(2.1f).Sink, Is.EqualTo(0f).Within(0.001f));
+            Assert.That(cut.At(2.5f).Leaves, Is.EqualTo(0f).Within(0.001f));
+        }
+
+        [Test]
+        public void WayHome_SinksOnlyOverTheDoorAndLandsInTheRoom()
+        {
+            var cut = TripCut.Of(false, 1, false);
+
+            Assert.That(cut.At(0.9f).Sink, Is.EqualTo(1f));
+            Assert.That(cut.At(0.9f).Leaves, Is.EqualTo(0f).Within(0.001f));
+            Assert.That(cut.At(1.1f).Hatch.Value.Height, Is.EqualTo(HatchPose.Top).Within(0.001f));
+            Assert.That(cut.At(1.9f).Hatch.Value.Height, Is.EqualTo(0f).Within(0.001f));
+
+            var away = TripCut.Of(false, 1, false, false);
+
+            Assert.That(away.Start, Is.EqualTo(0.9f));
+            Assert.That(away.At(0.95f).Sink, Is.EqualTo(0f));
+            Assert.That(away.At(0.95f).Leaves, Is.Null);
+        }
+
         [TestCase(true, false)]
         [TestCase(false, false)]
         [TestCase(true, true)]

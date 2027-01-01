@@ -22,6 +22,15 @@ namespace Novent.Gameplay.Shared.Expedition
         /// <summary>How far the leaves are open, 0–1.</summary>
         public float Open { get; private set; }
 
+        /// <summary>Whether they have been far enough for the door to take them.</summary>
+        public bool IsArmed => _isArmed;
+
+        /// <summary>Holds the leaves shut; they open from there once let go.</summary>
+        public void Shut()
+        {
+            Open = 0f;
+        }
+
         public void Reset()
         {
             _wantsOpen = false;

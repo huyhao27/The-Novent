@@ -10,6 +10,9 @@ namespace Novent.Gameplay.Shared.Expedition
     public sealed class TripResult
     {
         public TripOutcome Outcome;
+
+        /// <summary>Home from a recall beacon: there is no door to sink into, so no cut.</summary>
+        public bool ByBeacon;
         public int TripIndex;
         public float Seconds;
 

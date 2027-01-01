@@ -14,6 +14,8 @@ namespace Novent.Gameplay.Expedition
     /// </summary>
     public sealed class WaysHome : IInteractionProvider
     {
+        private const float DoorSlack = 1f;
+
         private readonly Func<ITripMap> _map;
         private readonly IRequestChannel _requests;
         private readonly RecallNumbers _recall;
@@ -60,6 +62,12 @@ namespace Novent.Gameplay.Expedition
                 return true;
             }
             var scene = Scene;
+            // The round door lies outside the corridor; the slack allows for a guest seen a step late.
+            if (_door != null && scene?.ReturnArea != null
+                && Vector2.Distance(position, _door.Numbers.Position) <= _door.Numbers.EnterRadius + DoorSlack)
+            {
+                return true;
+            }
             for (var i = 0; scene != null && i < scene.Beacons.Count; i++)
             {
                 if (IsUsable(scene.Beacons[i], position, _recall.CancelRange))
@@ -115,7 +123,7 @@ namespace Novent.Gameplay.Expedition
 
         public void Complete(IInteractionActor actor, in InteractionOption option)
         {
-            _requests.Send(new EndTripRequest { Outcome = TripOutcome.Returned });
+            _requests.Send(new EndTripRequest { Outcome = TripOutcome.Returned, ByBeacon = option.Kind == InteractionKinds.Recall });
         }
 
         private bool IsInCorridor(Vector2 position)
