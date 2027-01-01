@@ -188,7 +188,7 @@ namespace Novent.DevTools.Play
             }
             Debug.Log($"[Measure] {Screen.width}x{Screen.height} fps={frames.Count / total:0} low1={worst / slow:0} "
                 + $"worst={frames[^1] * 1000f:0.0}ms gc={collections} unity={Profiler.GetTotalReservedMemoryLong() >> 20}MB "
-                + $"heap={Profiler.GetMonoUsedSizeLong() >> 20}MB");
+                + $"heap={Profiler.GetMonoUsedSizeLong() >> 20}MB boss={(Services.TryGet<ICreatures>(out var creatures) ? creatures.Boss?.Phase : null)}");
         }
 
         private static IEnumerator Hold(string caption, float seconds)

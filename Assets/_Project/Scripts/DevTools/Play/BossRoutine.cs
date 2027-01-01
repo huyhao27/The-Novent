@@ -12,14 +12,14 @@ using UnityEngine;
 namespace Novent.DevTools.Play
 {
     /// <summary>
-    /// Scrapmaw in the running game: anchors with the Tether from outside its sweep, then baits the lunge or the
-    /// room core and shoots while the core is open. Same moves as the headless bot's BossFighter.
+    /// Scrapmaw in the running game: anchors with the Tether from outside its sweep, then baits the charge into
+    /// a wall and shoots while the core is open. Same moves as the headless bot's BossFighter.
     /// </summary>
     internal sealed class BossRoutine
     {
         private const float SafeFromCore = 5f;
         private const float WallGap = 1.2f;
-        private const float DodgeAt = 0.8f;
+        private const float DodgeMargin = 1f;
 
         private readonly ICreatures _creatures = Services.Get<ICreatures>();
         private readonly IGear _gear = Services.Get<IGear>();
@@ -36,31 +36,8 @@ namespace Novent.DevTools.Play
             while (_interactions.Actor != null && _creatures.TryGet(GameIds.Boss, out _))
             {
                 _step++;
-                yield return Dodge(Boss.Phase == 2 ? Loose(Boss) : Anchored(Boss));
+                yield return Boss.Phase == 2 ? Loose(Boss) : Anchored(Boss);
             }
-        }
-
-        // Sideways or out of a telegraphed attack, just as its direction locks.
-        private PlayerCommand Dodge(PlayerCommand command)
-        {
-            foreach (var creature in _creatures.Active)
-            {
-                var attack = creature.Attack;
-                if (!attack.HasValue || attack.Value.IsActive || attack.Value.Progress < DodgeAt
-                    || Vector2.Distance(attack.Value.Origin, Position) > Mathf.Max(attack.Value.Length, attack.Value.Radius) + 0.6f)
-                {
-                    continue;
-                }
-                var away = (Position - attack.Value.Origin).normalized;
-                var side = new Vector2(-away.y, away.x);
-                var room = _scene.Geometry;
-                var isLine = attack.Value.Radius <= 0f && attack.Value.Angle <= 0f;
-                command.Move = !isLine ? away
-                    : room.RayDistance(Position, side, 5f) >= room.RayDistance(Position, -side, 5f) ? side : -side;
-                command.DashPressed = true;
-                break;
-            }
-            return command;
         }
 
         private int SlotOf(string toolId)
@@ -82,18 +59,20 @@ namespace Novent.DevTools.Play
                 : new Vector2(outwards.x * 0.75f, -4.3f);
             var command = Shoot(GameIds.PlasmaTether, target);
             command.Move = MoveTo(boss, boss.RoomCorePosition + side);
+            var dodge = default(PlayerCommand);
+            if (_creatures.TryGet(GameIds.Boss, out var body) && body.Attack is AttackView attack
+                && TryDodge(attack, ref dodge) && dodge.Move != Vector2.zero)
+            {
+                command.Move = dodge.Move;
+            }
             return command;
         }
 
         private PlayerCommand Loose(IBoss boss)
         {
             _creatures.TryGet(GameIds.Boss, out var body);
-            var core = boss.RoomCorePosition;
-            // Staying across the core from the boss pulls it into the blast.
-            var away = core - boss.Position;
-            away = away.magnitude < 0.5f ? Vector2.left : away.normalized;
-            var place = core + new Vector2(away.x * 6.2f, Mathf.Clamp(away.y * 6.2f, -4.6f, 4.6f));
             PlayerCommand command;
+            Vector2 place;
             if (boss.IsCoreOpen && body != null)
             {
                 var hasAmmo = _gear.Belt.ActiveToolId != GameIds.PlasmaRifle || _gear.Belt.Ammo > 0;
@@ -107,9 +86,66 @@ namespace Novent.DevTools.Play
             else
             {
                 command = new PlayerCommand { Slot = SlotIfNeeded(GameIds.PlasmaRifle) };
+                if (body?.Attack is AttackView attack && TryDodge(attack, ref command))
+                {
+                    return command;
+                }
+                place = OpenPlace(boss);
             }
             command.Move = MoveTo(boss, place);
             return command;
+        }
+
+        // The aim is locked when the warning starts, so leaving the marked ground is enough.
+        private bool TryDodge(in AttackView attack, ref PlayerCommand command)
+        {
+            var offset = Position - attack.Origin;
+            if (attack.Width <= 0f)
+            {
+                if (offset.magnitude > attack.Radius + DodgeMargin)
+                {
+                    return false;
+                }
+                command.Move = KeepOffWalls(offset.magnitude > 0.1f ? offset.normalized : Vector2.left);
+                return true;
+            }
+            var side = new Vector2(-attack.Direction.y, attack.Direction.x);
+            var across = Vector2.Dot(offset, side);
+            var clear = attack.Width / 2f + DodgeMargin;
+            if (Mathf.Abs(across) > clear || Vector2.Dot(offset, attack.Direction) < 0f)
+            {
+                return true;
+            }
+            // The nearer edge, unless a wall leaves no room there.
+            var turn = across >= 0f ? 1f : -1f;
+            var needed = clear - Mathf.Abs(across) + WallGap;
+            if (_scene.Geometry.RayDistance(Position, side * turn, needed) < needed)
+            {
+                turn = -turn;
+            }
+            command.Move = side * turn;
+            return true;
+        }
+
+        // Clear of the room core's blast, with nothing between it and the boss: only then does the boss charge.
+        private Vector2 OpenPlace(IBoss boss)
+        {
+            var core = boss.RoomCorePosition;
+            var best = Position;
+            var bestDistance = float.MaxValue;
+            for (var angle = 0; angle < 360; angle += 30)
+            {
+                var way = new Vector2(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
+                var place = core + new Vector2(way.x * 6f, way.y * 4.6f);
+                var distance = Vector2.Distance(place, Position);
+                if (distance < bestDistance && Vector2.Distance(place, boss.Position) > 4.5f && IsClear(place)
+                    && !IsNearLine(core, boss.Position, place, 2.6f))
+                {
+                    best = place;
+                    bestDistance = distance;
+                }
+            }
+            return best;
         }
 
         // Straight there, except out of the blast and around the core.
@@ -123,7 +159,7 @@ namespace Novent.DevTools.Play
                 return fromCore.normalized;
             }
             var step = Vector2.ClampMagnitude(place - Position, 1f);
-            var isBlocked = !_scene.Geometry.HasLineOfSight(Position, place) || CutsThrough(core, place, boss.Phase == 2 ? 2f : SafeFromCore - 0.6f);
+            var isBlocked = !IsClear(place) || CutsThrough(core, place, boss.Phase == 2 ? 2f : SafeFromCore - 0.6f);
             if (!isBlocked)
             {
                 return step;
@@ -151,9 +187,18 @@ namespace Novent.DevTools.Play
             return move;
         }
 
+        private bool IsClear(Vector2 place)
+        {
+            return !_scene.Geometry.Sweep(Position, place - Position, 0.45f, 0f).HasHit;
+        }
+
         private bool CutsThrough(Vector2 core, Vector2 place, float radius)
         {
-            var from = Position;
+            return IsNearLine(core, Position, place, radius);
+        }
+
+        private static bool IsNearLine(Vector2 core, Vector2 from, Vector2 place, float radius)
+        {
             var line = place - from;
             var t = Mathf.Clamp01(Vector2.Dot(core - from, line) / Mathf.Max(0.01f, line.sqrMagnitude));
             return t > 0f && t < 1f && Vector2.Distance(from + line * t, core) < radius;
