@@ -393,6 +393,8 @@ namespace Novent.Gameplay.Expedition
 
         private void HandleStart(PlayerId sender, StartTripRequest request)
         {
+            // A session that began this very frame must not take the new trip for a leftover of the last one.
+            FollowSession();
             if (_crew.IsHost && IsCrewMember(sender) && CheckDepart().IsOk && _oxygen.Of(sender).IsFull)
             {
                 _readyToDepart.Add(sender);
