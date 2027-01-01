@@ -305,6 +305,10 @@ namespace Novent.Gameplay.Equipment
                 }
                 _stats = _statsTable.Read(LevelOf);
                 Announce();
+                if (!upgrade.IsToolPurchase)
+                {
+                    EventBus<EquipmentUpgradedEvent>.Publish(new EquipmentUpgradedEvent());
+                }
                 SaveSoon();
             }
             finally

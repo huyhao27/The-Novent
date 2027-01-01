@@ -40,7 +40,7 @@ namespace Novent.Gameplay.Audio
 
         public SoundDef Sound(string id)
         {
-            return _sounds.TryGetValue(id, out var sound) ? sound : null;
+            return id != null && _sounds.TryGetValue(id, out var sound) ? sound : null;
         }
 
         public SoundDef Phrase(string id)

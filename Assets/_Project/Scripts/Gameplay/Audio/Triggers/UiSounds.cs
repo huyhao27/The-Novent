@@ -16,6 +16,11 @@ namespace Novent.Gameplay.Audio
         private readonly ISounds _sounds;
         private readonly CueSettings _settings;
         private int _press;
+        private (int Master, int Effects, int Warnings)? _levels;
+        private string _preview;
+        private double _now;
+        private double _previewAt;
+        private double? _lanternAt;
         private bool _isClosingForGood;
 
         public UiSounds(ISounds sounds, CueSettings settings)
@@ -34,6 +39,42 @@ namespace Novent.Gameplay.Audio
             EventBus<TripStartedEvent>.Unsubscribe(HandleTripStarted);
             EventBus<DayStartedEvent>.Unsubscribe(HandleDayStarted);
             EventBus<TradeStartedEvent>.Unsubscribe(HandleTradeStarted);
+        }
+
+        public void Step(float deltaTime, IAudioLevels levels)
+        {
+            _now += deltaTime;
+            if (_lanternAt.HasValue && _now >= _lanternAt.Value)
+            {
+                _sounds.Play(SoundIds.LanternSignal);
+                _lanternAt = null;
+            }
+            if (levels == null)
+            {
+                _levels = null;
+                _preview = null;
+                return;
+            }
+            var next = (levels.MasterVolume, levels.EffectsVolume, levels.WarningsVolume);
+            if (_levels is { } previous && previous != next)
+            {
+                if (previous.Warnings != next.WarningsVolume)
+                {
+                    _preview = SoundIds.OxyBeep;
+                    _previewAt = _now + 0.25;
+                }
+                else if (previous.Master != next.MasterVolume || previous.Effects != next.EffectsVolume)
+                {
+                    _preview = SoundIds.UiVolumeTest;
+                    _previewAt = _now + 0.25;
+                }
+            }
+            _levels = next;
+            if (_preview != null && _now >= _previewAt)
+            {
+                _sounds.Play(_preview);
+                _preview = null;
+            }
         }
 
         private void HandleCue(UiCueEvent e)
@@ -70,6 +111,15 @@ namespace Novent.Gameplay.Audio
                     break;
                 case UiCue.HintShown:
                     _sounds.Play(SoundIds.UiTutorialPop);
+                    break;
+                case UiCue.ConfirmBoxOpened:
+                    _sounds.Play(SoundIds.UiConfirmBoxOpen, replaces: SoundIds.UiClick);
+                    break;
+                case UiCue.TradeReportOpened:
+                    _sounds.Play(SoundIds.TradeSummary, replaces: SoundIds.UiClick);
+                    break;
+                case UiCue.ChapterEndOpened:
+                    _lanternAt = _now + 1;
                     break;
                 case UiCue.NotEnoughTally:
                     _sounds.Play(SoundIds.UiNotEnoughTally);

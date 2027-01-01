@@ -1,4 +1,6 @@
+using Novent.Core.Events;
 using Novent.Core.Session;
+using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
@@ -39,6 +41,12 @@ namespace Novent.Gameplay.Player
 
         public bool IsDashing => _last.IsDashing;
 
+        public bool IsDrilling => _last.IsDrilling;
+
+        public bool HasDrillBitten => _last.HasDrillBitten;
+
+        public float? RecallProgress => _last.IsRecalling ? Mathf.Clamp01(_last.RecallProgress) : null;
+
         public bool IsInvulnerable => _last.IsInvulnerable;
 
         public float Oxygen => _last.Oxygen;
@@ -75,8 +83,18 @@ namespace Novent.Gameplay.Player
 
         public void Hear(in CrewSample sample)
         {
+            var dashed = _last.IsFlying && !_last.IsDashing && sample.IsDashing;
+            var cancelledRecall = _last.IsFlying && _last.RecallCancellations != sample.RecallCancellations;
             _last = sample;
             _track.Hear(sample.Position, sample.Velocity);
+            if (dashed)
+            {
+                EventBus<PlayerDashedEvent>.Publish(new PlayerDashedEvent(Owner, Facing));
+            }
+            if (cancelledRecall)
+            {
+                EventBus<RecallCancelledEvent>.Publish(new RecallCancelledEvent(Owner, sample.Position));
+            }
         }
 
         public void Step(float deltaTime) => _track.Step(deltaTime);

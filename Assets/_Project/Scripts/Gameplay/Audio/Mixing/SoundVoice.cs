@@ -6,6 +6,7 @@ namespace Novent.Gameplay.Audio
         public SoundDef Sound;
         public int Channel;
         public int Variant;
+        public string LoopKey;
         public bool IsLoop;
         public double StartedAt;
 

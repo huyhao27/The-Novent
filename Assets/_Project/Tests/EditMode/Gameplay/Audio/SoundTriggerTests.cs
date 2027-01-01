@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using Novent.Gameplay.Shared.DayCycle;
+using Novent.Gameplay.Shared.Hazards;
 using Novent.Core.Events;
 using Novent.Core.Session;
 using Novent.Gameplay.Audio;
@@ -117,10 +120,9 @@ namespace Novent.Tests.Gameplay.Audio
             Assert.That(_sounds.Played, Is.EqualTo(new[] { SoundIds.ZoneCross }));
         }
 
-        [TestCase("TOL-604", SoundIds.MineDrill)]
         [TestCase("TOL-605", SoundIds.MineThermal)]
         [TestCase("TOL-606", SoundIds.MineSalvage)]
-        public void Flight_BiteOfEachTool_HasItsSound(string toolId, string soundId)
+        public void Flight_BiteOfEachCutter_HasItsSound(string toolId, string soundId)
         {
             Fly();
 
@@ -274,11 +276,12 @@ namespace Novent.Tests.Gameplay.Audio
         {
             var station = new StationSounds(_world, _sounds, _settings);
             _triggers = station;
-            EventBus<DayStartedEvent>.Publish(new DayStartedEvent(2));
+            EventBus<SleepStartedEvent>.Publish(new SleepStartedEvent());
             station.Step(0.1f);
             Assert.That(_sounds.Loops[SoundIds.AmbienceStationHum], Is.EqualTo(_settings.NightHum));
 
-            station.Step(_settings.NightSeconds);
+            EventBus<SleepEndedEvent>.Publish(new SleepEndedEvent());
+            station.Step(0.1f);
 
             Assert.That(_sounds.Loops[SoundIds.AmbienceStationHum], Is.EqualTo(1f));
             Assert.That(_sounds.Played, Is.EqualTo(new[] { SoundIds.DayEnd, SoundIds.AirlockBreath }));
@@ -336,11 +339,12 @@ namespace Novent.Tests.Gameplay.Audio
         [Test]
         public void Port_FastServiceInARow_RaisesThePitch()
         {
-            OpenPort(new FakePort());
+            var port = OpenPort(new FakePort());
             for (var i = 0; i < 2; i++)
             {
                 EventBus<TradeShipServedEvent>.Publish(new TradeShipServedEvent(0, 0.9f));
                 EventBus<TradeShipLeftEvent>.Publish(new TradeShipLeftEvent(0));
+                port.Step(0.31f);
             }
             Assert.That(_sounds.LastPitch, Is.EqualTo(1f + _settings.StreakPitch).Within(0.0001f));
 
@@ -374,6 +378,7 @@ namespace Novent.Tests.Gameplay.Audio
             var port = OpenPort(new FakePort { Ship = ship });
             ship.Patience = 20f;
             port.Step();
+            Assert.That(_sounds.Loops[SoundIds.DockTimer], Is.EqualTo(1f));
             _speech.IsSpeaking = false;
             _voice.Step(100f);
             port.Step();
@@ -381,6 +386,8 @@ namespace Novent.Tests.Gameplay.Audio
             Assert.That(_speech.Spoken, Is.EqualTo(new[] { "VO_LIN_13" }));
         }
 
+        [TestCase(UiCue.ConfirmBoxOpened, SoundIds.UiConfirmBoxOpen, SoundMixer.AnyVariant)]
+        [TestCase(UiCue.TradeReportOpened, SoundIds.TradeSummary, SoundMixer.AnyVariant)]
         [TestCase(UiCue.Confirm, SoundIds.UiClick, 4)]
         [TestCase(UiCue.Back, SoundIds.UiClick, 5)]
         [TestCase(UiCue.Hover, SoundIds.UiClick, 3)]
@@ -476,6 +483,168 @@ namespace Novent.Tests.Gameplay.Audio
         private int CountOf(string id)
         {
             return _sounds.Played.FindAll(played => played == id).Count;
+        }
+
+        [Test]
+        public void Flight_DrillNearby_StartsBeforeItsFirstBiteAndStopsWhenReleased()
+        {
+            var flight = Fly();
+            var other = new FakeFlyer { Owner = s_other, Position = new Vector2(2f, 0f), IsDrilling = true };
+            _flyer.Other = other;
+
+            flight.Step(0.02f);
+            Assert.That(_sounds.Loops[SoundIds.MineDrill], Is.Zero);
+            other.HasDrillBitten = true;
+            flight.Step(0.02f);
+            Assert.That(_sounds.Loops[SoundIds.MineDrill], Is.EqualTo(1f));
+            other.IsDrilling = false;
+            flight.Step(0.02f);
+
+            Assert.That(_sounds.Loops[SoundIds.MineDrill], Is.Zero);
+            Assert.That(_sounds.Played, Is.EqualTo(new[] { SoundIds.MineDrillStart, SoundIds.MineDrillStop }));
+        }
+
+        [Test]
+        public void Flight_NightOutsideAndCoreRoom_PlayOnlyInTheirAreas()
+        {
+            var flight = Fly();
+            _place.Trip = new TripContext(1, 1u, DayPhase.Evening);
+            flight.Step(0.02f);
+            Assert.That(_sounds.Loops[SoundIds.AmbienceVoidNight], Is.EqualTo(1f));
+
+            _place.Map = new MapScene { Id = SceneIds.Cinder, Zones = new[] { new MapZone("C6", null, Box(10f)) } };
+            _flyer.Position = new Vector2(15f, 5f);
+            flight.Step(0.02f);
+            Assert.That(_sounds.Loops[SoundIds.AmbienceVoidNight], Is.Zero);
+            Assert.That(_sounds.Loops[SoundIds.AmbienceCinderInterior], Is.EqualTo(1f));
+            Assert.That(_sounds.Loops[SoundIds.AmbienceCoreHum], Is.EqualTo(1f));
+            _flyer.Position = Vector2.zero;
+            flight.Step(0.02f);
+            Assert.That(_sounds.Loops[SoundIds.AmbienceCoreHum], Is.Zero);
+        }
+
+        [Test]
+        public void Flight_DashWithNoOxy_IsLocal()
+        {
+            Fly();
+            EventBus<PlayerDashDeniedEvent>.Publish(new PlayerDashDeniedEvent(s_other));
+            Assert.That(_sounds.Played, Is.Empty);
+
+            EventBus<PlayerDashDeniedEvent>.Publish(new PlayerDashDeniedEvent(PlayerId.Local));
+            Assert.That(_sounds.Played, Is.EqualTo(new[] { SoundIds.DashNoOxy }));
+        }
+
+        [TestCase("H01", SoundIds.HazardWarnDebris)]
+        [TestCase("H02", SoundIds.HazardWarnCable)]
+        [TestCase("H03", SoundIds.HazardWarnPipe)]
+        public void Flight_HazardWarnsInRange_AndHasASourceCooldown(string profileId, string sound)
+        {
+            var flight = Fly();
+            _world.Hazards = new TestHazard(profileId);
+            _flyer.Position = new Vector2(1f, 0f);
+            flight.Step(0.02f);
+            flight.Step(2f);
+
+            Assert.That(CountOf(sound), Is.EqualTo(1));
+            flight.Step(2.1f);
+            flight.Step(0.02f);
+            Assert.That(CountOf(sound), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Flight_RecallEnds_HasSeparateCancelAndCompleteSounds()
+        {
+            Fly();
+            EventBus<TripEndedEvent>.Publish(new TripEndedEvent(new TripResult { Outcome = TripOutcome.Returned }));
+            Assert.That(_sounds.Played, Is.Empty);
+
+            EventBus<RecallCancelledEvent>.Publish(new RecallCancelledEvent(PlayerId.Local, Vector2.zero));
+            EventBus<RecallCompletedEvent>.Publish(new RecallCompletedEvent(Vector2.zero));
+            Assert.That(_sounds.Played, Is.EqualTo(new[] { SoundIds.RecallCancel, SoundIds.RecallComplete }));
+        }
+
+        [Test]
+        public void Station_RoomChanges_CrossfadeBothLayersAndDebounceDoors()
+        {
+            var station = new StationSounds(_world, _sounds, _settings);
+            _triggers = station;
+            EventBus<StationRoomEnteredEvent>.Publish(new StationRoomEnteredEvent(GameIds.RoomWorkshop));
+            station.Step(0.1f);
+            Assert.That(_sounds.Loops[SoundIds.AmbienceRoomWorkshop], Is.EqualTo(1f));
+            Assert.That(_sounds.Layers["workshop.2"], Is.EqualTo((1f, 0.83f, 0.6f)));
+
+            EventBus<StationRoomEnteredEvent>.Publish(new StationRoomEnteredEvent(GameIds.RoomComms));
+            station.Step(0.1f);
+            Assert.That(_sounds.Loops[SoundIds.AmbienceRoomWorkshop], Is.Zero);
+            Assert.That(_sounds.Layers["workshop.2"], Is.EqualTo((0f, 0.83f, 0.6f)));
+            Assert.That(_sounds.Loops[SoundIds.AmbienceRoomComms], Is.EqualTo(1f));
+            Assert.That(_sounds.Played, Is.EqualTo(new[] { SoundIds.RoomDoorOpen }));
+
+            EventBus<StationRoomEnteredEvent>.Publish(new StationRoomEnteredEvent(null));
+            Assert.That(_sounds.Played, Has.No.Member(SoundIds.RoomDoorClose));
+            station.Step(1.5f);
+            EventBus<StationRoomEnteredEvent>.Publish(new StationRoomEnteredEvent(GameIds.RoomComms));
+            station.Step(1.5f);
+            EventBus<StationRoomEnteredEvent>.Publish(new StationRoomEnteredEvent(null));
+            Assert.That(CountOf(SoundIds.RoomDoorClose), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Port_ServiceResult_HasDistinctSoundsForRechargeAndDiagnosis()
+        {
+            var port = OpenPort(new FakePort());
+            EventBus<TradeProductTakenEvent>.Publish(new TradeProductTakenEvent(0));
+            EventBus<TradeServiceMistakeEvent>.Publish(new TradeServiceMistakeEvent(0, ServiceKind.Recharge));
+            EventBus<TradeServiceMistakeEvent>.Publish(new TradeServiceMistakeEvent(0, ServiceKind.Diagnosis));
+            EventBus<TradeServiceDoneEvent>.Publish(new TradeServiceDoneEvent(0, ServiceKind.Hull, 5));
+            port.Step();
+
+            Assert.That(_sounds.Played, Is.EqualTo(new[]
+            {
+                SoundIds.ProductTake, SoundIds.RechargeSlip, SoundIds.DiagnosticWrong, SoundIds.ServiceComplete
+            }));
+        }
+
+        [Test]
+        public void Ui_ConfirmBoxPlaysLocallyWithoutPublishingToTheWorldRelay()
+        {
+            _triggers = new UiSounds(_sounds, _settings);
+            var forwarded = new List<WorldSoundEvent>();
+            EventBus<WorldSoundEvent>.Subscribe(forwarded.Add);
+            try
+            {
+                EventBus<UiCueEvent>.Publish(new UiCueEvent(UiCue.ConfirmBoxOpened));
+                Assert.That(_sounds.Played, Is.EqualTo(new[] { SoundIds.UiConfirmBoxOpen }));
+                Assert.That(forwarded, Is.Empty);
+            }
+            finally
+            {
+                EventBus<WorldSoundEvent>.Unsubscribe(forwarded.Add);
+            }
+        }
+
+        private sealed class TestHazard : IHazard, IHazards
+        {
+            public TestHazard(string profileId)
+            {
+                ProfileId = profileId;
+                Active = new[] { this };
+            }
+
+            public string Id => ProfileId;
+            public string ProfileId { get; }
+            public HazardPhase Phase => ProfileId == "H01" ? HazardPhase.Active : HazardPhase.Warning;
+            public float PhaseProgress => 0f;
+            public Vector2 Start => Vector2.zero;
+            public Vector2 End => Vector2.right * 10f;
+            public Vector2 Position => Start;
+            public Vector2 PreviousPosition => Start;
+            public float HalfWidth => 1f;
+            public Vector2 DriftVelocity => Vector2.right;
+            public float WarningSeconds => 2f;
+            public IReadOnlyList<IHazard> Active { get; }
+            public float DistanceTo(Vector2 point) => Mathf.Abs(point.y);
+            public Vector2 FlowAt(Vector2 point, float radius) => Vector2.zero;
         }
 
         private void GoTo(string sceneId)

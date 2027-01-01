@@ -23,6 +23,8 @@ namespace Novent.Gameplay.Player
 
         public string Place => _last.Place;
 
+        public string StationRoom => string.IsNullOrEmpty(_last.StationRoom) ? null : _last.StationRoom;
+
         public bool IsActive => true;
 
         public Vector2 Position => _track.Position;

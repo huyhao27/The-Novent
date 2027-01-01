@@ -291,6 +291,7 @@ namespace Novent.Gameplay.Gear.Cargo
                 if (hold.TryTake(request.SpecimenId, out var specimen))
                 {
                     _drops.Add(_scene.Id, flyer.Position, specimen);
+                    EventBus<CargoDroppedEvent>.Publish(new CargoDroppedEvent(flyer.Position));
                 }
                 return;
             }
@@ -298,6 +299,7 @@ namespace Novent.Gameplay.Gear.Cargo
             if (taken > 0)
             {
                 _drops.Add(_scene.Id, flyer.Position, new ItemAmount(request.ItemId, taken));
+                EventBus<CargoDroppedEvent>.Publish(new CargoDroppedEvent(flyer.Position));
             }
         }
 

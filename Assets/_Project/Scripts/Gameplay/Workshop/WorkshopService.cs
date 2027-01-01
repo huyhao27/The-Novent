@@ -189,7 +189,7 @@ namespace Novent.Gameplay.Workshop
                     _storage.Add(recipe.OutputId, request.Count);
                 }
             }
-            EventBus<ItemCraftedEvent>.Publish(new ItemCraftedEvent(recipe.Id, recipe.OutputId, request.Count));
+            EventBus<ItemCraftedEvent>.Publish(new ItemCraftedEvent(recipe.Id, recipe.OutputId, request.Count, sender));
             EventBus<CheckpointReachedEvent>.Publish(new CheckpointReachedEvent());
         }
     }

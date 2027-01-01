@@ -309,6 +309,10 @@ namespace Novent.Gameplay.Player
             }
             _dashBufferSteps--;
             var isReady = hasControl && !IsTowing && !_motor.IsDashing && _dashCooldownSteps == 0;
+            if (isPressed && isReady && _tank.Current <= _numbers.DashOxygenCost)
+            {
+                EventBus<PlayerDashDeniedEvent>.Publish(new PlayerDashDeniedEvent(Owner));
+            }
             if (!isReady || _tank.Current <= _numbers.DashOxygenCost)
             {
                 return 0f;

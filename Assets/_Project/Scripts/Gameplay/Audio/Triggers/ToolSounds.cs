@@ -24,7 +24,6 @@ namespace Novent.Gameplay.Audio
         {
             return toolId switch
             {
-                GameIds.MiningDrill => SoundIds.MineDrill,
                 ThermalCutter => SoundIds.MineThermal,
                 SalvageCutter => SoundIds.MineSalvage,
                 _ => null

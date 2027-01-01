@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using Novent.Core.Events;
 using Novent.Gameplay.Shared.Input;
+using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Interaction;
 using Novent.Gameplay.Shared.Simulation;
 
@@ -329,6 +331,7 @@ namespace Novent.Gameplay.Interaction
         private void EndHold()
         {
             var progressive = _progressiveHold;
+            var cancelledRecall = _isHolding && _holdOption.Kind == InteractionKinds.Recall && _holdProgress < 1f;
             _isHolding = false;
             _holdProvider = null;
             _progressiveHold = null;
@@ -337,6 +340,10 @@ namespace Novent.Gameplay.Interaction
             {
                 _isLocked[(int)_holdOption.Button] = true;
                 progressive.EndHold(Actor, _holdOption);
+            }
+            if (cancelledRecall && Actor != null)
+            {
+                EventBus<RecallCancelledEvent>.Publish(new RecallCancelledEvent(Actor.Owner, Actor.Position));
             }
         }
     }

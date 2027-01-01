@@ -11,7 +11,8 @@ namespace Novent.Net
         public static void Write(ref FastBufferWriter writer, in CrewSample s)
         {
             var flags = (byte)((s.IsFlying ? 1 : 0) | (s.IsAiming ? 2 : 0) | (s.CanInteract ? 4 : 0)
-                | (s.IsDashing ? 8 : 0) | (s.IsInvulnerable ? 16 : 0));
+                | (s.IsDashing ? 8 : 0) | (s.IsInvulnerable ? 16 : 0)
+                | (s.IsDrilling ? 32 : 0) | (s.HasDrillBitten ? 64 : 0) | (s.IsRecalling ? 128 : 0));
             writer.WriteValueSafe(s.Player);
             writer.WriteValueSafe(s.Character);
             writer.WriteValueSafe(flags);
@@ -27,6 +28,9 @@ namespace Novent.Net
             writer.WriteValueSafe(s.Place ?? "", true);
             writer.WriteValueSafe(s.Tool ?? "", true);
             writer.WriteValueSafe(s.TowedPod ?? "", true);
+            writer.WriteValueSafe(s.StationRoom ?? "", true);
+            writer.WriteValueSafe(s.RecallProgress);
+            writer.WriteValueSafe(s.RecallCancellations);
         }
 
         public static CrewSample Read(ref FastBufferReader reader)
@@ -47,6 +51,9 @@ namespace Novent.Net
             reader.ReadValueSafe(out s.Place, true);
             reader.ReadValueSafe(out s.Tool, true);
             reader.ReadValueSafe(out s.TowedPod, true);
+            reader.ReadValueSafe(out s.StationRoom, true);
+            reader.ReadValueSafe(out s.RecallProgress);
+            reader.ReadValueSafe(out s.RecallCancellations);
             s.Position = position;
             s.Velocity = velocity;
             s.Facing = facing;
@@ -56,6 +63,9 @@ namespace Novent.Net
             s.CanInteract = (flags & 4) != 0;
             s.IsDashing = (flags & 8) != 0;
             s.IsInvulnerable = (flags & 16) != 0;
+            s.IsDrilling = (flags & 32) != 0;
+            s.HasDrillBitten = (flags & 64) != 0;
+            s.IsRecalling = (flags & 128) != 0;
             s.State = (FlyerState)state;
             return s;
         }

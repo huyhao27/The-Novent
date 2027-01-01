@@ -107,6 +107,7 @@ namespace Novent.Gameplay.Player
             Services.Unregister<IFlyerRegistry>();
             Services.Unregister<IFlyers>();
             _walker?.Leave();
+            _crew?.Dispose();
             _tripPlayer?.Dispose();
             _pods?.Dispose();
             _walker = null;

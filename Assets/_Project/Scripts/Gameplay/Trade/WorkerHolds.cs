@@ -48,6 +48,18 @@ namespace Novent.Gameplay.Trade
             return false;
         }
 
+        public bool HasWorkerAt(TradeWork work, int dock)
+        {
+            foreach (var holder in _holders)
+            {
+                if (holder.Work == work && (work == TradeWork.Cooling || holder.Dock == dock))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /// <returns>False when the player held nothing.</returns>
         public bool Stop(PlayerId player, out TradeWork work, out int dock)
         {

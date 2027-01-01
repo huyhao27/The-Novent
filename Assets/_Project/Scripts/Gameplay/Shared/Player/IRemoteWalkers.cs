@@ -8,6 +8,8 @@ namespace Novent.Gameplay.Shared.Player
 
         /// <summary>GameScene name.</summary>
         string Place { get; }
+
+        string StationRoom => null;
     }
 
     /// <summary>The other players on foot.</summary>

@@ -55,6 +55,10 @@ namespace Novent.Gameplay.Hazards
 
         public float HalfWidth => _profile.HalfWidth;
 
+        public Vector2 DriftVelocity => _profile.IsDrifting ? _direction * _profile.MoveSpeed : Vector2.zero;
+
+        public float WarningSeconds => _profile.WarningSeconds;
+
         /// <summary>Velocity of the jet while it blows; zero for anything that is not a vent.</summary>
         public Vector2 Flow => _profile.IsFlow && Phase == HazardPhase.Active ? _direction * _profile.PushSpeed : Vector2.zero;
 
