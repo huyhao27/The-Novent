@@ -22,6 +22,7 @@ namespace Novent.Gameplay.Story
         private readonly StoryFacts _facts;
         private readonly ObjectiveWriter _objectiveWriter;
         private readonly StationHintWriter _hintWriter;
+        private readonly List<ItemNeed> _needs = new();
         private readonly HashSet<string> _reached = new();
         private readonly HashSet<string> _flags = new();
         private readonly List<string> _scenes = new();
@@ -78,6 +79,16 @@ namespace Novent.Gameplay.Story
             {
                 RefreshAdvice();
                 return _hint;
+            }
+        }
+
+        public IReadOnlyList<ItemNeed> Needs
+        {
+            get
+            {
+                // Read on changes only (the HUD listens for them), so it is worked out each time.
+                _hintWriter.WriteNeeds(this, _needs);
+                return _needs;
             }
         }
 

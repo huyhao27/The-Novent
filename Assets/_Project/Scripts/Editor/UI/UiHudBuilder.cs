@@ -311,6 +311,18 @@ namespace Novent.Editor.UI
             var objective = kit.Write(UiNodes.Item(card, "Objective"), TextStyle.Strong, ColorRole.Text);
             var hint = staysOpen ? kit.Write(UiNodes.Item(card, "Hint"), TextStyle.Small, ColorRole.TextSecondary) : null;
             Fill(part, "_card", card, "_objective", objective, "_hint", hint, "_staysOpen", staysOpen);
+            if (!staysOpen)
+            {
+                return;
+            }
+            var picture = kit.Picture(UiNodes.Item(card, "Picture", 96f, 96f));
+            picture.transform.SetAsFirstSibling();
+            var needs = kit.Write(UiNodes.Item(card, "Needs"), TextStyle.Body, ColorRole.Text);
+            var how = kit.Write(UiNodes.Item(card, "How"), TextStyle.Body, ColorRole.Text);
+            var button = card.gameObject.AddComponent<Button>();
+            button.transition = Selectable.Transition.None;
+            card.GetComponent<Image>().raycastTarget = true;
+            Fill(part, "_button", button, "_picture", picture, "_needs", needs, "_how", how, "_theme", kit.Theme);
         }
 
         private static void Zone(UiKit kit, RectTransform part)

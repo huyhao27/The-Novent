@@ -1,9 +1,16 @@
+using System.Text;
 using Novent.Core;
 using Novent.Core.Events;
+using Novent.Gameplay.Shared.Audio;
+using Novent.Gameplay.Shared.Station;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Story;
 using Novent.UI.Theme;
+using Novent.UI.Menu;
+using Novent.UI.Widgets;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace Novent.UI.Hud
 {
@@ -19,6 +26,23 @@ namespace Novent.UI.Hud
         [Tooltip("On in the station. Off outside, where the card folds away after a few seconds.")]
         [SerializeField] private bool _staysOpen;
 
+        [Header("Station card (web 164, GD-205); empty outside.")]
+        [SerializeField] private Button _button;
+        [SerializeField] private Image _picture;
+        [SerializeField] private ThemedText _needs;
+        [SerializeField] private ThemedText _how;
+        [SerializeField] private UiTheme _theme;
+
+        private const float PopSeconds = 0.45f;
+        private const float PopSize = 0.12f;
+
+        private readonly StringBuilder _list = new();
+        private UiSettings _preferences;
+        private bool _isOpen;
+        private float _popLeft;
+        // Kept while the panel is closed, so coming back with a new task still pops.
+        private string _lastTask;
+
         private IStory _story;
         private IStationGuide _guide;
         private Shown<string> _shownObjective;
@@ -30,6 +54,15 @@ namespace Novent.UI.Hud
         {
             _story = Services.Get<IStory>();
             Services.TryGet(out _guide);
+            Services.TryGet(out _preferences);
+            _isOpen = false;
+            _popLeft = 0f;
+            if (_button != null)
+            {
+                _card.localScale = Vector3.one;
+                _button.onClick.RemoveAllListeners();
+                _button.onClick.AddListener(Toggle);
+            }
             _shownObjective.Forget();
             _shownHint.Forget();
             _isDirty = true;
@@ -58,6 +91,12 @@ namespace Novent.UI.Hud
             }
             _left -= deltaTime;
             SetActive(_card, _staysOpen || _left > 0f);
+            if (_popLeft > 0f)
+            {
+                _popLeft = Mathf.Max(0f, _popLeft - deltaTime);
+                var grow = Mathf.Sin(Mathf.PI * (1f - _popLeft / PopSeconds));
+                _card.localScale = Vector3.one * (1f + PopSize * grow);
+            }
         }
 
         private void Rewrite()
@@ -65,9 +104,18 @@ namespace Novent.UI.Hud
             var objective = _story.Objective.IsEmpty ? null : Text.Get("ui.hud.goal", _story.Objective);
             if (_shownObjective.Changes(objective))
             {
+                _isOpen = false;
+                // A new thing to do pops once and sounds; opening the station is not news.
+                if (_lastTask != null && objective != null && objective != _lastTask && _button != null)
+                {
+                    UiSounds.Cue(UiCue.HintShown);
+                    _popLeft = _preferences == null || !_preferences.IsMotionReduced ? PopSeconds : 0f;
+                }
+                _lastTask = objective ?? _lastTask;
                 _objective.Set(objective);
                 _left = Settings.ObjectiveSeconds;
             }
+            ShowCard();
             if (_hint == null || _guide == null)
             {
                 return;
@@ -77,6 +125,56 @@ namespace Novent.UI.Hud
             {
                 _hint.SetOrHide(hint);
             }
+        }
+
+        // The picture of what is missing, the list, and on a click how to go about it.
+        private void ShowCard()
+        {
+            if (_button == null || _guide == null)
+            {
+                return;
+            }
+            _list.Clear();
+            Sprite picture = null;
+            var shown = 0;
+            foreach (var need in _guide.Needs)
+            {
+                if (picture == null && need.Have < need.Need)
+                {
+                    picture = UiIcons.Find(_theme, need.ItemId);
+                }
+                if (shown++ < 3)
+                {
+                    _list.Append(shown > 1 ? "\n" : "").Append(Text.Name(need.ItemId)).Append("  ")
+                        .Append(Text.Get("ui.have-need", need.Have, need.Need));
+                }
+            }
+            _picture.sprite = picture;
+            _picture.gameObject.SetActive(picture != null);
+            _needs.SetOrHide(_list.Length > 0 ? _list.ToString() : null);
+            _how.SetOrHide(_isOpen ? Text.Get(HowOf(_guide.Hint.RoomId)) : null);
+        }
+
+        private static string HowOf(string roomId)
+        {
+            return roomId switch
+            {
+                null => "ui.goal.how-none",
+                StationRooms.Airlock => "ui.goal.how-airlock",
+                StationRooms.CryoPods => "ui.goal.how-sleep",
+                _ => "ui.goal.how-room"
+            };
+        }
+
+        private void Toggle()
+        {
+            // Let go of it, or the next Space or Enter would press it again.
+            if (EventSystem.current != null)
+            {
+                EventSystem.current.SetSelectedGameObject(null);
+            }
+            _isOpen = !_isOpen;
+            ShowCard();
         }
 
         private void HandleStory(StoryChangedEvent e)
