@@ -1,6 +1,7 @@
 using Novent.Core;
 using Novent.Core.Events;
 using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Flow;
@@ -131,6 +132,11 @@ namespace Novent.UI.Flow
         private void ShowWhatHappened()
         {
             MarkRead();
+            if (_panels.IsOpen<EveningPanel>() && Services.Get<IDayCycle>().Phase != DayPhase.Evening)
+            {
+                // Somebody went to bed: there is no tonight left to choose.
+                _panels.Close<EveningPanel>();
+            }
             if (_panels.IsOpen<DayCardPanel>())
             {
                 // This night is on screen already.
