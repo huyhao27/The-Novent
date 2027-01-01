@@ -39,16 +39,16 @@ Shader "Novent/Room Relight"
                 return output;
             }
 
-            bool Inside(float2 point)
+            bool Inside(float2 place)
             {
                 bool inside = false;
                 float2 previous = _RoomCorners[_RoomCount - 1].xy;
                 for (int i = 0; i < _RoomCount; i++)
                 {
                     float2 next = _RoomCorners[i].xy;
-                    if ((next.y > point.y) != (previous.y > point.y))
+                    if ((next.y > place.y) != (previous.y > place.y))
                     {
-                        inside = inside != (point.x < next.x + (previous.x - next.x) * (point.y - next.y) / (previous.y - next.y));
+                        inside = inside != (place.x < next.x + (previous.x - next.x) * (place.y - next.y) / (previous.y - next.y));
                     }
                     previous = next;
                 }
