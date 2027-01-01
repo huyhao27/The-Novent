@@ -69,7 +69,11 @@ Shader "Hidden/Novent/OpeningFilm"
                 float y = p.uv.y;
                 if (_Kind == 0 || _Kind == 6)
                 {
-                    color *= tex2D(_MainTex, _Region.xy + float2(x, 1 - y) * _Region.zw);
+                    float4 picture = tex2D(_MainTex, _Region.xy + float2(x, 1 - y) * _Region.zw);
+                    #ifndef UNITY_COLORSPACE_GAMMA
+                    picture.rgb = LinearToGammaSpace(picture.rgb);
+                    #endif
+                    color *= picture;
                 }
                 if (_Kind == 2)
                 {

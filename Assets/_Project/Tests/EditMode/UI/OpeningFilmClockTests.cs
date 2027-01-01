@@ -33,7 +33,7 @@ namespace Novent.Tests.UI
                 Assert.That(clock.Scene, Is.EqualTo(scene));
                 while (clock.Scene == scene && !clock.IsDone && frameCount++ < 520)
                 {
-                    clock.Step(0.1, 60, false);
+                    clock.Step(0.1, 30, false);
                 }
             }
             Assert.That(clock.IsDone, Is.True);

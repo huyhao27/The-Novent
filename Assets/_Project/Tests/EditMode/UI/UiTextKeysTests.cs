@@ -22,7 +22,7 @@ namespace Novent.Tests.UI
     /// <summary>The game shows the bare key when a text is missing, which nobody notices until they open that screen.</summary>
     public class UiTextKeysTests
     {
-        private static readonly Regex s_literal = new("\"(ui\\.[A-Za-z0-9_.-]*[A-Za-z0-9_-])\"");
+        private static readonly Regex s_literal = new("\"((?:ui|intro)\\.[A-Za-z0-9_.-]*[A-Za-z0-9_-])\"");
         private static readonly Regex s_prefix = new("\"(ui\\.[A-Za-z0-9_.-]*\\.)\"");
 
         private GameText _text;

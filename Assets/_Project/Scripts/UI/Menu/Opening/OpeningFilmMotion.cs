@@ -597,7 +597,7 @@ namespace Novent.UI.Menu.Opening
             }
         }
 
-        private static double PodX(double x) => Width * 0.2 + x * 0.8;
+        internal static double PodX(double x) => Width * 0.2 + x * 0.8;
         private static double Unit(double x) => Clamp(x, 0, 1);
         private static double Range(double t, double a, double b) => Unit((t - a) / (b - a));
         private static double Smooth(double v) => v * v * (3 - 2 * v);

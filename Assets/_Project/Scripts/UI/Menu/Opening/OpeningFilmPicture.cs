@@ -34,7 +34,7 @@ namespace Novent.UI.Menu.Opening
             for (var i = 0; i < glass.Length; i++)
             {
                 var (x, y) = OpeningFilmMotion.Glass[i];
-                glass[i] = new Vector4((float)x, (float)y);
+                glass[i] = new Vector4((float)OpeningFilmMotion.PodX(x), (float)(y * 0.8));
             }
             _material.SetVectorArray("_Glass", glass);
         }
@@ -68,12 +68,13 @@ namespace Novent.UI.Menu.Opening
             var previous = RenderTexture.active;
             var wasSrgb = GL.sRGBWrite;
             Graphics.SetRenderTarget(_target);
-            GL.sRGBWrite = _target.sRGB;
+            // The web mixes layers on display values. In linear light every haze and glow comes out too strong.
+            GL.sRGBWrite = false;
             GL.PushMatrix();
             try
             {
                 GL.LoadPixelMatrix(0, width, height, 0);
-                GL.Clear(false, true, ToRenderColor(s_background));
+                GL.Clear(false, true, s_background);
                 var half = new Vector2(width * 0.5f, height * 0.5f);
                 var layers = _motion.Layers;
                 for (var i = 0; i < layers.Count; i++)
@@ -146,9 +147,9 @@ namespace Novent.UI.Menu.Opening
             _material.SetFloat("_Edge", (float)layer.Edge);
             _material.SetVector("_Region", region);
             var tint = new Color32((byte)(layer.Color >> 16), (byte)(layer.Color >> 8), (byte)layer.Color, 255);
-            var color = ToRenderColor(tint);
+            Color color = tint;
             color.a = Mathf.Clamp01((float)layer.Alpha);
-            _material.SetColor("_Tint", color);
+            _material.SetVector("_Tint", (Vector4)color);
             _material.mainTexture = texture;
             if (!_material.SetPass(0))
             {
@@ -182,7 +183,5 @@ namespace Novent.UI.Menu.Opening
                 GL.Vertex3(pixel.x, pixel.y, 0);
             }
         }
-
-        private static Color ToRenderColor(Color color) => QualitySettings.activeColorSpace == ColorSpace.Linear ? color.linear : color;
     }
 }
