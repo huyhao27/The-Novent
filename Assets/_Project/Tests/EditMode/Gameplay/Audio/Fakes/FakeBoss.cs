@@ -12,7 +12,7 @@ namespace Novent.Tests.Gameplay.Audio
 
         public bool IsFighting { get; set; }
 
-        public int Phase => 1;
+        public int Phase { get; set; } = 1;
 
         public int AnchorsLeft { get; set; } = 3;
 

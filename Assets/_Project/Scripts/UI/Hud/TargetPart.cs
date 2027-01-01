@@ -87,7 +87,8 @@ namespace Novent.UI.Hud
             SetActive(_ring, !isRingDrawn);
             _label.transform.localPosition = isRingDrawn ? new Vector2(0f, _capturedLabelY) : _labelRest;
             _health.transform.localPosition = isRingDrawn ? new Vector2(0f, _capturedHealthY) : _healthRest;
-            var isHurt = creature != null && creature.MaxHp > 0f && creature.Hp < creature.MaxHp;
+            // No bar on a boss or its parts (D-EXP-30).
+            var isHurt = creature != null && creature.SpeciesId != GameIds.Boss && creature.MaxHp > 0f && creature.Hp < creature.MaxHp;
             _health.SetVisible(isHurt && !hasEscaped);
             if (isHurt)
             {
