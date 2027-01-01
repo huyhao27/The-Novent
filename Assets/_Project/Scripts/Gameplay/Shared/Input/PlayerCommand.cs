@@ -11,9 +11,20 @@ namespace Novent.Gameplay.Shared.Input
         /// <summary>World-plane direction, length 0–1, already turned by the camera yaw.</summary>
         public Vector2 Move;
 
-        /// <summary>World-plane point under the pointer; valid when IsAiming.</summary>
+        /// <summary>World-plane aim point; valid when IsAiming.</summary>
         public Vector2 AimPoint;
         public bool IsAiming;
+
+        /// <summary>World-plane offset from the player while the right stick is aiming; zero for mouse or inactive aim.</summary>
+        public Vector2 StickAimOffset;
+
+        /// <summary>The stick still owns aim after it goes neutral, until the mouse is used.</summary>
+        public bool IsStickAimSource;
+
+        public Vector2 AimOffsetFrom(Vector2 origin)
+        {
+            return StickAimOffset != Vector2.zero ? StickAimOffset : AimPoint - origin;
+        }
 
         public bool RunHeld;
         public bool DashPressed;

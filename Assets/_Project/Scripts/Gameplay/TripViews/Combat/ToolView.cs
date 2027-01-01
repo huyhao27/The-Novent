@@ -24,7 +24,11 @@ namespace Novent.Gameplay.TripViews
             var belt = Kit.Game.Gear.Belt;
             if (belt != null && belt.ActiveToolId != null && Kit.Game.Flyers.Local != null)
             {
-                DrawTarget(belt);
+                // GD-209 uses the weapon ray for gun markers. Mining still has its existing node feedback.
+                if (belt.IsMiningToolSelected)
+                {
+                    DrawTarget(belt);
+                }
                 DrawCapture(belt);
             }
         }

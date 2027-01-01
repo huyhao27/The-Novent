@@ -17,6 +17,8 @@ namespace Novent.Tests.Gameplay.Input
             public InputContext Context { get; set; } = InputContext.Flight;
             public Vector2 Move { get; set; }
             public Vector2 PointerPosition { get; set; }
+            public Vector2 AimStick { get; set; }
+            public bool DidUseAimPointer { get; set; }
             public float Scroll { get; set; }
             public int DigitPressed { get; set; }
 
@@ -49,6 +51,8 @@ namespace Novent.Tests.Gameplay.Input
             _input.Pressed.Clear();
             _input.Context = InputContext.Flight;
             _input.Move = Vector2.zero;
+            _input.AimStick = Vector2.zero;
+            _input.DidUseAimPointer = false;
             _input.Scroll = 0f;
             _input.DigitPressed = 0;
         }
@@ -136,6 +140,7 @@ namespace Novent.Tests.Gameplay.Input
         {
             _input.Move = Vector2.up;
             _input.PointerPosition = new Vector2(3f, 4f);
+            _input.DidUseAimPointer = true;
 
             _commands.Sample(_input, new Camera45());
             _commands.Step(0.02f);
@@ -145,6 +150,59 @@ namespace Novent.Tests.Gameplay.Input
             Assert.That(command.Move.y, Is.EqualTo(0.7071f).Within(1e-3f));
             Assert.That(command.IsAiming);
             Assert.That(command.AimPoint, Is.EqualTo(new Vector2(6f, 8f)));
+        }
+
+        [TestCase(0.34f, false)]
+        [TestCase(0.35f, false)]
+        [TestCase(0.36f, true)]
+        public void Sample_RightStick_UsesStrictRadialThreshold(float strength, bool isAiming)
+        {
+            _input.AimStick = new Vector2(strength, 0f);
+            Assert.That(SampleAim().IsAiming, Is.EqualTo(isAiming));
+        }
+
+        [TestCase(1f, 0f, 1f, -1f)]
+        [TestCase(0f, 1f, 1f, 1f)]
+        public void Sample_RightStick_TurnsScreenAxesAndPlacesPointEightUnitsFromPlayer(
+            float screenX, float screenY, float worldX, float worldZ)
+        {
+            var origin = new Vector2(10f, -4f);
+            _input.AimStick = new Vector2(screenX, screenY);
+            var command = SampleAim(origin);
+            var expected = new Vector2(worldX, worldZ).normalized * 8f;
+            Assert.That(command.IsAiming, Is.True);
+            Assert.That(Vector2.Distance(command.AimPoint, origin + expected), Is.LessThan(1e-5f));
+            Assert.That(command.StickAimOffset.magnitude, Is.EqualTo(8f).Within(1e-5f));
+        }
+
+        [Test]
+        public void Sample_MouseAndStick_ReleaseDoesNotReturnToStalePointer()
+        {
+            _input.PointerPosition = new Vector2(3f, 4f);
+            _input.DidUseAimPointer = true;
+            Assert.That(SampleAim().AimPoint, Is.EqualTo(new Vector2(6f, 8f)));
+
+            _input.DidUseAimPointer = false;
+            _input.AimStick = Vector2.right;
+            Assert.That(SampleAim().IsStickAimSource, Is.True);
+            _input.AimStick = Vector2.zero;
+            var released = SampleAim();
+            Assert.That(released.IsAiming, Is.False);
+            Assert.That(released.IsStickAimSource, Is.True);
+
+            _input.DidUseAimPointer = true;
+            Assert.That(SampleAim().AimPoint, Is.EqualTo(new Vector2(6f, 8f)));
+            _input.DidUseAimPointer = false;
+            Assert.That(SampleAim().IsAiming, Is.True);
+            _input.AimStick = Vector2.up;
+            Assert.That(SampleAim().IsStickAimSource, Is.True);
+        }
+
+        private PlayerCommand SampleAim(Vector2 origin = default)
+        {
+            _commands.Sample(_input, new Camera45(), playerPosition: origin);
+            _commands.Step(0.02f);
+            return _commands.Current;
         }
 
         [Test]

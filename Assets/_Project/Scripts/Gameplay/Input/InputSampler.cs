@@ -1,5 +1,7 @@
 using Novent.Core;
+using Novent.Gameplay.Shared.Gear;
 using Novent.Gameplay.Shared.Input;
+using Novent.Gameplay.Shared.Player;
 using UnityEngine;
 
 namespace Novent.Gameplay.Input
@@ -28,7 +30,10 @@ namespace Novent.Gameplay.Input
             Services.TryGet<IGameInput>(out var input);
             Services.TryGet<IAimProjector>(out var projector);
             _mapKeys.Sample(Time.unscaledTime);
-            _commands.Sample(input, projector, _mapKeys.IsMapOpen, _mapKeys.IsArrowHeld);
+            Services.TryGet<IFlyers>(out var flyers);
+            Services.TryGet<IGear>(out var gear);
+            _commands.Sample(input, projector, _mapKeys.IsMapOpen, _mapKeys.IsArrowHeld,
+                flyers?.Local?.Position, gear?.Belt);
         }
     }
 }

@@ -4,6 +4,7 @@ using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Input;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 
 namespace Novent.Gameplay.Input
 {
@@ -26,6 +27,9 @@ namespace Novent.Gameplay.Input
         private InputContext _baseContext;
         private int _uiDepth;
         private InputActionMap _liveMap;
+        private InputAction _aimStick;
+        private InputAction _aimPointerDelta;
+        private InputAction _aimPointerClick;
 
         public GameInput(InputActionAsset actions, InputContext baseContext)
         {
@@ -44,6 +48,13 @@ namespace Novent.Gameplay.Input
         public Vector2 Move => ReadVector(MoveAction);
 
         public Vector2 PointerPosition => ReadVector(PointAction);
+
+        // The binding selects the device; the web threshold applies to the raw axes.
+        public Vector2 AimStick => _aimStick?.activeControl is StickControl stick
+            ? stick.ReadUnprocessedValue() : Vector2.zero;
+
+        public bool DidUseAimPointer => (_aimPointerDelta != null && _aimPointerDelta.ReadValue<Vector2>() != Vector2.zero)
+            || (_aimPointerClick != null && _aimPointerClick.WasPressedThisFrame());
 
         public int DigitPressed => _digits.Pressed;
 
@@ -104,6 +115,9 @@ namespace Novent.Gameplay.Input
         {
             _liveMap?.Disable();
             _liveMap = _actions.FindActionMap(context.ToString(), throwIfNotFound: true);
+            _aimStick = _liveMap.FindAction("AimStick");
+            _aimPointerDelta = _liveMap.FindAction("AimPointerDelta");
+            _aimPointerClick = _liveMap.FindAction("AimPointerClick");
             _liveMap.Enable();
             _digits.SetEnabled(context == InputContext.Walk);
         }

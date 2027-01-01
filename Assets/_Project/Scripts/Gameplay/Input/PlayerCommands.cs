@@ -1,4 +1,5 @@
 using System;
+using Novent.Gameplay.Shared.Gear;
 using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Interaction;
 using Novent.Gameplay.Shared.Simulation;
@@ -12,6 +13,10 @@ namespace Novent.Gameplay.Input
     /// </summary>
     public sealed class PlayerCommands : IPlayerCommands, ISimulationSystem
     {
+        // Web 164: radial stick threshold and distance of the virtual cursor, in u.
+        private const float AimThreshold = 0.35f;
+        private const float StickAimDistance = 8f;
+
         private readonly Func<HoldFacts> _readHoldFacts;
         private readonly TapLatch _fireTap = new();
         private readonly TapLatch _interactTap = new();
@@ -20,6 +25,9 @@ namespace Novent.Gameplay.Input
         private readonly TapLatch _shareTap = new();
         private PlayerCommand _frame;
         private Func<PlayerCommand> _override;
+        private IGameInput _aimInput;
+        private bool _hasUsedStick;
+        private bool _hasUsedPointer;
         private bool _isFireStale;
         private bool _isInteractStale;
         private bool _isRecallStale;
@@ -51,8 +59,14 @@ namespace Novent.Gameplay.Input
         /// <param name="projector">Null without a camera: the stick is not turned and there is no aim.</param>
         /// <param name="isMapOpen">The open map keeps the wheel and the click.</param>
         /// <param name="isMapTurning">The arrows go through the map's landmarks and must not steer.</param>
-        public void Sample(IGameInput input, IAimProjector projector, bool isMapOpen = false, bool isMapTurning = false)
+        public void Sample(IGameInput input, IAimProjector projector, bool isMapOpen = false, bool isMapTurning = false,
+            Vector2? playerPosition = null, IToolbelt belt = null)
         {
+            if (_aimInput != input)
+            {
+                _aimInput = input;
+                _hasUsedStick = _hasUsedPointer = false;
+            }
             if (input == null || input.Context == InputContext.UI)
             {
                 _frame = default;
@@ -65,9 +79,7 @@ namespace Novent.Gameplay.Input
 
             _frame.Move = ToPlane(isMapTurning ? Vector2.zero : input.Move, projector != null ? projector.YawDegrees : 0f);
             _frame.RunHeld = input.Context == InputContext.Walk && input.IsHeld(InputCommand.Run);
-            _frame.AimPoint = default;
-            _frame.IsAiming = projector != null
-                && projector.TryGetPointerOnPlane(input.PointerPosition, out _frame.AimPoint);
+            SampleAim(input, projector, playerPosition, belt);
 
             _isFireStale |= isMapOpen;
             _frame.FireHeld = Held(input, InputCommand.Attack, ref _isFireStale);
@@ -101,6 +113,43 @@ namespace Novent.Gameplay.Input
             if (input.Scroll != 0f && !isMapOpen)
             {
                 _frame.SlotStep = input.Scroll < 0f ? 1 : -1;
+            }
+        }
+
+        private void SampleAim(IGameInput input, IAimProjector projector, Vector2? playerPosition, IToolbelt belt)
+        {
+            _frame.AimPoint = default;
+            _frame.StickAimOffset = default;
+            _frame.IsStickAimSource = false;
+            _frame.IsAiming = false;
+            var isFlying = input.Context == InputContext.Flight;
+            if (isFlying && input.DidUseAimPointer)
+            {
+                _hasUsedStick = false;
+                _hasUsedPointer = true;
+            }
+
+            var stick = isFlying ? input.AimStick : Vector2.zero;
+            if (stick.sqrMagnitude > AimThreshold * AimThreshold)
+            {
+                _hasUsedStick = true;
+                _frame.IsStickAimSource = true;
+                if (projector != null && playerPosition is Vector2 origin)
+                {
+                    var direction = ToPlane(stick, projector.YawDegrees).normalized;
+                    direction = belt != null ? belt.AssistStickAim(origin, direction) : direction;
+                    _frame.StickAimOffset = direction * StickAimDistance;
+                    _frame.AimPoint = origin + _frame.StickAimOffset;
+                    _frame.IsAiming = true;
+                }
+            }
+            else if ((!isFlying || (!_hasUsedStick && _hasUsedPointer)) && projector != null)
+            {
+                _frame.IsAiming = projector.TryGetPointerOnPlane(input.PointerPosition, out _frame.AimPoint);
+            }
+            else
+            {
+                _frame.IsStickAimSource = isFlying && _hasUsedStick;
             }
         }
 

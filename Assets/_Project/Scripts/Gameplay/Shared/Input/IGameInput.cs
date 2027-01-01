@@ -26,6 +26,12 @@ namespace Novent.Gameplay.Shared.Input
         /// <summary>Pointer position in screen pixels; zero in a context without a pointer.</summary>
         Vector2 PointerPosition { get; }
 
+        /// <summary>Raw right-stick axes in Flight, before the Input System stick dead zone.</summary>
+        Vector2 AimStick => Vector2.zero;
+
+        /// <summary>A real mouse move or primary click in Flight.</summary>
+        bool DidUseAimPointer => false;
+
         /// <summary>Mouse wheel this frame, positive = wheel up.</summary>
         float Scroll { get; }
 

@@ -48,7 +48,8 @@ namespace Novent.Gameplay.Shared.Stage
 
         /// <param name="screen">u on screen around the anchor, y up.</param>
         /// <param name="cell">The part of the picture to show, 0–1.</param>
-        public void Show(Sprite sprite, Vector2 anchor, Rect screen, Rect cell, float alpha = 1f)
+        public void Show(Sprite sprite, Vector2 anchor, Rect screen, Rect cell, float alpha = 1f,
+            float radians = 0f, float pivotY = 0f)
         {
             _renderer.enabled = sprite != null && alpha > 0f;
             if (!_renderer.enabled)
@@ -57,10 +58,17 @@ namespace Novent.Gameplay.Shared.Stage
             }
             var texture = sprite.texture;
             var area = sprite.textureRect;
+            var cos = Mathf.Cos(radians);
+            var sin = Mathf.Sin(radians);
             for (var i = 0; i < 4; i++)
             {
                 var share = new Vector2(i % 2, i / 2);
                 var at = screen.position + Vector2.Scale(screen.size, share);
+                if (radians != 0f)
+                {
+                    var y = at.y - pivotY;
+                    at = new Vector2(at.x * cos - y * sin, pivotY + at.x * sin + y * cos);
+                }
                 _corners[i] = _isUpright
                     ? new Vector3(anchor.x, 0f, anchor.y) + IsoView.Right * at.x + IsoView.Up * at.y
                     : new Vector3(OnFloor(anchor, at).x, 0f, OnFloor(anchor, at).y);

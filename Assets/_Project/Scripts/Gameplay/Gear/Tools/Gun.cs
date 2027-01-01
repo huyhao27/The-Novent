@@ -52,7 +52,26 @@ namespace Novent.Gameplay.Gear.Tools
             }
             _intervalSteps = SimulationSteps.From(Stats.FireInterval, step.DeltaTime);
             _cooldownSteps = _intervalSteps;
-            Shoot(Context.FindCreature(Stats.Range, NeedsSight));
+            var hit = FindTarget(Stats.Range, out _, out var isPracticeHit);
+            if (isPracticeHit)
+            {
+                Release();
+                Context.PublishPracticeShot(Id);
+                return;
+            }
+            Shoot(hit);
+        }
+
+        internal ICreature FindTarget(float range, out float distance, out bool isPracticeHit)
+        {
+            var creature = Context.FindCreature(range, NeedsSight, out distance);
+            isPracticeHit = Context.TryHitPracticeBuoy(creature != null ? distance : range, NeedsSight, out var buoyDistance);
+            if (isPracticeHit)
+            {
+                distance = buoyDistance;
+                return null;
+            }
+            return creature;
         }
 
         public virtual void Release()

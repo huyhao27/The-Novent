@@ -7,6 +7,33 @@
             "id": "b6b1e105-c86e-441d-b44a-7a9e1803dc69",
             "actions": [
                 {
+                    "name": "AimStick",
+                    "type": "Value",
+                    "id": "7a94195e-7c6c-4f97-8c00-86bf1fc3936b",
+                    "expectedControlType": "Vector2",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": true
+                },
+                {
+                    "name": "AimPointerDelta",
+                    "type": "Value",
+                    "id": "977ab702-743c-4583-9b91-c3687ca05f28",
+                    "expectedControlType": "Vector2",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": true
+                },
+                {
+                    "name": "AimPointerClick",
+                    "type": "Button",
+                    "id": "2940474a-cd12-45f0-86db-dbd7371714be",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "Move",
                     "type": "Value",
                     "id": "cff51e29-f058-48c2-ad7e-773db9cb77ab",
@@ -179,6 +206,39 @@
                 }
             ],
             "bindings": [
+                {
+                    "name": "",
+                    "id": "956b00d4-1b64-41b5-907b-8dbccfc72adf",
+                    "path": "<Gamepad>/rightStick",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Gamepad",
+                    "action": "AimStick",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "563440df-c03d-44f9-8729-e855e31e17be",
+                    "path": "<Mouse>/delta",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "AimPointerDelta",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "ec7d0c6c-82ea-47d9-8851-3f1ec7f2f2a8",
+                    "path": "<Mouse>/leftButton",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "AimPointerClick",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
                 {
                     "name": "WASD",
                     "id": "04596697-341a-4304-9c31-eb03ec6f4e41",

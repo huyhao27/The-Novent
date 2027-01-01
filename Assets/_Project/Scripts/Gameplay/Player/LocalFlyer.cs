@@ -197,7 +197,7 @@ namespace Novent.Gameplay.Player
 
             var command = _world.Commands.Current;
             var steer = hasControl ? Vector2.ClampMagnitude(command.Move, 1f) : Vector2.zero;
-            var aim = command.IsAiming ? command.AimPoint - Position : Vector2.zero;
+            var aim = command.IsAiming ? command.AimOffsetFrom(Position) : Vector2.zero;
             _facing.Step(command.FirePressed || command.FireHeld, aim, steer, deltaTime);
             ApplyRecoil(steer != Vector2.zero);
             var oxygenCost = TryDash(command.DashPressed, hasControl, steer, deltaTime);

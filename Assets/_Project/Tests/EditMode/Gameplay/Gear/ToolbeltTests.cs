@@ -3,6 +3,7 @@ using NUnit.Framework;
 using Novent.Core.Events;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Gear;
 using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Player;
 using UnityEngine;
@@ -47,6 +48,35 @@ namespace Novent.Tests.Gameplay.Gear
 
             _rig.Step(new PlayerCommand { SlotStep = 1 }, 2);
             Assert.That(_rig.Gear.Belt.ActiveIndex, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Guide_StickAndWallBeforeCreature_StopsAtWallAndOmitsTarget()
+        {
+            _rig.AddCreature(Moth, 10f, 10f);
+            var command = new PlayerCommand { IsAiming = true, StickAimOffset = Vector2.right * 8f };
+            _rig.Step(command);
+            Assert.That(_rig.Gear.Belt.Guide.Kind, Is.EqualTo(AimGuideKind.Hit));
+
+            _rig.Geometry.WallX = 3f;
+            _rig.Step(command);
+            var guide = _rig.Gear.Belt.Guide;
+            Assert.That(guide.Kind, Is.EqualTo(AimGuideKind.Blocked));
+            Assert.That(guide.Origin + guide.Direction * guide.Length, Is.EqualTo(new Vector2(3f, 0f)));
+            Assert.That(guide.Radius, Is.Zero);
+
+            _rig.Step(new PlayerCommand { IsAiming = true, AimPoint = Vector2.right * 8f });
+            Assert.That(_rig.Gear.Belt.Guide.Kind, Is.EqualTo(AimGuideKind.None));
+        }
+
+        [TestCase(5f, 2.5f)]
+        [TestCase(8f, 8f)]
+        public void AssistStickAim_CreatureAhead_UsesWebWindowAndStrength(float inputDegrees, float expectedDegrees)
+        {
+            _rig.AddCreature(Moth, 10f, 10f);
+            var angle = inputDegrees * Mathf.Deg2Rad;
+            var adjusted = _rig.Gear.Belt.AssistStickAim(Vector2.zero, new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)));
+            Assert.That(Vector2.SignedAngle(Vector2.right, adjusted), Is.EqualTo(expectedDegrees).Within(1e-3f));
         }
 
         [Test]
