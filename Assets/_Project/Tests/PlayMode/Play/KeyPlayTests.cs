@@ -232,6 +232,53 @@ namespace Novent.Tests.Play
             Assert.IsEmpty(failures, string.Join("\n", failures.Take(12)));
         }
 
+        /// <summary>The first Esc after the report of a trip opens the menu.</summary>
+        [UnityTest]
+        public IEnumerator Escape_AfterTheReportOfATrip_OpensTheMenu()
+        {
+            yield return NewWorld();
+            var failures = new List<string>();
+            for (var trip = 0; trip < 8; trip++)
+            {
+                yield return Pump();
+                yield return Depart("esc-" + trip);
+                yield return GoHome();
+                var input = Services.Get<IGameInput>();
+                var panels = Services.Get<PanelService>();
+                var history = $"{input.Context} film {input.IsCameraFilmBlocking} ";
+                for (var frame = 0; frame < 12; frame++)
+                {
+                    if (frame < 4)
+                    {
+                        _hands.Hold(Key.Escape);
+                    }
+                    else if (frame == 4)
+                    {
+                        _hands.Release();
+                    }
+                    yield return null;
+                    history += $"| {(panels.Top != null ? panels.Top.GetType().Name : "-")} {input.Context}"
+                        + $"{(input.WasPressed(InputCommand.Pause) ? " PAUSE" : "")}{(input.WasPressed(InputCommand.Cancel) ? " CANCEL" : "")}"
+                        + $"{(input.IsCameraFilmBlocking ? " FILM" : "")} {Time.deltaTime * 1000f:0} ";
+                }
+                TestContext.WriteLine($"{trip}: {history}");
+                if (!panels.IsOpen<PausePanel>())
+                {
+                    failures.Add($"{trip}: {history}");
+                }
+                else
+                {
+                    yield return Tap(Key.Escape);
+                }
+                yield return Wait(0.5f);
+                if (Services.Get<IDayCycle>().CheckSleep().IsOk)
+                {
+                    yield return Sleep();
+                }
+            }
+            Assert.IsEmpty(failures, string.Join("\n", failures));
+        }
+
         private IEnumerator NewWorld()
         {
             // Without a saved world the first entry is called as the button of the next screen.
