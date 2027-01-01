@@ -4,6 +4,7 @@ using Novent.Core;
 using Novent.Core.Events;
 using Novent.Core.Requests;
 using Novent.Core.Session;
+using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.DevTools;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Expedition;
@@ -57,6 +58,10 @@ namespace Novent.Gameplay.TripViews.Dev
             {
                 Cheat(DevCheat.AddItem, itemId);
             }
+
+            // Repairing the mooring takes the rest of the day.
+            var day = Services.Get<IDayCycleAuthority>();
+            day.Set(day.Day, DayPhase.Morning);
 
             var verdict = Services.Get<IExpedition>().CheckDepart();
             if (!verdict.IsOk)
