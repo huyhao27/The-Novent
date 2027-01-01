@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using Novent.Core.Events;
 using Novent.Core.Requests;
 using Novent.Core.Session;
@@ -15,7 +17,7 @@ namespace Novent.Gameplay.Story
     /// Milestones, one-time flags and the queue of dialogue scenes, plus the advice lines derived from
     /// them. What makes the story move is in StoryTriggers.
     /// </summary>
-    public sealed class StoryService : IStoryAuthority, IStationGuide, IDisposable
+    public sealed class StoryService : IStoryAuthority, IStationGuide, ISyncedStory, IDisposable
     {
         private readonly IContentDatabase _content;
         private readonly IRequestChannel _requests;
@@ -32,6 +34,7 @@ namespace Novent.Gameplay.Story
         private bool _isAdviceStale = true;
         private int _adviceGrams;
         private IVipTrade _vip;
+        private bool _isMirrored;
 
         public StoryService(IContentDatabase content, IRequestChannel requests, StoryFacts facts)
         {
@@ -174,6 +177,72 @@ namespace Novent.Gameplay.Story
             }
             FindCurrentMilestone();
             Announce();
+        }
+
+        public void ResetMirror()
+        {
+            Restore(new StorySaveData { Milestones = new List<string> { GameIds.MilestoneAwake } });
+            _isMirrored = false;
+        }
+
+        public void WriteSync(BinaryWriter writer)
+        {
+            Write(writer, _reached);
+            Write(writer, _flags);
+            Write(writer, _scenes);
+        }
+
+        public void ReadSync(BinaryReader reader)
+        {
+            var reached = Read(reader);
+            var flags = Read(reader);
+            var scenes = Read(reader);
+            var isNews = _isMirrored;
+            _isMirrored = true;
+            if (_reached.SetEquals(reached) && _flags.SetEquals(flags) && _scenes.SequenceEqual(scenes))
+            {
+                return;
+            }
+
+            var added = reached.FindAll(id => !_reached.Contains(id));
+            _reached.Clear();
+            _reached.UnionWith(reached);
+            _flags.Clear();
+            _flags.UnionWith(flags);
+            _scenes.Clear();
+            _scenes.AddRange(scenes);
+            FindCurrentMilestone();
+            Announce();
+            // Nothing is announced to someone who has just joined.
+            if (!isNews)
+            {
+                return;
+            }
+            foreach (var id in added)
+            {
+                EventBus<MilestoneReachedEvent>.Publish(new MilestoneReachedEvent(id));
+                EventBus<NoticePostedEvent>.Publish(new NoticePostedEvent(StoryNotices.Reached(id), NoticeKind.Good));
+            }
+        }
+
+        private static void Write(BinaryWriter writer, IReadOnlyCollection<string> ids)
+        {
+            writer.Write(ids.Count);
+            foreach (var id in ids)
+            {
+                writer.Write(id);
+            }
+        }
+
+        private static List<string> Read(BinaryReader reader)
+        {
+            var count = reader.ReadInt32();
+            var ids = new List<string>();
+            for (var i = 0; i < count; i++)
+            {
+                ids.Add(reader.ReadString());
+            }
+            return ids;
         }
 
         public void Dispose()
