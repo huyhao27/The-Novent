@@ -1,4 +1,5 @@
 using System;
+using Novent.Core;
 using Novent.Core.Events;
 using Novent.Core.Requests;
 using Novent.Core.Session;
@@ -55,7 +56,14 @@ namespace Novent.Gameplay.Workshop
 
         public Verdict CheckCraft(string recipeId, int count, bool canRefineMissing)
         {
-            var access = _access.CheckInside();
+            var player = Services.TryGet<INetSession>(out var session) ? session.LocalPlayer : PlayerId.Local;
+            return CheckCraft(player, recipeId, count, canRefineMissing, _access.CheckInside(), out _);
+        }
+
+        private Verdict CheckCraft(PlayerId player, string recipeId, int count, bool canRefineMissing,
+            Verdict access, out MaterialPlan plan)
+        {
+            plan = null;
             if (!access.IsOk)
             {
                 return access;
@@ -83,7 +91,7 @@ namespace Novent.Gameplay.Workshop
             }
             if (_content.Equipment.TryGet(recipe.OutputId, out var tool))
             {
-                if (_equipment.Owns(tool.Id))
+                if (_equipment.Owns(player, tool.Id))
                 {
                     return Verdict.No("workshop.already-owned");
                 }
@@ -96,7 +104,8 @@ namespace Novent.Gameplay.Workshop
                     return Verdict.No("workshop.one-tool-only");
                 }
             }
-            return _planner.Plan(recipe.Inputs, count, canRefineMissing).IsAffordable
+            plan = _planner.Plan(recipe.Inputs, count, canRefineMissing);
+            return plan.IsAffordable
                 ? Verdict.Ok
                 : Verdict.No("storage.not-enough");
         }
@@ -162,7 +171,9 @@ namespace Novent.Gameplay.Workshop
 
         private void HandleCraft(PlayerId sender, CraftRequest request)
         {
-            if (!CheckCraft(request.RecipeId, request.Count, request.CanRefineMissing).IsOk)
+            var verdict = CheckCraft(sender, request.RecipeId, request.Count, request.CanRefineMissing,
+                _access.CheckInside(sender, GameIds.RoomWorkshop), out var plan);
+            if (!StationDenial.IsAllowed(sender, verdict))
             {
                 return;
             }
@@ -171,22 +182,19 @@ namespace Novent.Gameplay.Workshop
             {
                 if (!VipTrade().TryCraft(recipe.Id))
                 {
+                    StationDenial.IsAllowed(sender, Verdict.No("storage.not-enough"));
                     return;
                 }
             }
             else
             {
-                if (!_storage.TryTake(PlanCraft(request.RecipeId, request.Count, request.CanRefineMissing).Taken))
+                var isTool = _content.Equipment.TryGet(recipe.OutputId, out _);
+                var output = isTool ? default : new ItemAmount(recipe.OutputId, request.Count);
+                Action grant = isTool ? () => _equipment.Grant(sender, recipe.OutputId) : null;
+                if (!_storage.TryExchange(plan.Taken, 0, output, commit: grant))
                 {
+                    StationDenial.IsAllowed(sender, Verdict.No("storage.not-enough"));
                     return;
-                }
-                if (_content.Equipment.TryGet(recipe.OutputId, out _))
-                {
-                    _equipment.Grant(recipe.OutputId);
-                }
-                else
-                {
-                    _storage.Add(recipe.OutputId, request.Count);
                 }
             }
             EventBus<ItemCraftedEvent>.Publish(new ItemCraftedEvent(recipe.Id, recipe.OutputId, request.Count));

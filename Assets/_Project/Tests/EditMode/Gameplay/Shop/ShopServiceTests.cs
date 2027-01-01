@@ -1,3 +1,7 @@
+using System.Collections.Generic;
+using Novent.Core.Events;
+using Novent.Core.Session;
+using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.DevTools;
@@ -60,6 +64,29 @@ namespace Novent.Tests.Gameplay.Shop
 
             Assert.That(_rig.Storage.Count(GameIds.Valve), Is.EqualTo(1));
             Assert.That(_rig.Shop.CheckBuy(Valve).Reason.Key, Is.EqualTo("shop.already-bought"));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Buy_TwoPlayersWantLastUnit_OnePaysAndOtherSeesSoldOut(bool guestFirst)
+        {
+            _rig.Storage.AddTally(1000);
+            Buy(Circuit);
+            var entry = _rig.Content.ShopEntries.Get(Circuit);
+            var before = _rig.Storage.Tally;
+            var guest = _rig.Session.Join(7);
+            var first = guestFirst ? guest : PlayerId.Local;
+            var second = guestFirst ? PlayerId.Local : guest;
+            var request = new BuyRequest { EntryId = Circuit };
+            var observed = new List<(int Tally, int Items, int Remaining)>();
+            EventBus<StorageChangedEvent>.Subscribe(_ => observed.Add(
+                (_rig.Storage.Tally, _rig.Storage.Count(entry.ItemId), _rig.Shop.Remaining(Circuit))));
+
+            _rig.Requests.Deliver(first, request);
+            _rig.Requests.Deliver(second, request);
+
+            Assert.That(observed, Is.EqualTo(new[] { (before - entry.Price, 2, 0) }));
+            Assert.That(_rig.Notices.Exists(notice => notice.Key == "shop.sold-out"), Is.True);
         }
 
         [Test]

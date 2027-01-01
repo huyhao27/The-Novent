@@ -192,32 +192,14 @@ namespace Novent.Gameplay.Trade
             }
             var specimens = new List<Specimen>();
             var plan = PlanCraft(recipeId, specimens);
-            if (!plan.IsAffordable || !_storage.TryTake(plan.Taken))
+            return plan.IsAffordable && _storage.TryExchange(plan.Taken, 0, new ItemAmount(recipeId, 1), specimens, () =>
             {
-                return false;
-            }
-            for (var i = 0; i < specimens.Count; i++)
-            {
-                if (!_storage.TryTakeSpecimen(specimens[i].Id, out _))
+                CustomerOf(recipeId).step = VipOrderStep.AwaitingDelivery;
+                if (recipeId == VipOrder.Core)
                 {
-                    foreach (var item in plan.Taken)
-                    {
-                        _storage.Add(item.ItemId, item.Quantity);
-                    }
-                    for (var j = 0; j < i; j++)
-                    {
-                        _storage.AddSpecimen(specimens[j]);
-                    }
-                    return false;
+                    _data.elonkoUsedThreeStarSpecimen = specimens[0].IsLive && specimens[0].Stars == 3;
                 }
-            }
-            CustomerOf(recipeId).step = VipOrderStep.AwaitingDelivery;
-            if (recipeId == VipOrder.Core)
-            {
-                _data.elonkoUsedThreeStarSpecimen = specimens[0].IsLive && specimens[0].Stars == 3;
-            }
-            _storage.Add(recipeId, 1);
-            return true;
+            });
         }
 
         private MaterialPlan PlanCraft(string recipeId, List<Specimen> selected)

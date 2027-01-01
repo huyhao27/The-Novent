@@ -1,5 +1,6 @@
 using Novent.Core;
 using Novent.Core.Requests;
+using Novent.Core.Session;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Trade;
 using Novent.UI.Hud;
@@ -16,8 +17,20 @@ namespace Novent.UI.Station
                 this,
                 Services.Get<IDayCycle>(),
                 Services.Get<ITrade>(),
-                () => Panels.Open<DayCardPanel>(night => night.Sleep()),
+                Sleep,
                 SkipPhase);
+        }
+
+        private void Sleep()
+        {
+            if (Services.Get<INetSession>().IsHost)
+            {
+                Panels.Open<DayCardPanel>(night => night.Sleep());
+            }
+            else
+            {
+                Services.Get<IRequestChannel>().Send(new SleepRequest());
+            }
         }
 
         private void SkipPhase()

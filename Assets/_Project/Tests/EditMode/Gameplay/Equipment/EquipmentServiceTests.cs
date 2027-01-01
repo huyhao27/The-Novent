@@ -195,6 +195,33 @@ namespace Novent.Tests.Gameplay.Equipment
             Assert.That(_rig.Storage.Tally, Is.EqualTo(250));
             Assert.That(_rig.Storage.Count("COM-103"), Is.EqualTo(2));
             Assert.That(_rig.Equipment.LoadoutOf(guest)[2], Is.EqualTo(GameIds.StasisGun));
+            Assert.That(_rig.Equipment.LevelOf(guest, GameIds.StasisGun), Is.EqualTo(1));
+            Assert.That(_rig.Equipment.LevelOf(PlayerId.Local, GameIds.StasisGun), Is.Zero);
+        }
+
+        [Test]
+        public void Kit_ReturningProfileAndReload_RestoresItsOwnLevelsAndSlots()
+        {
+            _rig.Cheat(DevCheat.RepairRoom, GameIds.RoomWorkshop);
+            _rig.Give(new ItemAmount("BPR-111", 1));
+            PayFor("UPG-STA-1");
+            var guest = _rig.Session.Join(7, "returning-profile");
+            _rig.Requests.Deliver(guest, new UpgradeRequest { UpgradeId = "UPG-STA-1" });
+            _rig.Requests.Deliver(guest, new SetLoadoutRequest { Slot = 3, ToolId = GameIds.StasisGun });
+
+            _rig.Session.Leave(guest);
+            var differentGuest = _rig.Session.Join(8, "another-profile");
+            var returning = _rig.Session.Join(9, "returning-profile");
+
+            Assert.That(_rig.Equipment.LevelOf(differentGuest, GameIds.StasisGun), Is.Zero);
+            Assert.That(_rig.Equipment.LevelOf(returning, GameIds.StasisGun), Is.EqualTo(1));
+            Assert.That(_rig.Equipment.LoadoutOf(returning)[3], Is.EqualTo(GameIds.StasisGun));
+
+            _rig = _rig.Reload();
+            returning = _rig.Session.Join(1, "returning-profile");
+            Assert.That(_rig.Equipment.LevelOf(returning, GameIds.StasisGun), Is.EqualTo(1));
+            Assert.That(_rig.Equipment.LoadoutOf(returning)[3], Is.EqualTo(GameIds.StasisGun));
+            Assert.That(_rig.Equipment.LevelOf(PlayerId.Local, GameIds.StasisGun), Is.Zero);
         }
 
         [Test]

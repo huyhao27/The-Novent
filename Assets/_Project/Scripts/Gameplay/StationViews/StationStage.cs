@@ -29,7 +29,7 @@ namespace Novent.Gameplay.StationViews
     /// Composition root of the station scene: builds the station from its layout, puts the walker in it
     /// and keeps the picture up to date. It only reads the game's state.
     /// </summary>
-    public sealed class StationStage : MonoBehaviour
+    public sealed class StationStage : MonoBehaviour, IStationReach
     {
         [Tooltip("Empty = the built-in plan.")]
         [SerializeField] private StationLayout _layout;
@@ -56,6 +56,8 @@ namespace Novent.Gameplay.StationViews
         private StationViewsSettings _settings;
         private StationPlan _plan;
         private StationPresence _presence;
+        private IRemoteWalkers _remoteWalkers;
+        private IWalker _localWalker;
         private StationDoors _doors;
         private IStation _station;
         private IStory _story;
@@ -114,7 +116,9 @@ namespace Novent.Gameplay.StationViews
             _interactions = Services.Get<IInteractions>();
             _camera = Services.Get<ICameraRig>();
 
-            var walker = Services.Get<IWalker>();
+            var walker = _localWalker = Services.Get<IWalker>();
+            Services.TryGet(out _remoteWalkers);
+            Services.Register<IStationReach>(this);
             var stationInteractions = _oxygenPumpPoint == null
                 ? new StationInteractions(_plan, _station)
                 : new StationInteractions(_plan, _station, Services.Get<IStationOxygen>(),
@@ -133,6 +137,7 @@ namespace Novent.Gameplay.StationViews
             EventBus<TripStartedEvent>.Subscribe(HandleTripStarted);
             EventBus<WorldOpenedEvent>.Subscribe(HandleWorldOpened);
             EventBus<RoomRepairedEvent>.Subscribe(HandleRoomRepaired);
+            EventBus<StationStateChangedEvent>.Subscribe(HandleStationState);
             EventBus<StorageChangedEvent>.Subscribe(HandleStorageChanged);
             EventBus<MilestoneReachedEvent>.Subscribe(HandleMilestoneReached);
             EventBus<StoryChangedEvent>.Subscribe(HandleStoryChanged);
@@ -148,6 +153,7 @@ namespace Novent.Gameplay.StationViews
             EventBus<TripStartedEvent>.Unsubscribe(HandleTripStarted);
             EventBus<WorldOpenedEvent>.Unsubscribe(HandleWorldOpened);
             EventBus<RoomRepairedEvent>.Unsubscribe(HandleRoomRepaired);
+            EventBus<StationStateChangedEvent>.Unsubscribe(HandleStationState);
             EventBus<StorageChangedEvent>.Unsubscribe(HandleStorageChanged);
             EventBus<MilestoneReachedEvent>.Unsubscribe(HandleMilestoneReached);
             EventBus<StoryChangedEvent>.Unsubscribe(HandleStoryChanged);
@@ -159,6 +165,10 @@ namespace Novent.Gameplay.StationViews
 
         private void OnDestroy()
         {
+            if (Services.TryGet<IStationReach>(out var reach) && ReferenceEquals(reach, this))
+            {
+                Services.Unregister<IStationReach>();
+            }
             _canvas?.Dispose();
             _relight?.Dispose();
             _pump?.Dispose();
@@ -498,6 +508,41 @@ namespace Novent.Gameplay.StationViews
             _rooms?.Forget();
             _isStale = _presence != null;
         }
+
+        public bool IsInReach(PlayerId player, string roomId)
+        {
+            if (player == _localWalker.Owner)
+            {
+                return true;
+            }
+            if (!isActiveAndEnabled || _remoteWalkers == null)
+            {
+                return false;
+            }
+            foreach (var walker in _remoteWalkers.All)
+            {
+                if (walker.Owner != player || !walker.IsActive
+                    || walker.Place != nameof(GameScene.Station))
+                {
+                    continue;
+                }
+                if (roomId == null || _plan.RoomAt(walker.ReportedPosition) == roomId)
+                {
+                    return true;
+                }
+                foreach (var spot in _plan.Spots)
+                {
+                    if (spot.RoomId == roomId
+                        && (spot.Position - walker.ReportedPosition).sqrMagnitude <= _plan.InteractRange * _plan.InteractRange)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private void HandleStationState(StationStateChangedEvent e) => _isStale = _presence != null;
 
         private void HandleRoomRepaired(RoomRepairedEvent e)
         {

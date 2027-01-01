@@ -9,7 +9,7 @@ namespace Novent.Tests.Gameplay.Chapter
         private readonly List<PlayerId> _players = new() { PlayerId.Local };
 
         public bool IsHost { get; set; } = true;
-        public PlayerId LocalPlayer => PlayerId.Local;
+        public PlayerId LocalPlayer { get; set; } = PlayerId.Local;
         public IReadOnlyList<PlayerId> Players => _players;
         public int WorldSeed => 1;
 

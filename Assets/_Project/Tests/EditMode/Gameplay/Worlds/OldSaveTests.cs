@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Novent.Core.Events;
 using Novent.Core.Save;
+using Novent.Core.Session;
 using Novent.Gameplay.DayCycle;
 using Novent.Gameplay.Equipment;
 using Novent.Gameplay.Expedition;
@@ -63,6 +64,7 @@ namespace Novent.Tests.Gameplay.Worlds
 
         [TestCase(1)]
         [TestCase(2)]
+        [TestCase(3)]
         public void Load_EarlierVersion_KeepsEverySection(int version)
         {
             _store.Write(Slot, Version(version));
@@ -80,6 +82,21 @@ namespace Novent.Tests.Gameplay.Worlds
             Assert.That(save.TryGet(EquipmentSaveData.Key, out EquipmentSaveData tools) ? tools.Bottles : 0, Is.EqualTo(1));
             Assert.That(save.TryGet(ExpeditionSaveData.Key, out ExpeditionSaveData trips) ? trips.TripIndex : 0, Is.EqualTo(5));
             Assert.That(save.TryGet(TradeSaveData.Key, out TradeSaveData trade) ? trade.reputation : 0, Is.EqualTo(12));
+        }
+
+        [Test]
+        public void Restore_LegacyToolLevelBelongsToHost()
+        {
+            _store.Write(Slot, Version(3));
+            var save = new SaveService(_store);
+            Assert.That(save.Load(Slot), Is.True);
+            Assert.That(save.TryGet(EquipmentSaveData.Key, out EquipmentSaveData data), Is.True);
+            using var rig = new ChapterRig();
+            rig.Equipment.Restore(data);
+            var guest = rig.Session.Join(2);
+
+            Assert.That(rig.Equipment.LevelOf(PlayerId.Local, GameIds.PlasmaTether), Is.EqualTo(2));
+            Assert.That(rig.Equipment.LevelOf(guest, GameIds.PlasmaTether), Is.EqualTo(1));
         }
 
         [TestCase("CGO-102", "RES-102", 4)]

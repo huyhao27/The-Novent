@@ -40,6 +40,7 @@ namespace Novent.Net
         private UnityTransport _transport;
         private NgoSession _session;
         private RequestRelay _requestRelay;
+        private StationStateNet _stationState;
         private CrewRelay _crewRelay;
         private StoryRelay _storyRelay;
         private readonly Dictionary<ulong, (PlayerId Id, int Seat)> _members = new();
@@ -372,6 +373,11 @@ namespace Novent.Net
                 _members[request.ClientNetworkId] = (player, seat);
                 _playerProfiles[request.ClientNetworkId] = profile.ToString("N");
                 _characters[request.ClientNetworkId] = character;
+                // NGO can serialize the initial world before it reports ClientConnected.
+                if (_stationState != null)
+                {
+                    _stationState.Refresh();
+                }
             }
 
             if (reason != null)
@@ -573,7 +579,7 @@ namespace Novent.Net
             Services.Register<INetSession>(_session);
             if (Services.TryGet<RequestChannel>(out var requests))
             {
-                _requestRelay = new RequestRelay(_network, requests, _session.PlayerOf);
+                _requestRelay = new RequestRelay(_network, requests, _session.PlayerOf, _members.ContainsKey);
             }
             _crewRelay = new CrewRelay(_network, _session.PlayerOf);
             _storyRelay = new StoryRelay(_network);
@@ -593,6 +599,7 @@ namespace Novent.Net
             _characters.Clear();
             _members.Clear();
             _seats = null;
+            _stationState = null;
             if (_session == null)
             {
                 return;
@@ -631,7 +638,9 @@ namespace Novent.Net
                 Debug.LogWarning($"{LogPrefix} NetConfig has no World State prefab with a NetworkObject; shared state (day…) will not reach clients.");
                 return;
             }
-            Object.Instantiate(prefab).GetComponent<NetworkObject>().Spawn(destroyWithScene: false);
+            var world = Object.Instantiate(prefab);
+            _stationState = world.GetComponent<StationStateNet>();
+            world.GetComponent<NetworkObject>().Spawn(destroyWithScene: false);
         }
 
         private void HandleSceneEvent(SceneEvent sceneEvent)

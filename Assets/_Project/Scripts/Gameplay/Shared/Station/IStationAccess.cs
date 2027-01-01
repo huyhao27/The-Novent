@@ -1,3 +1,4 @@
+using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
 
 namespace Novent.Gameplay.Shared.Station
@@ -9,5 +10,7 @@ namespace Novent.Gameplay.Shared.Station
     public interface IStationAccess
     {
         Verdict CheckInside();
+
+        Verdict CheckInside(PlayerId player, string roomId = null) => CheckInside();
     }
 }
