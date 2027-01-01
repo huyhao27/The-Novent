@@ -12,6 +12,10 @@ namespace Novent.Gameplay.TripViews
         public float AlphaBase;
         public float AlphaDivisor;
         public float Strength;
+        public float BlurBase;
+        public float BlurPerUnit;
+        public float ShipLookDistance;
+        public float HeightGain;
 
         /// <summary>A shadow moves from one thing below to the next within this time.</summary>
         public float BlendSeconds;
@@ -34,6 +38,13 @@ namespace Novent.Gameplay.TripViews
         {
             return Mathf.Min(1f, Mathf.Max(AlphaFloor, AlphaBase * (1f - depth / AlphaDivisor)) * Strength);
         }
+
+        public float LookDepth(float depth, float height, bool isHull)
+        {
+            return Mathf.Clamp((isHull ? ShipLookDistance : depth) + height * HeightGain, 0f, MaxDepth);
+        }
+
+        public float BlurAt(float depth) => BlurBase + BlurPerUnit * depth;
 
         public Vector2 SpotUnder(Vector2 place, float depth)
         {

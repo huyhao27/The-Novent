@@ -63,7 +63,7 @@ namespace Novent.Gameplay.TripViews
             for (var i = 0; i < flyers.Count; i++)
             {
                 var place = Between(flyers[i].PreviousPosition, flyers[i].Position, frame);
-                var receiver = Cast(FlyerKey(i), place, Kit.Settings.Ambient.ShadowWidth, true, frame);
+                var receiver = Cast(FlyerKey(i), place, Kit.Settings.Ambient.ShadowWidth, true, frame, flyers[i]);
                 if (flyers[i] == Kit.Game.Flyers.Local)
                 {
                     DropLine.Add(Kit, place, receiver.Kind != ReceiverKind.None, Kit.Layers.Shadow.SpotUnder(place, receiver.Depth), receiver.Depth, i);
@@ -149,7 +149,7 @@ namespace Novent.Gameplay.TripViews
             }
         }
 
-        private ShadowReceiver Cast(string id, Vector2 place, float width, bool isPerson, in TripFrame frame)
+        private ShadowReceiver Cast(string id, Vector2 place, float width, bool isPerson, in TripFrame frame, object shadowKey = null)
         {
             if (!frame.Window.Contains(place, width))
             {
@@ -160,12 +160,13 @@ namespace Novent.Gameplay.TripViews
             var receiver = ShadowReceiver.Under(place, numbers, Kit.Drifting, Kit.Gaps);
             var blend = _blends.Use(id);
             blend.Step(receiver, frame.DeltaTime, numbers.BlendSeconds);
-            Draw(blend.Before, blend.BeforeWeight, place, width, isPerson, frame);
-            Draw(blend.Now, blend.NowWeight, place, width, isPerson, frame);
+            Kit.ShadowHeights.TryGetValue(id, out var height);
+            Draw(blend.Before, blend.BeforeWeight, place, width, isPerson, frame, shadowKey ?? id, height);
+            Draw(blend.Now, blend.NowWeight, place, width, isPerson, frame, shadowKey ?? id, height);
             return receiver;
         }
 
-        private void Draw(in ShadowReceiver receiver, float weight, Vector2 place, float width, bool isPerson, in TripFrame frame)
+        private void Draw(in ShadowReceiver receiver, float weight, Vector2 place, float width, bool isPerson, in TripFrame frame, object shadowKey, float height)
         {
             var numbers = Kit.Layers.Shadow;
             if (receiver.Kind == ReceiverKind.None || weight <= 0f || !numbers.Reaches(receiver.Depth))
@@ -186,7 +187,7 @@ namespace Novent.Gameplay.TripViews
                 ? IsoView.UnderHeight(spot, receiver.Depth).ToWorld(ShapeBatch.GroundHeight)
                 : ParallaxMath.OnSheet(frame.Window.Focus, IsoView.ToScreen(spot - frame.Window.Focus, -receiver.Depth),
                     _layer.HazeDepth(frame.Window.HalfView.y) - OverLayer);
-            if (isPerson && Kit.IsNight)
+            if (isPerson && (Kit.IsNight || receiver.Kind == ReceiverKind.Hull))
             {
                 var glow = Kit.Settings.Night.ShadowGlowColor;
                 glow.a *= weight;
@@ -194,9 +195,23 @@ namespace Novent.Gameplay.TripViews
             }
 
             var settings = Kit.Settings.Ambient;
-            weight *= isPerson ? 1f : isFloor ? settings.ThingShadowOnFloor : settings.ThingShadowBelow;
-            var half = width * numbers.SizeAt(receiver.Depth) / 2f;
-            batch.AddSoftEllipse(center, new Vector2(half, half * IsoView.Squash), 0f, new Color(0f, 0f, 0f, numbers.AlphaAt(receiver.Depth) * weight));
+            var depth = numbers.LookDepth(receiver.Depth, height, receiver.Kind == ReceiverKind.Hull);
+            var size = numbers.SizeAt(depth);
+            var alpha = numbers.AlphaAt(depth) * weight;
+            var blur = numbers.BlurAt(depth);
+            var way = _mooring != null && _mooring.HasSun ? _mooring.SunDirection : numbers.OffsetPerDepth.normalized;
+            var screenOffset = IsoView.ToScreen(spot - place);
+            var baseCenter = center - IsoView.Right * screenOffset.x - IsoView.Up * screenOffset.y;
+            var hasShape = Kit.ActorShadows.Drop(shadowKey, baseCenter, way, numbers.OffsetPerDepth.magnitude * receiver.Depth,
+                size, Mathf.Min(0.75f, alpha * (isPerson ? 1.5f : 1.2f)), blur, isFloor);
+            if (hasShape && !isPerson)
+            {
+                return;
+            }
+
+            alpha *= isPerson ? 1f : isFloor ? settings.ThingShadowOnFloor : settings.ThingShadowBelow;
+            var half = width * size * (hasShape ? 0.25f : 0.5f);
+            batch.AddBlurredEllipse(center, new Vector2(half, half * IsoView.Squash * (hasShape ? 0.7f : 1f)), blur, alpha);
         }
 
         private struct Solid

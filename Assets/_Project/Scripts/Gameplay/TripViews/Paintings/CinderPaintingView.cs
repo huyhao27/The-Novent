@@ -41,7 +41,7 @@ namespace Novent.Gameplay.TripViews
             foreach (var view in _views)
             {
                 view.Refresh(frame.Window, frame.Time, 1f, Kit.Comfort.HasLights, Kit.Comfort.IsMotionReduced,
-                    Kit.Comfort.IsFlickerReduced, null, Vector2.zero);
+                    Kit.IsSteady, null, Vector2.zero);
             }
 
             foreach (var door in _doors)

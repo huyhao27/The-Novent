@@ -193,6 +193,44 @@ namespace Novent.Gameplay.Shared.Stage
             }
         }
 
+        /// <summary>Shadow ellipse with the Gaussian edge of the web's 64 px reference stamp.</summary>
+        public void AddBlurredEllipse(Vector3 center, Vector2 radii, float blur, float alpha)
+        {
+            const int Rings = 6;
+            const float ReferenceRadius = 64f;
+            var sigma = Mathf.Round(blur) / ReferenceRadius;
+            var verticalSigma = sigma / IsoView.Squash;
+            var color = new Color32(5, 5, 7, 255);
+            var tint = (Color)color;
+            tint.a = alpha;
+            var first = AddPoint(center, tint);
+            for (var ring = 0; ring < Rings; ring++)
+            {
+                var offset = -2f + ring * 0.8f;
+                // Approximate the normal CDF across the blurred boundary.
+                tint.a = ring == Rings - 1 ? 0f : alpha / (1f + Mathf.Exp(1.7f * offset));
+                var x = radii.x * (1f + sigma * offset);
+                var y = radii.y * (1f + verticalSigma * offset);
+                var start = first + 1 + ring * SoftSides;
+                for (var side = 0; side < SoftSides; side++)
+                {
+                    var direction = s_softCircle[side];
+                    AddPoint(center + IsoView.Right * (direction.x * x) + IsoView.Up * (direction.y * y), tint);
+                    var a = start + side;
+                    var b = start + (side + 1) % SoftSides;
+                    if (ring == 0)
+                    {
+                        AddTriangle(first, a, b);
+                    }
+                    else
+                    {
+                        AddTriangle(a - SoftSides, a, b);
+                        AddTriangle(a - SoftSides, b, b - SoftSides);
+                    }
+                }
+            }
+        }
+
         /// <summary>A sheet facing the camera, one colour at its top edge and one at its bottom edge.</summary>
         public void AddSheet(Vector3 center, Vector2 half, Color top, Color bottom)
         {

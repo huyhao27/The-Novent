@@ -47,6 +47,34 @@ namespace Novent.Tests.Gameplay.TripViews
             Assert.That(moods.At(5000f).Vignette, Is.EqualTo(moods.At(435f).Vignette).Within(Tolerance));
         }
 
+        // Web 164 tamTrang with the exported 60, 250 and 435 u rows.
+        [TestCase(60f, 0f, 0f, 0f)]
+        [TestCase(155f, 0.05f, 0.03f, 0.04f)]
+        [TestCase(435f, 0.26f, 0.13f, 0.18f)]
+        public void At_ThreeDistances_MatchesWeb(float distance, float vignette, float depth, float scenery)
+        {
+            var mood = new SpaceMoodTable(_content.Rows("SpaceMood")).At(distance);
+
+            Assert.That(mood.Vignette, Is.EqualTo(vignette).Within(Tolerance));
+            Assert.That(mood.DepthDark, Is.EqualTo(depth).Within(Tolerance));
+            Assert.That(mood.SceneryDark, Is.EqualTo(scenery).Within(Tolerance));
+        }
+
+        // Web 164 lookDistance and shadowParams, with a floor 0.25 u below the play plane.
+        [TestCase(0f, 0.975f, 0.7244523f, 3.825f)]
+        [TestCase(0.25f, 0.825f, 0.6233659f, 8.775f)]
+        [TestCase(0.50f, 0.675f, 0.5222795f, 13.725f)]
+        public void Shadow_ThreeFlyingHeights_MatchesWeb(float height, float size, float alpha, float blur)
+        {
+            var shadow = _layers.Shadow;
+            var depth = shadow.LookDepth(0.25f, height, false);
+
+            Assert.That(shadow.SizeAt(depth), Is.EqualTo(size).Within(Tolerance));
+            Assert.That(shadow.AlphaAt(depth), Is.EqualTo(alpha).Within(Tolerance));
+            Assert.That(shadow.BlurAt(depth), Is.EqualTo(blur).Within(Tolerance));
+            Assert.That(shadow.LookDepth(2.5f, 0f, true), Is.EqualTo(4f).Within(Tolerance));
+        }
+
         [Test]
         public void LightAt_AnchorOfEveryZone_IsThatZone()
         {

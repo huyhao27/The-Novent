@@ -46,12 +46,12 @@ namespace Novent.Gameplay.TripViews
             }
         }
 
-        public void Vignette(Color color, float alpha, float clearShare)
+        public void Vignette(Color color, float alpha)
         {
-            if (alpha > MinAlpha)
+            if (alpha > 0.005f)
             {
                 color.a = alpha;
-                _batch.AddVignette(_center, _half, _half.y * clearShare, _half.magnitude, color);
+                _batch.AddVignette(_center, _half, _half.y * 0.9f, _half.x * 1.24f, color);
             }
         }
 

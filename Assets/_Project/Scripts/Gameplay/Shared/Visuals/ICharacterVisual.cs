@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Novent.Gameplay.Shared.Visuals
@@ -9,6 +10,8 @@ namespace Novent.Gameplay.Shared.Visuals
     public interface ICharacterVisual
     {
         Transform Root { get; }
+
+        void CollectShadowRenderers(List<Renderer> renderers) => Root.GetComponentsInChildren(false, renderers);
 
         /// <summary>Where the held tool ends: shots and beams start here.</summary>
         Vector3 ToolTip { get; }

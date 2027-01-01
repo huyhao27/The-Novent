@@ -77,6 +77,7 @@ namespace Novent.Gameplay.StationViews
         private IStationOxygen _oxygen;
         private StationCanvas _canvas;
         private StationLight _light;
+        private RoomRelight _relight;
         private bool _isStale;
         private string _enteredRoom;
         private float _cameraSize;
@@ -157,6 +158,7 @@ namespace Novent.Gameplay.StationViews
         private void OnDestroy()
         {
             _canvas?.Dispose();
+            _relight?.Dispose();
             _pump?.Dispose();
             _rooms?.Dispose();
             _hatch?.Dispose();
@@ -194,6 +196,7 @@ namespace Novent.Gameplay.StationViews
                 _body.SetPosition(_walker.Position, height);
             }
             _light.Draw(_canvas, _rooms, window, time, Time.deltaTime, _walker.Position, _presence.IsInside);
+            _relight.Draw(_canvas.Glow, time, _canvas.Comfort.IsMotionReduced, _canvas.Comfort.IsFlickerReduced);
             DrawPeople(time);
             _trail?.Refresh(_walker.Position, _presence.IsInside ? GoalOf(_guide.Hint.RoomId) : null, time, Time.deltaTime,
                 _canvas.Comfort.IsMotionReduced);
@@ -208,6 +211,7 @@ namespace Novent.Gameplay.StationViews
             var text = Services.Get<IGameText>();
             var blocks = new StationBlocks(factory, Services.Get<IVisualCatalog>(), _settings);
             _rooms = new StationRoomViews(_plan, blocks, factory, _settings, transform, _doors);
+            _relight = new RoomRelight(transform);
             _rooms.Repaired += HandleRoomLitUp;
             if (_oxygenPumpPicture != null && _oxygenPumpGlass != null && _paintingShader != null)
             {
@@ -386,7 +390,10 @@ namespace Novent.Gameplay.StationViews
             {
                 if (spot.RoomId == roomId)
                 {
-                    RepairWave.Emit(_canvas.Vfx, spot.Position, _plan.Space(roomId).Rim.Points, _settings.RepairWaveSpeed);
+                    RepairWave.EmitMachine(_canvas.Vfx, roomId, spot.Position);
+                    _relight.Start(_plan.Space(roomId).Rim.Points,
+                        RepairWave.Center(_plan.Space(StationLayoutSettings.Hub).Rim.Points), Time.time);
+                    return;
                 }
             }
         }

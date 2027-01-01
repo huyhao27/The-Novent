@@ -30,6 +30,8 @@ namespace Novent.Gameplay.Visuals
 
         public Transform Root => transform;
 
+        public void CollectShadowRenderers(List<Renderer> renderers) => _body.Root.GetComponentsInChildren(false, renderers);
+
         public Vector3 ToolTip => new ToolHold(_plane, _aim, _toolId, _toolLevel, _settings).Tip + Vector3.up * _height;
 
         public void Build(VisualFactory factory, string characterId)

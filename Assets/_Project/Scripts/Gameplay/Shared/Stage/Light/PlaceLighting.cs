@@ -73,6 +73,8 @@ namespace Novent.Gameplay.Shared.Stage
         /// <summary>Times the light of rooms, see LightSettings.RoomGain. A painted room needs 1.</summary>
         public float RoomGain { get; set; } = 1f;
 
+        public System.Func<ShadowCaster, Vector2, float, float, bool> DrawSilhouette { get; set; }
+
         public PlaceBlend Places => _places;
 
         /// <summary>Asked by everything that makes a lamp blink.</summary>
@@ -235,7 +237,8 @@ namespace Novent.Gameplay.Shared.Stage
                 _switchedOnAt = time;
             }
 
-            MeasureLamps(window, time, isNight ? 1f : 0f, comfort.IsFlickerReduced);
+            var isSteady = comfort.IsFlickerReduced || comfort.IsMotionReduced;
+            MeasureLamps(window, time, isNight ? 1f : 0f, isSteady);
             var around = Color.black;
             var shares = 0f;
             for (var i = 0; i < _places.Count; i++)
@@ -266,7 +269,7 @@ namespace Novent.Gameplay.Shared.Stage
                     });
                 }
 
-                AddLamps(place, share, 1f + _settings.NightLampGain * night, floor, window, time, comfort.IsFlickerReduced);
+                AddLamps(place, share, 1f + _settings.NightLampGain * night, floor, window, time, isSteady);
             }
 
             _map.Base = _places.Count > 0 ? around * (1f / Mathf.Max(1f, shares)) : Color.white;
@@ -431,11 +434,18 @@ namespace Novent.Gameplay.Shared.Stage
         private void DrawShadow(ShapeBatch ground, in ShadowCaster caster, float weight)
         {
             FindShadows(caster);
+            var hasSilhouette = false;
             ShadowMath.Foot(caster, 0f, _foot);
             foreach (var (way, dark) in _shadows)
             {
                 if (dark <= 0f)
                 {
+                    continue;
+                }
+
+                if (caster.SilhouetteKey != null && DrawSilhouette?.Invoke(caster, way, dark, weight) == true)
+                {
+                    hasSilhouette = true;
                     continue;
                 }
 
@@ -447,6 +457,11 @@ namespace Novent.Gameplay.Shared.Stage
                     ShadowMath.Sweep(_foot, way * (i / (float)ShadowSteps), _scratch, _hull);
                     ground.AddGroundShape(_hull, step);
                 }
+            }
+
+            if (hasSilhouette)
+            {
+                return;
             }
 
             // Always there, so nothing seems to float.

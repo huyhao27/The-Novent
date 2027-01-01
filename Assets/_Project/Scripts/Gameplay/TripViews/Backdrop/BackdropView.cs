@@ -22,7 +22,6 @@ namespace Novent.Gameplay.TripViews
         private const float SpeckBaseShare = 0.4f;
         // Mid dust that fills every speck cell.
         private const float FullSpeckDust = 0.1f;
-        private const float VignetteClear = 0.9f;
         // Between the camera and the tallest solid.
         private const float NearSheet = -39f;
         private static readonly Color s_vignette = new Color32(2, 3, 12, 255);
@@ -80,8 +79,6 @@ namespace Novent.Gameplay.TripViews
         {
             ref readonly var mood = ref Kit.Space.Mood;
             var settings = Kit.Settings.Backdrop;
-            Begin(Kit.Sky, frame, NearSheet);
-            _painter.Sheet(Color.black, Color.black, mood.SceneryDark);
             Begin(Kit.Sky, frame, settings.SkyPushBack);
             _painter.Sheet(mood.SkyTop, mood.SkyBottom, 1f);
             _painter.Clouds(Scroll(frame, settings.NebulaParallax, time, 0.009f), mood.NebulaColor, mood.Nebula);
@@ -110,7 +107,9 @@ namespace Novent.Gameplay.TripViews
 
             _painter.Dust(Scroll(frame, 0.92f, time, 0.046f), 1f, mood.DustColor, mood.DustBack, Vector2.zero, 0f);
             _painter.Dust(Scroll(frame, 1f, time, 0.074f), 1.35f, mood.DustColor, mood.DustMid, Vector2.zero, 0f);
-            _painter.Vignette(s_vignette, mood.Vignette, VignetteClear);
+            var frontOfFog = _layers[0].HazeDepth(frame.Window.HalfView.y) - 0.1f;
+            _painter.Begin(Kit.Fog, IsoView.PushBack(frame.Window.Focus.ToWorld(), frontOfFog), frame.Window.HalfView);
+            _painter.Vignette(s_vignette, mood.Vignette);
 
             Begin(Kit.Shapes, frame, NearSheet);
             _painter.Dust(Scroll(frame, 1.3f, time, 0.13f), 1.9f, mood.DustColor, mood.DustFront,

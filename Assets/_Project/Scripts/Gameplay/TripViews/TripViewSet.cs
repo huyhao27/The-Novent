@@ -14,8 +14,6 @@ namespace Novent.Gameplay.TripViews
             views.Add(new DeepSwimmersView(kit));
             views.Add(new SightView(kit));
             views.Add(new DriftingView(kit));
-            views.Add(new DropShadowView(kit));
-            views.Add(new BeltShadowView(kit));
             views.Add(new RimStreakView(kit));
             views.Add(new SolidsView(kit));
             views.Add(new NightView(kit));
@@ -38,6 +36,8 @@ namespace Novent.Gameplay.TripViews
             views.Add(new PracticeBuoyView(kit));
             // Tells the kit where the local player's tool tip is, which the tools need.
             views.Add(new PlayerView(kit));
+            views.Add(new DropShadowView(kit));
+            views.Add(new BeltShadowView(kit));
             views.Add(new CoverView(kit));
             views.Add(new CaptureCameraView(kit));
             views.Add(new ToolView(kit));

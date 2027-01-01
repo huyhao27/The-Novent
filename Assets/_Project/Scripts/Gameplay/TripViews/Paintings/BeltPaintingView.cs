@@ -43,7 +43,7 @@ namespace Novent.Gameplay.TripViews
             {
                 view.Tint = tint;
                 view.Refresh(frame.Window, frame.Time, PaintedArea.ShareAt(view.Place, here), Kit.Comfort.HasLights,
-                    Kit.Comfort.IsMotionReduced, Kit.Comfort.IsFlickerReduced, _depths, chest);
+                    Kit.Comfort.IsMotionReduced, Kit.IsSteady, _depths, chest);
                 if (Kit.WantsDeepShapes)
                 {
                     view.CollectDeep(Kit.DeepShapes);

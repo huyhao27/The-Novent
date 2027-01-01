@@ -4,50 +4,50 @@ using UnityEngine;
 
 namespace Novent.Gameplay.StationViews
 {
-    /// <summary>What a room shows when it is repaired around somebody: the machine starts and light runs to the walls.</summary>
+    /// <summary>Web 164 room relighting, starting at the opening nearest the hub.</summary>
     public static class RepairWave
     {
-        // Heights in u.
-        private const float Machine = 0.6f;
-        private const float Floor = 0.05f;
-        private const float Wall = 0.1f;
+        public const float Duration = 1.4f;
+        public const float Sweep = 0.85f;
 
-        /// <param name="speed">How fast the light spreads, u/s.</param>
-        public static void Emit(VfxPlayer vfx, Vector2 machine, Vector2[] rim, float speed)
+        public static void EmitMachine(VfxPlayer vfx, string roomId, Vector2 machine)
         {
-            var at = machine.ToWorld(Machine);
-            vfx.Emit(StationVfxEvents.MachineOn, null, null, at);
+            if (roomId != GameIds.RoomPort)
+            {
+                vfx.Emit(StationVfxEvents.MachineOn, null, null, machine.ToWorld(0.6f));
+            }
+        }
 
-            var wave = VfxArgs.Default;
-            wave.Scale = Reach(machine, rim);
-            var ground = machine.ToWorld(Floor);
-            vfx.Emit(StationVfxEvents.RoomRepaired, null, null, ground, ground, wave);
+        public static Vector2 Center(Vector2[] rim)
+        {
+            var center = Vector2.zero;
+            foreach (var point in rim)
+            {
+                center += point;
+            }
+            return center / rim.Length;
+        }
 
+        public static Vector2 Door(Vector2[] rim, Vector2 hub)
+        {
+            var door = Vector2.zero;
+            var best = float.PositiveInfinity;
             for (var i = 0; i < rim.Length; i++)
             {
-                var from = rim[i];
-                var to = rim[(i + 1) % rim.Length];
-                var touch = VfxArgs.Default;
-                touch.Delay = Delay(machine, from, to, speed);
-                vfx.Emit(StationVfxEvents.RoomWall, null, null, from.ToWorld(Wall), to.ToWorld(Wall), touch);
+                var midpoint = (rim[i] + rim[(i + 1) % rim.Length]) * 0.5f;
+                var distance = (midpoint - hub).sqrMagnitude;
+                if (distance < best)
+                {
+                    door = midpoint;
+                    best = distance;
+                }
             }
+            return door;
         }
 
-        /// <summary>Mean distance from the machine to the corners.</summary>
-        public static float Reach(Vector2 machine, Vector2[] rim)
+        public static float Arrival(float depthShare)
         {
-            var sum = 0f;
-            foreach (var corner in rim)
-            {
-                sum += Vector2.Distance(corner, machine);
-            }
-            return sum / rim.Length;
-        }
-
-        /// <summary>Seconds until the light is at the middle of a wall.</summary>
-        public static float Delay(Vector2 machine, Vector2 from, Vector2 to, float speed)
-        {
-            return Vector2.Distance((from + to) * 0.5f, machine) / speed;
+            return Sweep * (1f - Mathf.Sqrt(1f - Mathf.Clamp01(depthShare)));
         }
     }
 }
