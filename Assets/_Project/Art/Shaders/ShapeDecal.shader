@@ -6,6 +6,8 @@ Shader "Novent/Shape Decal"
         [MainColor] _Color ("Tint", Color) = (1, 1, 1, 1)
         [Enum(UnityEngine.Rendering.BlendMode)] _SourceBlend ("Source Blend", Float) = 5
         [Enum(UnityEngine.Rendering.BlendMode)] _TargetBlend ("Target Blend", Float) = 10
+        // Not Equal leaves out what marked stencil bit 8: a picture that keeps its own colour under the light sheet.
+        [Enum(UnityEngine.Rendering.CompareFunction)] _StencilComp ("Stencil Comp", Float) = 8
     }
     SubShader
     {
@@ -18,6 +20,12 @@ Shader "Novent/Shape Decal"
             ZWrite Off
             Cull Off
             Offset -1, -1
+            Stencil
+            {
+                Ref 8
+                ReadMask 8
+                Comp [_StencilComp]
+            }
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag

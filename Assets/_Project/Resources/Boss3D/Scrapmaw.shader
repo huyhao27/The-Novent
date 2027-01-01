@@ -202,6 +202,7 @@ Shader "Novent/Scrapmaw"
             Name "Skin"
             Tags { "LightMode" = "UniversalForward" }
             Cull Off
+            Stencil { Ref 8 WriteMask 8 Comp Always Pass Replace }
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
@@ -244,6 +245,7 @@ Shader "Novent/Scrapmaw"
             Name "Outline"
             Tags { "LightMode" = "SRPDefaultUnlit" }
             Cull Front
+            Stencil { Ref 8 WriteMask 8 Comp Always Pass Replace }
             HLSLPROGRAM
             #pragma vertex VertOutline
             #pragma fragment Frag
@@ -252,6 +254,33 @@ Shader "Novent/Scrapmaw"
             {
                 CutMouth(i.p, i.part.y);
                 return half4(Display(float3(0.122, 0.133, 0.220)), 1);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            // The body laid on the floor under a high light. Writing depth keeps overlapping coils one shade.
+            Name "FloorShadow"
+            Tags { "LightMode" = "UniversalForwardOnly" }
+            Blend SrcAlpha OneMinusSrcAlpha
+            ZTest Less
+            ZWrite On
+            Cull Off
+            HLSLPROGRAM
+            #pragma vertex VertShadow
+            #pragma fragment Frag
+
+            float4 VertShadow(Attributes v) : SV_POSITION
+            {
+                float3 w = World(Place(v, false).p);
+                float slant = 0.12 * w.y;
+                return TransformWorldToHClip(float3(w.x + slant, 0.01, w.z + slant));
+            }
+
+            half4 Frag() : SV_Target
+            {
+                return half4(Display(float3(0.02, 0.02, 0.06)), 0.38);
             }
             ENDHLSL
         }

@@ -15,6 +15,8 @@ namespace Novent.Gameplay.TripViews
         private const string Folder = "Boss3D/";
         private const float Outline = 0.042f;
         private const float Reach = 40f;
+        // After the floor pictures, before anything standing.
+        private const int ShadowQueue = 4000;
         // The painting: pixels per u on screen and how far its ground line sits above the lower edge.
         private const float PillarPixelsPerUnit = 135f;
         private const float PillarFoot = 111.7f;
@@ -47,6 +49,9 @@ namespace Novent.Gameplay.TripViews
         {
             public Mesh Mesh;
             public Material Material;
+
+            /// <summary>Null for the pillar, which casts none.</summary>
+            public Material Shadow;
             public bool IsTube;
 
             /// <summary>Tube: body, N, S, E, claw. Solid: mouth, head, claw hand, three fingers; -1 the pillar.</summary>
@@ -106,7 +111,15 @@ namespace Novent.Gameplay.TripViews
                         material.SetFloat("_Sharpen", s_sharpen[picture]);
                     }
                 }
-                _parts[i] = new Part { Mesh = mesh, Material = material, IsTube = kind == 0, Index = index };
+                Material shadow = null;
+                if (kind != 2)
+                {
+                    shadow = new Material(material) { renderQueue = ShadowQueue };
+                    shadow.SetShaderPassEnabled("UniversalForward", false);
+                    shadow.SetShaderPassEnabled("SRPDefaultUnlit", false);
+                    material.SetShaderPassEnabled("UniversalForwardOnly", false);
+                }
+                _parts[i] = new Part { Mesh = mesh, Material = material, Shadow = shadow, IsTube = kind == 0, Index = index };
             }
 
             _painting = new Mesh { name = "ScrapmawPillar" };
@@ -275,22 +288,31 @@ namespace Novent.Gameplay.TripViews
                 {
                     continue;
                 }
-                var material = part.Material;
-                if (part.IsTube)
+                Place(part, part.Material);
+                Render(part.Mesh, part.Material, around);
+                if (part.Shadow != null)
                 {
-                    material.SetVectorArray(s_h, _h[part.Index]);
-                    material.SetVectorArray(s_d, _d[part.Index]);
-                    material.SetVectorArray(s_u, _u[part.Index]);
-                    material.SetVectorArray(s_l, _l[part.Index]);
+                    Place(part, part.Shadow);
+                    Render(part.Mesh, part.Shadow, around);
                 }
-                else if (part.Index >= 0)
-                {
-                    material.SetMatrix(s_model, _solids[part.Index]);
-                    material.SetMatrix(s_normalModel, _solids[part.Index].inverse.transpose);
-                }
-                Render(part.Mesh, material, around);
             }
         }
+
+        private void Place(in Part part, Material material)
+        {
+            if (part.IsTube)
+            {
+                material.SetVectorArray(s_h, _h[part.Index]);
+                material.SetVectorArray(s_d, _d[part.Index]);
+                material.SetVectorArray(s_u, _u[part.Index]);
+                material.SetVectorArray(s_l, _l[part.Index]);
+            }
+            else if (part.Index >= 0)
+            {
+                material.SetMatrix(s_model, _solids[part.Index]);
+                material.SetMatrix(s_normalModel, _solids[part.Index].inverse.transpose);
+            }
+    }
 
         private static void Render(Mesh mesh, Material material, Bounds bounds)
         {
@@ -304,6 +326,7 @@ namespace Novent.Gameplay.TripViews
             {
                 UnityEngine.Object.Destroy(part.Mesh);
                 UnityEngine.Object.Destroy(part.Material);
+                UnityEngine.Object.Destroy(part.Shadow);
             }
             UnityEngine.Object.Destroy(_painting);
             UnityEngine.Object.Destroy(_paintingMaterial);
