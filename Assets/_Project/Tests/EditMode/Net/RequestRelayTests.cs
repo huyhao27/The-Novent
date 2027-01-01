@@ -20,8 +20,9 @@ namespace Novent.Tests.Net
 
         private GameObject _root;
         private RequestRelay _relay;
-        private Action<ulong> _disconnect;
-        private Func<Action<ulong>> _getDisconnect;
+        // Who sits behind a connection: 11 is player 1 back on a new one.
+        private static PlayerId PlayerOf(ulong connection) => new(connection % 10);
+
         private int _handled;
 
         [SetUp]
@@ -43,19 +44,15 @@ namespace Novent.Tests.Net
                 InstanceMembers, null, new[] { networkType }, null);
             messaging.SetValue(network, messagingConstructor.Invoke(new object[] { network }));
 
-            var connections = networkType.GetField("ConnectionManager", InstanceMembers).GetValue(network);
-            var disconnect = connections.GetType().GetField("OnClientDisconnectCallback", InstanceMembers);
-            _getDisconnect = () => (Action<ulong>)disconnect.GetValue(connections);
             isServer.SetValue(localClient, true);
             try
             {
-                _relay = (RequestRelay)constructor.Invoke(new object[] { network, requests });
+                _relay = (RequestRelay)constructor.Invoke(new object[] { network, requests, (Func<ulong, PlayerId>)PlayerOf });
             }
             finally
             {
                 isServer.SetValue(localClient, false);
             }
-            _disconnect = _getDisconnect();
         }
 
         [TearDown]
@@ -84,7 +81,7 @@ namespace Novent.Tests.Net
         {
             using var stream = new MemoryStream();
             using var writer = new BinaryWriter(stream);
-            writer.Write(1u);
+            writer.Write(1ul);
             if (isJson)
             {
                 WriteString(writer, typeof(SkipPhaseRequest).FullName);
@@ -101,29 +98,19 @@ namespace Novent.Tests.Net
         }
 
         [Test]
-        public void Disconnect_ClearsOnlyTheDepartingClientsSerial()
+        public void HandleRequest_PlayerBackOnANewConnection_CarriesTheSerialOn()
         {
-            const ulong otherClientId = 2;
+            const ulong back = 11;
+            const ulong other = 2;
             Receive(ClientId, ValidRequest(5));
-            Receive(otherClientId, ValidRequest(5));
-
-            _disconnect(ClientId);
-            Receive(ClientId, ValidRequest(1));
             LogAssert.Expect(LogType.Warning,
-                $"[Net] {typeof(SkipPhaseRequest).FullName} #1 from client {otherClientId} dropped: already handled.");
-            Receive(otherClientId, ValidRequest(1));
+                $"[Net] {typeof(SkipPhaseRequest).FullName} #5 from client {back} dropped: already handled.");
+
+            Receive(back, ValidRequest(5));
+            Receive(back, ValidRequest(6));
+            Receive(other, ValidRequest(1));
 
             Assert.That(_handled, Is.EqualTo(3));
-        }
-
-        [Test]
-        public void Dispose_UnsubscribesFromDisconnect()
-        {
-            Assert.That(_disconnect, Is.Not.Null);
-
-            _relay.Dispose();
-
-            Assert.That(_getDisconnect(), Is.Null);
         }
 
         private void Receive(ulong senderId, byte[] packet)
@@ -135,7 +122,7 @@ namespace Novent.Tests.Net
             handle.Invoke(_relay, new object[] { senderId, reader });
         }
 
-        private static byte[] ValidRequest(uint serial)
+        private static byte[] ValidRequest(ulong serial)
         {
             using var stream = new MemoryStream();
             using var writer = new BinaryWriter(stream);
