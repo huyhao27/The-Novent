@@ -23,6 +23,7 @@ namespace Novent.Gameplay.TradeViews
         private const float CrossReach = 0.5f;
 
         private readonly PortKit _kit;
+        private readonly PortMark _blocked;
         private readonly string _speech;
         private readonly bool _hasInterpreter;
         private readonly DockSide _side;
@@ -38,9 +39,10 @@ namespace Novent.Gameplay.TradeViews
         private Vector2 _shipPlace;
 
         /// <param name="speech">Line of a trader leaving after the tutorial order.</param>
-        public DockView(PortKit kit, IPortLayout layout, int index, string speech, bool hasInterpreter)
+        public DockView(PortKit kit, IPortLayout layout, int index, string speech, bool hasInterpreter, PortMark blocked)
         {
             _kit = kit;
+            _blocked = blocked;
             _speech = speech;
             _hasInterpreter = hasInterpreter;
             var settings = kit.Settings;
@@ -104,9 +106,13 @@ namespace Novent.Gameplay.TradeViews
         }
 
         /// <summary>Marks where the dock is worked; a painting shows that itself unless the dock is jammed.</summary>
-        public void DrawSpot(ShapeBatch batch, ITradeDock dock)
+        public void DrawSpot(ShapeBatch batch, ITradeDock dock, float pulse)
         {
             var settings = _kit.Settings;
+            if (_blocked.Draw(dock.NeedsReset, _spot, pulse))
+            {
+                return;
+            }
             if (_kit.IsPainted && !dock.NeedsReset)
             {
                 return;
@@ -118,6 +124,12 @@ namespace Novent.Gameplay.TradeViews
                 var reach = new Vector2(CrossReach, CrossReach);
                 batch.AddGroundStrip(_spot - reach, _spot + reach, settings.DockRingWidth * 2f, color);
             }
+        }
+
+        /// <summary>A jammed dock has its own mark, so the prompt does not add one.</summary>
+        public bool IsJammedAt(ITradeDock dock, Vector2 place)
+        {
+            return dock.NeedsReset && (_spot - place).sqrMagnitude < 0.04f;
         }
 
         private void AddFrame(string state, float nearer)

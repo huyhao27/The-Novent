@@ -27,6 +27,7 @@ namespace Novent.UI.Hints
                 IsSilent = true,
                 Seconds = 60f,
                 Target = facts => facts.FirstRing,
+                IsSmallTarget = true,
                 Learned = facts => Outside(facts) && facts.IsWithin(facts.FirstRing, FirstRingRadius)
             },
             new("drill", facts => Flying(facts) && facts.HasDrill && facts.NearNode.HasValue)
@@ -38,7 +39,7 @@ namespace Novent.UI.Hints
             new("container", facts => Flying(facts) && facts.NearContainer.HasValue)
                 { IsSilent = true, Target = facts => facts.NearContainer, Learned = facts => facts.Opened > 0 },
             new("shoot", facts => Flying(facts) && facts.NearBuoy.HasValue)
-                { Target = facts => facts.NearBuoy, IsPerTrip = true },
+                { Target = facts => facts.NearBuoy, IsPerTrip = true, IsSmallTarget = true },
             new("pick", facts => Flying(facts) && facts.NearLoose.HasValue)
                 { IsSilent = true, Target = facts => facts.NearLoose, Learned = facts => facts.Picked > 0 },
             new("bag", facts => Flying(facts) && facts.Picked >= 3)
