@@ -177,11 +177,15 @@ namespace Novent.UI.Map
         private static Color32 Cloud(Vector2 plane)
         {
             var screen = IsoView.ToScreen(plane);
-            var row = Mathf.Floor(screen.y / CloudHeight);
-            // Widths differ from row to row, or the banks read as a pattern.
+            // Wavy rows, and banks of unequal width and height, or they read as fish scales.
+            var row = Mathf.Floor((screen.y + 5f * Mathf.Sin(screen.x * 0.053f)) / CloudHeight);
+            var shifted = screen.x + row * 11f
+                + 7f * Mathf.Sin(screen.x * 0.083f + row * 2.3f) + 4f * Mathf.Sin(screen.x * 0.041f + row * 5.1f);
             var width = CloudWidth + Mathf.Repeat(row, 3f) * 7f;
-            var across = Mathf.Repeat(screen.x + row * 11f, width) / width * 2f - 1f;
-            var t = Mathf.Repeat((screen.y - Mathf.Sqrt(1f - across * across) * CloudRise) / CloudHeight, 1f);
+            var across = Mathf.Repeat(shifted, width) / width * 2f - 1f;
+            var rise = CloudRise * (1f + 0.6f * Mathf.Sin(Mathf.Floor(shifted / width) * 2.7f + row * 1.3f));
+            var t = Mathf.Repeat(
+                (screen.y + 5f * Mathf.Sin(screen.x * 0.053f) - Mathf.Sqrt(1f - across * across) * rise) / CloudHeight, 1f);
             return Color32.Lerp(s_cloudLow, s_cloudTop, t * t);
         }
 

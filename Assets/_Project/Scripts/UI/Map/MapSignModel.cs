@@ -12,5 +12,8 @@ namespace Novent.UI.Map
         public string Sprite;
         public string Name;
         public string Note;
+
+        /// <summary>The note shows only while the mark is the chosen one.</summary>
+        public bool IsNoteForChosen;
     }
 }

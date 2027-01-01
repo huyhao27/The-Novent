@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using System.Text;
 using Novent.Gameplay.Shared.Map;
 using Novent.UI.Screens;
+using UnityEngine;
 
 namespace Novent.UI.Map
 {
@@ -15,8 +17,12 @@ namespace Novent.UI.Map
         private const string LooseKind = "Loose";
         private const string ContainerKind = "Container";
         private const int MaxNumberedNooks = 10;
+        private const string AreaLabel = "AreaLabel";
+        private const int NoteLineLength = 22;
 
-        public static void Collect(MapScene scene, MapMemory memory, UiText text, List<MapSignModel> into)
+        /// <param name="here">Where the local player is: the region around carries its description.</param>
+        public static void Collect(
+            MapScene scene, MapMemory memory, UiText text, List<MapSignModel> into, Vector2? here = null)
         {
             into.Clear();
             // First, so every other mark lies over them.
@@ -45,7 +51,7 @@ namespace Novent.UI.Map
                     Name = text.Get(portal.ToSceneId == SceneIds.Belt ? "ui.map.exit" : "ui.map.entrance")
                 });
             }
-            AddPlaces(scene, memory, into);
+            AddPlaces(scene, memory, into, here);
             foreach (var cache in scene.Caches)
             {
                 if (!cache.IsUsed && memory.Knows(cache))
@@ -67,9 +73,10 @@ namespace Novent.UI.Map
             }
         }
 
-        private static void AddPlaces(MapScene scene, MapMemory memory, List<MapSignModel> into)
+        private static void AddPlaces(MapScene scene, MapMemory memory, List<MapSignModel> into, Vector2? here)
         {
             var nook = 0;
+            var region = RegionAt(scene, here);
             foreach (var mark in scene.Marks)
             {
                 var isNook = mark.Kind is OpenPocket or ClosedPocket;
@@ -86,10 +93,49 @@ namespace Novent.UI.Map
                     Sprite = isNook && nook <= MaxNumberedNooks ? "Map_Nook_" + nook + (isOpen ? string.Empty : "_Row") : null,
                     Position = mark.Position,
                     Name = mark.Name,
-                    // Region descriptions are paragraphs; on the map they would cover each other.
-                    Note = isNook ? mark.Note : null
+                    // Region descriptions are paragraphs and would cover each other: one at a time (web 164).
+                    Note = isNook ? mark.Note : mark.Kind == AreaLabel ? Wrap(mark.Note) : null,
+                    IsNoteForChosen = mark.Kind == AreaLabel && mark.Id != region
                 });
             }
+        }
+
+        // shortcut: the nearest region name stands for the region's outline, which only the Map module has.
+        private static string RegionAt(MapScene scene, Vector2? here)
+        {
+            string nearest = null;
+            var best = float.PositiveInfinity;
+            foreach (var mark in scene.Marks)
+            {
+                if (here is { } point && mark.Kind == AreaLabel && (mark.Position - point).sqrMagnitude < best)
+                {
+                    best = (mark.Position - point).sqrMagnitude;
+                    nearest = mark.Id;
+                }
+            }
+            return nearest;
+        }
+
+        private static string Wrap(string note)
+        {
+            if (string.IsNullOrEmpty(note))
+            {
+                return null;
+            }
+            var lines = new StringBuilder();
+            var length = 0;
+            foreach (var word in note.Split(' '))
+            {
+                if (length > 0)
+                {
+                    var isFull = length + 1 + word.Length > NoteLineLength;
+                    lines.Append(isFull ? '\n' : ' ');
+                    length = isFull ? 0 : length + 1;
+                }
+                lines.Append(word);
+                length += word.Length;
+            }
+            return lines.ToString();
         }
     }
 }
