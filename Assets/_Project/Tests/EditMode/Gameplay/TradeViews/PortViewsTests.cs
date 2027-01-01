@@ -207,14 +207,14 @@ namespace Novent.Tests.Gameplay.TradeViews
         }
 
         [Test]
-        public void PortKit_FloorLabelsHaveAPlateAndMachineTubesHaveAThreshold()
+        public void PortKit_FloorLabelsHaveNoPlateAndMachineTubesHaveAThreshold()
         {
             var root = new GameObject("Port markers");
             try
             {
                 var kit = new PortKit(null, new WorldMarkers(null), s_texts, _settings, root.transform, true);
                 var label = (WorldLabel)kit.CreateLabel(Vector2.zero, 0f);
-                Assert.That(label.transform.Find("Plate"), Is.Not.Null);
+                Assert.That(label.transform.Find("Plate"), Is.Null);
                 var tube = (WorldBar)kit.CreateBar(Vector2.zero, 0f, new Vector2(0.2f, 1f), hasGaugeFrame: true);
                 tube.SetValue(0.1f);
                 tube.SetThreshold(0.7f);
