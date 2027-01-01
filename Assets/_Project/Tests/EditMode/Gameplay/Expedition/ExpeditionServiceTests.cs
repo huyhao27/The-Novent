@@ -279,10 +279,9 @@ namespace Novent.Tests.Gameplay.Expedition
         [Test]
         public void Crew_ScrapmawLoss_IsRecordedOnlyAfterTheLastFlyerRunsOut()
         {
-            var guest = _rig.Session.Join(7);
+            var guest = DepartWithGuest();
             var creatures = new CreatureSystem(_rig.Content, _rig.Flyers, _rig.Story, () => _rig.Session,
                 new CreaturesSettings(), BehaviorRegistry.CreateDefault(), _rig.Expedition.IsHome);
-            _rig.Depart();
             creatures.BeginTrip(_rig.Expedition.Current);
             _rig.Expedition.AddParticipant(creatures);
             EventBus<TripEndedEvent>.Subscribe(e => creatures.RecordTripOutcome(e.Result.Outcome));
@@ -291,12 +290,11 @@ namespace Novent.Tests.Gameplay.Expedition
             creatures.Step(0.02f);
             Assert.That(creatures.Boss.IsFighting, Is.True);
 
-            _rig.RunOutOfOxygen();
+            Suffocate(_rig.Me);
             Assert.That(creatures.Boss.IsFighting, Is.True);
             Assert.That(creatures.CaptureBossRetries().Losses, Is.Zero);
 
-            _rig.Requests.Deliver(guest, new EndTripRequest { Outcome = TripOutcome.OutOfOxygen });
-            _rig.Step();
+            Suffocate(guest);
             _rig.Step();
             Assert.That(creatures.CaptureBossRetries().Losses, Is.EqualTo(1));
         }
