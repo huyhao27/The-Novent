@@ -28,6 +28,23 @@ namespace Novent.Tests.Gameplay.Story
         }
 
         [Test]
+        public void Needs_ListTheNextRepair_AndNothingWhileTheStoryHoldsItBack()
+        {
+            var guide = (IStationGuide)_rig.Story;
+
+            Assert.That(guide.Needs, Is.Not.Empty);
+            foreach (var need in guide.Needs)
+            {
+                Assert.That(need.Have, Is.InRange(0, need.Need));
+            }
+
+            // Mooring done: the workshop waits for Ingrid.
+            _rig.Cheat(DevCheat.RepairRoom, GameIds.RoomMooring);
+
+            Assert.That(guide.Needs, Is.Empty);
+        }
+
+        [Test]
         public void Pod_TowedOnAFailedTrip_StaysInCinder()
         {
             _rig.Depart();

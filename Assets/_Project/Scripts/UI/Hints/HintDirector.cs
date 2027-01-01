@@ -43,7 +43,7 @@ namespace Novent.UI.Hints
                 {
                     _memory.Learn(step.Id);
                 }
-                else if (Current == null && step.When(facts))
+                else if ((Current == null || (Current.IsSilent && !step.IsSilent)) && step.When(facts))
                 {
                     Current = step;
                 }

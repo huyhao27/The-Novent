@@ -30,6 +30,9 @@ namespace Novent.UI.Hints
         /// <summary>Hint that has to be learned before this one makes sense.</summary>
         public string After { get; set; }
 
+        /// <summary>No sentence, only the mark at what to look at (web 164, GD-181); any spoken hint goes first.</summary>
+        public bool IsSilent { get; set; }
+
         /// <summary>Danger: drawn in the warning colour.</summary>
         public bool IsUrgent { get; set; }
 

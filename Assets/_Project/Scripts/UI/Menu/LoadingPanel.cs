@@ -85,7 +85,9 @@ namespace Novent.UI.Menu
             }
             var picture = new GameObject("Picture", typeof(RectTransform)).AddComponent<RawImage>();
             picture.transform.SetParent(transform, false);
-            picture.transform.SetAsFirstSibling();
+            // Over the opaque backdrop, under everything else.
+            var backdrop = transform.Find("Backdrop");
+            picture.transform.SetSiblingIndex(backdrop != null ? backdrop.GetSiblingIndex() + 1 : 0);
             picture.texture = texture;
             picture.raycastTarget = false;
             var fit = picture.gameObject.AddComponent<AspectRatioFitter>();

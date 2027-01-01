@@ -35,6 +35,9 @@ namespace Novent.UI.Hints
         public Vector2? NearCreature;
         public Vector2? NearBeacon;
         public Vector2? NearNook;
+
+        /// <summary>The practice buoy, when close and still wanted.</summary>
+        public Vector2? NearBuoy;
         public Vector2? Home;
 
         public int Picked;

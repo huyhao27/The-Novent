@@ -68,20 +68,40 @@ namespace Novent.Editor.UI
             _view.Add(value);
         }
 
-        public void Header(bool hasTally = false, string closeKey = "ui.back")
+        // The button picture at the web's size; its visible patch is half of it.
+        private const float CornerSize = 94f;
+
+        /// <summary>The X at the top right of a panel (web 164, GD-205); the bottom keeps only actions.</summary>
+        /// <param name="inset">Centre of the button in from the corner.</param>
+        public Button CornerClose(Transform panel, float inset = 32f)
+        {
+            var button = UiWidgetBuilder.SquareButton(_kit, panel, "Close", "ButtonClose", CornerSize);
+            var rect = (RectTransform)button.transform;
+            rect.anchorMin = rect.anchorMax = Vector2.one;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2(-inset, -inset);
+            var layout = rect.GetComponent<LayoutElement>();
+            if (layout != null)
+            {
+                layout.ignoreLayout = true;
+            }
+            return button;
+        }
+
+        public void Header(bool hasTally = false)
         {
             UiFields.Set(Root.GetComponent<Panel>(), "_isFullScreen", true);
             var left = UiNodes.At(Frame, "Header", UiNodes.TopLeft, Margin, 26f, 1100f, 60f);
             UiNodes.Row(left, 28f);
             Show("_title", _kit.Write(UiNodes.Item(left, "Title"), TextStyle.Title, ColorRole.Text, TextAnchor.MiddleLeft, false));
             Show("_subtitle", _kit.Write(UiNodes.Item(left, "Subtitle"), TextStyle.Body, ColorRole.TextSecondary, TextAnchor.MiddleLeft, false));
-            var right = UiNodes.At(Frame, "HeaderRight", UiNodes.TopRight, Margin, 28f, 600f, 56f);
+            var right = UiNodes.At(Frame, "HeaderRight", UiNodes.TopRight, Margin + CornerSize, 28f, 600f, 56f);
             UiNodes.Row(right, 24f, 0, TextAnchor.MiddleRight);
             if (hasTally)
             {
                 Show("_tally", _kit.Write(UiNodes.Item(right, "Tally"), TextStyle.Strong, ColorRole.Text, TextAnchor.MiddleRight, false));
             }
-            Show("_close", CloseButton(right, closeKey));
+            Show("_close", CornerClose(Frame, Margin));
         }
 
         public Button CloseButton(Transform parent, string textKey = "ui.back", string keyName = "ui.key.Cancel")

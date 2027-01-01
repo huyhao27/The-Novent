@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Novent.Gameplay.Shared.Story;
 using Novent.Core;
 using Novent.Core.Events;
 using Novent.Core.Session;
@@ -53,6 +54,8 @@ namespace Novent.UI.Hints
         private bool _wasSlipping;
         private bool _canFixMooring;
         private float _nextRepairCheck;
+        private IStory _story;
+        private const float BuoyRadius = 6f;
 
         public HintReader(HintFacts facts)
         {
@@ -66,6 +69,7 @@ namespace Novent.UI.Hints
             _map = Services.Get<ITripMap>();
             _trade = Services.Get<ITrade>();
             _interactions = Services.Get<IInteractions>();
+            Services.TryGet(out _story);
             EventBus<TripStartedEvent>.Subscribe(HandleTripStarted);
             EventBus<TripEndedEvent>.Subscribe(HandleTripEnded);
             EventBus<NodeTakenEvent>.Subscribe(HandleNodeTaken);
@@ -99,6 +103,10 @@ namespace Novent.UI.Hints
             _facts.CanFixMooring = !_facts.IsMooringFixed && CanFixMooringNow(trip != null);
             _facts.IsShipWaiting = IsShipWaiting();
             _facts.IsInBelt = isFlying && scene.Id == SceneIds.Belt;
+            _facts.NearBuoy = _facts.IsInBelt && _story != null && PracticeBuoy.IsWanted(_story)
+                && PracticeBuoy.Spot(scene) is { } buoy && Vector2.Distance(flyer.Position, buoy) < BuoyRadius
+                    ? buoy
+                    : null;
             if (isFlying)
             {
                 ReadFlight(scene, flyer);

@@ -21,6 +21,7 @@ namespace Novent.Gameplay.Player
 
         private IMapGeometry _room;
         private WalkPace _pace;
+        private Detour _detour;
 
         public Walker(
             PlayerNumbers numbers, IInteractions interactions, Func<INetSession> session, IPlayerCommands commands)
@@ -68,6 +69,7 @@ namespace Novent.Gameplay.Player
             PreviousPosition = Position;
             Velocity = Vector2.zero;
             _pace = pace;
+            _detour = null;
             _gait.Stop();
             IsCarrying = false;
             IsMovementEnabled = true;
@@ -112,12 +114,32 @@ namespace Novent.Gameplay.Player
             if (_gait.Drive == Vector2.zero)
             {
                 Velocity = Vector2.zero;
+                _detour?.Forget();
                 return;
             }
-            Position = _room.Sweep(
-                Position, _gait.Drive * deltaTime, _numbers.BodyRadius, _numbers.CornerCorrection).Position;
+            Move(_gait.Drive * deltaTime, deltaTime);
             // What it really covered, so the walk animation stops against a wall.
             Velocity = (Position - PreviousPosition) / deltaTime;
+        }
+
+        // Straight on, sliding along what is in the way; where that gets nowhere, round it.
+        private void Move(Vector2 step, float deltaTime)
+        {
+            var straight = _room.Sweep(Position, step, _numbers.BodyRadius, _numbers.CornerCorrection).Position;
+            var reach = step.magnitude;
+            var push = step / reach;
+            var isBlocked = Vector2.Distance(Position, straight) < reach * 0.5f;
+            if (_pace == WalkPace.Station && (isBlocked || (_detour != null && _detour.IsUnderWay(push))))
+            {
+                _detour ??= new Detour(_room, _numbers.BodyRadius);
+                if (_detour.TryHead(Position, push, reach, deltaTime, out var waypoint))
+                {
+                    var toward = Vector2.ClampMagnitude(waypoint - Position, reach);
+                    Position = _room.Sweep(Position, toward, _numbers.BodyRadius, _numbers.CornerCorrection).Position;
+                    return;
+                }
+            }
+            Position = straight;
         }
 
         private float FixedSpeed()

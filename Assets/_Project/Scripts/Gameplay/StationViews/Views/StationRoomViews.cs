@@ -171,11 +171,6 @@ namespace Novent.Gameplay.StationViews
 
         public float ShareOf(string spaceId) => _doors?.ShareOf(spaceId) ?? _fade.ShareOf(spaceId);
 
-        public void DrawHint(ShapeBatch batch, string roomId)
-        {
-            _roofs.DrawHint(batch, roomId, RoofReference);
-        }
-
         public float RoofHeightOf(string roomId)
         {
             return _roofs.HeightOf(roomId, RoofReference);

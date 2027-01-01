@@ -39,7 +39,7 @@ namespace Novent.Editor.UI
         private static void Storage(UiKit kit)
         {
             var draft = UiPanelDraft.Start<StoragePanel>(kit, ColorRole.Scrim);
-            draft.Header(true, "ui.close");
+            draft.Header(true);
             draft.Show("_tabs", draft.ScrollList(draft.Box("Tabs", 58f, UiPanelDraft.Top, 267f, FullHeight, false), UiItemBuilder.PlainRow));
             var grid = draft.Box("Items", 341f, UiPanelDraft.Top, 1083f, FullHeight, false);
             draft.Show("_items", draft.ScrollGrid(grid, UiItemBuilder.Card, UiItemBuilder.CardSize));
@@ -51,7 +51,7 @@ namespace Novent.Editor.UI
         private static void Workshop(UiKit kit)
         {
             var draft = UiPanelDraft.Start<WorkshopPanel>(kit, ColorRole.Scrim);
-            draft.Header(true, "ui.close");
+            draft.Header(true);
             var tabs = UiNodes.At(draft.Frame, "Tabs", UiNodes.TopLeft, 58f, UiPanelDraft.Top, 542f, 62f);
             UiNodes.Row(tabs, 4f);
             draft.Show("_tabs", kit.List(tabs, UiItemBuilder.Tab));
@@ -70,7 +70,7 @@ namespace Novent.Editor.UI
         private static void Shop(UiKit kit)
         {
             var draft = UiPanelDraft.Start<ShopPanel>(kit, ColorRole.Scrim);
-            draft.Header(true, "ui.close");
+            draft.Header(true);
             var list = draft.Box("Items", 58f, UiPanelDraft.Top, 832f, BodyHeight, false);
             draft.Show("_items", draft.ScrollList(list, UiItemBuilder.Row));
             draft.Show("_emptyText", draft.EmptyText(list));
@@ -82,7 +82,7 @@ namespace Novent.Editor.UI
         private static void Notebook(UiKit kit)
         {
             var draft = UiPanelDraft.Start<NotebookPanel>(kit, ColorRole.Scrim);
-            draft.Header(false, "ui.close");
+            draft.Header(false);
             draft.Show("_tabs", draft.ScrollList(draft.Box("Tabs", 58f, UiPanelDraft.Top, 267f, FullHeight, false), UiItemBuilder.PlainRow));
             draft.Show("_items", draft.ScrollList(draft.Box("Items", 341f, UiPanelDraft.Top, 460f, FullHeight, false), UiItemBuilder.PlainRow));
             Detail(kit, draft, 817f, 1045f, FullHeight, UiItemBuilder.LineOnCream, hasPicture: true);
@@ -188,7 +188,7 @@ namespace Novent.Editor.UI
         {
             const float width = 890f;
             var draft = UiPanelDraft.Start<TradeReportPanel>(kit, ColorRole.Scrim);
-            draft.Header(true, "ui.close");
+            draft.Header(true);
             var earned = Column(kit, draft, "Earned", 58f, width, true);
             draft.Show("_detailTitle", kit.Write(UiNodes.Item(earned, "Title"), TextStyle.Heading, ColorRole.Ink));
             draft.Show("_items", draft.FlowList(earned, "Items", UiItemBuilder.PlainLineOnCream));
@@ -235,7 +235,7 @@ namespace Novent.Editor.UI
             // The widget leaves room for a short number only.
             ((RectTransform)capacity.transform.Find("Value")).offsetMax += new Vector2(100f, 0f);
             draft.Show("_capacity", capacity);
-            draft.Show("_close", draft.CloseButton(CornerButton(box), "ui.close", "ui.key.Cargo"));
+            draft.Show("_close", draft.CornerClose(box));
             draft.Show("_items", draft.ScrollList(box, UiItemBuilder.Row, 172f, 296f));
             draft.Show("_emptyText", draft.EmptyText(box));
             var foot = UiNodes.At(box, "Drop", UiNodes.BottomLeft, Padding, 24f, width - 2f * Padding, 260f);
@@ -297,13 +297,6 @@ namespace Novent.Editor.UI
             UiNodes.Row(row, 16f, 0, TextAnchor.MiddleRight);
             draft.Show("_close", draft.CloseButton(row));
             UiPanelDraft.Compact(draft.Actions(row, ColorRole.InkSecondary, hasSecondary, false));
-        }
-
-        private static RectTransform CornerButton(RectTransform box)
-        {
-            var corner = UiNodes.At(box, "Corner", UiNodes.TopRight, Padding, 24f, 260f, 56f);
-            UiNodes.Row(corner, 0f, 0, TextAnchor.MiddleRight);
-            return corner;
         }
 
         private static RectTransform Column(UiKit kit, UiPanelDraft draft, string name, float x, float width, bool isCream)

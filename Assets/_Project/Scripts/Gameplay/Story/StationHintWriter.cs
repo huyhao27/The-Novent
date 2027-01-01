@@ -103,6 +103,29 @@ namespace Novent.Gameplay.Story
             return Hint(_facts.Stored(GameIds.BossCore) > 0 ? "gather-engine" : "boss", StationRooms.Airlock);
         }
 
+        /// <summary>Fills in what the first broken room takes, once the story allows repairing it (web 164, khoangCanSua).</summary>
+        public void WriteNeeds(IStory story, List<ItemNeed> needs)
+        {
+            needs.Clear();
+            foreach (var roomId in s_repairOrder)
+            {
+                var room = _facts.Content.Rooms.Get(roomId);
+                if (_facts.IsWorking(roomId))
+                {
+                    continue;
+                }
+                if (room.RequiredMilestoneId == null || story.HasReached(room.RequiredMilestoneId))
+                {
+                    foreach (var input in _facts.Content.Recipes.Get(room.RepairRecipeId).Inputs)
+                    {
+                        var have = _facts.Stored(input.ItemId) + _facts.Carried(input.ItemId);
+                        needs.Add(new ItemNeed(input.ItemId, Math.Min(have, input.Quantity), input.Quantity));
+                    }
+                }
+                return;
+            }
+        }
+
         private bool CanRepair(IStory story, string roomId)
         {
             var room = _facts.Content.Rooms.Get(roomId);

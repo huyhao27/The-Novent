@@ -35,6 +35,7 @@ namespace Novent.Gameplay.TripViews
             views.Add(new CreatureView(kit));
             views.Add(new BossView(kit));
             views.Add(new PodView(kit));
+            views.Add(new PracticeBuoyView(kit));
             // Tells the kit where the local player's tool tip is, which the tools need.
             views.Add(new PlayerView(kit));
             views.Add(new CoverView(kit));

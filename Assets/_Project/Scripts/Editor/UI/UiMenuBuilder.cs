@@ -156,7 +156,7 @@ namespace Novent.Editor.UI
         private static void Loading(UiKit kit)
         {
             var draft = UiPanelDraft.Start<LoadingPanel>(kit, ColorRole.Background);
-            var box = UiNodes.At(draft.Frame, "Box", UiNodes.Center, 0f, 0f, 900f, 320f);
+            var box = UiNodes.At(draft.Frame, "Box", UiNodes.Bottom, 0f, 70f, 900f, 260f);
             UiNodes.Column(box, 32f, 0, TextAnchor.MiddleCenter, false);
             var spinner = UiNodes.Item(box, "Spinner", 96f, 96f);
             // Three quarters of a ring, so that turning shows.
