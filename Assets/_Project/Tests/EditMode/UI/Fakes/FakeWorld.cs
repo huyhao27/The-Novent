@@ -49,6 +49,8 @@ namespace Novent.Tests.UI.Fakes
 
         public IReadOnlyList<IFlyer> All => new[] { Local };
 
+        public bool IsHome(PlayerId player) => false;
+
         public Verdict CheckDepart()
         {
             return Verdict.Ok;

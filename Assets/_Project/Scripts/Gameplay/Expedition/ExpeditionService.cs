@@ -110,7 +110,8 @@ namespace Novent.Gameplay.Expedition
             get
             {
                 FollowSession();
-                return _crew.IsHost && (Current != null || _oxygen.HasPumps);
+                // A guest steps a running trip too, for its own way home.
+                return Current != null || (_crew.IsHost && _oxygen.HasPumps);
             }
         }
 
@@ -161,6 +162,8 @@ namespace Novent.Gameplay.Expedition
             _participants.Remove(participant);
         }
 
+        public bool IsHome(PlayerId player) => _returned.ContainsKey(player);
+
         /// <summary>
         /// Trips end here, after every other system of the step: ending one inside the player's or the
         /// interaction's step would pull the map away from systems still using it. Getting home beats
@@ -173,11 +176,16 @@ namespace Novent.Gameplay.Expedition
                 StepPumps(deltaTime);
                 return;
             }
-            Elapsed += deltaTime;
+            // A guest only watches for its own way home: the round door and leaving the corridor once.
             if (_crew.TryGetLocalPosition(out var position))
             {
                 _waysHome.Track(position, deltaTime);
             }
+            if (!_crew.IsHost)
+            {
+                return;
+            }
+            Elapsed += deltaTime;
             TrackCrewOxygen();
             if ((_returned.Count > 0 || _outOfOxygen.Count > 0) && IsNobodyStillOut())
             {
@@ -660,7 +668,9 @@ namespace Novent.Gameplay.Expedition
         {
             for (var count = reader.ReadInt32(); count > 0; count--)
             {
-                if (_crew.IsLocal(new PlayerId(reader.ReadUInt64())))
+                var home = new PlayerId(reader.ReadUInt64());
+                _returned[home] = 0f;
+                if (_crew.IsLocal(home))
                 {
                     _crew.BoardLocal();
                 }
@@ -754,6 +764,7 @@ namespace Novent.Gameplay.Expedition
             {
                 _hasHostCrew = false;
                 _crew.FollowMap(header.IsFirstMap);
+                _waysHome.BeginTrip();
                 Current = new TripContext(header.TripIndex, header.Seed, (DayPhase)header.Phase);
                 for (var i = 0; i < _participants.Count; i++)
                 {

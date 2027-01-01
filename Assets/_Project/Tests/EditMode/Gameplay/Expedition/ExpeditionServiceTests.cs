@@ -6,6 +6,7 @@ using Novent.Gameplay.Shared.DevTools;
 using Novent.Gameplay.Shared.Equipment;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Expedition;
+using Novent.Gameplay.Shared.Interaction;
 using Novent.Gameplay.Shared.Storage;
 using Novent.Tests.Gameplay.Chapter;
 using Novent.Gameplay.Shared.Map;
@@ -335,7 +336,9 @@ namespace Novent.Tests.Gameplay.Expedition
 
             Assert.That(_rig.Expedition.Current.TripIndex, Is.EqualTo(3));
             Assert.That(_rig.Expedition.Current.Seed, Is.EqualTo(9u));
-            Assert.That(_rig.Expedition.IsRunning, Is.False, "the host alone steps the trip");
+            Assert.That(_rig.Expedition.IsRunning, Is.True, "a guest watches for its own way home");
+            _rig.Step();
+            Assert.That(_rig.Expedition.Elapsed, Is.Zero, "the host alone runs the clock");
 
             _rig.Expedition.Follow(new TripHeader { SceneId = "" });
 
@@ -356,6 +359,45 @@ namespace Novent.Tests.Gameplay.Expedition
             Assert.That(ended, Is.EqualTo(1));
             Assert.That(_rig.Expedition.LastResult.TripIndex, Is.EqualTo(3));
             Assert.That(_rig.Expedition.Current, Is.Null);
+        }
+
+        [Test]
+        public void Follow_OnAClient_OffersTheWayHomeOnceItHasBeenOut()
+        {
+            _rig.Session.IsHost = false;
+            var trip = new TripHeader { IsRunning = true, TripIndex = 3, Seed = 9u, SceneId = SceneIds.Belt };
+            _rig.Expedition.Follow(trip);
+
+            _rig.Step(FakeTripMap.InCorridor);
+            Assert.That(_rig.Prompts(FakeTripMap.InCorridor), Is.Empty, "not left yet");
+            _rig.Step(FakeTripMap.Outside);
+            _rig.Step(FakeTripMap.InCorridor);
+            Assert.That(
+                _rig.Prompts(FakeTripMap.InCorridor).Exists(option => option.Kind == InteractionKinds.Return), Is.True);
+
+            trip.TripIndex = 4;
+            _rig.Expedition.Follow(trip);
+            Assert.That(_rig.Prompts(FakeTripMap.InCorridor), Is.Empty, "the next trip starts over");
+        }
+
+        [Test]
+        public void Follow_OnAClient_KnowsWhoIsHome()
+        {
+            _rig.Session.IsHost = false;
+            _rig.Expedition.Follow(new TripHeader { IsRunning = true, TripIndex = 3, Seed = 9u, SceneId = SceneIds.Belt });
+            var bytes = new System.IO.MemoryStream();
+            using (var writer = new System.IO.BinaryWriter(bytes, System.Text.Encoding.UTF8, true))
+            {
+                writer.Write(1);
+                writer.Write(7UL);
+                writer.Write(0);
+            }
+
+            bytes.Position = 0;
+            _rig.Expedition.ReadSync(new System.IO.BinaryReader(bytes));
+
+            Assert.That(_rig.Expedition.IsHome(new PlayerId(7)), Is.True);
+            Assert.That(_rig.Expedition.IsHome(PlayerId.Local), Is.False);
         }
 
         [Test]

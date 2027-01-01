@@ -1,12 +1,16 @@
 using Novent.Core;
 using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Input;
+using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 
 namespace Novent.Gameplay.TripViews
 {
-    /// <summary>The camera follows the local player where it is drawn, between two simulation steps.</summary>
+    /// <summary>
+    /// The camera follows the local player where it is drawn, between two simulation steps; once they are
+    /// home ahead of the crew, a player who is still out.
+    /// </summary>
     public sealed class TripCameraTarget : ICameraTarget
     {
         private readonly TripContracts _game;
@@ -28,7 +32,7 @@ namespace Novent.Gameplay.TripViews
         {
             get
             {
-                var flyer = _game.Flyers.Local;
+                var flyer = Watched ?? _game.Flyers.Local;
                 if (flyer != null)
                 {
                     _last = Vector2.LerpUnclamped(flyer.PreviousPosition, flyer.Position, _game.Simulation.InterpolationAlpha);
@@ -41,12 +45,34 @@ namespace Novent.Gameplay.TripViews
         {
             get
             {
-                if (ViewComfort.Current.IsMotionReduced)
+                if (ViewComfort.Current.IsMotionReduced || Watched != null)
                 {
                     return Vector2.zero;
                 }
                 var slide = SlideToAim();
                 return slide != Vector2.zero ? slide : LeanToStation();
+            }
+        }
+
+        // Null while the local player is still out.
+        private IFlyer Watched
+        {
+            get
+            {
+                var local = _game.Flyers.Local;
+                if (local == null || !_game.Expedition.IsHome(local.Owner))
+                {
+                    return null;
+                }
+                var all = _game.Flyers.All;
+                for (var i = 0; i < all.Count; i++)
+                {
+                    if (!_game.Expedition.IsHome(all[i].Owner))
+                    {
+                        return all[i];
+                    }
+                }
+                return null;
             }
         }
 

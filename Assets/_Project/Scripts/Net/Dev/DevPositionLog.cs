@@ -2,6 +2,9 @@ using System;
 using System.Text;
 using Novent.Core;
 using Novent.Core.Session;
+using Novent.Gameplay.Shared.Creatures;
+using Novent.Gameplay.Shared.Expedition;
+using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -53,7 +56,36 @@ namespace Novent.Net.Dev
                         .Append(" in ").Append(other.Place);
                 }
             }
+            AppendTrip(session);
             Debug.Log(_line.ToString());
+        }
+
+        private void AppendTrip(INetSession session)
+        {
+            if (!Services.TryGet<IExpedition>(out var expedition) || expedition.Current == null)
+            {
+                return;
+            }
+            if (Services.TryGet<ITripMap>(out var map) && map.Current != null)
+            {
+                var taken = 0;
+                foreach (var node in map.Current.Nodes)
+                {
+                    taken += node.IsDone ? 1 : 0;
+                }
+                _line.Append(" nodes-taken=").Append(taken);
+            }
+            if (Services.TryGet<ICreatures>(out var creatures))
+            {
+                _line.Append(" creatures=").Append(creatures.Active.Count);
+            }
+            foreach (var player in session.Players)
+            {
+                if (expedition.IsHome(player))
+                {
+                    _line.Append(" home=").Append(player);
+                }
+            }
         }
     }
 }

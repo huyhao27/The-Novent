@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Novent.Core;
+using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
 using Novent.UI.Theme;
@@ -14,6 +15,7 @@ namespace Novent.UI.Hud
 
         private ITripMap _map;
         private IFlyers _flyers;
+        private IExpedition _expedition;
         private Shown<string> _zoneId;
         private float _left;
 
@@ -21,12 +23,24 @@ namespace Novent.UI.Hud
         {
             _map = Services.Get<ITripMap>();
             _flyers = Services.Get<IFlyers>();
+            _expedition = Services.Get<IExpedition>();
             _zoneId.Forget();
             _left = 0f;
         }
 
         public override void Refresh(float deltaTime)
         {
+            // Home ahead of the crew: the banner says so until the trip ends.
+            if (_flyers.Local is { } local && _expedition.IsHome(local.Owner))
+            {
+                if (_zoneId.Changes("home"))
+                {
+                    _name.Set(Text.Get("expedition.home-waiting"));
+                }
+                _left = 0f;
+                SetActive(_name, true);
+                return;
+            }
             var zone = Find(_map.Current, _flyers.Local);
             if (zone != null && _zoneId.Changes(zone.Id))
             {

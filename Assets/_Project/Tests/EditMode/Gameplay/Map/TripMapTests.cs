@@ -174,6 +174,18 @@ namespace Novent.Tests.Gameplay.Map
         }
 
         [Test]
+        public void DamageNode_BrokenByAGuest_IsGoneOnTheHost()
+        {
+            Begin();
+            MapNode node = _map.Current.Nodes.First(candidate => candidate.Durability > 0f);
+
+            _requests.Deliver(s_stranger, new DamageNodeRequest { NodeId = node.Id, Amount = node.Durability });
+
+            Assert.That(node.IsDone, Is.True);
+            Assert.That(_events, Is.EqualTo(new[] { $"taken {node.Id} by 99" }));
+        }
+
+        [Test]
         public void DamageNode_UntilBroken_PublishesOnceAtZero()
         {
             Begin();
