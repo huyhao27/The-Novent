@@ -21,6 +21,8 @@ namespace Novent.Gameplay.TripViews
     {
         public TripContracts()
         {
+            Services.TryGet<IGameInput>(out var input);
+            Input = input;
             Expedition = Services.Get<IExpedition>();
             Map = Services.Get<ITripMap>();
             Simulation = Services.Get<ISimulation>();
@@ -76,5 +78,7 @@ namespace Novent.Gameplay.TripViews
 
         /// <summary>Null without input; only effects read it.</summary>
         public IPlayerCommands Commands { get; }
+
+        public IGameInput Input { get; }
     }
 }

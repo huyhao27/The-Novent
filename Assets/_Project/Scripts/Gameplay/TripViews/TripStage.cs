@@ -122,7 +122,7 @@ namespace Novent.Gameplay.TripViews
             var frame = new TripFrame(Time.time, Time.deltaTime, 1f, window);
             foreach (var view in _views)
             {
-                if (view is RoundDoorView or PlayerView)
+                if (view is RoundDoorView or PlayerView or AimView)
                 {
                     view.Refresh(frame);
                 }

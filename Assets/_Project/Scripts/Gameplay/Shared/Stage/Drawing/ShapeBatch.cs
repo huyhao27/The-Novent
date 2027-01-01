@@ -64,6 +64,39 @@ namespace Novent.Gameplay.Shared.Stage
             AddLine(IsoView.PushBack(from, OnTop), IsoView.PushBack(to, OnTop), width, color);
         }
 
+        /// <summary>A top line with round caps and no overlapping triangles at the joins.</summary>
+        public void AddTopRoundLine(Vector3 from, Vector3 to, float width, Color color)
+        {
+            from = IsoView.PushBack(from, OnTop);
+            to = IsoView.PushBack(to, OnTop);
+            var side = Vector3.Cross(to - from, IsoView.Forward).normalized;
+            var radius = width / 2f;
+            if (side == Vector3.zero)
+            {
+                AddDisc(from, radius, color);
+                return;
+            }
+
+            var along = Vector3.Cross(IsoView.Forward, side);
+            AddLine(from, to, width, color);
+            AddCap(from, -along * radius, side * radius, color);
+            AddCap(to, along * radius, -side * radius, color);
+        }
+
+        private void AddCap(Vector3 center, Vector3 forward, Vector3 side, Color color)
+        {
+            const int segments = GlowSides / 2;
+            var pivot = AddPoint(center, color);
+            var previous = AddPoint(center + side, color);
+            for (var i = 1; i <= segments; i++)
+            {
+                var angle = Mathf.PI * i / segments;
+                var next = AddPoint(center + side * Mathf.Cos(angle) + forward * Mathf.Sin(angle), color);
+                AddTriangle(pivot, previous, next);
+                previous = next;
+            }
+        }
+
         /// <summary>An outline on the ground that solids never hide, for everything the player must read.</summary>
         public void AddOutline(Vector2[] points, int count, bool isClosed, float width, Color color)
         {

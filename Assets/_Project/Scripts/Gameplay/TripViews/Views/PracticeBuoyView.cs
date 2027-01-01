@@ -45,14 +45,17 @@ namespace Novent.Gameplay.TripViews
                 _picture.Hide();
                 return;
             }
-            var isCalm = Kit.Comfort.IsMotionReduced;
+            var isCalm = Kit.Comfort.IsMotionReduced || Kit.Comfort.IsFlickerReduced;
             var bob = _isBroken || isCalm ? 0f : Mathf.Sin(frame.Time * 2f) * 0.08f;
             var grow = _isBroken && !isCalm ? 1f + 0.15f * Mathf.Min(1f, (BurstSeconds - _burstLeft) / 0.12f) : 1f;
             var size = new Vector2(Width, Height) * grow;
-            var screen = new Rect(-size.x / 2f, (Float + bob) * IsoView.Squash - size.y * AnchorUp, size.x, size.y);
+            var pivot = (Float + bob) * IsoView.Squash;
+            var tilt = _isBroken || isCalm ? 0f : -Mathf.Sin(frame.Time * 1.3f) * (Mathf.PI / 60f);
+            var screen = new Rect(-size.x / 2f, pivot - size.y * AnchorUp, size.x, size.y);
             var id = _isBroken ? "BUOY_Practice_Broken" : "BUOY_Practice_Normal";
             _picture.Show(Kit.Game.Catalog.TryGet(id, VisualStates.Default, out var entry) ? entry.Sprite : null,
-                spot, screen, _isBroken ? Mathf.Min(1f, _burstLeft / FadeSeconds) : 1f);
+                spot, screen, new Rect(0f, 0f, 1f, 1f), _isBroken ? Mathf.Min(1f, _burstLeft / FadeSeconds) : 1f,
+                tilt, pivot);
         }
 
         protected override void OnEnter()
@@ -80,18 +83,16 @@ namespace Novent.Gameplay.TripViews
 
         private void HandleFired(ToolFiredEvent e)
         {
-            if (!(_spot is { } spot) || _isBroken || Kit.Game.Gear.Belt is not { } belt
-                || Kit.Game.Flyers.Local?.Owner != e.Player)
+            if (!_spot.HasValue || _isBroken || Kit.Game.Flyers.Local?.Owner != e.Player)
             {
                 return;
             }
-            var isOnBuoy = PracticeBuoy.IsHit(e.Origin, e.Direction, belt.Range, spot);
+            var isOnBuoy = e.IsPracticeHit;
             // Hitting anything at all shows they know how.
             if (!isOnBuoy && e.HitId == null)
             {
                 return;
             }
-            PracticeBuoy.Learn();
             if (isOnBuoy)
             {
                 _isBroken = true;

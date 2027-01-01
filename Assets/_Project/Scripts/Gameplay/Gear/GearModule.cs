@@ -14,6 +14,7 @@ using Novent.Gameplay.Shared.Gear;
 using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Interaction;
 using Novent.Gameplay.Shared.Player;
+using Novent.Gameplay.Shared.Story;
 using Novent.Gameplay.Shared.Simulation;
 using UnityEngine;
 
@@ -52,7 +53,9 @@ namespace Novent.Gameplay.Gear
                 () => Services.Get<IFlyers>(),
                 () => Services.Get<ICreatures>(),
                 _config != null ? _config.Settings : new GearSettings(),
-                IsOnScreen);
+                IsOnScreen,
+                scene => Services.TryGet<IStory>(out var story) && PracticeBuoy.IsWanted(story)
+                    ? PracticeBuoy.Spot(scene) : null);
             Services.Register<IGear>(_gear);
             Services.Register<IGearAuthority>(_gear);
             Services.Get<ISimulation>().Add(_gear);

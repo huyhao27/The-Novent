@@ -94,10 +94,11 @@ namespace Novent.Gameplay.Gear.Tools
             _containerId = null;
         }
 
-        public void EnterScene(MapScene scene)
+        public void EnterScene(MapScene scene, Vector2? practiceSpot = null)
         {
             Release();
             _context.Scene = scene;
+            _context.PracticeSpot = practiceSpot;
         }
 
         public void Release()
@@ -106,6 +107,7 @@ namespace Novent.Gameplay.Gear.Tools
             {
                 _tools[i]?.Release();
             }
+            Guide = default;
             HoverTargetId = null;
             HoverVerdict = Verdict.Ok;
         }
@@ -130,6 +132,8 @@ namespace Novent.Gameplay.Gear.Tools
                 _tools[i]?.Step(new ToolStep(command, deltaTime, i == ActiveIndex, canFire, isStunned));
             }
             UpdateHover(command);
+            Guide = canFire && command.IsAiming && !IsBeamActive && _tools[ActiveIndex] is Gun gun
+                ? BuildGuide(gun, command.StickAimOffset != Vector2.zero) : default;
         }
 
         /// <summary>A reinforced container only asks that the right tool is on the belt, not in the hand.</summary>
@@ -186,10 +190,71 @@ namespace Novent.Gameplay.Gear.Tools
             }
         }
 
+        public AimGuide Guide { get; private set; }
+
+        public bool IsMiningToolSelected => _tools[ActiveIndex] is MiningTool;
+
+        public Vector2 AssistStickAim(Vector2 origin, Vector2 direction)
+        {
+            return StickAimAssist.Of(_context, _tools[ActiveIndex], origin, direction);
+        }
+
+        private AimGuide BuildGuide(Gun gun, bool isStick)
+        {
+            const float farRange = 30f; // Web 164: look farther only for the out-of-range marker.
+            var origin = _context.Origin;
+            var direction = _context.Aim;
+            if (gun.Ammo == 0)
+            {
+                return isStick ? new AimGuide(AimGuideKind.Empty, origin, direction, gun.Range, true) : default;
+            }
+
+            var hit = gun.FindTarget(gun.Range, out var hitDistance, out var isPracticeHit);
+            if (hit != null || isPracticeHit)
+            {
+                return TargetGuide(AimGuideKind.Hit, hit, hitDistance, isStick);
+            }
+            if (!isStick)
+            {
+                return default;
+            }
+
+            var wall = _context.Scene.Geometry.RayDistance(origin, direction, gun.Range);
+            if (wall < gun.Range)
+            {
+                return new AimGuide(AimGuideKind.Blocked, origin, direction, wall, true);
+            }
+            hit = gun.FindTarget(farRange, out hitDistance, out isPracticeHit);
+            return hit != null || isPracticeHit
+                ? TargetGuide(AimGuideKind.OutOfRange, hit, hitDistance, true, gun.Range)
+                : new AimGuide(AimGuideKind.Miss, origin, direction, gun.Range, true);
+        }
+
+        private AimGuide TargetGuide(AimGuideKind kind, ICreature hit, float hitDistance, bool isStick, float length = 0f)
+        {
+            var origin = _context.Origin;
+            var direction = _context.Aim;
+            var radius = hit?.HitRadius ?? PracticeBuoy.Radius;
+            if (hit != null && hit.SpeciesId != GameIds.Boss && _context.Content.Creatures.TryGet(hit.SpeciesId, out var species))
+            {
+                radius = species.Stats.CollisionRadius;
+            }
+            var center = hit?.Position ?? _context.PracticeSpot.GetValueOrDefault();
+            if (hit?.HitSegmentEnd != null)
+            {
+                center = origin + direction * hitDistance;
+            }
+            if (kind == AimGuideKind.Hit)
+            {
+                length = Vector2.Distance(origin, center) - radius;
+            }
+            return new AimGuide(kind, origin, direction, length, isStick, center, radius);
+        }
+
         private void UpdateHover(in PlayerCommand command)
         {
             var tool = _tools[ActiveIndex];
-            if (!command.IsAiming || tool == null)
+            if (!command.IsAiming || tool == null || command.StickAimOffset != Vector2.zero)
             {
                 SetHover(null, Verdict.Ok);
                 return;

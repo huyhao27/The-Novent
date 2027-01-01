@@ -41,6 +41,7 @@ namespace Novent.Gameplay.TripViews
             views.Add(new CoverView(kit));
             views.Add(new CaptureCameraView(kit));
             views.Add(new ToolView(kit));
+            views.Add(new AimView(kit));
             views.Add(new NodeBreakView(kit));
             views.Add(new SceneEffectsView(kit));
             views.Add(new CreatureEffectsView(kit));

@@ -8,6 +8,7 @@ using Novent.Gameplay.Shared.Creatures;
 using Novent.Gameplay.Shared.Equipment;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Input;
+using Novent.Gameplay.Shared.Gear;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
 using UnityEngine;
@@ -57,6 +58,7 @@ namespace Novent.Gameplay.Gear.Tools
 
         public MapScene Scene { get; set; }
         public Vector2 Origin { get; private set; }
+        public Vector2? PracticeSpot { get; set; }
 
         /// <summary>Unit direction; zero until the first step.</summary>
         public Vector2 Aim { get; private set; }
@@ -72,7 +74,7 @@ namespace Novent.Gameplay.Gear.Tools
             _deltaTime = deltaTime;
             _noticeSteps = Math.Max(0, _noticeSteps - 1);
             Origin = flyer.Position;
-            if (Aim == Vector2.zero)
+            if (Aim == Vector2.zero || (command.IsStickAimSource && !command.IsAiming))
             {
                 Aim = flyer.Facing;
             }
@@ -80,7 +82,7 @@ namespace Novent.Gameplay.Gear.Tools
             {
                 return;
             }
-            var toPointer = command.AimPoint - Origin;
+            var toPointer = command.AimOffsetFrom(Origin);
             var distance = toPointer.magnitude;
             if (distance > MinAimDistance)
             {
@@ -92,8 +94,13 @@ namespace Novent.Gameplay.Gear.Tools
         /// <param name="isSeenOnly">Skips creatures outside the shooter's picture.</param>
         public ICreature FindCreature(float range, bool isSeenOnly = false)
         {
+            return FindCreature(range, isSeenOnly, out _);
+        }
+
+        public ICreature FindCreature(float range, bool isSeenOnly, out float bestDistance)
+        {
             ICreature best = null;
-            var bestDistance = range;
+            bestDistance = range;
             var creatures = Creatures.Active;
             for (var i = 0; i < creatures.Count; i++)
             {
@@ -108,6 +115,15 @@ namespace Novent.Gameplay.Gear.Tools
                 }
             }
             return best != null && IsClear(Aim, bestDistance) ? best : null;
+        }
+
+        public bool TryHitPracticeBuoy(float range, bool isSeenOnly, out float distance)
+        {
+            distance = 0f;
+            return PracticeSpot is Vector2 spot
+                && (!isSeenOnly || _isOnScreen == null || _isOnScreen(spot))
+                && RayMath.TryHitCircle(Origin, Aim, spot, PracticeBuoy.Radius, out distance)
+                && distance <= range && IsClear(Aim, distance);
         }
 
         private bool TryHitCreature(ICreature creature, out float distance)
@@ -167,7 +183,19 @@ namespace Novent.Gameplay.Gear.Tools
 
         public void PublishShot(string toolId, ICreature hit)
         {
+            if (hit != null && PracticeSpot.HasValue)
+            {
+                PracticeSpot = null;
+                PracticeBuoy.Learn();
+            }
             EventBus<ToolFiredEvent>.Publish(new ToolFiredEvent(Owner, toolId, Origin, Aim, hit?.Id));
+        }
+
+        public void PublishPracticeShot(string toolId)
+        {
+            PracticeSpot = null;
+            PracticeBuoy.Learn();
+            EventBus<ToolFiredEvent>.Publish(new ToolFiredEvent(Owner, toolId, Origin, Aim, null, isPracticeHit: true));
         }
 
         /// <summary>Before the request: the node may be gone after it.</summary>

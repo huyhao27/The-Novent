@@ -40,6 +40,7 @@ namespace Novent.Gameplay.Gear
         private readonly ToolRegistry _registry = new();
         private readonly LootDesk _loot;
         private readonly Func<Vector2, bool> _isOnScreen;
+        private readonly Func<MapScene, Vector2?> _practiceSpot;
         private IFlyers _flyers;
         private Toolbelt _belt;
         private PlayerId _owner;
@@ -56,7 +57,8 @@ namespace Novent.Gameplay.Gear
             Func<IFlyers> flyers,
             Func<ICreatures> creatures,
             GearSettings settings,
-            Func<Vector2, bool> isOnScreen = null)
+            Func<Vector2, bool> isOnScreen = null,
+            Func<MapScene, Vector2?> practiceSpot = null)
         {
             _content = content ?? throw new ArgumentNullException(nameof(content));
             _requests = requests ?? throw new ArgumentNullException(nameof(requests));
@@ -66,6 +68,7 @@ namespace Novent.Gameplay.Gear
             _flyersSource = flyers ?? throw new ArgumentNullException(nameof(flyers));
             _creaturesSource = creatures ?? throw new ArgumentNullException(nameof(creatures));
             _isOnScreen = isOnScreen;
+            _practiceSpot = practiceSpot;
             Settings = settings ?? throw new ArgumentNullException(nameof(settings));
             _loot = new LootDesk(content, requests, equipment, session, settings);
             EventBus<PlayerHitEvent>.Subscribe(HandlePlayerHit);
@@ -128,7 +131,7 @@ namespace Novent.Gameplay.Gear
         public void EnterScene(MapScene scene)
         {
             Scene = scene;
-            _belt.EnterScene(scene);
+            _belt.EnterScene(scene, _practiceSpot?.Invoke(scene));
             _loot.EnterScene(scene);
         }
 

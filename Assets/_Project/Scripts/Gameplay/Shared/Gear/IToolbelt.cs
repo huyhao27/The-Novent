@@ -19,6 +19,13 @@ namespace Novent.Gameplay.Shared.Gear
 
         float Range { get; }
 
+        AimGuide Guide => default;
+
+        bool IsMiningToolSelected => false;
+
+        /// <summary>Adjusts a unit direction from the right stick before making the virtual cursor.</summary>
+        Vector2 AssistStickAim(Vector2 origin, Vector2 direction) => direction;
+
         /// <summary>0–1 until the next shot.</summary>
         float CooldownRatio { get; }
 

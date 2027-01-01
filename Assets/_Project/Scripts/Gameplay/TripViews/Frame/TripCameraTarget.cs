@@ -55,13 +55,21 @@ namespace Novent.Gameplay.TripViews
             var belt = _game.Gear.Belt;
             if (belt == null ||
                 (_input == null && !Services.TryGet(out _input)) || _input.Context != InputContext.Flight ||
-                (_projector == null && !Services.TryGet(out _projector)) ||
-                !_projector.TryGetPointerOnPlane(_input.PointerPosition, out var pointer))
+                _game.Commands == null || !_game.Commands.Current.IsAiming)
+            {
+                return Vector2.zero;
+            }
+            var command = _game.Commands.Current;
+            var position = Position;
+            var pointer = position + command.StickAimOffset;
+            if (command.StickAimOffset == Vector2.zero &&
+                ((_projector == null && !Services.TryGet(out _projector)) ||
+                !_projector.TryGetPointerOnPlane(_input.PointerPosition, out pointer)))
             {
                 return Vector2.zero;
             }
             return AimSlide.Of(
-                pointer - Position, pointer - _game.Camera.Focus, _game.Camera.HalfView,
+                pointer - position, pointer - _game.Camera.Focus, _game.Camera.HalfView,
                 belt.Range + _settings.ReachMargin, _settings.MaxLookAhead);
         }
 
