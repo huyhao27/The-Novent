@@ -218,7 +218,7 @@ namespace Novent.UI.Flow
             {
                 _panels.Open<NotebookPanel>();
             }
-            else if (input.WasPressed(InputCommand.Map) && _map?.Current != null)
+            else if (input.WasPressed(InputCommand.Map) && _trade.Session == null && _map?.Chart != null)
             {
                 _panels.Open<WorldMapPanel>();
             }

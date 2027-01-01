@@ -125,16 +125,21 @@ namespace Novent.UI.Map
                 }
                 _fogCover.Show(_fog.Of(scene), scene, _projection, _theme, _span <= 0f);
             }
-            MapSigns.Collect(scene, _memory, _text, _signs, flyers.Local?.Position);
+            MapSigns.Collect(scene, _memory, _text, _signs, flyers?.Local?.Position);
             ShowSigns();
             FollowPlayers(flyers);
         }
 
-        /// <summary>Every frame: arrows, and the window over the local player.</summary>
+        /// <summary>Every frame: arrows, and the window over the local player. Null draws nobody.</summary>
         public void FollowPlayers(IFlyers flyers)
         {
             if (_scene == null)
             {
+                return;
+            }
+            if (flyers == null)
+            {
+                HideFrom(_players, 0);
                 return;
             }
             var local = flyers.Local;

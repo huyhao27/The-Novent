@@ -5,6 +5,7 @@ using Novent.Core.Events;
 using Novent.Core.Session;
 using Novent.Gameplay.Map.Scenes;
 using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Equipment;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Expedition;
@@ -31,6 +32,10 @@ namespace Novent.Gameplay.Map
         private readonly Func<IFlyers> _flyers;
         private readonly CinderDoors _doors;
         private readonly RimCurrent _rim;
+        private readonly Func<TripContext> _nextTrip;
+        private MapScene _chart;
+        private uint _chartSeed;
+        private DayPhase _chartPhase;
         private readonly Dictionary<string, MapNode> _nodes = new();
 
         private readonly HashSet<string> _seen = new();
@@ -57,8 +62,10 @@ namespace Novent.Gameplay.Map
             IStory story,
             IStation station,
             Func<IFlyers> flyers,
-            float stepSeconds)
+            float stepSeconds,
+            Func<TripContext> nextTrip = null)
         {
+            _nextTrip = nextTrip;
             _builder = builder ?? throw new ArgumentNullException(nameof(builder));
             _storage = storage ?? throw new ArgumentNullException(nameof(storage));
             _story = story ?? throw new ArgumentNullException(nameof(story));
@@ -74,6 +81,8 @@ namespace Novent.Gameplay.Map
         }
 
         public MapScene Current { get; private set; }
+
+        public MapScene Chart => Current ?? DrawChart();
 
         public int Order => SimulationOrder.Map;
 
@@ -113,6 +122,7 @@ namespace Novent.Gameplay.Map
         {
             _day = data != null && data.Generator == MapDaySaveData.CurrentGenerator ? data : new MapDaySaveData();
             _carried = null;
+            _chart = null;
         }
 
         public void Dispose()
@@ -124,8 +134,61 @@ namespace Novent.Gameplay.Map
             EventBus<DayStartedEvent>.Unsubscribe(HandleDayStarted);
         }
 
+        // The station's look at the belt: a copy of its own, marked with what the crew brought home today.
+        private MapScene DrawChart()
+        {
+            TripContext next = _nextTrip?.Invoke();
+            if (next == null)
+            {
+                return null;
+            }
+
+            if (_chart != null && next.Seed == _chartSeed && next.Phase == _chartPhase)
+            {
+                return _chart;
+            }
+
+            _chartSeed = next.Seed;
+            _chartPhase = next.Phase;
+            _chart = _builder.BuildBelt(next.Seed, next.Phase);
+            if (!KeepsDay)
+            {
+                _builder.PlaceFirstTripNodes(_chart);
+            }
+
+            _seen.Clear();
+            if (!KeepsDay || _day.Seed != next.Seed)
+            {
+                return _chart;
+            }
+
+            _seen.UnionWith(_day.Seen);
+            var taken = new HashSet<string>(_day.Taken);
+            foreach (MapNode node in _chart.Nodes)
+            {
+                node.IsDone |= taken.Contains(node.Id);
+            }
+
+            Mark(_chart, taken);
+            return _chart;
+        }
+
+        private void Mark(MapScene scene, HashSet<string> taken)
+        {
+            foreach (OxygenCachePoint cache in scene.Caches)
+            {
+                cache.IsUsed |= taken.Contains(cache.Id);
+            }
+
+            foreach (BeaconPoint beacon in scene.Beacons)
+            {
+                beacon.IsKnown |= _seen.Contains(beacon.Id);
+            }
+        }
+
         public void BeginTrip(TripContext trip)
         {
+            _chart = null;
             _seed = trip.Seed;
             _isNight = trip.IsNight;
             _usedCaches = 0;
@@ -157,6 +220,7 @@ namespace Novent.Gameplay.Map
 
         public void EndTrip()
         {
+            _chart = null;
             _carried = Current != null && KeepsDay ? Snapshot() : null;
             Current = null;
             _belt = null;
@@ -447,16 +511,7 @@ namespace Novent.Gameplay.Map
 
             foreach (MapScene scene in new[] { _belt, _cinder })
             {
-                foreach (OxygenCachePoint cache in scene.Caches)
-                {
-                    cache.IsUsed |= taken.Contains(cache.Id);
-                }
-
-                foreach (BeaconPoint beacon in scene.Beacons)
-                {
-                    beacon.IsKnown |= _seen.Contains(beacon.Id);
-                }
-
+                Mark(scene, taken);
                 foreach (CreatureSite site in scene.Creatures)
                 {
                     foreach (SavedLoss loss in _day.Losses)
@@ -676,6 +731,7 @@ namespace Novent.Gameplay.Map
 
         private void HandleTripEnded(TripEndedEvent e)
         {
+            _chart = null;
             if (e.Result.Outcome == TripOutcome.Returned && _carried != null)
             {
                 _day = _carried;
@@ -686,6 +742,7 @@ namespace Novent.Gameplay.Map
 
         private void HandleDayStarted(DayStartedEvent e)
         {
+            _chart = null;
             _day = new MapDaySaveData();
             _seen.Clear();
             if (KeepsDay)

@@ -579,6 +579,23 @@ namespace Novent.Tests.Gameplay.Map
             client.Dispose();
         }
 
+        [Test]
+        public void Chart_BetweenTrips_DrawsTheNextBeltWithoutStartingATrip()
+        {
+            using var map = new TripMap(MapTestContent.Builder, _progress, _progress, _progress, _progress,
+                () => _crew, Step, () => new TripContext(1, 267, DayPhase.Morning));
+
+            MapScene chart = map.Chart;
+
+            Assert.That(chart.Id, Is.EqualTo(SceneIds.Belt));
+            Assert.That(map.Chart, Is.SameAs(chart));
+            Assert.That(map.Current, Is.Null);
+            Assert.That(map.TryFindNode("BOX-C3", out _), Is.False);
+
+            map.BeginTrip(new TripContext(1, 267, DayPhase.Morning));
+            Assert.That(map.Chart, Is.SameAs(map.Current));
+        }
+
         private void Begin()
         {
             _map.BeginTrip(new TripContext(1, 267, DayPhase.Morning));

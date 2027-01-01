@@ -263,6 +263,11 @@ namespace Novent.Gameplay.Expedition
             throw new KeyNotFoundException("GameRule.csv has no FirstTripSeed.");
         }
 
+        public TripContext NextTrip => Trip(_tripIndex + 1);
+
+        private TripContext Trip(int index) => new(index,
+            TripSeed.For(_crew.WorldSeed, _day.Day, _station.IsWorking(GameIds.RoomMooring), _firstTripSeed), _day.Phase);
+
         private void FollowSession()
         {
             var current = _crew.Session;
@@ -439,7 +444,7 @@ namespace Novent.Gameplay.Expedition
             {
                 _equipment.PackBottles(player);
             }
-            Current = new TripContext(_tripIndex, TripSeed.For(_crew.WorldSeed, _day.Day, _station.IsWorking(GameIds.RoomMooring), _firstTripSeed), _day.Phase);
+            Current = Trip(_tripIndex);
             _waysHome.BeginTrip();
             for (var i = 0; i < _participants.Count; i++)
             {

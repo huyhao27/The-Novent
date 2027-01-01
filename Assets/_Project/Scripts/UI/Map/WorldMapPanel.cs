@@ -56,12 +56,19 @@ namespace Novent.UI.Map
             {
                 return;
             }
-            if (_map.Current == null)
+            var scene = _map.Chart;
+            if (scene == null)
             {
                 Panels.Close(this);
                 return;
             }
+            // In the station there is no tank to watch and nobody on the belt to draw.
+            var isOut = _map.Current != null;
             if (_oxygen != null)
+            {
+                _oxygen.gameObject.SetActive(isOut);
+            }
+            if (_oxygen != null && isOut)
             {
                 _oxygen.Refresh(Time.unscaledDeltaTime);
             }
@@ -69,11 +76,11 @@ namespace Novent.UI.Map
             Zoom();
             if (_untilRefresh > 0f)
             {
-                _view.FollowPlayers(_flyers);
+                _view.FollowPlayers(isOut ? _flyers : null);
                 return;
             }
             _untilRefresh = HudConfig.Of(_config).MapRefreshSeconds;
-            _view.Refresh(_map.Current, _flyers);
+            _view.Refresh(scene, isOut ? _flyers : null);
             ShowLegend();
         }
 
@@ -125,9 +132,10 @@ namespace Novent.UI.Map
         private void Zoom()
         {
             var time = Time.unscaledTime;
-            if (!_zooms.TryGetValue(_map.Current.Id, out var zoom))
+            var id = _map.Chart.Id;
+            if (!_zooms.TryGetValue(id, out var zoom))
             {
-                _zooms.Add(_map.Current.Id, zoom = new MapZoom());
+                _zooms.Add(id, zoom = new MapZoom());
             }
             if (_input != null && _keys != null)
             {
@@ -200,7 +208,7 @@ namespace Novent.UI.Map
                     _rows.Add(new ItemModel { Id = sign.ToString(), IconId = "map/" + sign, Title = _text.Get("ui.map.legend." + sign), Swatch = SwatchOf(sign) });
                 }
             }
-            if (_map.Current.ReturnArea.HasValue)
+            if (_map.Chart.ReturnArea.HasValue)
             {
                 _rows.Add(new ItemModel { Id = "corridor", Title = _text.Get("ui.map.legend.Corridor"), Swatch = ColorRole.Oxygen });
             }
