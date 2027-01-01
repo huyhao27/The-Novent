@@ -7,6 +7,7 @@ using Novent.Gameplay.Shared.Player;
 using Novent.UI.Hud;
 using Novent.UI.Menu;
 using Novent.UI.Screens;
+using Novent.UI.Theme;
 using Novent.UI.Widgets;
 using UnityEngine;
 using UnityEngine.UI;
@@ -21,7 +22,8 @@ namespace Novent.UI.Map
     {
         private static readonly MapSign[] s_legend =
         {
-            MapSign.Home, MapSign.Entrance, MapSign.BeaconOn, MapSign.BeaconOff, MapSign.Cache, MapSign.NookOpen, MapSign.NookClosed
+            MapSign.Home, MapSign.Entrance, MapSign.BeaconOn, MapSign.BeaconOff, MapSign.Cache, MapSign.NookOpen, MapSign.NookClosed,
+            MapSign.Container, MapSign.Ore
         };
 
         [SerializeField] private HudConfig _config;
@@ -195,14 +197,20 @@ namespace Novent.UI.Map
             {
                 if (IsShown(sign))
                 {
-                    _rows.Add(new ItemModel { Id = sign.ToString(), IconId = "map/" + sign, Title = _text.Get("ui.map.legend." + sign) });
+                    _rows.Add(new ItemModel { Id = sign.ToString(), IconId = "map/" + sign, Title = _text.Get("ui.map.legend." + sign), Swatch = SwatchOf(sign) });
                 }
             }
             if (_map.Current.ReturnArea.HasValue)
             {
-                _rows.Add(new ItemModel { Id = "corridor", Title = _text.Get("ui.map.legend.Corridor") });
+                _rows.Add(new ItemModel { Id = "corridor", Title = _text.Get("ui.map.legend.Corridor"), Swatch = ColorRole.Oxygen });
             }
             _legend.Bind(_rows);
+        }
+
+        // The colours MapMarker gives the two dots.
+        private static ColorRole? SwatchOf(MapSign sign)
+        {
+            return sign == MapSign.Container ? ColorRole.Accent : sign == MapSign.Ore ? ColorRole.Cream : null;
         }
 
         private bool IsShown(MapSign sign)

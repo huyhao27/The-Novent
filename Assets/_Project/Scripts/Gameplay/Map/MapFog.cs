@@ -13,6 +13,9 @@ namespace Novent.Gameplay.Map
         private readonly Dictionary<string, FogGrid> _grids = new();
         // Saved scenes nobody has asked for since the world opened.
         private readonly List<SavedFog> _waiting = new();
+        private readonly HashSet<string> _areas = new();
+
+        public ISet<string> Areas => _areas;
 
         public FogGrid Of(MapScene scene)
         {
@@ -40,7 +43,10 @@ namespace Novent.Gameplay.Map
 
         public MapFogSaveData Capture()
         {
-            var data = new MapFogSaveData { Scenes = new List<SavedFog>(_waiting) };
+            var data = new MapFogSaveData
+            {
+                Scenes = new List<SavedFog>(_waiting), Areas = new List<string>(_areas)
+            };
             foreach (var pair in _grids)
             {
                 data.Scenes.Add(pair.Value.Capture(pair.Key));
@@ -52,6 +58,11 @@ namespace Novent.Gameplay.Map
         {
             _grids.Clear();
             _waiting.Clear();
+            _areas.Clear();
+            if (data?.Areas != null)
+            {
+                _areas.UnionWith(data.Areas);
+            }
             if (data?.Scenes != null)
             {
                 _waiting.AddRange(data.Scenes);

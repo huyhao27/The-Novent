@@ -1,3 +1,5 @@
+using Novent.UI.Theme;
+
 namespace Novent.UI.Screens
 {
     /// <summary>One row, card, slot or tab, ready to show. Built by a presenter, drawn by UiItem.</summary>
@@ -7,6 +9,9 @@ namespace Novent.UI.Screens
 
         /// <summary>Content or picture id; null = no icon.</summary>
         public string IconId;
+
+        /// <summary>Colour of a small square where there is no picture; null = none.</summary>
+        public ColorRole? Swatch;
         public string Title;
         public string Subtitle;
         public string Value;

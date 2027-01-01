@@ -14,15 +14,25 @@ namespace Novent.UI.Map
 
         private readonly Func<ISet<string>> _set;
 
-        public MapMemory(Func<ISet<string>> seen)
+        private const string AreaLabel = "AreaLabel";
+
+        private readonly Func<ISet<string>> _areas;
+
+        /// <param name="areas">Regions entered; null, or a null set, names every region.</param>
+        public MapMemory(Func<ISet<string>> seen, Func<ISet<string>> areas = null)
         {
             _set = seen;
+            _areas = areas;
         }
 
         private ISet<string> Seen => _set();
 
         public bool Knows(MapMark mark)
         {
+            if (mark.Kind == AreaLabel && _areas?.Invoke() is { } entered)
+            {
+                return entered.Contains(mark.Id);
+            }
             return mark.DiscoveryRadius <= 0f || Seen.Contains(mark.Id);
         }
 

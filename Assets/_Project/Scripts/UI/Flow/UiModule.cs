@@ -38,7 +38,9 @@ namespace Novent.UI.Flow
             Services.Register<IAudioLevels>(settings);
             Services.Register(new WorldSummaries(Services.Get<ISaveStore>(), Services.Get<SaveService>()));
             Services.Register(new UiInbox());
-            Services.Register(new MapMemory(() => Services.Get<ITripMap>().Seen));
+            Services.Register(new MapMemory(
+                () => Services.Get<ITripMap>().Seen,
+                () => Services.TryGet<IMapFog>(out var fog) ? fog.Areas : null));
             Services.Register(new HintMemory(Services.Get<LocalSaves>().Settings));
             Services.Register(new WorldStarter(
                 Services.Get<IWorldLibrary>(), Services.Get<ISessionLauncher>(), Services.Get<ISceneFlow>()));

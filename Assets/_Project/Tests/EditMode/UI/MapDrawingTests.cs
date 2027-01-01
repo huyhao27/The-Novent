@@ -90,6 +90,19 @@ namespace Novent.Tests.UI
         }
 
         [Test]
+        public void MapMemory_RegionName_IsKnownOnlyOnceEntered()
+        {
+            var entered = new HashSet<string>();
+            var memory = new MapMemory(() => new HashSet<string>(), () => entered);
+            var label = new MapMark("AREA:x", "AreaLabel", Vector2.zero, Vector2.zero, 0f, 0f, "Name", null, 0f);
+
+            Assert.That(memory.Knows(label), Is.False);
+            entered.Add("AREA:x");
+
+            Assert.That(memory.Knows(label), Is.True);
+        }
+
+        [Test]
         public void MapMemory_PlaceWithRadius_IsKnownOnlyAfterComingNear()
         {
             var seen = new HashSet<string>();

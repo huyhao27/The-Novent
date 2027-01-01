@@ -21,7 +21,7 @@ namespace Novent.Tests.Gameplay.Map
         public static IContentFiles Files(string file = null, Func<string, string> edit = null)
         {
             var maps = new Dictionary<string, string>();
-            foreach (string name in new[] { "BeltAndCinder", "BeltShape", "BeltNames" })
+            foreach (string name in new[] { "BeltAndCinder", "BeltShape", "BeltNames", "BeltRegions" })
             {
                 string text = GoldenFiles.Content($"Maps/{name}.json");
                 maps.Add(name, name == file ? edit(text) : text);

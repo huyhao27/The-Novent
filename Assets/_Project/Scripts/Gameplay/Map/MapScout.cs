@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
@@ -20,14 +21,17 @@ namespace Novent.Gameplay.Map
         private readonly Func<IFlyers> _flyers;
         private readonly IMapFog _fog;
         private readonly float _radius;
+        private readonly IReadOnlyList<MapRegion> _regions;
 
-        public MapScout(ITripMap map, IStation station, Func<IFlyers> flyers, IMapFog fog, float radius)
+        public MapScout(ITripMap map, IStation station, Func<IFlyers> flyers, IMapFog fog, float radius,
+            IReadOnlyList<MapRegion> regions)
         {
             _map = map;
             _station = station;
             _flyers = flyers;
             _fog = fog;
             _radius = radius;
+            _regions = regions;
         }
 
         public int Order => SimulationOrder.Map;
@@ -50,6 +54,13 @@ namespace Novent.Gameplay.Map
             {
                 var from = all[i].Position;
                 grid.Open(from, _radius);
+                for (var r = 0; scene.Id == SceneIds.Belt && r < _regions.Count; r++)
+                {
+                    if (!_fog.Areas.Contains(_regions[r].Id) && _regions[r].Contains(from))
+                    {
+                        _fog.Areas.Add(_regions[r].Id);
+                    }
+                }
                 for (var n = 0; isMarking && n < scene.Nodes.Count; n++)
                 {
                     var node = scene.Nodes[n];

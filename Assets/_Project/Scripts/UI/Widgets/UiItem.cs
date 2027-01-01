@@ -56,7 +56,10 @@ namespace Novent.UI.Widgets
 
         [SerializeField, Range(0f, 1f)] private float _dimmedAlpha = 0.5f;
 
+        private const float SwatchScale = 0.45f;
+
         private bool _isCream;
+        private Color? _iconColor;
         private bool _isHovered;
         private bool _isFocused;
 
@@ -109,6 +112,7 @@ namespace Novent.UI.Widgets
                 var sprite = model.IsEmpty ? null : UiIcons.Find(_theme, model.IconId);
                 _icon.sprite = sprite;
                 _icon.enabled = sprite != null;
+                BindSwatch(sprite == null && _theme != null ? model.Swatch : null);
             }
             Set(_title, model.Title);
             Set(_subtitle, model.Subtitle);
@@ -133,6 +137,26 @@ namespace Novent.UI.Widgets
             {
                 _selectMark.SetActive(model.IsSelected);
             }
+        }
+
+        // A flat square in place of a picture; the icon gets its own colour and size back afterwards.
+        private void BindSwatch(ColorRole? swatch)
+        {
+            if (swatch.HasValue)
+            {
+                _iconColor ??= _icon.color;
+                _icon.color = _theme.Color(swatch.Value);
+                _icon.enabled = true;
+            }
+            else if (_iconColor.HasValue)
+            {
+                _icon.color = _iconColor.Value;
+            }
+            else
+            {
+                return;
+            }
+            _icon.transform.localScale = Vector3.one * (swatch.HasValue ? SwatchScale : 1f);
         }
 
         public void OnSelect(BaseEventData eventData)

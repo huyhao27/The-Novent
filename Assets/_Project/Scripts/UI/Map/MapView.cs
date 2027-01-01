@@ -123,7 +123,7 @@ namespace Novent.UI.Map
                 {
                     _fogCover = MapFogGraphic.Under(_ground.transform);
                 }
-                _fogCover.Show(_fog.Of(scene), scene, _projection);
+                _fogCover.Show(_fog.Of(scene), scene, _projection, _theme, _span <= 0f);
             }
             MapSigns.Collect(scene, _memory, _text, _signs);
             ShowSigns();

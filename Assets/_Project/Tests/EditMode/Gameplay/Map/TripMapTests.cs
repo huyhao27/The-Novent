@@ -106,7 +106,7 @@ namespace Novent.Tests.Gameplay.Map
         public void Scout_FlyingNear_MarksOreOnceTheMooringWorksAndKeepsItForTheDay()
         {
             var fog = new MapFog();
-            var scout = new MapScout(_map, _progress, () => _crew, fog, 10f);
+            var scout = new MapScout(_map, _progress, () => _crew, fog, 10f, MapTestContent.Builder.Regions);
             Fly();
             _progress.Rooms.Remove(GameIds.RoomMooring);
             MapNode rock = _map.Current.Nodes.First(candidate => candidate.Definition.Kind != "Loose");
@@ -126,10 +126,31 @@ namespace Novent.Tests.Gameplay.Map
         }
 
         [Test]
+        public void Scout_InARegion_NamesItAndEveryRegionHasItsLabel()
+        {
+            var fog = new MapFog();
+            var scout = new MapScout(_map, _progress, () => _crew, fog, 10f, MapTestContent.Builder.Regions);
+            Begin();
+            var labels = _map.Current.Marks.Where(mark => mark.Kind == "AreaLabel").ToList();
+            Assert.That(MapTestContent.Builder.Regions.Select(region => region.Id),
+                Is.EquivalentTo(labels.Select(mark => mark.Id)));
+            MapMark home = labels.First(mark => MapTestContent.Builder.Regions.Any(
+                region => region.Id == mark.Id && region.Contains(mark.Position)));
+            _flyer.Position = home.Position;
+
+            scout.Step(Step);
+
+            Assert.That(fog.Areas, Is.EqualTo(new[] { home.Id }));
+            var again = new MapFog();
+            again.Restore(fog.Capture());
+            Assert.That(again.Areas, Is.EqualTo(new[] { home.Id }));
+        }
+
+        [Test]
         public void Scout_FarAway_MarksNothing()
         {
             _progress.Rooms.Add(GameIds.RoomMooring);
-            var scout = new MapScout(_map, _progress, () => _crew, new MapFog(), 10f);
+            var scout = new MapScout(_map, _progress, () => _crew, new MapFog(), 10f, MapTestContent.Builder.Regions);
             Begin();
             _flyer.Position = new Vector2(-1000f, -1000f);
 

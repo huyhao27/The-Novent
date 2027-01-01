@@ -50,6 +50,9 @@ namespace Novent.Gameplay.Map.Scenes
 
         public float RevealRadius => (float)_data.RevealRadius;
 
+        /// <summary>The named regions of the belt.</summary>
+        public IReadOnlyList<MapRegion> Regions => _data.Regions;
+
         public PowerSocketRules Sockets { get; }
 
         public int CacheUseLimit => _data.Belt.CacheUseLimit;
