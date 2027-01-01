@@ -73,6 +73,7 @@ namespace Novent.Tests.Gameplay.Expedition
             _rig.WaysHome.Complete(_rig.Me, option);
             _rig.Step();
             Assert.That(_rig.Expedition.Current, Is.Null);
+            Assert.That(_rig.Expedition.LastResult.ByBeacon, Is.True);
         }
     }
 }

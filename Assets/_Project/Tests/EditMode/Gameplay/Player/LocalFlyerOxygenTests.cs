@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Novent.Core.Events;
 using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Flow;
 using Novent.Gameplay.Shared.Player;
 using NUnit.Framework;
 using UnityEngine;
@@ -23,6 +24,7 @@ namespace Novent.Tests.Gameplay.Player
         [TearDown]
         public void TearDown()
         {
+            TripCut.Playing = null;
             EventBusRegistry.ClearAll();
         }
 
@@ -57,6 +59,19 @@ namespace Novent.Tests.Gameplay.Player
             Assert.That(flyer.OxygenDrain, Is.EqualTo(drain).Within(Close));
             Assert.That(flyer.OxygenDrainMarks, Is.EqualTo(marks));
             Assert.That(flyer.Oxygen, Is.EqualTo(330f - drain).Within(Close));
+        }
+
+        [TestCase(0f, false)]
+        [TestCase(2f, false)]
+        [TestCase(2.2f, true)]
+        public void Step_OnTheWayOut_OxygenWaitsForControl(float second, bool isDraining)
+        {
+            var flyer = _rig.Launch();
+            TripCut.Playing = TripCut.Of(true, 1, false).At(second);
+
+            _rig.Run(50);
+
+            Assert.That(flyer.Oxygen, Is.EqualTo(isDraining ? 329f : 330f).Within(Close));
         }
 
         [Test]

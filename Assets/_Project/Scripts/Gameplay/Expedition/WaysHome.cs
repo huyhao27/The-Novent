@@ -123,7 +123,7 @@ namespace Novent.Gameplay.Expedition
 
         public void Complete(IInteractionActor actor, in InteractionOption option)
         {
-            _requests.Send(new EndTripRequest { Outcome = TripOutcome.Returned });
+            _requests.Send(new EndTripRequest { Outcome = TripOutcome.Returned, ByBeacon = option.Kind == InteractionKinds.Recall });
         }
 
         private bool IsInCorridor(Vector2 position)

@@ -36,6 +36,12 @@ namespace Novent.Gameplay.Shared.Flow
         /// <summary>The cut on this machine right now with its second, for the views; null between cuts.</summary>
         public static TripCut? Playing { get; set; }
 
+        /// <summary>
+        /// This machine's player is still on the way out: their Oxy waits, as the web's whole simulation does.
+        /// Nobody else waits for them.
+        /// </summary>
+        public static bool HoldsPlayer => Playing is { IsOut: true } cut && cut.Time < cut.Free;
+
         public bool IsOut { get; }
 
         /// <summary>Reduced motion: only the light.</summary>

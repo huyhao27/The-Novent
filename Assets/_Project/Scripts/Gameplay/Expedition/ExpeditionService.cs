@@ -42,6 +42,7 @@ namespace Novent.Gameplay.Expedition
         private readonly HashSet<PlayerId> _readyToDepart = new();
         private int _tripIndex;
         private bool _isReturning;
+        private bool _isRecalled;
         private bool _hasRescued;
 
         public ExpeditionService(
@@ -440,7 +441,11 @@ namespace Novent.Gameplay.Expedition
             switch (request.Outcome)
             {
                 case TripOutcome.Returned:
-                    _isReturning |= _crew.TryGetPosition(sender, out var position) && _waysHome.IsAtExit(position);
+                    if (!_isReturning && _crew.TryGetPosition(sender, out var position) && _waysHome.IsAtExit(position))
+                    {
+                        _isReturning = true;
+                        _isRecalled = request.ByBeacon;
+                    }
                     break;
                 case TripOutcome.OutOfOxygen:
                     _outOfOxygen.Add(sender);
@@ -521,6 +526,7 @@ namespace Novent.Gameplay.Expedition
         private void End(TripOutcome outcome)
         {
             var result = new TripResult { Outcome = outcome, TripIndex = _tripIndex, Seconds = Elapsed, HasRescued = _hasRescued };
+            result.ByBeacon = outcome == TripOutcome.Returned && _isRecalled;
             var players = _crew.Players;
             var bottlesLeft = new int[players.Count];
             for (var i = 0; i < players.Count; i++)

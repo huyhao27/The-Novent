@@ -7,5 +7,8 @@ namespace Novent.Gameplay.Shared.Expedition
     public struct EndTripRequest
     {
         public TripOutcome Outcome;
+
+        /// <summary>Returned by the hold at a recall beacon, not by flying home.</summary>
+        public bool ByBeacon;
     }
 }
