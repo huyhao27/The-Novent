@@ -261,14 +261,13 @@ namespace Novent.Gameplay.Visuals.Art
             }
         }
 
-        // BS-1_Scrapmaw_<Pose> for the body, BS-1_Scrapmaw_Anchor<N|S|E>[_Broken|_Cracked] and _Core for the parts.
+        // BS-1_Scrapmaw_Anchor<N|S|E>[_Broken|_Cracked] and _Core. The body is a model and has no pictures.
         private static void BindBoss(ArtRow row, string[] parts, Action<string, string, ArtRow> add)
         {
             if (parts.Length < 3)
             {
                 return;
             }
-            var boss = parts[0];
             if (parts[2].StartsWith("Anchor", StringComparison.Ordinal) || parts[2] == "Core")
             {
                 var id = VisualIds.BossPartPrefix + parts[2];
@@ -278,15 +277,8 @@ namespace Novent.Gameplay.Visuals.Art
                 {
                     add(VisualIds.BossPartPrefix + "Anchor", state, row);
                     // The anchors' creature ids, from the map's NEO-N/S/E marks.
-                    add($"{boss}:NEO-{parts[2].Substring("Anchor".Length)}", state, row);
+                    add($"{parts[0]}:NEO-{parts[2].Substring("Anchor".Length)}", state, row);
                 }
-                return;
-            }
-            var pose = string.Join("_", parts, 2, parts.Length - 2);
-            add(boss, pose, row);
-            if (pose == "Phase1")
-            {
-                add(boss, VisualStates.Default, row);
             }
         }
 

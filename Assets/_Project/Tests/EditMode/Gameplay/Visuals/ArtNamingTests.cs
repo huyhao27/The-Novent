@@ -44,8 +44,6 @@ namespace Novent.Tests.Gameplay.Visuals
         [TestCase("DL-G01", "Telegraphing", "DL-G01_Driftmoth_Alert")]
         [TestCase("DL-G05", "Attacking", "DL-G05_ArcEel_Attack")]
         [TestCase("DL-G05", "Attack2", "DL-G05_ArcEel_Attack2")]
-        [TestCase("BS-1", "default", "BS-1_Scrapmaw_Phase1")]
-        [TestCase("BS-1", "Phase2_Attack_Left", "BS-1_Scrapmaw_Phase2_Attack_Left")]
         [TestCase("BS-1/AnchorS", "cracked", "BS-1_Scrapmaw_AnchorS_Cracked")]
         [TestCase("BS-1:NEO-N", "broken", "BS-1_Scrapmaw_AnchorN_Broken")]
         [TestCase("ingrid_tap_trung", "default", "CHR_Ingrid_Portrait_Focused")]
