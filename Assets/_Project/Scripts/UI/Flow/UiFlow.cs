@@ -38,6 +38,7 @@ namespace Novent.UI.Flow
         private StationQueue _queue;
         private RoomDoor _door;
         private StationScreen _shown;
+        private string _wakeAfterFilm;
 
         private void Start()
         {
@@ -66,6 +67,12 @@ namespace Novent.UI.Flow
                 PlaceFade.Play();
             }
             _inbox.MarkPlace(_flow.Current);
+            if (_flow.Current == GameScene.Station && Services.TryGet<WorldStarter>(out var starter) && starter.TakeOpeningFilm())
+            {
+                // A guest can finish the shared wake-up while the host's local film is still playing.
+                _wakeAfterFilm = _story.PendingSceneId == DialogueScript.WakeUpSceneId ? _story.PendingSceneId : null;
+                _panels.PlayOpeningFilm();
+            }
         }
 
         private void OnEnable()
@@ -131,6 +138,17 @@ namespace Novent.UI.Flow
             }
             if (_panels.Top != null)
             {
+                return;
+            }
+            if (_wakeAfterFilm != null)
+            {
+                var wake = _wakeAfterFilm;
+                _wakeAfterFilm = null;
+                if (_story.PendingSceneId == wake)
+                {
+                    _queue.MarkShown(StationScreen.Dialogue);
+                }
+                _panels.Open<DialoguePanel>(panel => panel.Play(wake));
                 return;
             }
             _shown = _queue.Next();

@@ -28,5 +28,6 @@ namespace Novent.Gameplay.Shared.Input
         NextPage,
         ResetSetting,
         Run,
+        FilmAdvance,
     }
 }

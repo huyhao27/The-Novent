@@ -15,6 +15,8 @@ namespace Novent.UI.Menu
         private readonly ISessionLauncher _launcher;
         private readonly ISceneFlow _flow;
         private bool _isStarting;
+        private bool _isNewWorld;
+        private bool _hasOpeningFilm;
 
         public WorldStarter(IWorldLibrary worlds, ISessionLauncher launcher, ISceneFlow flow)
         {
@@ -34,28 +36,39 @@ namespace Novent.UI.Menu
                 return false;
             }
             onCreated?.Invoke();
-            return Start(world, mode);
+            return Start(world, mode, isNewWorld: true);
         }
 
         public bool TryContinue(string name, PlayMode mode)
         {
-            return _worlds.TryOpen(name, out var world) && Start(world, mode);
+            return _worlds.TryOpen(name, out var world) && Start(world, mode, isNewWorld: false);
+        }
+
+        /// <summary>Consumes this machine's new-world handoff on its initial arrival in the station.</summary>
+        public bool TakeOpeningFilm()
+        {
+            var hasFilm = _hasOpeningFilm;
+            _hasOpeningFilm = false;
+            return hasFilm;
         }
 
         public void JoinCode(string code)
         {
+            _isNewWorld = _hasOpeningFilm = false;
             _isStarting = true;
             _launcher.JoinRelay(code?.Trim());
         }
 
         public void JoinAddress(string address, ushort port)
         {
+            _isNewWorld = _hasOpeningFilm = false;
             _isStarting = true;
             _launcher.JoinDirect(address?.Trim(), port);
         }
 
         public void Cancel()
         {
+            _isNewWorld = _hasOpeningFilm = false;
             _isStarting = false;
             _launcher.Leave();
         }
@@ -65,8 +78,10 @@ namespace Novent.UI.Menu
             _launcher.StatusChanged -= HandleStatus;
         }
 
-        private bool Start(WorldInfo world, PlayMode mode)
+        private bool Start(WorldInfo world, PlayMode mode, bool isNewWorld)
         {
+            _hasOpeningFilm = false;
+            _isNewWorld = isNewWorld;
             _isStarting = true;
             switch (mode)
             {
@@ -94,6 +109,7 @@ namespace Novent.UI.Menu
             if (status.State == SessionState.Failed)
             {
                 _isStarting = false;
+                _isNewWorld = false;
                 Failed?.Invoke(status.Error);
             }
             else if (status.State == SessionState.Running)
@@ -101,8 +117,10 @@ namespace Novent.UI.Menu
                 _isStarting = false;
                 if (status.IsHost)
                 {
+                    _hasOpeningFilm = _isNewWorld;
                     _flow.GoTo(GameScene.Station);
                 }
+                _isNewWorld = false;
             }
         }
     }

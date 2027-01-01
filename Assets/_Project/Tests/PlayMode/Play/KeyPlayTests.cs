@@ -33,6 +33,7 @@ namespace Novent.Tests.Play
     {
         private const string Pictures = "Logs/KeyPlay";
         private const float LoadSeconds = 40f;
+        private const string SkipFilm = "Bỏ qua [Esc]";
 
         private static readonly Vector2 s_bed = new(-6.4f, 8.9f);
         private static readonly Vector2 s_airlock = new(5.86f, 4.32f);
@@ -195,6 +196,11 @@ namespace Novent.Tests.Play
             yield return Click("Bắt đầu");
             yield return Look("new-world");
             yield return Click("Bắt đầu");
+            yield return Until(() => PlayDriver.FindButton(SkipFilm) != null, "the opening film", LoadSeconds);
+            yield return Tap(Key.Escape);
+            yield return Until(() => PlayDriver.FindButton(SkipFilm) == null, "the opening film to close", 2f);
+            yield return Until(() => PlayDriver.FindButton("Bỏ qua") != null || PlayDriver.FindButton("Esc Bỏ qua") != null,
+                "the wake-up dialogue", LoadSeconds);
             yield return AtStation();
         }
 
@@ -202,6 +208,7 @@ namespace Novent.Tests.Play
         {
             yield return Until(() => SceneManager.GetActiveScene().name == "Station" && Services.TryGet<IWalker>(out _), "the station", LoadSeconds);
             yield return Wait(3f);
+            Assert.IsNull(PlayDriver.FindButton(SkipFilm), "The opening film must not play on continuing a saved world.");
             yield return Look("station");
             yield return Talk();
         }

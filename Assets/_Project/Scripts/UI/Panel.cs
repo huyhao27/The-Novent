@@ -37,7 +37,7 @@ namespace Novent.UI
 
         public PanelLayer Layer => _layer;
 
-        public bool IsFullScreen => _isFullScreen;
+        public virtual bool IsFullScreen => _isFullScreen;
 
         public bool TakesInput => _takesInput && _layer == PanelLayer.Screen;
 

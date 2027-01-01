@@ -24,11 +24,14 @@ namespace Novent.Gameplay.Audio
         private SoundDirector _director;
         private MusicOutput _music;
         private MasterBus _bus;
+        private OpeningFilmAudio _openingFilm;
         private float _searchAt;
 
         public void Bind(SoundCatalog catalog, MixSettings mix, MusicSettings music, CueSettings cues)
         {
             var library = new SoundLibrary(catalog);
+            _openingFilm = new OpeningFilmAudio(library, transform);
+            Services.Register<IOpeningFilmAudio>(_openingFilm);
             var random = new Random();
             var levels = new MixLevels(mix);
             _music = new MusicOutput(library, levels, transform, () => AudioSettings.dspTime, music.OpenCutoff);
@@ -48,6 +51,10 @@ namespace Novent.Gameplay.Audio
 
         private void OnDestroy()
         {
+            if (Services.TryGet<IOpeningFilmAudio>(out var registered) && registered == _openingFilm)
+            {
+                Services.Unregister<IOpeningFilmAudio>();
+            }
             _director?.Dispose();
         }
 
@@ -64,7 +71,9 @@ namespace Novent.Gameplay.Audio
             }
             var deltaTime = Mathf.Min(Time.unscaledDeltaTime, MaxStep);
             _world.Refresh();
-            _director.Step(deltaTime, AudioSettings.dspTime, Services.TryGet(out IAudioLevels levels) ? levels : null);
+            Services.TryGet(out IAudioLevels levels);
+            _openingFilm.Step(deltaTime, levels);
+            _director.Step(deltaTime, AudioSettings.dspTime, levels, _openingFilm.IsPlaying);
             _music.Step(deltaTime);
         }
 
