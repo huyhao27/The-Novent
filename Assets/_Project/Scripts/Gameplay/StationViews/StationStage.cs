@@ -4,6 +4,7 @@ using Novent.Core;
 using Novent.Core.Events;
 using Novent.Core.Requests;
 using Novent.Core.Session;
+using Novent.Gameplay.Shared.Flow;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Common;
@@ -65,6 +66,7 @@ namespace Novent.Gameplay.StationViews
         private ICameraRig _camera;
         private ICharacterVisual _body;
         private WalkerView _walker;
+        private CrewWalkers _others;
         private StationCameraTarget _view;
         private StationRoomViews _rooms;
         private OxygenPumpView _pump;
@@ -160,6 +162,7 @@ namespace Novent.Gameplay.StationViews
         private void Update()
         {
             _walker.Refresh();
+            _others.Refresh();
             // Gone to the port or outside: the picture stays until the next scene takes over.
             if (_presence.IsInside)
             {
@@ -221,6 +224,7 @@ namespace Novent.Gameplay.StationViews
             _body = factory.CreateCharacter(transform, CharacterId(), _settings.CharacterAccent);
             ActorLayer.Lift(_body.Root);
             _walker = new WalkerView(walker, Services.Get<ISimulation>(), _body);
+            _others = new CrewWalkers(transform, nameof(GameScene.Station), _settings.CharacterAccent, ActorLayer.Lift);
             _view = new StationCameraTarget(_walker, _camera, _settings);
             _canvas = new StationCanvas(transform, _shapeShader, _content);
             _light = new StationLight(_plan, _content, _settings.Light, _canvas.Vfx);

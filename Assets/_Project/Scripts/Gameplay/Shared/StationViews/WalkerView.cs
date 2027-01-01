@@ -26,17 +26,24 @@ namespace Novent.Gameplay.Shared.StationViews
         private const float JogSpeed = 2.3f;
 
         private readonly ICharacterVisual _body;
+        private readonly bool _isLocal;
         private readonly StepCounter _steps = new();
         private readonly float _cadence;
         private readonly float _jogFrom;
 
-        public WalkerView(IWalker walker, ISimulation simulation, ICharacterVisual body)
+        /// <param name="characterId">Null = the local player, who also makes the footstep sounds.</param>
+        public WalkerView(IWalker walker, ISimulation simulation, ICharacterVisual body, string characterId = null)
         {
+            _isLocal = characterId == null;
             _walker = walker;
             _simulation = simulation;
             _body = body;
             _body.SetSuit(CharacterSuit.Station);
-            _cadence = Services.TryGet<ICharacterChoice>(out var choice) && choice.LocalCharacterId == VisualIds.CharacterNiamh
+            if (characterId == null && Services.TryGet<ICharacterChoice>(out var choice))
+            {
+                characterId = choice.LocalCharacterId;
+            }
+            _cadence = characterId == VisualIds.CharacterNiamh
                 ? NiamhCadence
                 : VietCadence;
             _jogFrom = (WalkSpeed + JogSpeed) * 0.5f;
@@ -67,7 +74,7 @@ namespace Novent.Gameplay.Shared.StationViews
             // A held simulation keeps the last velocity; without this the body runs on the spot behind a dialogue.
             var speed = _simulation.IsPaused ? 0f : _walker.Velocity.magnitude;
             var pose = PoseAt(speed, _jogFrom);
-            if (_steps.Step(speed, _walker.StepRate * _cadence, Time.deltaTime))
+            if (_steps.Step(speed, _walker.StepRate * _cadence, Time.deltaTime) && _isLocal)
             {
                 EventBus<FootstepEvent>.Publish(new FootstepEvent(pose == CharacterPose.Jog));
             }

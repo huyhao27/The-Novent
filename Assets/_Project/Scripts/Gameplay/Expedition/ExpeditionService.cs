@@ -22,7 +22,7 @@ namespace Novent.Gameplay.Expedition
     /// The life of a trip: departure, moving between spaces, and the three ways it ends. It knows the
     /// modules that take part only as ITripParticipant.
     /// </summary>
-    public sealed class ExpeditionService : IExpedition, ISyncedStationOxygen, ISimulationSystem, IDisposable
+    public sealed class ExpeditionService : IExpedition, ITripMirror, ISyncedStationOxygen, ISimulationSystem, IDisposable
     {
         private readonly IRequestChannel _requests;
         private readonly IDayCycleAuthority _day;
@@ -269,6 +269,11 @@ namespace Novent.Gameplay.Expedition
                 _session.PlayerLeft -= HandlePlayerLeft;
                 _oxygen.StopAll();
                 _readyToDepart.Clear();
+                // A followed trip ends with the session that told it.
+                if (Current != null)
+                {
+                    Clear();
+                }
             }
             _session = current;
             _session.PlayerLeft += HandlePlayerLeft;
@@ -560,6 +565,54 @@ namespace Novent.Gameplay.Expedition
             _day.CompletePhase();
             EventBus<TripEndedEvent>.Publish(new TripEndedEvent(result));
             EventBus<CheckpointReachedEvent>.Publish(new CheckpointReachedEvent());
+        }
+
+        public TripHeader ReadHeader()
+        {
+            var trip = Current;
+            return trip == null
+                ? new TripHeader { SceneId = "" }
+                : new TripHeader
+                {
+                    IsRunning = true,
+                    TripIndex = trip.TripIndex,
+                    Seed = trip.Seed,
+                    Phase = (int)trip.Phase,
+                    SceneId = _crew.Scene?.Id ?? "",
+                    Elapsed = Elapsed
+                };
+        }
+
+        // The client joins the trip to fly and to see it; the host alone steps and settles it.
+        public void Follow(in TripHeader header)
+        {
+            if (_crew.IsHost)
+            {
+                return;
+            }
+            FollowSession();
+            if (Current != null && (!header.IsRunning || Current.TripIndex != header.TripIndex))
+            {
+                Clear();
+            }
+            if (!header.IsRunning)
+            {
+                return;
+            }
+            _tripIndex = header.TripIndex;
+            Elapsed = header.Elapsed;
+            if (Current == null)
+            {
+                Current = new TripContext(header.TripIndex, header.Seed, (DayPhase)header.Phase);
+                for (var i = 0; i < _participants.Count; i++)
+                {
+                    _participants[i].BeginTrip(Current);
+                }
+                EnterScene();
+                EventBus<TripStartedEvent>.Publish(new TripStartedEvent(Current));
+                EventBus<TripSceneChangedEvent>.Publish(new TripSceneChangedEvent(null, _crew.Scene.Id));
+            }
+            _crew.MoveTo(header.SceneId);
         }
 
         private void Clear()

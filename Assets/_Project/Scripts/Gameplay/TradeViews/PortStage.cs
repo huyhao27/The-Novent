@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Novent.Core;
 using Novent.Core.Session;
+using Novent.Gameplay.Shared.Flow;
 using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Content;
@@ -40,6 +41,7 @@ namespace Novent.Gameplay.TradeViews
         private IWalker _body;
         private IInteractions _interactions;
         private WalkerView _walker;
+        private CrewWalkers _others;
         private FabricatorView _fabricator;
         private CareView _care;
         private CounterView _counter;
@@ -97,6 +99,7 @@ namespace Novent.Gameplay.TradeViews
         private void Update()
         {
             _walker.Refresh();
+            _others.Refresh();
             var session = _trade.Session;
             RefreshVipSpeech();
             _vipShip.Refresh();
@@ -165,6 +168,7 @@ namespace Novent.Gameplay.TradeViews
             var body = factory.CreateCharacter(transform, CharacterId(), _settings.CharacterAccent);
             BrightSprite.Lift(body.Root);
             _walker = new WalkerView(_body, Services.Get<ISimulation>(), body);
+            _others = new CrewWalkers(transform, nameof(GameScene.Port), _settings.CharacterAccent, BrightSprite.Lift);
             _hand = new GoodsView(kit);
             _canvas = new PortCanvas(transform, _shapeShader, content);
             _light = new PortLight(layout, content, _settings, _canvas.Vfx, _painting);

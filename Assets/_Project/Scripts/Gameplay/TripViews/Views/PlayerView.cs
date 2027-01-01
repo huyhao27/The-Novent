@@ -58,26 +58,27 @@ namespace Novent.Gameplay.TripViews
         private void Draw(IFlyer flyer, int seat, in TripFrame frame)
         {
             var isLocal = flyer == Kit.Game.Flyers.Local;
-            // Only the local belt is known here; the others' tools come with the network layer.
+            var remote = flyer as IRemoteBody;
             var belt = isLocal ? Kit.Game.Gear.Belt : null;
             if (isLocal)
             {
                 var isBusy = belt != null && (belt.IsBeamActive || belt.CooldownRatio > 0f);
                 _aimLeft = isBusy ? AimSeconds : _aimLeft - frame.DeltaTime;
             }
-            var character = CharacterRoster.OfPlayer(_session, _choice, flyer.Owner);
+            var character = remote?.CharacterId ?? CharacterRoster.OfPlayer(_session, _choice, flyer.Owner);
             var body = _bodies.Use((flyer.Owner, character));
             var position = Vector2.LerpUnclamped(flyer.PreviousPosition, flyer.Position, frame.Alpha);
             var speed = flyer.Velocity.magnitude;
-            var aim = belt != null ? belt.Aim : flyer.Facing;
+            var aim = belt?.Aim ?? remote?.Aim ?? flyer.Facing;
+            var tool = isLocal ? belt?.ActiveToolId : string.IsNullOrEmpty(remote?.ToolId) ? null : remote.ToolId;
 
             var sink = isLocal && TripCut.Playing is { } cut ? cut.Sink : 0f;
             // Under the floor the painted deck hides them.
             body.SetPosition(position, -SinkDepth * sink);
             body.SetFacing(flyer.Facing);
-            body.SetAim(aim, isLocal && _aimLeft > 0f);
+            body.SetAim(aim, isLocal ? _aimLeft > 0f : remote?.IsAiming ?? false);
             body.SetPose(PlayerLook.PoseOf(flyer.State, speed));
-            body.SetHeldTool(belt?.ActiveToolId, LevelOf(belt?.ActiveToolId));
+            body.SetHeldTool(tool, isLocal ? LevelOf(tool) : remote?.ToolLevel ?? 0);
             LeaveGhosts(flyer, body, seat, frame.DeltaTime);
             body.SetVisible(PlayerLook.IsShown(flyer.IsInvulnerable && !Kit.Comfort.IsFlickerReduced, frame.Time));
             body.SetAlpha(flyer.IsInvulnerable && Kit.Comfort.IsFlickerReduced ? PlayerLook.SafeAlpha : 1f);

@@ -48,6 +48,8 @@ namespace Novent.Gameplay.Expedition
 
         public MapScene Scene => _map()?.Current;
 
+        public void MoveTo(string sceneId) => (_map() as IMovableMap)?.MoveTo(sceneId);
+
         public bool IsLocal(PlayerId player)
         {
             return player == _session().LocalPlayer;

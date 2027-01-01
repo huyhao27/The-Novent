@@ -38,6 +38,7 @@ namespace Novent.Net
         private UnityTransport _transport;
         private NgoSession _session;
         private RequestRelay _requestRelay;
+        private CrewRelay _crewRelay;
         private HostOptions _hostOptions;
         // Bumped by every start and Leave so a late timeout of an abandoned join is ignored.
         private int _attempt;
@@ -508,6 +509,7 @@ namespace Novent.Net
             {
                 _requestRelay = new RequestRelay(_network, requests);
             }
+            _crewRelay = new CrewRelay(_network);
             if (Services.TryGet<SceneLoader>(out var scenes))
             {
                 // Clients never load gameplay scenes themselves; NGO moves them with the host.
@@ -537,6 +539,8 @@ namespace Novent.Net
             Services.Register<INetSession>(new OfflineSession(seed));
             _requestRelay?.Dispose();
             _requestRelay = null;
+            _crewRelay?.Dispose();
+            _crewRelay = null;
             if (Services.TryGet<SceneLoader>(out var scenes))
             {
                 scenes.NetworkLoader = null;

@@ -21,7 +21,7 @@ namespace Novent.Gameplay.Map
     /// The running trip's belt and Cinder, both built at the start, and what changed in them since. Every machine
     /// builds the same map; the changing methods are for the host's request handlers.
     /// </summary>
-    public sealed class TripMap : ITripMap, ITripParticipant, ISimulationSystem, IDisposable
+    public sealed class TripMap : ITripMap, IMovableMap, ITripParticipant, ISimulationSystem, IDisposable
     {
         private readonly MapBuilder _builder;
         private readonly IStorage _storage;

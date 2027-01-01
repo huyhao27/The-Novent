@@ -62,6 +62,7 @@ namespace Novent.Gameplay.Expedition
             Services.Get<ISimulation>().Add(_expedition);
             Services.Get<IInteractions>().AddProvider(_waysHome);
             Services.Register<IExpedition>(_expedition);
+            Services.Register<ITripMirror>(_expedition);
             Services.Register<IStationOxygen>(_expedition);
             Services.Register<ISyncedStationOxygen>(_expedition);
         }
@@ -70,6 +71,7 @@ namespace Novent.Gameplay.Expedition
         {
             Services.Unregister<ISyncedStationOxygen>();
             Services.Unregister<IStationOxygen>();
+            Services.Unregister<ITripMirror>();
             Services.Unregister<IExpedition>();
             if (_expedition == null)
             {

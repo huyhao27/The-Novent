@@ -1,0 +1,168 @@
+using System;
+using System.Collections.Generic;
+using Novent.Core;
+using Novent.Gameplay.Shared.Expedition;
+using Novent.Gameplay.Shared.Player;
+using Unity.Collections;
+using Unity.Netcode;
+
+namespace Novent.Net
+{
+    /// <summary>
+    /// Every network tick a client tells the host where it is, and the host tells every client where
+    /// everyone is and which trip is running. Lost packets do not matter and late joiners need nothing
+    /// else: the next tick says it all again.
+    /// </summary>
+    public sealed class CrewRelay : IDisposable
+    {
+        private const string UpName = "Novent.Crew";
+        private const string DownName = "Novent.CrewAll";
+        private const int MaxPlayers = 8;
+        private const int BufferSize = 1200;
+
+        private readonly NetworkManager _network;
+        private readonly Func<ICrewMirror> _crew;
+        private readonly Func<ITripMirror> _trip;
+        private readonly Dictionary<ulong, CrewSample> _latest = new();
+        private readonly List<CrewSample> _all = new(MaxPlayers);
+        private readonly List<CrewSample> _others = new(MaxPlayers);
+
+        public CrewRelay(NetworkManager network)
+            : this(network,
+                () => Services.TryGet<ICrewMirror>(out var crew) ? crew : null,
+                () => Services.TryGet<ITripMirror>(out var trip) ? trip : null)
+        {
+        }
+
+        public CrewRelay(NetworkManager network, Func<ICrewMirror> crew, Func<ITripMirror> trip)
+        {
+            _network = network != null ? network : throw new ArgumentNullException(nameof(network));
+            _crew = crew ?? throw new ArgumentNullException(nameof(crew));
+            _trip = trip ?? throw new ArgumentNullException(nameof(trip));
+            if (_network.IsServer)
+            {
+                _network.CustomMessagingManager.RegisterNamedMessageHandler(UpName, HandleUp);
+            }
+            else
+            {
+                _network.CustomMessagingManager.RegisterNamedMessageHandler(DownName, HandleDown);
+            }
+            _network.NetworkTickSystem.Tick += Send;
+        }
+
+        public void Dispose()
+        {
+            if (_network.NetworkTickSystem != null)
+            {
+                _network.NetworkTickSystem.Tick -= Send;
+            }
+            _network.CustomMessagingManager?.UnregisterNamedMessageHandler(UpName);
+            _network.CustomMessagingManager?.UnregisterNamedMessageHandler(DownName);
+            _latest.Clear();
+            _others.Clear();
+            _crew()?.Apply(_others);
+        }
+
+        private void Send()
+        {
+            var crew = _crew();
+            if (crew == null)
+            {
+                return;
+            }
+            if (_network.IsServer)
+            {
+                SendDown(crew);
+            }
+            else if (_network.IsConnectedClient)
+            {
+                var writer = new FastBufferWriter(BufferSize, Allocator.Temp);
+                try
+                {
+                    CrewCodec.Write(ref writer, crew.ReadLocal());
+                    _network.CustomMessagingManager.SendNamedMessage(
+                        UpName, NetworkManager.ServerClientId, writer, NetworkDelivery.UnreliableSequenced);
+                }
+                finally
+                {
+                    writer.Dispose();
+                }
+            }
+        }
+
+        private void SendDown(ICrewMirror crew)
+        {
+            _all.Clear();
+            _others.Clear();
+            _all.Add(crew.ReadLocal());
+            var connected = _network.ConnectedClientsIds;
+            for (var i = 0; i < connected.Count; i++)
+            {
+                if (_latest.TryGetValue(connected[i], out var sample))
+                {
+                    _all.Add(sample);
+                    _others.Add(sample);
+                }
+            }
+            crew.Apply(_others);
+            if (connected.Count < 2)
+            {
+                return;
+            }
+
+            var writer = new FastBufferWriter(BufferSize, Allocator.Temp, BufferSize * MaxPlayers);
+            try
+            {
+                var trip = _trip();
+                CrewCodec.Write(ref writer, trip != null ? trip.ReadHeader() : new TripHeader());
+                writer.WriteValueSafe((byte)_all.Count);
+                for (var i = 0; i < _all.Count; i++)
+                {
+                    CrewCodec.Write(ref writer, _all[i]);
+                }
+                for (var i = 0; i < connected.Count; i++)
+                {
+                    if (connected[i] != NetworkManager.ServerClientId)
+                    {
+                        // Fragmented only when a full room no longer fits one packet.
+                        _network.CustomMessagingManager.SendNamedMessage(DownName, connected[i], writer,
+                            writer.Length > BufferSize ? NetworkDelivery.ReliableFragmentedSequenced : NetworkDelivery.UnreliableSequenced);
+                    }
+                }
+            }
+            finally
+            {
+                writer.Dispose();
+            }
+        }
+
+        // The sender is the connection, never what the message says.
+        private void HandleUp(ulong senderId, FastBufferReader reader)
+        {
+            try
+            {
+                var sample = CrewCodec.Read(ref reader);
+                sample.Player = senderId;
+                _latest[senderId] = sample;
+            }
+            catch (OverflowException)
+            {
+                UnityEngine.Debug.LogWarning($"[Net] Crew sample from client {senderId} dropped: too short.");
+            }
+        }
+
+        private void HandleDown(ulong senderId, FastBufferReader reader)
+        {
+            var header = CrewCodec.ReadTrip(ref reader);
+            reader.ReadValueSafe(out byte count);
+            _others.Clear();
+            for (var i = 0; i < count; i++)
+            {
+                _others.Add(CrewCodec.Read(ref reader));
+            }
+            // The trip first: flyers are only drawn once this machine has its own.
+            _trip()?.Follow(header);
+            _crew()?.Apply(_others);
+        }
+    }
+}

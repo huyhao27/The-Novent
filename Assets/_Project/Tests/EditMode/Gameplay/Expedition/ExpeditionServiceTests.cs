@@ -8,6 +8,7 @@ using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Storage;
 using Novent.Tests.Gameplay.Chapter;
+using Novent.Gameplay.Shared.Map;
 using NUnit.Framework;
 
 namespace Novent.Tests.Gameplay.Expedition
@@ -265,6 +266,30 @@ namespace Novent.Tests.Gameplay.Expedition
             _rig.FlyHome();
 
             Assert.That(_rig.Storage.Count("RES-101"), Is.EqualTo(5));
+        }
+
+        [Test]
+        public void Follow_OnAClient_JoinsAndLeavesTheHostsTrip()
+        {
+            _rig.Session.IsHost = false;
+
+            _rig.Expedition.Follow(new TripHeader { IsRunning = true, TripIndex = 3, Seed = 9u, SceneId = SceneIds.Belt });
+
+            Assert.That(_rig.Expedition.Current.TripIndex, Is.EqualTo(3));
+            Assert.That(_rig.Expedition.Current.Seed, Is.EqualTo(9u));
+            Assert.That(_rig.Expedition.IsRunning, Is.False, "the host alone steps the trip");
+
+            _rig.Expedition.Follow(new TripHeader { SceneId = "" });
+
+            Assert.That(_rig.Expedition.Current, Is.Null);
+        }
+
+        [Test]
+        public void Follow_OnTheHost_DoesNothing()
+        {
+            _rig.Expedition.Follow(new TripHeader { IsRunning = true, TripIndex = 3, SceneId = SceneIds.Belt });
+
+            Assert.That(_rig.Expedition.Current, Is.Null);
         }
 
         [Test]

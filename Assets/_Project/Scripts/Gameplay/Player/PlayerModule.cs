@@ -15,6 +15,7 @@ using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Simulation;
 using Novent.Gameplay.Shared.Story;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Novent.Gameplay.Player
 {
@@ -35,6 +36,7 @@ namespace Novent.Gameplay.Player
         [NonSerialized] private PodInteractions _podInteractions;
         [NonSerialized] private TripPlayer _tripPlayer;
         [NonSerialized] private Walker _walker;
+        [NonSerialized] private CrewMirror _crew;
 
         public IReadOnlyList<Type> RequiredServices => s_required;
 
@@ -61,6 +63,11 @@ namespace Novent.Gameplay.Player
                     Story = Services.Get<IStory>
                 });
 
+            _crew = new CrewMirror(roster, _walker, numbers.BodyRadius, Services.Get<INetSession>,
+                () => SceneManager.GetActiveScene().name, Services.Get<ITripMap>);
+
+            Services.Register<ICrewMirror>(_crew);
+            Services.Register<IRemoteWalkers>(_crew);
             Services.Register<IFlyers>(roster);
             Services.Register<IFlyerRegistry>(roster);
             Services.Register<IRescuePods>(_pods);
@@ -70,6 +77,7 @@ namespace Novent.Gameplay.Player
             var simulation = Services.Get<ISimulation>();
             simulation.Add(_tripPlayer);
             simulation.Add(_walker);
+            simulation.Add(_crew);
         }
 
         public void Uninstall()
@@ -81,6 +89,7 @@ namespace Novent.Gameplay.Player
                 {
                     simulation.Remove(_tripPlayer);
                     simulation.Remove(_walker);
+                    simulation.Remove(_crew);
                 }
                 if (Services.TryGet<IExpedition>(out var expedition))
                 {
@@ -91,6 +100,8 @@ namespace Novent.Gameplay.Player
                     interactions.RemoveProvider(_podInteractions);
                 }
             }
+            Services.Unregister<ICrewMirror>();
+            Services.Unregister<IRemoteWalkers>();
             Services.Unregister<IWalker>();
             Services.Unregister<IRescuePods>();
             Services.Unregister<IFlyerRegistry>();
@@ -99,6 +110,7 @@ namespace Novent.Gameplay.Player
             _tripPlayer?.Dispose();
             _pods?.Dispose();
             _walker = null;
+            _crew = null;
             _tripPlayer = null;
             _podInteractions = null;
             _pods = null;
