@@ -68,13 +68,13 @@ namespace Novent.UI.Port
                     : state == MachineState.Hot ? ColorRole.Warning : ColorRole.Text);
             }
             SetActive(_jobRow != null ? _jobRow : (RectTransform)_job.transform, session.JobProductKey != null);
-            _job.SetRatio(session.JobProgress);
+            _job.SetRatio(session.DisplayJobProgress);
             ShowDial(session);
             _heat.SetVisible(session.HasMaintenance);
             _waste.SetVisible(session.HasMaintenance);
             if (session.HasMaintenance)
             {
-                Show(_heat, ref _shownHeat, session.Heat, session.MaxHeat,
+                Show(_heat, ref _shownHeat, session.DisplayHeat, session.MaxHeat,
                     session.MaxHeat > 0f ? session.HeatWarning / session.MaxHeat : 0f,
                     session.IsOverheated, session.Heat >= session.HeatWarning);
                 Show(_waste, ref _shownWaste, session.Waste, session.WasteCapacity, _wasteWarning,
@@ -109,7 +109,7 @@ namespace Novent.UI.Port
                 return;
             }
             _dial.transform.localPosition = point;
-            _dial.SetRatio(session.JobProgress);
+            _dial.SetRatio(session.DisplayJobProgress);
             _dial.SetSkin(isBlocked ? "MachineDial_Ring_Bad" : "MachineDial_Ring_Good",
                 isBlocked ? ColorRole.Danger : ColorRole.Text);
         }

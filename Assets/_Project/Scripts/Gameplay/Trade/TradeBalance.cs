@@ -166,6 +166,13 @@ namespace Novent.Gameplay.Trade
             RankThresholds = thresholds;
         }
 
+        internal double BaseCustomersAtRank(int rank)
+        {
+            // Chapter 1 currently supplies only the rank-one demand row.
+            return rank > 1 && _content.TryNumber("DemandProfile", "c1_rank" + rank.ToString(CultureInfo.InvariantCulture),
+                "BasePotentialCustomers", out var customers) ? Math.Round((double)customers, 6) : BaseCustomers;
+        }
+
         public int RankFor(int reputation)
         {
             var rank = 1;

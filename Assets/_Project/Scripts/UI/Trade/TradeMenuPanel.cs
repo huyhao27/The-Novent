@@ -1,4 +1,5 @@
 using Novent.Core;
+using Novent.Gameplay.Shared.DayCycle;
 using Novent.Core.Requests;
 using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.Storage;
@@ -17,7 +18,7 @@ namespace Novent.UI.Trade
                 Services.Get<ITrade>(),
                 Services.Get<IStorage>(),
                 Services.Get<IContentDatabase>(),
-                Services.Get<IRequestChannel>());
+                Services.Get<IRequestChannel>(), Services.Get<ITradePreparation>(), Services.Get<IDayCycle>());
         }
     }
 }

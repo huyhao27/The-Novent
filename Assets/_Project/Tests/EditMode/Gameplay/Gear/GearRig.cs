@@ -27,7 +27,7 @@ namespace Novent.Tests.Gameplay.Gear
         private readonly List<MapNode> _nodes = new();
 
         public GearRig(Action<FakeEquipment> setUp = null, INetSession session = null,
-            Func<Vector2, bool> isOnScreen = null)
+            Func<Vector2, bool> isOnScreen = null, int departureCrewCount = 1, ContentDatabase content = null)
         {
             EventBusRegistry.ClearAll();
             Session = session ?? new OfflineSession(1);
@@ -45,10 +45,10 @@ namespace Novent.Tests.Gameplay.Gear
             Flyers.Local = Flyer;
             Flyers.List.Add(Flyer);
             Gear = new GearSystem(
-                Content, Requests, Equipment, Commands, () => Session, () => Flyers, () => Creatures, new GearSettings(),
+                content ?? Content, Requests, Equipment, Commands, () => Session, () => Flyers, () => Creatures, new GearSettings(),
                 isOnScreen);
             Scene = new MapScene { Id = SceneIds.Belt, Geometry = Geometry, Nodes = _nodes };
-            Gear.BeginTrip(new TripContext(1, 1, default(DayPhase)));
+            Gear.BeginTrip(new TripContext(1, 1, default(DayPhase), departureCrewCount));
             Gear.EnterScene(Scene);
         }
 

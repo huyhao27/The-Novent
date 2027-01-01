@@ -61,7 +61,7 @@ namespace Novent.Tests.Gameplay.Audio
 
         public IPortLayout Layout => null;
 
-        public TradeReport LastReport => null;
+        public TradeReport LastReport { get; set; }
 
         public float Time => 0f;
 

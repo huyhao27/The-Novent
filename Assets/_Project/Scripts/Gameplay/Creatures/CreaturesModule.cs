@@ -41,19 +41,21 @@ namespace Novent.Gameplay.Creatures
         public void Install()
         {
             var settings = _config ? _config.Settings : new CreaturesSettings();
+            var expedition = Services.Get<IExpedition>();
             _system = new CreatureSystem(
                 Services.Get<IContentDatabase>(),
                 Services.Get<IFlyers>(),
                 Services.Get<IStory>(),
                 () => Services.Get<INetSession>(),
                 settings,
-                BehaviorRegistry.CreateDefault());
+                BehaviorRegistry.CreateDefault(),
+                expedition.IsHome);
             _bossRetries = new WorldSection<BossRetrySaveData>(Services.Get<SaveService>(), "bossRetries",
                 _system.CaptureBossRetries, _system.RestoreBossRetries);
             EventBus<TripEndedEvent>.Subscribe(HandleTripEnded);
             _requests = new CreatureRequests(Services.Get<IRequestChannel>(), _system, Services.Get<IEquipment>());
             Services.Get<ISimulation>().Add(_system);
-            Services.Get<IExpedition>().AddParticipant(_system);
+            expedition.AddParticipant(_system);
             Services.Register<ICreatures>(_system);
         }
 

@@ -124,7 +124,7 @@ namespace Novent.Gameplay.Gear
             _loot.BeginTrip(_flyers);
             var context = new ToolContext(
                 _owner, _content, _requests, Creatures, _equipment, Settings,
-                ReadResistanceScale(session.Players.Count), _isOnScreen);
+                ReadResistanceScale(trip.DepartureCrewCount), _isOnScreen);
             _belt = new Toolbelt(context, _registry, _equipment.LoadoutOf(_owner));
         }
 

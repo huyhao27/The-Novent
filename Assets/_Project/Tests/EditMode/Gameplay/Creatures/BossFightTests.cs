@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Novent.Core.Events;
+using Novent.Core.Session;
 using Novent.Gameplay.Creatures;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Common;
@@ -18,12 +19,14 @@ namespace Novent.Tests.Gameplay.Creatures
 
         private readonly List<CreatureHitEvent> _hits = new();
         private readonly List<BossDefeatedEvent> _defeats = new();
+        private readonly HashSet<PlayerId> _home = new();
         private CreatureTestWorld _world;
 
         [SetUp]
         public void SetUp()
         {
-            _world = new CreatureTestWorld(isExact: true, useProjectTables: true);
+            _home.Clear();
+            _world = new CreatureTestWorld(isExact: true, useProjectTables: true, isHome: _home.Contains);
             _hits.Clear();
             _defeats.Clear();
             EventBus<CreatureHitEvent>.Subscribe(_hits.Add);
@@ -45,6 +48,72 @@ namespace Novent.Tests.Gameplay.Creatures
 
             Assert.That(_world.System.Boss.IsFighting, Is.False);
             Assert.That(_world.System.Active.Select(c => c.Id), Is.EquivalentTo(new[] { "BS-1", North, "BS-1:NEO-S", "BS-1:NEO-E" }));
+        }
+
+        [TestCase(1, 1f)]
+        [TestCase(2, 1.6f)]
+        public void Boss_FightStarts_ScalesCoreAndEveryAnchorByOutsideCrew(int crewCount, float scale)
+        {
+            Start(42f, 6f);
+            if (crewCount == 2)
+            {
+                _world.AddPlayer(38f, 6f);
+            }
+
+            _world.Step();
+
+            Assert.That(Fight.Body.MaxHp, Is.EqualTo(Fight.Definition.CoreHp * scale).Within(0.001f));
+            Assert.That(Fight.Body.Hp, Is.EqualTo(Fight.Body.MaxHp));
+            foreach (var anchor in Fight.Anchors)
+            {
+                Assert.That(anchor.MaxHp, Is.EqualTo(Fight.Definition.AnchorHp * scale).Within(0.001f));
+                Assert.That(anchor.Hp, Is.EqualTo(anchor.MaxHp));
+            }
+        }
+
+        [Test]
+        public void Boss_SecondPlayerBoards_KeepsDamageAndScaleUntilNextFight()
+        {
+            var host = Start(42f, 6f);
+            var guest = _world.AddPlayer(38f, 6f);
+            _world.Hit(North, 5f);
+            var coreMax = Fight.Body.MaxHp;
+            var anchorHp = Target(North).Hp;
+            var anchorMax = Target(North).MaxHp;
+
+            // Boarding is recorded even while the remote flyer remains in the roster.
+            _home.Add(guest.Owner);
+            _world.Step();
+            Assert.That(Fight.IsFighting, Is.True);
+            Assert.That(Fight.Body.MaxHp, Is.EqualTo(coreMax));
+            Assert.That(Target(North).Hp, Is.EqualTo(anchorHp));
+            Assert.That(Target(North).MaxHp, Is.EqualTo(anchorMax));
+
+            host.Position = new Vector2(38f, 6f);
+            _world.Run(10.1f);
+            Assert.That(Fight.IsFighting, Is.False);
+            host.Position = new Vector2(42f, 6f);
+            _world.Step();
+            Assert.That(Fight.IsFighting, Is.True);
+            Assert.That(Fight.Body.MaxHp, Is.EqualTo(Fight.Definition.CoreHp));
+            Assert.That(Target(North).Hp, Is.EqualTo(Fight.Definition.AnchorHp));
+        }
+
+        [Test]
+        public void Boss_NearestFlyerSuffocates_TargetsTeammateAndKeepsFightProgress()
+        {
+            var near = Start(46f, 6f);
+            var teammate = _world.AddPlayer(42f, 6f);
+            _world.Step();
+            Assert.That(Fight.Target, Is.SameAs(near));
+            _world.Hit(North, 999f);
+
+            near.Oxygen = 0f;
+            _world.Run(10.1f);
+
+            Assert.That(Fight.Target, Is.SameAs(teammate));
+            Assert.That(Fight.IsFighting, Is.True);
+            Assert.That(Fight.AnchorsLeft, Is.EqualTo(2));
         }
 
         [Test]

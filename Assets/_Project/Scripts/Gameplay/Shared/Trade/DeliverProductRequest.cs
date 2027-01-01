@@ -7,5 +7,6 @@ namespace Novent.Gameplay.Shared.Trade
     public struct DeliverProductRequest
     {
         public int Dock;
+        public int OrderId;
     }
 }

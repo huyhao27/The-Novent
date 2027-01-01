@@ -2,11 +2,14 @@ using System.Linq;
 using NUnit.Framework;
 using Novent.Core.Events;
 using Novent.Core.Session;
+using Novent.Gameplay.Content;
 using Novent.Gameplay.Gear.Tools;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Creatures;
 using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Player;
+using Novent.Tests.Gameplay.Content;
 using UnityEngine;
 
 namespace Novent.Tests.Gameplay.Gear
@@ -291,6 +294,25 @@ namespace Novent.Tests.Gameplay.Gear
 
             Assert.That(CaptureRules.CheckTether(capture, tether, 0.7f, 1f).IsOk, Is.True);
             Assert.That(CaptureRules.CheckTether(capture, tether, 0.7f, 1.5f).IsOk, Is.False);
+        }
+
+        [TestCase(1, 100f, true)]
+        [TestCase(2, 87.5f, true)]
+        [TestCase(2, 87.6f, false)]
+        public void Hover_UsesDepartureCrewResistanceFromTheTable(int departureCrewCount, float hp, bool canCapture)
+        {
+            _rig.Dispose();
+            var tables = ProjectContent.Read("Tables", "*.csv");
+            // A level-one shot can just hold a 7.5-resistance moth at the 1.15 multiplier.
+            tables["EquipmentLevelStats"] = tables["EquipmentLevelStats"]
+                .Replace("tether_lv1,TOL-601,1,3,0.8,7,15,", "tether_lv1,TOL-601,1,3,0.8,7,8.625,");
+            _rig = new GearRig(departureCrewCount: departureCrewCount, content: new ContentDatabase(tables));
+            _rig.AddCreature(Moth, hp, 100f);
+
+            _rig.Step(new PlayerCommand { IsAiming = true, AimPoint = new Vector2(5.5f, 0f) });
+
+            Assert.That(_rig.Gear.Belt.HoverTargetId, Is.EqualTo("c"));
+            Assert.That(_rig.Gear.Belt.HoverVerdict.IsOk, Is.EqualTo(canCapture));
         }
 
         [Test]

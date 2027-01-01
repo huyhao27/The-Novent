@@ -107,6 +107,7 @@ namespace Novent.Net
             writer.WriteValueSafe(cue.Volume);
             writer.WriteValueSafe(cue.Pitch);
             writer.WriteValueSafe(cue.FadeSeconds);
+            writer.WriteValueSafe(cue.Variant);
             for (var i = 0; i < clients.Count; i++)
             {
                 if (clients[i] != NetworkManager.ServerClientId)
@@ -129,7 +130,8 @@ namespace Novent.Net
             reader.ReadValueSafe(out float volume);
             reader.ReadValueSafe(out float pitch);
             reader.ReadValueSafe(out float fade);
-            EventBus<WorldSoundEvent>.Publish(new WorldSoundEvent(id, place, position, volume, pitch, fade));
+            reader.ReadValueSafe(out int variant);
+            EventBus<WorldSoundEvent>.Publish(new WorldSoundEvent(id, place, position, volume, pitch, fade, variant));
         }
 
         private void Send()

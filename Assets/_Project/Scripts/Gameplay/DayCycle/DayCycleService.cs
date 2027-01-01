@@ -31,6 +31,8 @@ namespace Novent.Gameplay.DayCycle
 
         public Func<bool> TryQueueBeforeSleep { get; set; }
 
+        public Func<bool> NeedsEveningVote { get; set; }
+
         public DayPhase Phase { get; private set; }
 
         public Verdict CheckSkip()
@@ -124,15 +126,17 @@ namespace Novent.Gameplay.DayCycle
 
         private void HandleSkip(PlayerId sender, SkipPhaseRequest request)
         {
-            if (request.Day == Day && request.Phase == Phase && CheckSkip().IsOk)
+            if (request.Day == Day && request.Phase == Phase && CheckSkip().IsOk && !IsEveningVoteRequired())
             {
                 CompletePhase();
             }
         }
 
+        private bool IsEveningVoteRequired() => Phase == DayPhase.Evening && NeedsEveningVote?.Invoke() == true;
+
         private void HandleSleep(PlayerId sender, SleepRequest request)
         {
-            if (StationDenial.IsAllowed(sender, CheckSleep(_access.CheckInside(sender, StationRooms.CryoPods)))
+            if (!IsEveningVoteRequired() && StationDenial.IsAllowed(sender, CheckSleep(_access.CheckInside(sender, StationRooms.CryoPods)))
                 && TryQueueBeforeSleep?.Invoke() != true)
             {
                 Set(Day + 1, DayPhase.Morning);

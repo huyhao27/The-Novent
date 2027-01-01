@@ -64,14 +64,15 @@ namespace Novent.Gameplay.Creatures
         private readonly List<ICreature> _near = new();
 
         /// <param name="session">Read on every use: hosting and joining replace the session.</param>
-        public CreatureSystem(IContentDatabase content, IFlyers flyers, IStory story, Func<INetSession> session, CreaturesSettings settings, BehaviorRegistry behaviors)
+        public CreatureSystem(IContentDatabase content, IFlyers flyers, IStory story, Func<INetSession> session,
+            CreaturesSettings settings, BehaviorRegistry behaviors, Predicate<PlayerId> isHome = null)
         {
             _content = content;
             _story = story;
             _session = session;
             _settings = settings;
             _flyers = flyers;
-            _targets = new FlyerTargets(flyers);
+            _targets = new FlyerTargets(flyers, isHome);
             _attacks = new AttackRunner(new FlyerStriker(flyers, RememberHit));
             _spawner = new CreatureSpawner(new SpeciesCatalog(content, behaviors), settings);
         }

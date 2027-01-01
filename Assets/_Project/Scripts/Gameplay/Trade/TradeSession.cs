@@ -13,7 +13,7 @@ namespace Novent.Gameplay.Trade
     /// One open session: the host's authoritative state and the actions players may take on it.
     /// Callers check range; this class checks that the action makes sense.
     /// </summary>
-    public sealed class TradeSession : ITradeSession
+    public sealed partial class TradeSession : ITradeSession
     {
         private const double Epsilon = 1e-9;
 
@@ -23,16 +23,20 @@ namespace Novent.Gameplay.Trade
         private readonly ShipSchedule _schedule;
         private readonly FabricatorLine _fabricator;
         private readonly WorkerHolds _workers = new();
+        private readonly WorkerHolds _soundHolds = new();
 
         /// <param name="menu">Normalized lines.</param>
         /// <param name="fromStock">Finished products taken from storage; they start in the stash.</param>
-        public TradeSession(SessionState state, IReadOnlyList<MenuLine> menu, IReadOnlyList<ItemAmount> fromStock, int players)
+        public TradeSession(SessionState state, IReadOnlyList<MenuLine> menu, IReadOnlyList<ItemAmount> fromStock, int players,
+            int openingRank = 1)
         {
             _state = state;
             _services = new ServiceDesk(state);
             _orders = new OrderDesk(state, _services);
-            _schedule = new ShipSchedule(state, _orders, _services, players);
+            OpeningRank = openingRank;
+            _schedule = players > 0 ? new ShipSchedule(state, _orders, _services, players, openingRank) : null;
             _fabricator = new FabricatorLine(state);
+            PotentialArrivals = _schedule?.PotentialArrivals ?? 0;
 
             foreach (var stocked in fromStock)
             {
@@ -53,9 +57,16 @@ namespace Novent.Gameplay.Trade
 
         public SessionState State => _state;
 
+        public int OpeningRank { get; private set; }
+
+        public int PotentialArrivals { get; private set; }
+
         public float Time => (float)_state.Time;
 
         public float Duration => (float)_state.Duration;
+
+        private bool IsClockRunning => _state.HasInterpreter || !_state.IsTutorial
+            || !Array.Exists(_state.Docks, dock => dock.Ship?.State == ShipState.Served);
 
         public bool IsArrivalClosed => !_state.IsPortBroken && _state.Time >= _state.Balance.ArrivalWindowEnd;
 
@@ -141,10 +152,14 @@ namespace Novent.Gameplay.Trade
 
         public void Step(float step)
         {
+            if (_schedule == null)
+            {
+                return;
+            }
             // The float step widened as is would drift from the table's thresholds over 300 s.
             var deltaTime = Math.Round((double)step, 6);
             // The clock stands still while the trader explains himself in pictures (GD-166).
-            if (_state.HasInterpreter || !_state.IsTutorial || !Array.Exists(_state.Docks, dock => dock.Ship?.State == ShipState.Served))
+            if (IsClockRunning)
             {
                 _state.Time += deltaTime;
             }
@@ -238,7 +253,18 @@ namespace Novent.Gameplay.Trade
             }
         }
 
-        public bool IsWorkingAt(TradeWork work, int dock = 0) => _workers.HasWorkerAt(work, dock);
+        public bool IsWorkingAt(TradeWork work, int dock = 0) =>
+            work is TradeWork.WasteSound or TradeWork.HullSound
+                ? _soundHolds.HasWorkerAt(work, dock) : _workers.HasWorkerAt(work, dock);
+
+        internal void SetSoundHold(PlayerId player, TradeWork work, int dock, bool isActive)
+        {
+            _soundHolds.Stop(player, out _, out _);
+            if (isActive)
+            {
+                _soundHolds.Start(player, work, dock);
+            }
+        }
 
         public bool Take(PlayerId player, int slot)
         {
@@ -341,6 +367,7 @@ namespace Novent.Gameplay.Trade
         /// <summary>A player left: their product goes back to the counter, or the stash when it is full.</summary>
         public void Release(PlayerId player)
         {
+            _soundHolds.Stop(player, out _, out _);
             StopWork(player, true);
             var hand = _state.Hand(player);
             if (hand == null)
@@ -460,6 +487,27 @@ namespace Novent.Gameplay.Trade
                 seconds = stats.CounterStopSeconds;
             }
             return seconds >= 1d ? new TextRef(key, (int)Math.Floor(seconds + 0.5d)) : default;
+        }
+
+        internal bool CanStartWork(TradeWork work, int dock)
+        {
+            return work == TradeWork.Cooling ? _state.HasMaintenance && Heat > 0f
+                : IsDock(dock) && _state.Docks[dock].Ship?.Service is
+                    { Kind: ServiceKind.Recharge, State: ServiceState.Accepted };
+        }
+
+        internal void Participants(List<PlayerId> into)
+        {
+            Carriers(into);
+            _workers.AddPlayers(into);
+            _soundHolds.AddPlayers(into);
+        }
+
+        internal void CheckWorkers(Func<PlayerId, PortSpotKind, int, bool> inReach)
+        {
+            _workers.Check((player, work, dock) =>
+                inReach(player, work == TradeWork.Cooling ? PortSpotKind.Cooling : PortSpotKind.Dock, dock)
+                && CanStartWork(work, dock), player => StopWork(player, true));
         }
 
         private void StopWork(PlayerId player, bool hasLeft)

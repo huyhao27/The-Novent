@@ -41,6 +41,8 @@ namespace Novent.Gameplay.Trade
         private bool _isWorking;
         private TradeWork _work;
         private int _workDock;
+        private TradeWork? _soundHold;
+        private int _soundDock;
 
         public PortControls(TradeService trade, IWalker walker, IInteractions interactions,
             IPlayerCommands commands, IRequestChannel requests, TradeSettings settings, TradeBalance balance,
@@ -94,12 +96,18 @@ namespace Novent.Gameplay.Trade
 
         public void Leave()
         {
-            _isWorking = false;
-            Close();
-            _interactions.RemoveProvider(this);
+            Detach();
             _interactions.Cancel();
             _interactions.SetActor(null);
             _walker.Leave();
+        }
+
+        public void Detach()
+        {
+            _isWorking = false;
+            _soundHold = null;
+            Close();
+            _interactions.RemoveProvider(this);
         }
 
         public void Step()
@@ -129,17 +137,17 @@ namespace Novent.Gameplay.Trade
 
         public bool IsInReach(PlayerId sender, PortSpotKind kind, int index)
         {
-            return sender != _walker.Owner || ((TradeSession)_trade.Session).IsInReach(_walker.Position, kind, index);
+            return TryPosition(sender, out var position) && ((TradeSession)_trade.Session).IsInReach(position, kind, index);
         }
 
         public bool IsLeakInReach(PlayerId sender, int dock, int leak)
         {
-            return sender != _walker.Owner || ((TradeSession)_trade.Session).IsLeakInReach(_walker.Position, dock, leak);
+            return TryPosition(sender, out var position) && ((TradeSession)_trade.Session).IsLeakInReach(position, dock, leak);
         }
 
         public bool IsInReachForModuleOrWaste(PlayerId sender, PortSpotKind kind, int index)
         {
-            return TryPosition(sender, out var position) && ((TradeSession)_trade.Session).IsInReach(position, kind, index);
+            return IsInReach(sender, kind, index);
         }
 
         private bool TryPosition(PlayerId sender, out Vector2 position)
@@ -153,7 +161,7 @@ namespace Novent.Gameplay.Trade
             {
                 foreach (var walker in _remoteWalkers.All)
                 {
-                    if (walker.Owner == sender && walker.IsActive && walker.CanInteract
+                    if (walker.Owner == sender && walker.IsActive
                         && walker.Place == nameof(GameScene.Port))
                     {
                         position = walker.ReportedPosition;
@@ -209,7 +217,7 @@ namespace Novent.Gameplay.Trade
                     _requests.Send(new StashProductRequest());
                     break;
                 case TradeInteractionKinds.Deliver:
-                    _requests.Send(new DeliverProductRequest { Dock = index });
+                    _requests.Send(new DeliverProductRequest { Dock = index, OrderId = _trade.Session.Docks[index].Ship?.Order?.Id ?? 0 });
                     break;
                 case TradeInteractionKinds.Accept:
                     _requests.Send(new AcceptServiceRequest { Dock = index });
@@ -275,7 +283,13 @@ namespace Novent.Gameplay.Trade
             var hold = _interactions.Hold;
             var kind = hold.HasValue ? hold.Value.Option.Kind : null;
             var dock = kind == TradeInteractionKinds.Service ? hold.Value.Option.TargetId[0] - '0' : 0;
-            var isCharging = kind == TradeInteractionKinds.Service && ServiceAt(dock)?.Kind == ServiceKind.Recharge;
+            var serviceKind = kind == TradeInteractionKinds.Service ? ServiceAt(dock)?.Kind : null;
+            if (_trade.IsGuest)
+            {
+                SyncSoundHold(kind == TradeInteractionKinds.Dispose ? TradeWork.WasteSound
+                    : serviceKind == ServiceKind.Hull ? TradeWork.HullSound : null, dock);
+            }
+            var isCharging = serviceKind == ServiceKind.Recharge;
             var isWorking = kind == TradeInteractionKinds.Cool || isCharging;
             var work = isCharging ? TradeWork.Service : TradeWork.Cooling;
             if (isWorking == _isWorking && (!isWorking || (work == _work && dock == _workDock)))
@@ -290,6 +304,22 @@ namespace Novent.Gameplay.Trade
             {
                 Work = _work, Dock = _workDock, IsActive = isWorking, HasLeft = hasLeft
             });
+        }
+
+        private void SyncSoundHold(TradeWork? work, int dock)
+        {
+            if (work == _soundHold && (!work.HasValue || dock == _soundDock))
+            {
+                return;
+            }
+            _requests.Send(new SetTradeWorkRequest
+            {
+                Work = work ?? _soundHold.Value,
+                Dock = work.HasValue ? dock : _soundDock,
+                IsActive = work.HasValue
+            });
+            _soundHold = work;
+            _soundDock = dock;
         }
 
         // The hold ended but could go on from here: the key was let go.

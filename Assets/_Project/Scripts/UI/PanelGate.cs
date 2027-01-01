@@ -3,6 +3,7 @@ using Novent.Core;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Simulation;
+using Novent.Gameplay.Shared.Trade;
 
 namespace Novent.UI
 {
@@ -44,7 +45,11 @@ namespace Novent.UI
 
         private static bool IsAlone()
         {
-            return !Services.TryGet(out INetSession session) || session.Players.Count <= 1;
+            if (Services.TryGet<INetSession>(out var session) && session.Players.Count > 1)
+            {
+                return false;
+            }
+            return !Services.TryGet<ITradePreparation>(out var trade) || (trade.ReadyCount == 0 && !trade.IsSkipPending);
         }
 
         private void ApplyInput(int wanted)

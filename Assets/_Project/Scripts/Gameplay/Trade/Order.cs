@@ -28,5 +28,10 @@ namespace Novent.Gameplay.Trade
         public float Patience => (float)Left;
 
         public float PatienceMax => (float)Max;
+
+        internal float DisplayAge { get; set; }
+
+        public float DisplayPatience => DisplayAge > 0f
+            ? (float)System.Math.Max(0d, System.Math.Min(Max, Left - DisplayAge)) : Patience;
     }
 }

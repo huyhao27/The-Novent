@@ -81,6 +81,8 @@ namespace Novent.Gameplay.Audio
             EventBus<TradeServiceMistakeEvent>.Unsubscribe(HandleMistake);
         }
 
+        private bool IsHost => _world.Session?.IsHost != false;
+
         public void Step(float deltaTime = 0f)
         {
             _now += deltaTime;
@@ -95,12 +97,15 @@ namespace Novent.Gameplay.Audio
                 _sounds.Play(SoundIds.PortRankUp);
             }
             var port = _world.Port;
-            _sendsLoops = port != null && _now >= _sendLoopsAt;
-            if (_sendsLoops)
+            if (IsHost)
             {
-                _sendLoopsAt = _now + 0.1;
+                _sendsLoops = port != null && _now >= _sendLoopsAt;
+                if (_sendsLoops)
+                {
+                    _sendLoopsAt = _now + 0.1;
+                }
+                LoopMachine(_world.IsPaused ? null : port);
             }
-            LoopMachine(_world.IsPaused ? null : port);
             IsTikkoThanking = false;
             if (port == null)
             {
@@ -108,7 +113,7 @@ namespace Novent.Gameplay.Audio
                 ListenToGuest();
                 return;
             }
-            var isNew = port != _session;
+            var isNew = _session == null || (IsHost && port != _session);
             if (isNew)
             {
                 _session = port;
@@ -121,12 +126,15 @@ namespace Novent.Gameplay.Audio
                 _tips = port.Stats.Tips;
             }
             ListenToMachine(port, isNew);
-            ListenToCounter(port);
+            if (IsHost)
+            {
+                ListenToCounter(port);
+            }
             ListenToGuest();
             for (var i = 0; i < port.Docks.Count; i++)
             {
                 var dock = port.Docks[i];
-                if (_wasJammed.TryGetValue(dock.Index, out var jammed) && jammed != dock.NeedsReset)
+                if (IsHost && _wasJammed.TryGetValue(dock.Index, out var jammed) && jammed != dock.NeedsReset)
                 {
                     PlayAtPort(dock.NeedsReset ? SoundIds.DockStuck : SoundIds.DockReset, _world.Trade?.Layout?.Dock(dock.Index));
                 }
@@ -150,14 +158,33 @@ namespace Novent.Gameplay.Audio
 
         private void PlayAtPort(string id, Vector2? source = null, float pitch = 1f, string replaces = null)
         {
+            if (!IsHost)
+            {
+                return;
+            }
             var position = source ?? _world.Trade?.Layout?.Floor.center;
             if (CanHear(position))
             {
                 _sounds.Play(id, pitch: pitch, replaces: replaces);
             }
+            SendAtPort(id, position, pitch);
+        }
+
+        private void SendAtPort(string id, Vector2? position, float pitch = 1f, int variant = SoundMixer.AnyVariant)
+        {
             if (position.HasValue)
             {
-                EventBus<WorldSoundEvent>.Publish(new WorldSoundEvent(id, nameof(GameScene.Port), position.Value, pitch: pitch));
+                EventBus<WorldSoundEvent>.Publish(new WorldSoundEvent(id, nameof(GameScene.Port), position.Value,
+                    pitch: pitch, variant: variant));
+            }
+        }
+
+        // Session cues follow the local transition, which can precede the port actor becoming available.
+        private void PlaySessionCue(string id)
+        {
+            if (!IsHost || CanHear(_world.Trade?.Layout?.Floor.center))
+            {
+                _sounds.Play(id);
             }
         }
 
@@ -181,6 +208,10 @@ namespace Novent.Gameplay.Audio
 
         private void PlayDelivery(string id, Vector2? source = null, float pitch = 1f, string replaces = null)
         {
+            if (!IsHost)
+            {
+                return;
+            }
             // Web 164 groups up to three delivery sounds in 0.3 s, staggered by 80 ms.
             if (_now - _deliveryStart > 0.3)
             {
@@ -241,7 +272,8 @@ namespace Novent.Gameplay.Audio
                 {
                     var isLocalService = action.HasValue && action.Value.Kind == TradeInteractionKinds.Service
                         && !string.IsNullOrEmpty(action.Value.TargetId) && action.Value.TargetId[0] - '0' == dock.Index;
-                    if ((isLocalService || port.IsWorkingAt(TradeWork.Service, dock.Index)) && dock.Ship?.Service is { } service)
+                    if ((isLocalService || port.IsWorkingAt(TradeWork.Service, dock.Index)
+                        || port.IsWorkingAt(TradeWork.HullSound, dock.Index)) && dock.Ship?.Service is { } service)
                     {
                         var position = isLocalService ? action?.Position : _world.Trade?.Layout?.Dock(dock.Index);
                         if (service.Kind == ServiceKind.Recharge)
@@ -261,7 +293,9 @@ namespace Novent.Gameplay.Audio
                     }
                 }
             }
-            LoopAtPort(SoundIds.WastePress, action?.Kind == TradeInteractionKinds.Dispose ? 1f : 0f, seconds: 0.06f, source: action?.Position);
+            var isPressing = action?.Kind == TradeInteractionKinds.Dispose || port?.IsWorkingAt(TradeWork.WasteSound) == true;
+            var wastePosition = action?.Kind == TradeInteractionKinds.Dispose ? action?.Position : _world.Trade?.Layout?.Waste;
+            LoopAtPort(SoundIds.WastePress, isPressing ? 1f : 0f, seconds: 0.06f, source: wastePosition);
             LoopAtPort(SoundIds.RechargeLoop, recharge != null ? 1f : 0f,
                 0.8f + 0.5f * (recharge?.Progress ?? 0f), seconds: 0.06f, source: rechargePosition);
             LoopAtPort(SoundIds.HullWeld, hull != null ? 1f : 0f, seconds: 0.06f, source: hullPosition);
@@ -318,7 +352,12 @@ namespace Novent.Gameplay.Audio
                 _ships[ship.Id] = ship.State;
                 if (ship.State == ShipState.Docking)
                 {
-                    _sounds.Play(SoundIds.ShipDock, ship.TypeId == SmallShip ? 0 : 1);
+                    if (IsHost)
+                    {
+                        var variant = ship.TypeId == SmallShip ? 0 : 1;
+                        _sounds.Play(SoundIds.ShipDock, variant);
+                        SendAtPort(SoundIds.ShipDock, _world.Trade?.Layout?.Dock(dock), variant: variant);
+                    }
                     _voice.Say(LineGroup.ShipArrived);
                     if (isTikko)
                     {
@@ -327,7 +366,7 @@ namespace Novent.Gameplay.Audio
                 }
                 else if (isKnown && last == ShipState.Waiting)
                 {
-                    CloseOrder(dock, ship.State, isTikko);
+                    CloseOrder(dock, ship.State, isTikko, ship.IsRepaired);
                 }
             }
             if (isTikko && port.Stats.OrdersDelivered > 0 && ship.State is ShipState.Served or ShipState.Undocking)
@@ -338,9 +377,9 @@ namespace Novent.Gameplay.Audio
         }
 
         // A served ship may leave in the same step, so its state alone does not tell whether it got its order.
-        private void CloseOrder(int dock, ShipState state, bool isTikko)
+        private void CloseOrder(int dock, ShipState state, bool isTikko, bool isRepaired)
         {
-            var isServed = _servedDocks.Remove(dock) || state == ShipState.Served;
+            var isServed = _servedDocks.Remove(dock) || state == ShipState.Served || (!IsHost && isRepaired);
             if (isServed && isTikko)
             {
                 _voice.Say(LineGroup.TikkoServed);
@@ -375,7 +414,11 @@ namespace Novent.Gameplay.Audio
             _rankAt = null;
             _fastDocks.Clear();
             _servedDocks.Clear();
-            PlayAtPort(SoundIds.SessionStart);
+            if (!IsHost)
+            {
+                _session = null;
+            }
+            PlaySessionCue(SoundIds.SessionStart);
         }
 
         private void HandleServed(TradeShipServedEvent e)
@@ -419,7 +462,7 @@ namespace Novent.Gameplay.Audio
             {
                 return;
             }
-            PlayAtPort(SoundIds.SessionEnd);
+            PlaySessionCue(SoundIds.SessionEnd);
             _rankIncreased = report.HighestRank > _rankBefore;
         }
 
@@ -438,9 +481,10 @@ namespace Novent.Gameplay.Audio
             {
                 PlayAtPort(SoundIds.RechargeSlip, _world.Trade?.Layout?.Dock(e.Dock));
             }
-            else if (e.Kind == ServiceKind.Diagnosis)
+            else if (e.Kind == ServiceKind.Diagnosis && IsHost)
             {
                 _sounds.Play(SoundIds.DiagnosticWrong, replaces: SoundIds.UiClick);
+                SendAtPort(SoundIds.DiagnosticWrong, _world.Trade?.Layout?.Dock(e.Dock));
             }
         }
 

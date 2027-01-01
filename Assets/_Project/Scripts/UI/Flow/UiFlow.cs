@@ -33,6 +33,8 @@ namespace Novent.UI.Flow
         private ISceneFlow _flow;
         private IExpedition _expedition;
         private ITrade _trade;
+        private ITradePreparation _tradePreparation;
+        private int _tradeCrewCount;
         private ITripMap _map;
         private IStory _story;
         private UiInbox _inbox;
@@ -56,6 +58,8 @@ namespace Novent.UI.Flow
             }
             _expedition = Services.Get<IExpedition>();
             _trade = Services.Get<ITrade>();
+            Services.TryGet(out _tradePreparation);
+            _tradeCrewCount = _tradePreparation?.CrewCount ?? 0;
             _story = Services.Get<IStory>();
             _inbox = Services.Get<UiInbox>();
             Services.TryGet(out _map);
@@ -93,6 +97,11 @@ namespace Novent.UI.Flow
         private void Update()
         {
             _panels.Refresh();
+            if (_tradePreparation != null && _tradeCrewCount != _tradePreparation.CrewCount)
+            {
+                _tradeCrewCount = _tradePreparation.CrewCount;
+                EventBus<TradePreparationChangedEvent>.Publish(new TradePreparationChangedEvent());
+            }
             if (_expedition != null)
             {
                 ShowHud();
@@ -132,10 +141,21 @@ namespace Novent.UI.Flow
         private void ShowWhatHappened()
         {
             MarkRead();
-            if (_panels.IsOpen<EveningPanel>() && Services.Get<IDayCycle>().Phase != DayPhase.Evening)
+            var phase = Services.Get<IDayCycle>().Phase;
+            if (_panels.IsOpen<EveningPanel>() && phase != DayPhase.Evening)
             {
-                // Somebody went to bed: there is no tonight left to choose.
                 _panels.Close<EveningPanel>();
+                if (phase == DayPhase.Sleep && _tradePreparation?.IsCoop == true && _flow.Current == GameScene.Station)
+                {
+                    _panels.Open<SleepPanel>();
+                }
+            }
+            if (_flow.Current == GameScene.Station && _tradePreparation?.IsSkipPending == true
+                && phase == DayPhase.Evening && !_panels.IsOpen<EveningPanel>())
+            {
+                _panels.Close<TradeMenuPanel>();
+                _panels.Close<SleepPanel>();
+                _panels.Open<EveningPanel>();
             }
             if (_panels.IsOpen<DayCardPanel>())
             {

@@ -102,7 +102,7 @@ namespace Novent.Gameplay.Audio
             }
             else if (IsNear(cue))
             {
-                _mixer.Play(cue.Id, volume: cue.Volume, pitch: cue.Pitch);
+                _mixer.Play(cue.Id, cue.Variant, volume: cue.Volume, pitch: cue.Pitch);
             }
         }
 

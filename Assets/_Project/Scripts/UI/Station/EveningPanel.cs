@@ -1,4 +1,5 @@
 using Novent.Core;
+using Novent.Core.Requests;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Station;
@@ -19,7 +20,7 @@ namespace Novent.UI.Station
                 Services.Get<ITrade>(),
                 Services.Get<IExpedition>(),
                 Services.Get<IStorage>(),
-                Services.Get<IStation>());
+                Services.Get<IStation>(), Services.Get<ITradePreparation>(), Services.Get<IRequestChannel>());
         }
     }
 }

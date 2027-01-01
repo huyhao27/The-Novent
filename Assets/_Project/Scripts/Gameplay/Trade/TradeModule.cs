@@ -70,7 +70,12 @@ namespace Novent.Gameplay.Trade
             _service.Equipment = () => Services.TryGet(out IEquipment equipment) ? equipment : null;
             _service.CheckInside = () =>
                 Services.TryGet(out IStationAccess access) ? access.CheckInside() : Verdict.Ok;
+            _service.IsAtStation = player => !Services.TryGet<IStationAccess>(out var access)
+                || access.CheckInside(player).IsOk;
+            _service.IsPortScene = () => Services.TryGet<ISceneFlow>(out var flow) && flow.Current == GameScene.Port;
             Services.Register<ITrade>(_service);
+            Services.Register<ITradePreparation>(_service);
+            Services.Register<ISyncedTrade>(_service);
             Services.Register<IVipTrade>(_service);
             Services.Register<ISyncedVipTrade>(_service);
             Services.Register<ITradeBoard>(controls);
@@ -90,6 +95,8 @@ namespace Novent.Gameplay.Trade
             Services.Unregister<ITradeBoard>();
             Services.Unregister<ISyncedVipTrade>();
             Services.Unregister<IVipTrade>();
+            Services.Unregister<ISyncedTrade>();
+            Services.Unregister<ITradePreparation>();
             Services.Unregister<ITrade>();
             _service.Dispose();
             _service = null;

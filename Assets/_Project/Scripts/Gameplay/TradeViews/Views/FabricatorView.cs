@@ -38,7 +38,7 @@ namespace Novent.Gameplay.TradeViews
             }
 
             _heat.SetVisible(session.HasMaintenance);
-            _heat.SetValue(session.MaxHeat > 0f ? session.Heat / session.MaxHeat : 0f);
+            _heat.SetValue(session.MaxHeat > 0f ? session.DisplayHeat / session.MaxHeat : 0f);
             _heat.SetThreshold(session.MaxHeat > 0f ? session.HeatWarning / session.MaxHeat : 0f);
             _heat.SetColor(session.IsOverheated ? settings.Danger
                 : session.Heat >= session.HeatWarning ? settings.Warning : settings.HeatGlow);

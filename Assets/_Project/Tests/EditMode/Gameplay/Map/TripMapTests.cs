@@ -430,6 +430,27 @@ namespace Novent.Tests.Gameplay.Map
         }
 
         [Test]
+        public void TakeNode_GuestTakesBossLoot_OnlyTheFirstRequestCollectsIt()
+        {
+            Begin();
+            EnterCinder();
+            EventBus<BossDefeatedEvent>.Publish(new BossDefeatedEvent(GameIds.Boss, new Vector2(50f, 5f)));
+            var remains = _map.Current.Nodes.Single(node => node.Id == MapBuilder.BossLootNodeId);
+            var guest = new StillFlyer(new PlayerId(7)) { Position = remains.Position };
+            _crew.Add(guest);
+            _flyer.Position = remains.Position;
+            _events.Clear();
+            var take = new TakeNodeRequest { NodeId = remains.Id };
+
+            _requests.Deliver(guest.Owner, take);
+            _requests.Deliver(guest.Owner, take);
+            _requests.Send(take);
+
+            Assert.That(remains.IsDone, Is.True);
+            Assert.That(_events, Is.EqualTo(new[] { $"taken {remains.Id} by {guest.Owner.Value}" }));
+        }
+
+        [Test]
         public void BeginTrip_BossDownCoreNotHome_LeavesOnlyCore()
         {
             _progress.Flags.Add(StoryFlags.BossDefeated);

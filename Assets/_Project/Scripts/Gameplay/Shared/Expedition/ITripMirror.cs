@@ -9,6 +9,7 @@ namespace Novent.Gameplay.Shared.Expedition
         public int TripIndex;
         public uint Seed;
         public int Phase;
+        public int DepartureCrewCount;
         public string SceneId;
         public float Elapsed;
         /// <summary>The host's map is still the first-trip one, fully stocked.</summary>

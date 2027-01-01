@@ -125,6 +125,7 @@ namespace Novent.UI.Screens
         private void Subscribe()
         {
             EventBus<StationStateChangedEvent>.Subscribe(HandleStationState);
+            EventBus<TradePreparationChangedEvent>.Subscribe(HandleTradePreparation);
             EventBus<StorageChangedEvent>.Subscribe(HandleStorage);
             EventBus<EquipmentChangedEvent>.Subscribe(HandleEquipment);
             EventBus<StoryChangedEvent>.Subscribe(HandleStory);
@@ -137,6 +138,7 @@ namespace Novent.UI.Screens
         private void Unsubscribe()
         {
             EventBus<StationStateChangedEvent>.Unsubscribe(HandleStationState);
+            EventBus<TradePreparationChangedEvent>.Unsubscribe(HandleTradePreparation);
             EventBus<StorageChangedEvent>.Unsubscribe(HandleStorage);
             EventBus<EquipmentChangedEvent>.Unsubscribe(HandleEquipment);
             EventBus<StoryChangedEvent>.Unsubscribe(HandleStory);
@@ -145,6 +147,8 @@ namespace Novent.UI.Screens
             EventBus<LootCollectedEvent>.Unsubscribe(HandleLoot);
             EventBus<TripEndedEvent>.Unsubscribe(HandleTrip);
         }
+
+        private void HandleTradePreparation(TradePreparationChangedEvent e) => _isDirty = true;
 
         private void HandleStationState(StationStateChangedEvent e) => _isDirty = true;
 

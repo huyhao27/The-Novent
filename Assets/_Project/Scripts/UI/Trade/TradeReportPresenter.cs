@@ -59,12 +59,13 @@ namespace Novent.UI.Trade
             {
                 return;
             }
+            var purchase = new BuyTraderOxygenRequest { Day = report.Day, OxygenSold = report.OxygenSold };
             model.Secondary = new ActionModel
             {
                 Text = Text.Get("ui.trade-report.oxygen", price),
                 Pressed = () =>
                 {
-                    _requests.Send(new BuyTraderOxygenRequest());
+                    _requests.Send(purchase);
                     Host.Refresh();
                 },
                 IsEnabled = check.IsOk,
