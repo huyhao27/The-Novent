@@ -22,7 +22,8 @@ namespace Novent.Gameplay.Visuals
         private const float GhostSeconds = 0.32f;
         private const float GhostAlpha = 0.8f;
         // Web 164 while out of Oxy: a pale red over the whole body and a fast, small roll of the trunk.
-        private const float ChokeTint = 0.45f;
+        // 0.15, not the web's 0.45: for a crewmate it lasts, and white cloth in pale red read as bare skin.
+        private const float ChokeTint = 0.15f;
         private const float ChokeShake = 0.04f * Mathf.Rad2Deg;
         private const float ChokeShakeRate = 26f;
 
@@ -40,6 +41,7 @@ namespace Novent.Gameplay.Visuals
         private static readonly int s_alpha = Shader.PropertyToID("_Alpha");
         private static readonly int s_color = Shader.PropertyToID("_Color");
         private static readonly int s_choke = Shader.PropertyToID("_Choke");
+        private static readonly int s_chokeLine = Shader.PropertyToID("_ChokeLine");
 
         [SerializeField] private Animator _space;
         [SerializeField] private Animator _station;
@@ -238,7 +240,11 @@ namespace Novent.Gameplay.Visuals
         public void SetAlpha(float alpha)
         {
             _block.SetFloat(s_alpha, alpha);
-            _block.SetFloat(s_choke, _pose == CharacterPose.Suffocating ? ChokeTint : 0f);
+            var isChoking = _pose == CharacterPose.Suffocating;
+            _block.SetFloat(s_choke, isChoking ? ChokeTint : 0f);
+            // One beat a second.
+            var beat = ViewComfort.Current.IsMotionReduced ? 1f : 0.65f + 0.35f * Mathf.Sin(Time.time * 2f * Mathf.PI);
+            _block.SetFloat(s_chokeLine, isChoking ? beat : 0f);
             foreach (var body in _bodies)
             {
                 body.SetPropertyBlock(_block);

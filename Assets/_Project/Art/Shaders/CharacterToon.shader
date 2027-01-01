@@ -11,6 +11,7 @@ Shader "Novent/Character Toon"
         _LineWidth ("Line width, px at 1080", Float) = 2.2
         _Alpha ("Alpha, dithered", Range(0, 1)) = 1
         _Choke ("Out of Oxy, pale red", Range(0, 1)) = 0
+        _ChokeLine ("Out of Oxy, warning outline", Range(0, 1)) = 0
     }
     SubShader
     {
@@ -38,6 +39,7 @@ Shader "Novent/Character Toon"
             float _LineWidth;
             float _Alpha;
             float _Choke;
+            float _ChokeLine;
         CBUFFER_END
 
         struct Attributes
@@ -61,6 +63,8 @@ Shader "Novent/Character Toon"
 
         // The web build's colour for a body out of Oxy.
         static const float3 ChokeColor = float3(1.0, 0.69, 0.69);
+        // ColorRole.Danger of the UI theme.
+        static const float3 DangerColor = float3(1.0, 0.42, 0.42);
 
         // The main lamp of the place, set by RimLight for every character.
         float4 _NoventRimColor;
@@ -128,7 +132,7 @@ Shader "Novent/Character Toon"
             half4 Frag(Varyings input) : SV_Target
             {
                 Dither(input.positionCS);
-                return half4(lerp(_LineColor.rgb, SRGBToLinear(ChokeColor), _Choke), 1);
+                return half4(lerp(_LineColor.rgb, SRGBToLinear(DangerColor), _ChokeLine), 1);
             }
             ENDHLSL
         }

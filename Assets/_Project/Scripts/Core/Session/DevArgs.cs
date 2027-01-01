@@ -18,6 +18,9 @@ namespace Novent.Core.Session
         /// <summary>Name of a new world to open to the LAN at once; the name must be free.</summary>
         public string HostWorld { get; private set; }
 
+        /// <summary>A text file the game polls for what to do next, see DevDrive.</summary>
+        public string DriveFile { get; private set; }
+
         /// <summary>True when any switch was given.</summary>
         public bool IsAny { get; private set; }
 
@@ -42,6 +45,9 @@ namespace Novent.Core.Session
                         break;
                     case "host":
                         result.HostWorld = args[++i];
+                        break;
+                    case "drive":
+                        result.DriveFile = args[++i];
                         break;
                     case "profile":
                         result.Profile = args[++i];
