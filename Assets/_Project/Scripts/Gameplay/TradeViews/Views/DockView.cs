@@ -1,3 +1,4 @@
+using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Stage;
 using Novent.Gameplay.Shared.StationViews;
@@ -33,16 +34,19 @@ namespace Novent.Gameplay.TradeViews
         private readonly ShipMotion _motion = new();
         private readonly ISpriteView _ship;
         private readonly ISpriteView _portrait;
+        private readonly ShipDamageView _damage;
         private readonly IWorldLabel _speechLabel;
         private readonly NumberLabel _state;
         private string _shownType;
         private Vector2 _shipPlace;
 
         /// <param name="speech">Line of a trader leaving after the tutorial order.</param>
-        public DockView(PortKit kit, IPortLayout layout, int index, string speech, bool hasInterpreter, PortMark blocked)
+        public DockView(PortKit kit, IPortLayout layout, int index, string speech, bool hasInterpreter, PortMark blocked,
+            ShipDamageView damage)
         {
             _kit = kit;
             _blocked = blocked;
+            _damage = damage;
             _speech = speech;
             _hasInterpreter = hasInterpreter;
             var settings = kit.Settings;
@@ -86,7 +90,7 @@ namespace Novent.Gameplay.TradeViews
             return DockSide.Of(layout, index).IsNear ? PortPlacement.Beside(berth, settings.NearCardShift) : berth;
         }
 
-        public void Refresh(ITradeSession session, ITradeDock dock)
+        public void Refresh(ITradeSession session, ITradeDock dock, bool isCalm)
         {
             var settings = _kit.Settings;
             var state = TradeCardReadings.DockTextKey(dock);
@@ -101,7 +105,7 @@ namespace Novent.Gameplay.TradeViews
             }
 
             var ship = dock.Ship;
-            ShowShip(ship);
+            ShowShip(ship, isCalm);
             _speechLabel.SetVisible(!string.IsNullOrEmpty(_speech) && PortReadings.IsSayingGoodbye(session, ship, _hasInterpreter));
         }
 
@@ -140,7 +144,7 @@ namespace Novent.Gameplay.TradeViews
             PortPlacement.Place(frame, _berth, 0f, nearer);
         }
 
-        private void ShowShip(ITradeShip ship)
+        private void ShowShip(ITradeShip ship, bool isCalm)
         {
             _ship.SetVisible(ship != null);
             var portrait = ship != null && ship.State != ShipState.Docking && ship.State != ShipState.Undocking
@@ -153,6 +157,7 @@ namespace Novent.Gameplay.TradeViews
             }
             if (ship == null)
             {
+                _damage.Hide();
                 return;
             }
             if (_shownType != ship.TypeId)
@@ -161,7 +166,16 @@ namespace Novent.Gameplay.TradeViews
                 _ship.Show(ShipIdPrefix + ship.TypeId, _side.IsShipTurned ? TurnedState : VisualStates.Default);
             }
             _shipPlace = _berth + _side.Outward * (_kit.Settings.ShipSlide * _motion.Read(ship));
-            PortPlacement.Place(_ship, _shipPlace, 0f, ShipLift);
+            var state = _side.IsShipTurned ? TurnedState : VisualStates.Default;
+            var (tilt, jolt) = ShipDamage.PoseOf(ship.ProductId, ship.IsRepaired, ship.State, Time.time, isCalm);
+            var place = PortPlacement.Beside(_shipPlace, jolt);
+            PortPlacement.Place(_ship, place, 0f, ShipLift);
+            _ship.SetTilt(tilt);
+            var foot = IsoView.PushBack(place.ToWorld(0f), -ShipLift);
+            if (_damage.Draw(ship, foot, _side.IsShipTurned, state, tilt, Time.time, isCalm))
+            {
+                _ship.SetVisible(false);
+            }
         }
     }
 }

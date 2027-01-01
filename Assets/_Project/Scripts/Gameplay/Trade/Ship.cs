@@ -37,6 +37,8 @@ namespace Novent.Gameplay.Trade
 
         public float TimeLeft => (float)System.Math.Max(0d, Timer);
 
+        string ITradeShip.ProductId => Item?.Product.ProductId;
+
         ITradeOrder ITradeShip.Order => Order;
 
         ITradeService ITradeShip.Service => Service;

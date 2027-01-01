@@ -41,6 +41,7 @@ namespace Novent.Gameplay.TradeViews
         private INetSession _net;
         private IWalker _body;
         private PortMark _aim;
+        private ShipDamageView[] _damages;
         private PortMark[] _jammed;
         private IInteractions _interactions;
         private WalkerView _walker;
@@ -97,6 +98,10 @@ namespace Novent.Gameplay.TradeViews
         {
             _canvas?.Dispose();
             _aim?.Dispose();
+            foreach (var damage in _damages ?? Array.Empty<ShipDamageView>())
+            {
+                damage.Dispose();
+            }
             foreach (var mark in _jammed ?? Array.Empty<PortMark>())
             {
                 mark.Dispose();
@@ -124,7 +129,7 @@ namespace Novent.Gameplay.TradeViews
             for (var i = 0; i < _docks.Length && i < session.Docks.Count; i++)
             {
                 var ship = session.Docks[i].Ship;
-                _docks[i].Refresh(session, session.Docks[i]);
+                _docks[i].Refresh(session, session.Docks[i], _canvas.Comfort.IsMotionReduced);
                 DockEffects.Emit(_canvas.Vfx, _watches[i].Read(ship, Time.time), _docks[i].ShipPlace, _docks[i].Outward);
             }
             ShowHand(session);
@@ -171,10 +176,12 @@ namespace Novent.Gameplay.TradeViews
             var catalog = Services.Get<IVisualCatalog>();
             _aim = new PortMark("UI_Aim_Orange", catalog, transform);
             _jammed = new PortMark[layout.DockCount];
+            _damages = new ShipDamageView[layout.DockCount];
             for (var i = 0; i < _docks.Length; i++)
             {
                 _jammed[i] = new PortMark("UI_Aim_Blocked", catalog, transform);
-                _docks[i] = new DockView(kit, layout, i, goodbye, hasInterpreter, _jammed[i]);
+                _damages[i] = new ShipDamageView(catalog, transform);
+                _docks[i] = new DockView(kit, layout, i, goodbye, hasInterpreter, _jammed[i], _damages[i]);
                 _watches[i] = new DockWatch(_settings.RetroSeconds);
             }
             var body = factory.CreateCharacter(transform, CharacterId(), _settings.CharacterAccent);

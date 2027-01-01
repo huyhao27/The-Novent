@@ -45,6 +45,7 @@ namespace Novent.Tests.Gameplay.Chapter
             _rig.Trip(_rig.RepairCost(GameIds.RoomMooring));
             Next(GameIds.MilestoneAwake, "Khoang hãm xoay", GameIds.RoomMooring);
             _rig.Repair(GameIds.RoomMooring);
+            Assert.That(_rig.ReadScenes(), Does.Contain(StoryScenes.BrakeStop), "the station stops spinning");
             // The mooring takes the day: the trader calls that evening, on a port still broken.
             Assert.That(_rig.Day.Phase, Is.EqualTo(DayPhase.Evening));
             Next(GameIds.MilestoneMoored, "Tikko", GameIds.RoomPort);
