@@ -33,6 +33,9 @@ namespace Novent.Gameplay.TripViews
         private ISpriteView _body;
         private readonly Dictionary<string, BossHitFlash> _flashes = new();
         private bool _isRight;
+        // Phase 1 is the web model; the painted sprite stays for the other phases and as the way back.
+        private ScrapmawBody _model;
+        private BossMotion _motion;
         private bool _hasPaintedChains;
         private int _phase;
         private float _sinceLoose = float.PositiveInfinity;
@@ -41,6 +44,7 @@ namespace Novent.Gameplay.TripViews
         {
             _anchorPictures = new MarkerSet(kit);
             _attacks = new AttackPainter(kit);
+            _model = ScrapmawBody.Load();
             EventBus<CreatureHitEvent>.Subscribe(HandleHit);
         }
 
@@ -53,14 +57,19 @@ namespace Novent.Gameplay.TripViews
             if (isAlive)
             {
                 position = Vector2.LerpUnclamped(body.PreviousPosition, body.Position, frame.Alpha);
-                DrawBody(boss, body, position, frame);
+                if (_model != null && boss.Phase <= 1)
+                {
+                    DrawModel(boss, body, position, frame);
+                }
+                else
+                {
+                    DrawBody(boss, body, position, frame);
+                }
                 DrawRoomCore(boss, frame);
             }
-            else if (_body != null)
+            else
             {
-                _bodyShader.Apply(_body, Vector3.zero, 0f, 0f);
-                Kit.Sprites.Return(_body);
-                _body = null;
+                ReturnSprite();
             }
             DrawAnchors(isAlive, position, frame);
         }
@@ -68,6 +77,7 @@ namespace Novent.Gameplay.TripViews
         public override void Dispose()
         {
             EventBus<CreatureHitEvent>.Unsubscribe(HandleHit);
+            _model?.Dispose();
         }
 
         protected override void OnEnter()
@@ -98,12 +108,116 @@ namespace Novent.Gameplay.TripViews
             }
             _anchors.Clear();
             _anchorPictures.Clear();
-            if (_body != null)
+            _motion = null;
+            ReturnSprite();
+        }
+
+        private void ReturnSprite()
+        {
+            if (_body == null)
             {
-                _bodyShader.Apply(_body, Vector3.zero, 0f, 0f);
-                Kit.Sprites.Return(_body);
-                _body = null;
+                return;
             }
+            _bodyShader.Apply(_body, Vector3.zero, 0f, 0f);
+            Kit.Sprites.Return(_body);
+            _body = null;
+        }
+
+        private void DrawModel(IBoss boss, ICreature body, Vector2 position, in TripFrame frame)
+        {
+            ReturnSprite();
+            _phase = boss.Phase;
+            _motion ??= new BossMotion();
+            var flyer = Kit.Game.Flyers.Local;
+            var target = flyer != null ? flyer.Position : position + body.Facing;
+            var input = new BossMotionInput
+            {
+                X = position.x,
+                Z = position.y,
+                PlayerX = target.x,
+                PlayerZ = target.y,
+                Time = frame.Time,
+                Dt = frame.DeltaTime,
+                BrokenN = true,
+                BrokenS = true,
+                BrokenE = true,
+                Attack = -1,
+                IsReduced = Kit.Comfort.IsMotionReduced
+            };
+            for (var i = 0; i < _model.White.Length; i++)
+            {
+                _model.White[i] = 0f;
+            }
+            var own = WhiteAt(body.Id, frame.Time);
+            _model.White[0] = _model.White[1] = _model.White[2] = _model.White[3] = _model.White[7] = own;
+            foreach (var (mark, creatureId, _) in _anchors)
+            {
+                // The arm that reaches this mark: 0 north, 1 south, 2 east of the pillar.
+                var from = mark.Position - position;
+                var arm = Mathf.Abs(from.x) > Mathf.Abs(from.y) ? 2 : from.y > 0f ? 0 : 1;
+                _model.White[4 + arm] = WhiteAt(creatureId, frame.Time);
+                if (!Kit.Game.Creatures.TryGet(creatureId, out var anchor) || anchor.Hp <= 0f)
+                {
+                    continue;
+                }
+                switch (arm)
+                {
+                    case 0: input.BrokenN = false; input.HpN = anchor.Hp; break;
+                    case 1: input.BrokenS = false; input.HpS = anchor.Hp; break;
+                    default: input.BrokenE = false; input.HpE = anchor.Hp; break;
+                }
+            }
+            if (body.Attack is { } attack)
+            {
+                input.Attack = attack.Id switch
+                {
+                    "scrapmaw_stab" => 0,
+                    "scrapmaw_whip" => 1,
+                    _ => attack.Type == "Cone" ? 2 : 0
+                };
+                input.IsWarning = !attack.IsActive;
+                input.T = attack.Elapsed;
+                input.Telegraph = attack.Duration;
+                input.Dir = Mathf.Atan2(attack.Direction.y, attack.Direction.x);
+                input.Wall = ToWall(position, attack.Direction, attack.Length);
+                _attacks.Draw(attack, frame.Time);
+            }
+            _model.Draw(_motion.Step(input), position);
+        }
+
+        // The zone the pillar stands in, as the web clips a strike; the whole map when none holds it.
+        private Rect Room(Vector2 at)
+        {
+            foreach (var zone in Scene.Zones)
+            {
+                var min = zone.Outline[0];
+                var max = min;
+                for (var i = 1; i < zone.Outline.Count; i++)
+                {
+                    min = Vector2.Min(min, zone.Outline[i]);
+                    max = Vector2.Max(max, zone.Outline[i]);
+                }
+                if (at.x >= min.x && at.x <= max.x && at.y >= min.y && at.y <= max.y)
+                {
+                    return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+                }
+            }
+            return Scene.Geometry.Bounds;
+        }
+
+        // How far the limb can reach before it meets the edge of the room.
+        private float ToWall(Vector2 from, Vector2 direction, float length)
+        {
+            var room = Room(from);
+            if (direction.x != 0f)
+            {
+                length = Mathf.Min(length, ((direction.x > 0f ? room.xMax : room.xMin) - from.x) / direction.x);
+            }
+            if (direction.y != 0f)
+            {
+                length = Mathf.Min(length, ((direction.y > 0f ? room.yMax : room.yMin) - from.y) / direction.y);
+            }
+            return Mathf.Max(0f, length);
         }
 
         private void DrawBody(IBoss boss, ICreature body, Vector2 position, in TripFrame frame)
