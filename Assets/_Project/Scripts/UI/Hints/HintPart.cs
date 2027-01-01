@@ -66,10 +66,15 @@ namespace Novent.UI.Hints
             _reader.Read(_panels.Top);
             _director.Tick(_facts, deltaTime);
             var step = _settings.ShowsHints ? _director.Current : null;
-            SetActive(_card, step != null);
+            SetActive(_card, step != null && !step.IsSilent);
             if (step == null)
             {
                 ClearTarget();
+                return;
+            }
+            if (step.IsSilent)
+            {
+                ShowTarget(_panels.Top == null ? step.Target?.Invoke(_facts) : null);
                 return;
             }
             if (_heardStep.Changes(step.Id))

@@ -2,6 +2,7 @@ using Novent.Core.Events;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Expedition;
+using Novent.Gameplay.Shared.Flow;
 using Novent.Gameplay.Shared.Story;
 using Novent.Gameplay.Shared.Trade;
 using Novent.Tests.UI.Fakes;
@@ -30,6 +31,7 @@ namespace Novent.Tests.UI
         public void TearDown()
         {
             _inbox.Dispose();
+            TripCut.Playing = null;
         }
 
         [Test]
@@ -56,6 +58,24 @@ namespace Novent.Tests.UI
             Assert.That(_queue.Next(), Is.EqualTo(StationScreen.TripReport));
             _inbox.MarkTripRead();
             Assert.That(_queue.Next(), Is.EqualTo(StationScreen.Dialogue));
+        }
+
+        // Web order on the way home: sink into the door, change the scene, climb out, then the report.
+        [Test]
+        public void Next_WayHomeStillPlaying_HoldsTheReportBack()
+        {
+            _world.LastResult = new TripResult { Outcome = TripOutcome.Returned };
+            EventBus<TripEndedEvent>.Publish(new TripEndedEvent(_world.LastResult));
+            var cut = TripCut.Of(false, 1, false);
+
+            Assert.That(cut.At(0.9f).Sink, Is.EqualTo(1f));
+            Assert.That(cut.Swap, Is.GreaterThan(0.9f));
+            Assert.That(cut.At(1.9f).Hatch.Value.Height, Is.EqualTo(0f).Within(0.001f));
+            TripCut.Playing = cut.At(1.9f);
+            Assert.That(_queue.Next(), Is.EqualTo(StationScreen.None));
+
+            TripCut.Playing = null;
+            Assert.That(_queue.Next(), Is.EqualTo(StationScreen.TripReport));
         }
 
         [Test]

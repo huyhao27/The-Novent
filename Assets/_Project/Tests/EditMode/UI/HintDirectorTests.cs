@@ -121,6 +121,18 @@ namespace Novent.Tests.UI
         }
 
         [Test]
+        public void Tick_ASpokenHint_GoesBeforeAMarkWithoutWords()
+        {
+            var mark = Step("pick");
+            mark.IsSilent = true;
+            var director = Director(mark, Step("rim"));
+
+            director.Tick(_facts, 0.1f);
+
+            Assert.That(director.Current.Id, Is.EqualTo("rim"));
+        }
+
+        [Test]
         public void Steps_LowOxygen_BeatsEverythingElse()
         {
             _facts.FirstRing = Vector2.one * 30f;

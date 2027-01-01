@@ -5,7 +5,8 @@ using UnityEngine;
 namespace Novent.Gameplay.Shared.Map
 {
     /// <summary>
-    /// Shortest ways to one target across a space, for bots and measurements; players are never shown a route.
+    /// Shortest ways to one target across a space, for bots, measurements, the way shown on the
+    /// station floor and the short way round a corner.
     /// Doors count as they are when it is built: build a new one after a door opens.
     /// </summary>
     public sealed class GridPathfinder

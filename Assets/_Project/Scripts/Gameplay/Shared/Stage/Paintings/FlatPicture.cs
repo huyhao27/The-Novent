@@ -68,12 +68,7 @@ namespace Novent.Gameplay.Shared.Stage
                 var part = cell.position + Vector2.Scale(cell.size, share);
                 _uvs[i] = new Vector2((area.x + area.width * part.x) / texture.width, (area.y + area.height * part.y) / texture.height);
             }
-            _mesh.vertices = _corners;
-            _mesh.uv = _uvs;
-            _mesh.triangles = s_triangles;
-            _mesh.RecalculateBounds();
-            _material.SetTexture(s_texture, texture);
-            _material.SetColor(s_color, new Color(1f, 1f, 1f, alpha));
+            Apply(texture, alpha);
         }
 
         public void Show(Sprite sprite, Vector2 anchor, Rect screen, float alpha = 1f)
@@ -93,9 +88,41 @@ namespace Novent.Gameplay.Shared.Stage
             return new Rect(frame % 4 / 4f, 1f - (frame / 4 + 1) / 3f, 1f / 4f, 1f / 3f);
         }
 
+        /// <summary>Lies on the floor with its right edge toward a plane direction, at its own size.</summary>
+        public void ShowAlong(Sprite sprite, Vector2 center, Vector2 heading, float pixelsPerUnit, float alpha = 1f)
+        {
+            _renderer.enabled = sprite != null && alpha > 0f;
+            if (!_renderer.enabled)
+            {
+                return;
+            }
+            var area = sprite.textureRect;
+            var along = heading * (area.width / pixelsPerUnit / 2f);
+            var across = new Vector2(-heading.y, heading.x) * (area.height / pixelsPerUnit / 2f);
+            for (var i = 0; i < 4; i++)
+            {
+                var share = new Vector2(i % 2, i / 2);
+                var at = center + along * (share.x * 2f - 1f) + across * (share.y * 2f - 1f);
+                _corners[i] = new Vector3(at.x, 0f, at.y) - IsoView.Forward * OverFloor;
+                _uvs[i] = new Vector2((area.x + area.width * share.x) / sprite.texture.width,
+                    (area.y + area.height * share.y) / sprite.texture.height);
+            }
+            Apply(sprite.texture, alpha);
+        }
+
         public void Hide()
         {
             _renderer.enabled = false;
+        }
+
+        private void Apply(Texture texture, float alpha)
+        {
+            _mesh.vertices = _corners;
+            _mesh.uv = _uvs;
+            _mesh.triangles = s_triangles;
+            _mesh.RecalculateBounds();
+            _material.SetTexture(s_texture, texture);
+            _material.SetColor(s_color, new Color(1f, 1f, 1f, alpha));
         }
 
         public void Dispose()

@@ -4,6 +4,7 @@ using Novent.Core.Events;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Stage;
+using Novent.Gameplay.Shared.Flow;
 using UnityEngine;
 
 namespace Novent.Gameplay.TripViews
@@ -27,6 +28,8 @@ namespace Novent.Gameplay.TripViews
         private TripViewKit _kit;
         private TripCameraTarget _target;
         private GameObject _root;
+        // Over, but still on screen: the player is sinking into the door and the scene has not changed yet.
+        private bool _isHeld;
 
         private void Awake()
         {
@@ -58,6 +61,11 @@ namespace Novent.Gameplay.TripViews
         {
             if (_kit == null)
             {
+                return;
+            }
+            if (_isHeld)
+            {
+                SinkHome();
                 return;
             }
             var window = new ViewWindow(_game.Camera.Focus, _game.Camera.HalfView, _settings.WindowMargin);
@@ -97,7 +105,28 @@ namespace Novent.Gameplay.TripViews
 
         private void HandleTripEnded(TripEndedEvent e)
         {
+            // Only a way home is cut (TripFlow); its scene change takes this stage away.
+            if (e.Result.Outcome == TripOutcome.Returned && !e.Result.ByBeacon
+                && Services.TryGet<ISceneFlow>(out var scenes) && scenes.Current == GameScene.Expedition)
+            {
+                _isHeld = true;
+                return;
+            }
             End();
+        }
+
+        // Everything else stands as it was in the last frame of the trip; only the door and who sinks move.
+        private void SinkHome()
+        {
+            var window = new ViewWindow(_game.Camera.Focus, _game.Camera.HalfView, _settings.WindowMargin);
+            var frame = new TripFrame(Time.time, Time.deltaTime, 1f, window);
+            foreach (var view in _views)
+            {
+                if (view is RoundDoorView or PlayerView)
+                {
+                    view.Refresh(frame);
+                }
+            }
         }
 
         private void Begin()
@@ -137,6 +166,7 @@ namespace Novent.Gameplay.TripViews
 
         private void End()
         {
+            _isHeld = false;
             if (_kit == null)
             {
                 return;

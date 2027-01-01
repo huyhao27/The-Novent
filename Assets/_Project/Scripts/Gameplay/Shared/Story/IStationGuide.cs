@@ -4,5 +4,8 @@ namespace Novent.Gameplay.Shared.Story
     public interface IStationGuide
     {
         StationHint Hint { get; }
+
+        /// <summary>The materials of the next room to repair; empty when no room waits for any.</summary>
+        System.Collections.Generic.IReadOnlyList<ItemNeed> Needs { get; }
     }
 }
