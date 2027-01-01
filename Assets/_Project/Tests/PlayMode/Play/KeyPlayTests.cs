@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
@@ -17,6 +18,8 @@ using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Station;
 using Novent.Gameplay.Shared.Storage;
 using Novent.Gameplay.Shared.Trade;
+using Novent.UI;
+using Novent.UI.Flow;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -185,6 +188,48 @@ namespace Novent.Tests.Play
         private static StationOxygenState Tank()
         {
             return Services.Get<IStationOxygen>().OxygenOf(Services.Get<INetSession>().LocalPlayer);
+        }
+
+        /// <summary>Esc opens the menu and Esc closes it, whatever frame it comes in and however long it is held.</summary>
+        [UnityTest]
+        public IEnumerator Escape_AtAnyMoment_OpensAndClosesTheMenu()
+        {
+            yield return NewWorld();
+            var input = Services.Get<IGameInput>();
+            var panels = Services.Get<PanelService>();
+            var failures = new List<string>();
+            for (var i = 0; i < 200; i++)
+            {
+                for (var wait = 0; wait < i % 5; wait++)
+                {
+                    yield return null;
+                }
+                var before = input.Context;
+                var history = "";
+                for (var frame = 0; frame < 2 + i % 7; frame++)
+                {
+                    _hands.Hold(Key.Escape);
+                    yield return null;
+                    history += panels.Top != null ? panels.Top.GetType().Name + "/" + input.Context + " " : "-/" + input.Context + " ";
+                }
+                _hands.Release();
+                yield return null;
+                var isOpen = panels.IsOpen<PausePanel>();
+                if (isOpen != (i % 2 == 0))
+                {
+                    failures.Add($"{i}: {before}, film {input.IsCameraFilmBlocking}, {history}");
+                    if (isOpen)
+                    {
+                        panels.Close<PausePanel>();
+                    }
+                    else if (i % 2 == 0)
+                    {
+                        panels.Open<PausePanel>();
+                    }
+                }
+                yield return null;
+            }
+            Assert.IsEmpty(failures, string.Join("\n", failures.Take(12)));
         }
 
         private IEnumerator NewWorld()
