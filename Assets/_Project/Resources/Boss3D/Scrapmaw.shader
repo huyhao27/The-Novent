@@ -30,6 +30,11 @@ Shader "Novent/Scrapmaw"
         float3 _HongDir;
         float _TeethBig, _TeethSmall;
         float _White[9];
+        // Phase 2: loose from the pillar, the hole of the open chest, and the matrices of its many solid parts.
+        float _Pha;
+        float4 _Thung;
+        float3 _ThungDir;
+        float4x4 _Mon[18];
 
         struct Attributes
         {
@@ -38,7 +43,7 @@ Shader "Novent/Scrapmaw"
             float2 uv : TEXCOORD0;
             float4 extra : TEXCOORD1; // tube: notch, outline width, group, core light
             float4 tooth : TEXCOORD2;
-            float4 more : TEXCOORD3; // dark, inside, tooth ring
+            float4 more : TEXCOORD3; // dark, inside, tooth ring, own matrix
             float4 color : COLOR;
         };
 
@@ -61,7 +66,7 @@ Shader "Novent/Scrapmaw"
 
         float Crevice(float3 p, float s)
         {
-            float xa = length(p.xz) - 0.8 * SCALE;
+            float xa = length(p.xz) - 0.8 * SCALE + 99.0 * _Pha;
             float ho = p.y > 2.45 * SCALE ? length(float2(max(0.0, xa), p.y - 2.45 * SCALE)) : xa;
             if (_Upright > 0.5)
             {
@@ -98,7 +103,7 @@ Shader "Novent/Scrapmaw"
                 up = normalize(up - t * dot(up, t));
                 float3 e = up * cos(angle) + cross(up, t) * sin(angle);
                 float notch = v.extra.x;
-                if (_Upright > 0.5) notch *= lerp(0.5, 1.0, smoothstep(-0.2, 0.5, -dot(e.xz, normalize(h.xz))));
+                if (_Upright > 0.5) notch *= lerp(0.5, 1.0, lerp(smoothstep(-0.2, 0.5, -dot(e.xz, normalize(h.xz))), -0.4, _Pha));
                 float radius = h.w - notch;
                 float bend = dot(u.xyz, e);
                 if (bend * radius > 0.75) radius = 0.75 / bend;
@@ -117,8 +122,8 @@ Shader "Novent/Scrapmaw"
                 if (!outline)
                 {
                     o.crevice = xa > 3.2 ? 0.0 : max(Crevice(p, u.w) * width, 0.15 * (1.0 - width));
-                    o.inside = xa > 2.9 ? 0.0 : max(0.0, -dot(n.xz, p.xz) / max(xa, 0.01)) * width;
-                    o.core = CoreLight(p, n, 0.1) * width;
+                    o.inside = xa > 2.9 ? 0.0 : max(0.0, -dot(n.xz, p.xz) / max(xa, 0.01)) * width * (1.0 - _Pha);
+                    o.core = CoreLight(p, n, 0.1) * width * (1.0 - _Pha);
                 }
                 return o;
             }
@@ -136,13 +141,22 @@ Shader "Novent/Scrapmaw"
                 local.z = z0 + z * cos(a) - out0 * sin(a);
             }
             if (outline) local += v.normalOS * v.extra.y * _Net;
-            o.p = mul(_Model, float4(local, 1.0)).xyz;
-            o.n = normalize(mul((float3x3)_NormalModel, v.normalOS) + 1e-6);
+            if (v.more.w > 0.5)
+            {
+                float4x4 m = _Mon[(int)(v.more.w - 0.5)];
+                o.p = mul(m, float4(local, 1.0)).xyz;
+                o.n = normalize(mul((float3x3)m, v.normalOS) + 1e-6);
+            }
+            else
+            {
+                o.p = mul(_Model, float4(local, 1.0)).xyz;
+                o.n = normalize(mul((float3x3)_NormalModel, v.normalOS) + 1e-6);
+            }
             o.along = v.extra.x * 0.3;
             o.toMouth = 999.0;
             o.crevice = v.more.x;
             o.inside = v.more.y;
-            o.core = v.extra.w;
+            o.core = v.extra.w * (1.0 - _Pha);
             return o;
         }
 
@@ -159,8 +173,12 @@ Shader "Novent/Scrapmaw"
             // Solid parts are never cut by the mouth or chest holes.
             o.p = _IsTube > 0.5 ? q.p : float3(999, 999, 999);
             o.uv = _AlongTube > 0.5 ? float2(v.uv.x, q.along * 0.5) : v.uv;
-            o.color = v.color.rgb;
+            // Phase 2 pales the notches, or the loose body reads as a string of guts.
+            o.color = _IsTube > 0.5 ? lerp(v.color.rgb, (float3)1, 0.6 * _Pha * step(0.001, v.extra.x)) : v.color.rgb;
             o.normal = mul((float3x3)UNITY_MATRIX_V, float3(q.n.x, q.n.y, -q.n.z));
+            // The tail tip curls sharply once loose; without this its dark step reads as a hole.
+            if (_IsTube > 0.5 && _Upright > 0.5)
+                o.normal = normalize(o.normal + float3(-0.5, 0.55, 0.67) * 0.75 * _Pha * (1.0 - smoothstep(0.9, 2.6, q.along)));
             o.shade = float4(q.crevice, q.core, q.inside, q.along / 0.3);
             o.part = float2(v.extra.z, q.toMouth);
             return o;
@@ -180,6 +198,8 @@ Shader "Novent/Scrapmaw"
         // The skin funnel of the mouth: the neck inside it is not drawn.
         void CutMouth(float3 p, float toMouth)
         {
+            // The chest hole cuts the belly only, so a flattened body is not holed through the back.
+            if (distance(p, _Thung.xyz) < _Thung.w && dot(p - _Thung.xyz, _ThungDir) > -0.6 * _Thung.w) discard;
             if (toMouth > 1.5 * _Hong.w) return;
             float3 v = p - _Hong.xyz;
             float d = -dot(v, _HongDir);

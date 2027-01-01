@@ -33,9 +33,14 @@ namespace Novent.Gameplay.TripViews
         private ISpriteView _body;
         private readonly Dictionary<string, BossHitFlash> _flashes = new();
         private bool _isRight;
-        // Phase 1 is the web model; the painted sprite stays for the other phases and as the way back.
+        // Phases 1 and 2 are the web model; the painted sprite stays as the way back.
         private ScrapmawBody _model;
         private BossMotion _motion;
+        private BossMotion2 _motion2;
+        private readonly System.Func<double, double> _wall;
+        private Vector2 _wallFrom;
+        private string _chargeId;
+        private float _sinceCharge = float.PositiveInfinity;
         private bool _hasPaintedChains;
         private int _phase;
         private float _sinceLoose = float.PositiveInfinity;
@@ -45,6 +50,7 @@ namespace Novent.Gameplay.TripViews
             _anchorPictures = new MarkerSet(kit);
             _attacks = new AttackPainter(kit);
             _model = ScrapmawBody.Load();
+            _wall = heading => ToWall(_wallFrom, new Vector2(Mathf.Cos((float)heading), Mathf.Sin((float)heading)), 14f);
             EventBus<CreatureHitEvent>.Subscribe(HandleHit);
         }
 
@@ -57,13 +63,17 @@ namespace Novent.Gameplay.TripViews
             if (isAlive)
             {
                 position = Vector2.LerpUnclamped(body.PreviousPosition, body.Position, frame.Alpha);
-                if (_model != null && boss.Phase <= 1)
+                if (_model == null)
+                {
+                    DrawBody(boss, body, position, frame);
+                }
+                else if (boss.Phase <= 1)
                 {
                     DrawModel(boss, body, position, frame);
                 }
                 else
                 {
-                    DrawBody(boss, body, position, frame);
+                    DrawModelLoose(boss, body, position, frame);
                 }
                 DrawRoomCore(boss, frame);
             }
@@ -109,6 +119,8 @@ namespace Novent.Gameplay.TripViews
             _anchors.Clear();
             _anchorPictures.Clear();
             _motion = null;
+            _motion2 = null;
+            _chargeId = null;
             ReturnSprite();
         }
 
@@ -128,6 +140,7 @@ namespace Novent.Gameplay.TripViews
             ReturnSprite();
             _phase = boss.Phase;
             _motion ??= new BossMotion();
+            _motion2 = null;
             var flyer = Kit.Game.Flyers.Local;
             var target = flyer != null ? flyer.Position : position + body.Facing;
             var input = new BossMotionInput
@@ -183,6 +196,80 @@ namespace Novent.Gameplay.TripViews
                 _attacks.Draw(attack, frame.Time);
             }
             _model.Draw(_motion.Step(input), position);
+        }
+
+        private void DrawModelLoose(IBoss boss, ICreature body, Vector2 position, in TripFrame frame)
+        {
+            ReturnSprite();
+            _phase = boss.Phase;
+            _motion = null;
+            _motion2 ??= new BossMotion2();
+            _wallFrom = position;
+            var flyer = Kit.Game.Flyers.Local;
+            var target = flyer != null ? flyer.Position : position + body.Facing;
+            var input = new BossMotion2Input
+            {
+                X = position.x,
+                Z = position.y,
+                PlayerX = target.x,
+                PlayerZ = target.y,
+                Time = frame.Time,
+                Dt = frame.DeltaTime,
+                FaceDeg = Mathf.Atan2(body.Facing.y, body.Facing.x) * Mathf.Rad2Deg,
+                BodyHp = body.Hp,
+                IsExposed = boss.IsCoreOpen,
+                ExposedTime = boss.IsCoreOpen ? boss.CoreOpenRemaining : 9f,
+                Cracks = boss.CoreCracks,
+                HasCore = true,
+                CoreX = boss.RoomCorePosition.x,
+                CoreZ = boss.RoomCorePosition.y,
+                Attack = -1,
+                Wall = _wall,
+                IsReduced = Kit.Comfort.IsMotionReduced
+            };
+            if (boss.LastImpact is { } impact)
+            {
+                input.HasRam = true;
+                input.RamX = impact.Point.x;
+                input.RamZ = impact.Point.y;
+            }
+
+            _sinceCharge += frame.DeltaTime;
+            if (body.Attack is { } attack)
+            {
+                input.Attack = attack.Id switch
+                {
+                    "scrapmaw_charge_wall" => BossMotion2Tables.ChargeWall,
+                    "scrapmaw_charge_repeat" => BossMotion2Tables.ChargeRepeat,
+                    "scrapmaw_stab" => BossMotion2Tables.Stab,
+                    "scrapmaw_tail" => BossMotion2Tables.Tail,
+                    _ => attack.Type == "Dash" ? BossMotion2Tables.ChargeLong : -1
+                };
+                input.Part = attack.IsActive ? 1 : 0;
+                input.T = attack.Elapsed;
+                input.Telegraph = attack.Duration;
+                input.DirDeg = Mathf.Atan2(attack.Direction.y, attack.Direction.x) * Mathf.Rad2Deg;
+                _chargeId = attack.IsActive && attack.Type == "Dash" ? attack.Id : null;
+                _sinceCharge = 0f;
+                _attacks.Draw(attack, frame.Time);
+            }
+            else if (_chargeId != null && _sinceCharge < 1f)
+            {
+                // The rules show nothing while a charge recovers; the picture brakes through it.
+                input.Attack = _chargeId == "scrapmaw_charge_wall" ? BossMotion2Tables.ChargeWall
+                    : _chargeId == "scrapmaw_charge_repeat" ? BossMotion2Tables.ChargeRepeat : BossMotion2Tables.ChargeLong;
+                input.Part = 2;
+                input.T = _sinceCharge;
+                input.DirDeg = input.FaceDeg;
+            }
+
+            for (var i = 0; i < _model.White.Length; i++)
+            {
+                _model.White[i] = 0f;
+            }
+            var own = WhiteAt(body.Id, frame.Time);
+            _model.White[0] = _model.White[1] = _model.White[2] = _model.White[3] = _model.White[7] = own;
+            _model.Draw(_motion2.Step(input), position);
         }
 
         // The zone the pillar stands in, as the web clips a strike; the whole map when none holds it.

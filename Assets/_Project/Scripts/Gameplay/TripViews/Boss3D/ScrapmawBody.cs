@@ -7,10 +7,10 @@ using static Novent.Gameplay.TripViews.BossShape;
 namespace Novent.Gameplay.TripViews
 {
     /// <summary>
-    /// Draws phase 1 Scrapmaw from web 164's own meshes (Tools/scrapmaw3d/export.mjs): tubes are bent in the
+    /// Draws Scrapmaw (phase 2 in ScrapmawBody2.cs) from web 164's own meshes (Tools/scrapmaw3d/export.mjs): tubes are bent in the
     /// shader, solid parts follow one matrix each. Nothing is rebuilt or allocated from frame to frame.
     /// </summary>
-    public sealed class ScrapmawBody : IDisposable
+    public sealed partial class ScrapmawBody : IDisposable
     {
         private const string Folder = "Boss3D/";
         private const float Outline = 0.042f;
@@ -24,12 +24,13 @@ namespace Novent.Gameplay.TripViews
         private const float PillarHeightPixels = 495f;
         private const float PillarForward = 0.9f;
 
-        private static readonly string[] s_skins = { "da", "vo", "loi", "rang" };
+        private static readonly string[] s_skins = { "da", "vo", "loi", "rang", "khoang", "voTrong", "gan" };
         private static readonly Color32[] s_bases =
         {
-            new(0x72, 0x5C, 0x72, 255), new(0xAC, 0x8D, 0x80, 255), new(0xA7, 0x5E, 0x5E, 255), new(0xF2, 0xC6, 0xA3, 255)
+            new(0x72, 0x5C, 0x72, 255), new(0xAC, 0x8D, 0x80, 255), new(0xA7, 0x5E, 0x5E, 255), new(0xF2, 0xC6, 0xA3, 255),
+            new(0x3A, 0x2F, 0x45, 255), new(0x6E, 0x5E, 0x60, 255), new(0xB9, 0x70, 0x6C, 255)
         };
-        private static readonly float[] s_sharpen = { 1f, 1.3f, 1.7f, 1.3f };
+        private static readonly float[] s_sharpen = { 1f, 1.3f, 1.7f, 1.3f, 1f, 1f, 1f };
 
         private static readonly int s_pillar = Shader.PropertyToID("_Pillar");
         private static readonly int s_hong = Shader.PropertyToID("_Hong");
@@ -54,73 +55,43 @@ namespace Novent.Gameplay.TripViews
             public Material Shadow;
             public bool IsTube;
 
-            /// <summary>Tube: body, N, S, E, claw. Solid: mouth, head, claw hand, three fingers; -1 the pillar.</summary>
+            /// <summary>
+            /// Tube: body, N, S, E, claw, phase 2 claws C1 to C3. Solid: mouth, head, claw hand, three fingers,
+            /// chest, crystal, crystal outline; -1 the pillar.
+            /// </summary>
             public int Index;
+
+            /// <summary>The back of the shell doors, drawn only while they are open.</summary>
+            public bool IsInside;
+
+            /// <summary>The skin itself, not the plates and spots laid on it.</summary>
+            public bool IsSkin;
         }
 
         private readonly BossFrame _frame = new();
         private readonly Part[] _parts;
         private readonly Mesh _painting;
         private readonly Material _paintingMaterial;
-        private readonly Vector4[][] _h = new Vector4[5][], _d = new Vector4[5][], _u = new Vector4[5][], _l = new Vector4[5][];
+        private readonly Vector4[][] _h = new Vector4[Tubes][], _d = new Vector4[Tubes][], _u = new Vector4[Tubes][], _l = new Vector4[Tubes][];
         private readonly Vector4[] _around = new Vector4[BossFrame.Spheres];
         private readonly Matrix4x4[] _solids = new Matrix4x4[6];
 
         /// <summary>Flash of each group: lower body, tail, head, plates, N, S, E, claw, core.</summary>
         public readonly float[] White = new float[9];
 
-        private ScrapmawBody(byte[] data, Shader skin, Shader pillar, Texture2D[] skins, Texture2D painting)
+        private ScrapmawBody(byte[] data, byte[] second, Shader skin, Shader pillar, Shader core, Texture2D[] skins, Texture2D painting)
         {
-            using var reader = new BinaryReader(new MemoryStream(data));
-            _parts = new Part[reader.ReadInt32()];
-            var rings = new[] { BodyRings, ArmRings, ArmRings, ArmRings, ClawRings };
-            for (var i = 0; i < 5; i++)
+            for (var i = 0; i < Tubes; i++)
             {
                 _h[i] = new Vector4[64];
                 _d[i] = new Vector4[64];
                 _u[i] = new Vector4[64];
                 _l[i] = new Vector4[64];
             }
-            for (var i = 0; i < _parts.Length; i++)
-            {
-                var kind = reader.ReadInt32();
-                var index = reader.ReadInt32();
-                var picture = reader.ReadInt32();
-                var hasOutline = reader.ReadInt32() == 1;
-                var isAlongTube = reader.ReadInt32() == 1;
-                var mesh = ReadMesh(reader);
-                var material = new Material(kind == 2 ? pillar : skin);
-                if (kind == 2)
-                {
-                    material.SetShaderPassEnabled("SRPDefaultUnlit", false);
-                    material.renderQueue = 2401;
-                }
-                else
-                {
-                    material.renderQueue = 2402;
-                    material.SetFloat("_IsTube", kind == 0 ? 1f : 0f);
-                    material.SetFloat("_Count", kind == 0 ? rings[index] : 0f);
-                    material.SetFloat("_Upright", kind == 0 && index == 0 ? 1f : 0f);
-                    material.SetFloat("_AlongTube", isAlongTube ? 1f : 0f);
-                    material.SetFloat("_Net", hasOutline ? Outline : 0f);
-                    material.SetFloat("_HasSkin", picture >= 0 ? 1f : 0f);
-                    if (picture >= 0)
-                    {
-                        material.SetTexture("_Skin", skins[picture]);
-                        material.SetVector("_SkinBase", (Vector4)(Color)s_bases[picture]);
-                        material.SetFloat("_Sharpen", s_sharpen[picture]);
-                    }
-                }
-                Material shadow = null;
-                if (kind != 2)
-                {
-                    shadow = new Material(material) { renderQueue = ShadowQueue };
-                    shadow.SetShaderPassEnabled("UniversalForward", false);
-                    shadow.SetShaderPassEnabled("SRPDefaultUnlit", false);
-                    material.SetShaderPassEnabled("UniversalForwardOnly", false);
-                }
-                _parts[i] = new Part { Mesh = mesh, Material = material, Shadow = shadow, IsTube = kind == 0, Index = index };
-            }
+            _parts = ReadParts(data, skin, pillar, core, skins);
+            _second = ReadParts(second, skin, pillar, core, skins);
+            _coreSkin = core;
+            InitSecond();
 
             _painting = new Mesh { name = "ScrapmawPillar" };
             _painting.MarkDynamic();
@@ -132,6 +103,71 @@ namespace Novent.Gameplay.TripViews
             _paintingMaterial.SetShaderPassEnabled("UniversalForward", false);
         }
 
+        private static Part[] ReadParts(byte[] data, Shader skin, Shader pillar, Shader core, Texture2D[] skins)
+        {
+            using var reader = new BinaryReader(new MemoryStream(data));
+            var parts = new Part[reader.ReadInt32()];
+            var rings = new[] { BodyRings, ArmRings, ArmRings, ArmRings, ClawRings, ClawTubeRings, ClawTubeRings, ClawTubeRings };
+            for (var i = 0; i < parts.Length; i++)
+            {
+                var kind = reader.ReadInt32();
+                var index = reader.ReadInt32();
+                var picture = reader.ReadInt32();
+                var hasOutline = reader.ReadInt32() == 1;
+                var flags = reader.ReadInt32();
+                var mesh = ReadMesh(reader);
+                var isCrystal = kind == 1 && index >= Crystal;
+                var material = new Material(kind == 2 ? pillar : isCrystal ? core : skin);
+                if (kind == 2)
+                {
+                    material.SetShaderPassEnabled("SRPDefaultUnlit", false);
+                    material.renderQueue = 2401;
+                }
+                else if (isCrystal)
+                {
+                    // After the glow laid over the body, so the stone itself stays crisp.
+                    material.renderQueue = 2404;
+                    material.SetShaderPassEnabled(index == Crystal ? "SRPDefaultUnlit" : "UniversalForward", false);
+                    material.SetShaderPassEnabled("UniversalForwardOnly", false);
+                }
+                else
+                {
+                    material.renderQueue = 2402;
+                    material.SetFloat("_IsTube", kind == 0 ? 1f : 0f);
+                    material.SetFloat("_Count", kind == 0 ? rings[index] : 0f);
+                    material.SetFloat("_Upright", kind == 0 && index == 0 ? 1f : 0f);
+                    material.SetFloat("_AlongTube", (flags & 1) != 0 ? 1f : 0f);
+                    material.SetFloat("_Net", hasOutline ? Outline : 0f);
+                    material.SetFloat("_HasSkin", picture >= 0 ? 1f : 0f);
+                    if (picture >= 0)
+                    {
+                        material.SetTexture("_Skin", skins[picture]);
+                        material.SetVector("_SkinBase", (Vector4)(Color)s_bases[picture]);
+                        material.SetFloat("_Sharpen", s_sharpen[picture]);
+                    }
+                }
+                Material shadow = null;
+                if (kind != 2 && !isCrystal)
+                {
+                    shadow = new Material(material) { renderQueue = ShadowQueue };
+                    shadow.SetShaderPassEnabled("UniversalForward", false);
+                    shadow.SetShaderPassEnabled("SRPDefaultUnlit", false);
+                    material.SetShaderPassEnabled("UniversalForwardOnly", false);
+                    if ((flags & 2) != 0)
+                    {
+                        UnityEngine.Object.Destroy(shadow);
+                        shadow = null;
+                    }
+                }
+                parts[i] = new Part
+                {
+                    Mesh = mesh, Material = material, Shadow = shadow, IsTube = kind == 0, Index = index,
+                    IsInside = picture == Inside, IsSkin = (flags & 1) != 0
+                };
+            }
+            return parts;
+        }
+
         /// <summary>Null when a file is missing; the painted 2D boss is then drawn instead.</summary>
         public static ScrapmawBody Load()
         {
@@ -140,9 +176,12 @@ namespace Novent.Gameplay.TripViews
             var pillar = Resources.Load<Shader>(Folder + "ScrapmawPillar");
             var painting = Resources.Load<Texture2D>(Folder + "ScrapmawPillar");
             var skins = Array.ConvertAll(s_skins, name => Resources.Load<Texture2D>(Folder + "ScrapmawSkin_" + name));
-            return data == null || skin == null || pillar == null || painting == null || Array.Exists(skins, s => s == null)
+            var second = Resources.Load<TextAsset>(Folder + "ScrapmawPhase2");
+            var core = Resources.Load<Shader>(Folder + "ScrapmawCore");
+            return data == null || second == null || skin == null || pillar == null || core == null || painting == null ||
+                Array.Exists(skins, s => s == null)
                 ? null
-                : new ScrapmawBody(data.bytes, skin, pillar, skins, painting);
+                : new ScrapmawBody(data.bytes, second.bytes, skin, pillar, core, skins, painting);
         }
 
         // Web triangles are counter-clockwise from the front, Unity's clockwise: the order is turned round.
@@ -259,6 +298,8 @@ namespace Novent.Gameplay.TripViews
             var ground = new Vector3(pillar.x, 0f, pillar.y);
             var f = _frame;
             Shader.SetGlobalVector(s_pillar, ground);
+            Shader.SetGlobalFloat(s_pha, 0f);
+            Shader.SetGlobalVector(s_thung, new Vector4(0f, 0f, 0f, -1f));
             Shader.SetGlobalVector(s_hong, new Vector4((float)f.HongX, (float)f.HongY, (float)f.HongZ, (float)(DauR * NO)));
             Shader.SetGlobalVector(s_hongDir, new Vector3((float)f.HongDirX, (float)f.HongDirY, (float)f.HongDirZ));
             Copy(f.Around, _around, BossFrame.Spheres);
@@ -322,6 +363,7 @@ namespace Novent.Gameplay.TripViews
 
         public void Dispose()
         {
+            DisposeSecond();
             foreach (var part in _parts)
             {
                 UnityEngine.Object.Destroy(part.Mesh);
