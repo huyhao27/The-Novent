@@ -30,6 +30,9 @@ namespace Novent.Gameplay.Visuals
         private const float FootContact = 0.5f;
         private const float MostContact = 0.64f;
 
+        // Reduced motion: hanging things are pushed this much as hard, as on the web.
+        private const float CalmSwing = 0.3f;
+
         private static readonly string[] s_legs = { "P", "T" };
         private static readonly string[] s_spine = { "song1", "song2", "song3", "dau" };
         private static readonly int s_stride = Animator.StringToHash("Stride");
@@ -57,6 +60,7 @@ namespace Novent.Gameplay.Visuals
         private float _lastStride;
         private float _contact = MostContact;
         private float _speed;
+        private readonly List<Hung>[] _hung = { new(), new() };
         private Transform _tool;
         private MaterialPropertyBlock _block;
         private CharacterSuit _suit;
@@ -130,6 +134,14 @@ namespace Novent.Gameplay.Visuals
                 _legs[i] = new[] { Find(root, "dui" + side), Find(root, "ongChan" + side), Find(root, "banChan" + side), Find(root, "goiPhu" + side) };
             }
 
+            for (var suit = 0; suit < animators.Length && _space != null; suit++)
+            {
+                if (animators[suit] != null)
+                {
+                    FindHung(animators[suit].transform, (CharacterSuit)suit == CharacterSuit.Station, _hung[suit]);
+                }
+            }
+
             GetComponentsInChildren(true, _bodies);
             _station.gameObject.SetActive(_space == null);
         }
@@ -156,6 +168,7 @@ namespace Novent.Gameplay.Visuals
             _station.gameObject.SetActive(suit == CharacterSuit.Station);
             _clip = null;
             _toolClip = null;
+            ResetHung();
         }
 
         public void SetPosition(Vector2 plane, float height = 0f)
@@ -342,7 +355,75 @@ namespace Novent.Gameplay.Visuals
         {
             Twist();
             PlantFeet(Time.deltaTime);
+            SwingHung(Time.deltaTime);
             DrawFaint();
+        }
+
+        // The pocket in space, Viet's coat flaps and chest lamp and Niamh's hip box on the station.
+        private static void FindHung(Transform body, bool isStation, List<Hung> hung)
+        {
+            var hips = Find(body, "hong");
+            // Niamh is the one with a box on her station hip; her pocket swings a little faster.
+            var isNiamh = Find(body.parent, "hopHong") != null;
+            void Add(string name, float rate, float damping, float most, Transform thigh = null, bool isHeld = false)
+            {
+                var bone = Find(body, name);
+                if (bone != null)
+                {
+                    hung.Add(new Hung { Bone = bone, Hips = hips, Thigh = thigh, Rate = rate, Damping = damping, Most = most, IsHeld = isHeld });
+                }
+            }
+
+            if (!isStation)
+            {
+                Add("tuiHong", isNiamh ? 2.6f : 2.2f, 0.28f, 16f);
+                return;
+            }
+
+            Add("vatP", 2.6f, 0.3f, 26f, Find(body, "duiP"), true);
+            Add("vatT", 2.4f, 0.3f, 26f, Find(body, "duiT"), true);
+            Add("denNguc", 2.9f, 0.25f, 8f, null, true);
+            Add("hopHong", 3f, 0.3f, 6f, null, true);
+        }
+
+        private void ResetHung()
+        {
+            foreach (var hung in _hung)
+            {
+                foreach (var item in hung)
+                {
+                    item.Spring.Reset();
+                }
+            }
+        }
+
+        // Over the clip's own keys, once the body is where it will be drawn.
+        private void SwingHung(float delta)
+        {
+            var strength = ViewComfort.Current.IsMotionReduced ? CalmSwing : 1f;
+            var forward = transform.forward;
+            var right = transform.right;
+            foreach (var item in _hung[(int)_suit])
+            {
+                item.Spring.Push(item.Bone.position, forward, right, delta, strength);
+                var swing = item.Spring.Step(item.Rate, item.Damping, item.Most, delta);
+                var back = swing.x;
+                if (item.IsHeld)
+                {
+                    // Hangs straight though the hips lean, never into the body, and a raised thigh throws it up.
+                    var lean = item.Hips != null ? Mathf.Asin(Mathf.Clamp(Vector3.Dot(item.Hips.up, forward), -1f, 1f)) * Mathf.Rad2Deg : 0f;
+                    var raised = 0f;
+                    if (item.Thigh != null && item.Thigh.childCount > 0)
+                    {
+                        var leg = item.Thigh.GetChild(item.Thigh.childCount - 1).position - item.Thigh.position;
+                        raised = Mathf.Atan2(Vector3.Dot(leg, forward), -leg.y) * Mathf.Rad2Deg;
+                    }
+                    back = Mathf.Min(back - lean * 0.7f, -Mathf.Max(0f, raised - 0.2f * Mathf.Rad2Deg) * 0.5f);
+                }
+
+                // Bones rest unturned: +x tips the hanging end back, -z to the wearer's left.
+                item.Bone.localRotation = Quaternion.AngleAxis(back, Vector3.right) * Quaternion.AngleAxis(-swing.y, Vector3.forward);
+            }
         }
 
         private void PlantFeet(float delta)
@@ -417,6 +498,7 @@ namespace Novent.Gameplay.Visuals
             {
                 _feet[0].Reset();
                 _feet[1].Reset();
+                ResetHung();
             }
 
             // How long a double step is follows from how far the body went while the clip advanced.
@@ -630,6 +712,14 @@ namespace Novent.Gameplay.Visuals
             }
 
             return null;
+        }
+
+        private sealed class Hung
+        {
+            public readonly HangSpring Spring = new();
+            public Transform Bone, Hips, Thigh;
+            public float Rate, Damping, Most;
+            public bool IsHeld;
         }
 
         private sealed class Ghost
