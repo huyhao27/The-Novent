@@ -43,7 +43,7 @@ namespace Novent.Gameplay.StationViews
             }
             foreach (var resident in _plan.Residents)
             {
-                if (resident.IsIn(resident.RoomId) && rooms.ShareOf(resident.RoomId) > 0.5f)
+                if (resident.IsHere && rooms.ShareOf(resident.SpaceId) > 0.5f)
                 {
                     _lighting.AddCaster(ShadowCaster.Person(resident.Position));
                 }

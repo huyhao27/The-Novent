@@ -63,6 +63,7 @@ namespace Novent.Tests.Gameplay.StationViews
                     {
                         routine.Step(Step, null, false, false, false);
                         far = Mathf.Max(far, Vector2.Distance(_person.Position, _person.Home));
+                        Assert.That(_plan.Space(_person.SpaceId), Is.Not.Null, "the lamps ask for the space they are in");
                         var clip = Clip(routine);
                         if ((clip != "Work" || seen.Length > 0) && !seen.EndsWith(clip + " "))
                         {

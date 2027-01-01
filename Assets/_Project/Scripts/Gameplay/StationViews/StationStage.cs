@@ -458,7 +458,7 @@ namespace Novent.Gameplay.StationViews
             foreach (var resident in _plan != null ? _plan.Residents : Array.Empty<StationResident>())
             {
                 if (resident.Plan.Id == e.SpeakerId && _rooms != null && resident.IsHere
-                    && (resident.RoomId ?? StationLayoutSettings.Hub) == _rooms.Current)
+                    && resident.SpaceId == _rooms.Current)
                 {
                     speaker = resident.Position;
                 }

@@ -62,7 +62,7 @@ namespace Novent.Gameplay.StationViews
         }
 
         /// <summary>The room or the hub this person is in.</summary>
-        public string SpaceId => _resident.RoomId ?? StationLayoutSettings.Hub;
+        public string SpaceId => _resident.SpaceId;
 
         /// <summary>Null for one drawn from the 2D sheet, who stands still.</summary>
         public ResidentRoutine Routine { get; }

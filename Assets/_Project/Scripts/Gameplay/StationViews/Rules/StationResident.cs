@@ -37,6 +37,9 @@ namespace Novent.Gameplay.StationViews
         /// <summary>Null in the hub and the corridors, for one who walks about.</summary>
         public string RoomId => _roamed.HasValue ? _roamedRoom : IsAtPost ? Plan.RoomId : StationRooms.CryoPods;
 
+        /// <summary>The room or the hub they are in, never null.</summary>
+        public string SpaceId => RoomId ?? StationLayoutSettings.Hub;
+
         public Vector2 Position => _roamed ?? Home;
 
         /// <summary>Their place: at work, or beside the cryo pods.</summary>
