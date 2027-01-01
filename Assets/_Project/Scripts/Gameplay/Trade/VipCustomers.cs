@@ -137,10 +137,13 @@ namespace Novent.Gameplay.Trade
             return PendingSceneId != null;
         }
 
-        public void MarkMainSceneSeen(int day)
+        public void MarkMainSceneSeen(int day, bool keepPending)
         {
             _data.elonko.seenDay = day;
-            _data.vipSceneId = null;
+            if (!keepPending)
+            {
+                _data.vipSceneId = null;
+            }
         }
 
         public bool TryFinishScene(string sceneId, int day, out int reputation)

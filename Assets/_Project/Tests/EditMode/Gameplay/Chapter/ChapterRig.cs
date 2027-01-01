@@ -52,7 +52,7 @@ namespace Novent.Tests.Gameplay.Chapter
             Planner = new MaterialPlanner(Content, Storage);
             var facts = new StoryFacts(
                 Content, Storage, Planner, () => Station, () => Equipment, () => Day, () => Expedition, () => Gear);
-            Story = Own(new StoryService(Content, Requests, facts));
+            Story = Own(new StoryService(Content, Requests, facts, () => Session, () => Trade.Session != null));
             Own(new StoryTriggers(Content, Story, facts, () => Session));
             Access = new StationAccess(() => Expedition, () => Trade);
             Station = Own(new StationService(Content, Requests, Storage, Planner, Story, Access));

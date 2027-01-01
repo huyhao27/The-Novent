@@ -55,7 +55,7 @@ namespace Novent.UI.Flow
             var model = new ScreenModel
             {
                 Title = Text.Get("ui.pause.title"),
-                Note = _expedition.IsCrewTrip || _session().Players.Count > 1 ? Text.Get("ui.pause.time-runs") : null
+                Note = TimeRuns(_expedition, _session()) ? Text.Get("ui.pause.time-runs") : null
             };
             Add(model, Resume);
             Add(model, Notebook);
@@ -69,6 +69,9 @@ namespace Novent.UI.Flow
             model.Items[0].IsSelected = true;
             return model;
         }
+
+        internal static bool TimeRuns(IExpedition expedition, INetSession session) =>
+            expedition.IsCrewTrip || !INetSession.IsAlone(session);
 
         public override void Activate(string id)
         {

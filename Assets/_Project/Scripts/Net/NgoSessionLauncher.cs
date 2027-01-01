@@ -40,6 +40,7 @@ namespace Novent.Net
         private NetworkManager _network;
         private UnityTransport _transport;
         private NgoSession _session;
+        private bool _ranInBackgroundBeforeSession;
         private RequestRelay _requestRelay;
         private StationStateNet _stationState;
         private CrewRelay _crewRelay;
@@ -573,10 +574,15 @@ namespace Novent.Net
                 _members[NetworkManager.ServerClientId] = (host, seat);
             }
             _session = new NgoSession(_network, seed, _playerProfiles, _characters, _members);
+            // The host must keep stepping when either player switches windows.
+            _ranInBackgroundBeforeSession = Application.runInBackground;
+            _session.PlayerJoined += HandleBackgroundCrewChanged;
+            _session.PlayerLeft += HandleBackgroundCrewChanged;
             if (knownClients != null)
             {
                 _session.AddKnownPlayers(knownClients);
             }
+            HandleBackgroundCrewChanged(_session.LocalPlayer);
             Services.Unregister<INetSession>();
             Services.Register<INetSession>(_session);
             if (Services.TryGet<RequestChannel>(out var requests))
@@ -584,7 +590,7 @@ namespace Novent.Net
                 _requestRelay = new RequestRelay(_network, requests, _session.PlayerOf, _members.ContainsKey);
             }
             _crewRelay = new CrewRelay(_network, _session.PlayerOf);
-            _storyRelay = new StoryRelay(_network);
+            _storyRelay = new StoryRelay(_network, _session.PlayerOf);
             if (Services.TryGet<ISyncedTrade>(out var trade))
             {
                 _tradeRelay = new StoryRelay(_network, "Novent.Trade", trade.WriteSync, trade.ReadSync, trade.ClearSync);
@@ -597,6 +603,11 @@ namespace Novent.Net
             _network.SceneManager.OnSceneEvent += HandleSceneEvent;
             SpawnWorldState();
             Debug.Log($"{LogPrefix} Session: local {_session.LocalPlayer}, {_session.Players.Count} player(s), seed {seed}, scene {SceneManager.GetActiveScene().name}");
+        }
+
+        private void HandleBackgroundCrewChanged(PlayerId _)
+        {
+            Application.runInBackground = _ranInBackgroundBeforeSession || !INetSession.IsAlone(_session);
         }
 
         private void EndSession()
@@ -615,8 +626,11 @@ namespace Novent.Net
             {
                 _network.SceneManager.OnSceneEvent -= HandleSceneEvent;
             }
+            _session.PlayerJoined -= HandleBackgroundCrewChanged;
+            _session.PlayerLeft -= HandleBackgroundCrewChanged;
             _session.Dispose();
             _session = null;
+            Application.runInBackground = _ranInBackgroundBeforeSession;
             Services.Unregister<INetSession>();
             Services.Register<INetSession>(new OfflineSession(seed));
             _requestRelay?.Dispose();

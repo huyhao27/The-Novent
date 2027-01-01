@@ -45,7 +45,9 @@ namespace Novent.Gameplay.Story
                 Find<IDayCycle>,
                 Find<IExpedition>,
                 Find<IGear>);
-            _story = new StoryService(content, Services.Get<IRequestChannel>(), facts);
+            _story = new StoryService(content, Services.Get<IRequestChannel>(), facts, Services.Get<INetSession>,
+                () => Find<ITrade>()?.Session != null,
+                player => Find<IExpedition>() is not { } trip || trip.Current == null || trip.IsHome(player));
             _story.VipTrade = Find<IVipTrade>;
             _triggers = new StoryTriggers(content, _story, facts, () => Services.Get<INetSession>());
             _section = new WorldSection<StorySaveData>(

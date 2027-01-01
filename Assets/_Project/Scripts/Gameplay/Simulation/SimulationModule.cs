@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Novent.Core;
 using Novent.Core.Modules;
+using Novent.Core.Session;
 using Novent.Gameplay.Shared.Simulation;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -18,7 +19,8 @@ namespace Novent.Gameplay.Simulation
 
         public void Install()
         {
-            var simulation = new Simulation();
+            var simulation = new Simulation(
+                canPause: () => INetSession.IsAlone(Services.TryGet(out INetSession session) ? session : null));
             Services.Register<ISimulation>(simulation);
 
             // Edit mode (tests) has no frames; tests step the simulation themselves.

@@ -15,7 +15,7 @@ namespace Novent.Gameplay.Shared.Trade
         bool TryCraft(string recipeId);
 
         bool TryQueueBeforeSleep();
-        bool TryFinishScene(string sceneId);
-        void MainSceneFinished();
+        bool TryFinishScene(string sceneId, bool isCrewRead = false);
+        void MainSceneFinished(bool keepPending = false);
     }
 }

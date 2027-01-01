@@ -11,14 +11,16 @@ namespace Novent.UI.Story
         private readonly IRequestChannel _requests;
         private readonly ISceneFlow _flow;
         private readonly Func<ChapterStats> _stats;
+        private readonly IStory _story;
 
         public ChapterEndPresenter(
-            UiText text, IScreenHost host, IRequestChannel requests, ISceneFlow flow, Func<ChapterStats> stats)
+            UiText text, IScreenHost host, IRequestChannel requests, ISceneFlow flow, Func<ChapterStats> stats, IStory story)
             : base(text, host)
         {
             _requests = requests;
             _flow = flow;
             _stats = stats;
+            _story = story;
         }
 
         public override ScreenModel Build()
@@ -61,6 +63,7 @@ namespace Novent.UI.Story
 
         private void Finish()
         {
+            _story.RememberChapterEndFinished();
             _requests.Send(new FinishChapterRequest());
             Host.Close();
         }

@@ -1,4 +1,5 @@
 using Novent.Core;
+using Novent.Core.Session;
 using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Input;
@@ -134,7 +135,7 @@ namespace Novent.Gameplay.Cameras
 
         public bool WatchPlace(string id, string title, Vector2 point, Vector2 player, float seconds, bool isPictureReady)
         {
-            if (!_film.IsPlaceReady(id, seconds, id != null && !_film.HasFrame && CanPlayFilm) || !isPictureReady)
+            if (!_film.IsPlaceReady(id, seconds, id != null && !_film.HasFrame && CanPlayFilm && IsFlightFilmAllowed) || !isPictureReady)
             {
                 return false;
             }
@@ -146,7 +147,7 @@ namespace Novent.Gameplay.Cameras
 
         public void ShowBossFall(Vector2 point, Vector2 player, MapScene scene)
         {
-            if (!CanPlayFilm)
+            if (!CanPlayFilm || !IsFlightFilmAllowed)
             {
                 return;
             }
@@ -199,6 +200,12 @@ namespace Novent.Gameplay.Cameras
         private static bool IsMotionReduced => ViewComfort.Current.IsMotionReduced;
         private static bool CanPlayFilm => !Application.isMobilePlatform && !IsMotionReduced;
 
+        // The outside shots take flight input and are safe only while the simulation can pause.
+        public static bool CanPlayFlightFilm(INetSession session) => INetSession.IsAlone(session);
+
+        private static bool IsFlightFilmAllowed =>
+            CanPlayFlightFilm(Services.TryGet(out INetSession session) ? session : null);
+
         private float ShakeScale => ViewComfort.Current.IsMotionReduced ? 0f : _settings.ShakeScale;
 
         private void Awake()
@@ -234,6 +241,10 @@ namespace Novent.Gameplay.Cameras
 
         private void Update()
         {
+            if (_film.HasFrame && !IsFlightFilmAllowed)
+            {
+                Interrupt();
+            }
             _film.RefreshPause();
         }
 

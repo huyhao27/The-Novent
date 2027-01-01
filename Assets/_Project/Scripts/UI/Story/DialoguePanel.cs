@@ -8,6 +8,7 @@ using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Story;
 using Novent.Gameplay.Shared.Trade;
+using Novent.UI.Flow;
 using Novent.UI.Menu;
 using Novent.UI.Screens;
 using Novent.UI.Theme;
@@ -58,8 +59,10 @@ namespace Novent.UI.Story
         /// <summary>Call before the panel opens.</summary>
         public void Play(string sceneId)
         {
-            _script = new DialogueScript(Services.Get<IContentDatabase>(), sceneId);
+            Play(new DialogueScript(Services.Get<IContentDatabase>(), sceneId));
         }
+
+        internal void Play(DialogueScript script) => _script = script;
 
         /// <summary>Call before the panel opens: one line of small talk.</summary>
         public void Say(string speakerId, string lineId)
@@ -321,7 +324,7 @@ namespace Novent.UI.Story
 
         private void Finish()
         {
-            if (_script == null)
+            if (_script == null || (Services.TryGet<ITrade>(out var trade) && trade.Session != null))
             {
                 return;
             }
@@ -331,6 +334,11 @@ namespace Novent.UI.Story
             Panels.Close(this);
             if (sceneId != null)
             {
+                if (Services.TryGet<UiInbox>(out var inbox) && inbox.ActiveDialogue?.SceneId == sceneId)
+                {
+                    inbox.ActiveDialogue = null;
+                }
+                Services.Get<IStory>().RememberSceneFinished(sceneId);
                 Services.Get<IRequestChannel>().Send(new FinishSceneRequest { SceneId = sceneId });
             }
             if (wasWakeUp)

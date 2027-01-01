@@ -6,6 +6,7 @@ using Novent.Gameplay.Shared.Flow;
 using Novent.Gameplay.Shared.Story;
 using Novent.Gameplay.Shared.Trade;
 using Novent.Tests.UI.Fakes;
+using Novent.Tests.Gameplay.Chapter;
 using Novent.UI.Flow;
 using NUnit.Framework;
 
@@ -110,6 +111,38 @@ namespace Novent.Tests.UI
             _world.Current = null;
             _port.Session = _port;
             Assert.That(_queue.Next(), Is.EqualTo(StationScreen.None));
+        }
+
+        [Test]
+        public void Next_ReturnedBeforeCrew_ShowsOnlyOneDialogueAtTheRest()
+        {
+            var session = new CrewSession();
+            session.Join(7);
+            _queue = new StationQueue(_inbox, _world, _port, _world, () => session);
+            _world.Current = new TripContext(1, 1u, default);
+            _world.PendingSceneId = "UI-05";
+            Assert.That(_queue.Next(), Is.EqualTo(StationScreen.None));
+
+            _world.IsLocalHome = true;
+            Assert.That(_queue.Next(), Is.EqualTo(StationScreen.Dialogue));
+            _queue.MarkShown(StationScreen.Dialogue);
+            _world.PendingSceneId = "VO-2";
+            _world.Current = null;
+            Assert.That(_queue.Next(), Is.EqualTo(StationScreen.None));
+        }
+
+        [Test]
+        public void Next_CrewInTradingHour_LeavesDialogueQueued()
+        {
+            var session = new CrewSession();
+            session.Join(7);
+            _queue = new StationQueue(_inbox, _world, _port, _world, () => session);
+            _world.PendingSceneId = "UI-05";
+            _port.Session = _port;
+            Assert.That(_queue.Next(), Is.EqualTo(StationScreen.None));
+
+            _port.Session = null;
+            Assert.That(_queue.Next(), Is.EqualTo(StationScreen.Dialogue));
         }
     }
 }

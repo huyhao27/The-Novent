@@ -13,5 +13,7 @@ namespace Novent.Gameplay.Shared.Story
         void SetFlag(string flag);
 
         void QueueScene(string sceneId);
+
+        void QueueVipScene(string sceneId) { }
     }
 }

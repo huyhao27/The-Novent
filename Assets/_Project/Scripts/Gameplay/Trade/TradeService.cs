@@ -182,14 +182,16 @@ namespace Novent.Gameplay.Trade
             {
                 return false;
             }
+            _story.QueueVipScene(_vip.PendingSceneId);
             SaveWorld?.Invoke();
             EventBus<StoryChangedEvent>.Publish(new StoryChangedEvent());
             return true;
         }
 
-        public bool TryFinishScene(string sceneId)
+        public bool TryFinishScene(string sceneId, bool isCrewRead = false)
         {
-            if (!_net().IsHost || IsRunning || _story.HasMainScenes || !(CheckInside?.Invoke() ?? Verdict.Ok).IsOk
+            if (!_net().IsHost || IsRunning
+                || (!isCrewRead && (_story.HasMainScenes || !(CheckInside?.Invoke() ?? Verdict.Ok).IsOk))
                 || !_vip.TryFinishScene(sceneId, _day.Day, out var reputation))
             {
                 return false;
@@ -201,11 +203,11 @@ namespace Novent.Gameplay.Trade
             return true;
         }
 
-        public void MainSceneFinished()
+        public void MainSceneFinished(bool keepPending = false)
         {
             if (_net().IsHost && _day.Phase is DayPhase.Evening or DayPhase.Sleep)
             {
-                _vip.MarkMainSceneSeen(_day.Day);
+                _vip.MarkMainSceneSeen(_day.Day, keepPending);
             }
         }
 
@@ -515,7 +517,10 @@ namespace Novent.Gameplay.Trade
             var hasLinh = _story.HasReached(GameIds.MilestoneLinh);
             var canIntroduce = hasLinh && !report.IsTemporary
                 && _station.IsWorking(GameIds.RoomComms) && _station.IsWorking(GameIds.RoomPort);
-            _vip.QueueScene(_day.Day, true, hasLinh, _story.HasBlockingVipScenes, canIntroduce);
+            if (_vip.QueueScene(_day.Day, true, hasLinh, _story.HasBlockingVipScenes, canIntroduce))
+            {
+                _story.QueueVipScene(_vip.PendingSceneId);
+            }
 
             Presence?.Leave();
             // Before the phase ends: the autosave that follows it must hold the settled numbers.

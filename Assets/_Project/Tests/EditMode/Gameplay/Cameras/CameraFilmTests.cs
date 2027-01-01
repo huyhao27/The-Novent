@@ -79,6 +79,18 @@ namespace Novent.Tests.Gameplay.Cameras
 
         [TestCase(false)]
         [TestCase(true)]
+        public void FlightFilm_OnlyPlaysWhileThePilotCanPause(bool hasCrew)
+        {
+            var crew = new Crew();
+            if (hasCrew)
+            {
+                crew.Join();
+            }
+            Assert.That(GameCamera.CanPlayFlightFilm(crew), Is.EqualTo(!hasCrew));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
         public void Open_CrewPreventsPauseOrReleasesItOnJoin(bool joinsDuring)
         {
             var crew = new Crew();

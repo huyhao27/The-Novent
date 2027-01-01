@@ -1,9 +1,14 @@
 using System;
+using Novent.Core;
+using Novent.Core.Session;
+using Novent.Gameplay.Shared.Simulation;
+using Novent.Tests.Gameplay.Chapter;
 using Novent.Tests.Support;
 using Novent.UI;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using FixedSimulation = Novent.Gameplay.Simulation.Simulation;
 using Object = UnityEngine.Object;
 
 namespace Novent.Tests.UI
@@ -35,10 +40,41 @@ namespace Novent.Tests.UI
         [TearDown]
         public void TearDown()
         {
+            _panels.Dispose();
+            Services.Reset();
             Object.DestroyImmediate(_parent);
             Object.DestroyImmediate(_testPanelPrefab);
             Object.DestroyImmediate(_otherPanelPrefab);
             Object.DestroyImmediate(_registry);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Open_PausingPanel_StopsOnlyASoloSimulation(bool startsWithCrew)
+        {
+            var session = new CrewSession();
+            if (startsWithCrew)
+            {
+                session.Join(7);
+            }
+            var simulation = new FixedSimulation();
+            Services.Register<ISimulation>(simulation);
+            Services.Register<INetSession>(session);
+
+            var panel = _panels.Open<TestPanel>();
+            Assert.That(panel.PausesGame, Is.True);
+            Assert.That(simulation.IsPaused, Is.EqualTo(!startsWithCrew));
+            simulation.StepOnce();
+            Assert.That(simulation.Tick, Is.EqualTo(startsWithCrew ? 1 : 0));
+
+            if (!startsWithCrew)
+            {
+                session.Join(7);
+                _panels.Refresh();
+                Assert.That(simulation.IsPaused, Is.False);
+                simulation.StepOnce();
+                Assert.That(simulation.Tick, Is.EqualTo(1));
+            }
         }
 
         [Test]
