@@ -78,6 +78,9 @@ namespace Novent.UI.Screens
             }
         }
 
+        /// <summary>For a picture a panel lays by the second button; null when the screen has none.</summary>
+        public RectTransform SecondButton => _secondary != null ? (RectTransform)_secondary.transform : null;
+
         public void Connect(ScreenPresenter presenter, IScreenHost host)
         {
             _presenter = presenter;
