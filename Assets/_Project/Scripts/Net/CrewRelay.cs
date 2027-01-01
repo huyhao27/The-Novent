@@ -330,6 +330,7 @@ namespace Novent.Net
             {
                 var sample = CrewCodec.Read(ref reader);
                 sample.Player = _playerOf(senderId).Value;
+                sample.HeardAt = Time.realtimeSinceStartup;
                 _latest[senderId] = sample;
             }
             catch (OverflowException)

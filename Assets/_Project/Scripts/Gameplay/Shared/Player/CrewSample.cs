@@ -32,5 +32,8 @@ namespace Novent.Gameplay.Shared.Player
         public bool IsRecalling;
         public byte RecallCancellations;
         public float RecallProgress;
+
+        /// <summary>When the host received it, in its own real time. Not sent; 0 everywhere else.</summary>
+        public float HeardAt;
     }
 }
