@@ -13,6 +13,7 @@ namespace Novent.UI.Screens
         Sleep,
         Loading,
         HowToPlay,
-        RepairPort
+        RepairPort,
+        Credits
     }
 }

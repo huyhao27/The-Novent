@@ -1,17 +1,35 @@
+using System.IO;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 namespace Novent.Editor
 {
     /// <summary>Windows builds outside the repository: one to run two games on a machine, and the one players get.</summary>
-    public static class DevBuild
+    public sealed class DevBuild : IPostprocessBuildWithReport
     {
         public const string Output = "F:/novent-build/dev/Novent.exe";
         public const string ReleaseOutput = "F:/novent-build/release/TheNovent.exe";
         // The release code with DevDrive in it, so that a script can play it. Never for players.
         public const string DrivenOutput = "F:/novent-build/release-drive/TheNovent.exe";
+        private const string NoticesFile = "THIRD-PARTY-NOTICES.txt";
+
+        public int callbackOrder => 0;
+
+        public void OnPostprocessBuild(BuildReport report)
+        {
+            var summary = report.summary;
+            if (summary.platform != BuildTarget.StandaloneWindows64 || (summary.options & BuildOptions.Development) != 0)
+            {
+                return;
+            }
+
+            var source = Path.Combine(Application.dataPath, "..", NoticesFile);
+            var destination = Path.Combine(Path.GetDirectoryName(summary.outputPath), NoticesFile);
+            File.Copy(source, destination, overwrite: true);
+        }
 
         [MenuItem("Novent/Build/Dev Windows")]
         public static void Windows()

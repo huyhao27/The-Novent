@@ -26,8 +26,8 @@ namespace Novent.Tests.UI
         {
             var model = Menu().Build();
 
-            Assert.That(model.Items.Select(item => item.Id), Is.EqualTo(new[] { "new", "join", "how", "settings", "quit" }));
-            Assert.That(model.Items.Select(item => item.Title), Is.EqualTo(new[] { "Bắt đầu", "Tham gia", "Cách chơi", "Cài đặt", "Thoát" }));
+            Assert.That(model.Items.Select(item => item.Id), Is.EqualTo(new[] { "new", "join", "how", "settings", "credits", "quit" }));
+            Assert.That(model.Items.Select(item => item.Title), Is.EqualTo(new[] { "Bắt đầu", "Tham gia", "Cách chơi", "Cài đặt", "Ghi công", "Thoát" }));
             Assert.That(model.Items[0].Subtitle, Is.EqualTo("Trạm hỏng rồi. Ra ngoài nhặt đồ về sửa."));
             Assert.That(model.PictureId, Is.EqualTo("MENU_Background"));
             Assert.That(model.Lines, Is.Empty);
@@ -39,8 +39,8 @@ namespace Novent.Tests.UI
             var model = Menu("Ember").Build();
             var card = model.Items[0];
 
-            Assert.That(model.Items.Select(item => item.Id), Is.EqualTo(new[] { "continue", "new", "worlds", "join", "how", "settings", "quit" }));
-            Assert.That(model.Items.Select(item => item.Title), Is.EqualTo(new[] { "Chơi tiếp", "Thế giới mới", "Thế giới đã lưu", "Tham gia", "Cách chơi", "Cài đặt", "Thoát" }));
+            Assert.That(model.Items.Select(item => item.Id), Is.EqualTo(new[] { "continue", "new", "worlds", "join", "how", "settings", "credits", "quit" }));
+            Assert.That(model.Items.Select(item => item.Title), Is.EqualTo(new[] { "Chơi tiếp", "Thế giới mới", "Thế giới đã lưu", "Tham gia", "Cách chơi", "Cài đặt", "Ghi công", "Thoát" }));
             Assert.That(card.Subtitle, Is.EqualTo("Ember, ngày 3, buổi Chiều"));
             Assert.That(card.Value, Is.Null);
             Assert.That(model.Lines, Is.Empty);
@@ -125,6 +125,14 @@ namespace Novent.Tests.UI
 
             Assert.That(_host.Opened, Is.EqualTo(new[] { ScreenId.HowToPlay }));
             Assert.That(new HowToPlayPresenter(new UiText(ShippedContent.Text()), _host).Build().Lines, Is.Not.Empty);
+        }
+
+        [Test]
+        public void Activate_Credits_OpensTheCreditsScreen()
+        {
+            Menu().Activate("credits");
+
+            Assert.That(_host.Opened, Is.EqualTo(new[] { ScreenId.Credits }));
         }
 
         [TestCase(null, 1)]
