@@ -8,6 +8,9 @@ namespace Novent.Gameplay.Shared.Expedition
         /// <summary>Null when nobody is out.</summary>
         TripContext Current { get; }
 
+        /// <summary>What departing now would fly: the same seed and phase.</summary>
+        TripContext NextTrip => null;
+
         /// <summary>Seconds since departure.</summary>
         float Elapsed { get; }
 

@@ -13,6 +13,9 @@ namespace Novent.Gameplay.Shared.Map
         /// <summary>Null between trips.</summary>
         MapScene Current { get; }
 
+        /// <summary>The map to read: Current, and between trips the belt the next trip will fly.</summary>
+        MapScene Chart => Current;
+
         /// <summary>
         /// Below 1 while the rim current carries the local flyer: scale its own thrust (not a dash) by it.
         /// Valid after RimPush of the same step; 1 anywhere else.

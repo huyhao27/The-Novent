@@ -317,7 +317,9 @@ namespace Novent.Editor.UI
             }
             var picture = kit.Picture(UiNodes.Item(card, "Picture", 96f, 96f));
             picture.transform.SetAsFirstSibling();
-            var needs = kit.Write(UiNodes.Item(card, "Needs"), TextStyle.Body, ColorRole.Text);
+            var rows = UiNodes.Item(card, "Needs");
+            UiNodes.Column(rows, 2f);
+            var needs = kit.List(rows, UiItemBuilder.NeedLine);
             var how = kit.Write(UiNodes.Item(card, "How"), TextStyle.Body, ColorRole.Text);
             var button = card.gameObject.AddComponent<Button>();
             button.transition = Selectable.Transition.None;

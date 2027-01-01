@@ -51,7 +51,8 @@ namespace Novent.Gameplay.Map
                 Services.Get<IStory>(),
                 Services.Get<IStation>(),
                 Find<IFlyers>,
-                simulation.StepSeconds);
+                simulation.StepSeconds,
+                () => Find<IExpedition>()?.NextTrip);
             _requests = new MapRequests(_map, requests, Find<IFlyers>);
             _interactions = new MapInteractions(_map, requests);
             simulation.Add(_map);

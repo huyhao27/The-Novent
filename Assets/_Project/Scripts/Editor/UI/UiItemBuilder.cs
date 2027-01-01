@@ -23,6 +23,7 @@ namespace Novent.Editor.UI
         public const string Tab = "ItemTab";
         public const string MenuButton = "ItemMenuButton";
         public const string KeyLine = "ItemKeyLine";
+        public const string NeedLine = "ItemNeedLine";
 
         public static readonly Vector2 CardSize = new(232f, 236f);
         public static readonly Vector2 LargeCardSize = new(400f, 520f);
@@ -41,6 +42,10 @@ namespace Novent.Editor.UI
             kit.SaveWidget(BuildLine(kit, PlainLineOnCream, true, false));
             kit.SaveWidget(BuildLine(kit, LineOnNavy, false, true));
             kit.SaveWidget(BuildLine(kit, PlainLineOnNavy, false, false));
+            // The objective card's line: the mark stands before the number, which keeps the right edge (web 164).
+            var need = BuildLine(kit, NeedLine, false, true);
+            need.Find("Mark").SetSiblingIndex(need.Find("Value").GetSiblingIndex());
+            kit.SaveWidget(need);
             kit.SaveWidget(BuildCard(kit));
             kit.SaveWidget(BuildLargeCard(kit));
             kit.SaveWidget(BuildSlot(kit));

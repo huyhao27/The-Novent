@@ -59,8 +59,7 @@ namespace Novent.UI.Hud
             Wire(_storageButton, () => _panels.Open<StoragePanel>());
             Wire(_map, () => _panels.Open<WorldMapPanel>());
             Wire(_menu, () => _panels.Open<PausePanel>());
-            // There is a map to show only once somebody has been outside.
-            SetActive(_map, _tripMap?.Current != null);
+            SetActive(_map, _tripMap != null);
         }
 
         private void Wire(Button button, UnityAction open)
