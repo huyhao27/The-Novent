@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Novent.Gameplay.Shared.Visuals;
 using Novent.Gameplay.Visuals;
 using Novent.Gameplay.Visuals.Art;
+using Novent.Gameplay.Visuals.Creatures;
 using UnityEditor;
 using UnityEngine;
 
@@ -45,9 +46,17 @@ namespace Novent.Editor.Art
                 }
             }
             rows.RemoveAll(row => row.Entry.Sprite == null && row.Entry.TopTexture == null && row.Entry.SideTexture == null);
+            foreach (var row in rows)
+            {
+                if (row.State == VisualStates.Default && row.Entry.Sprite != null)
+                {
+                    BindJoints(row);
+                }
+            }
 
             catalog.SetGenerated(rows, Shader.Find("Novent/Billboard Cutout"), Shader.Find("Novent/Solid Block"),
-                Shader.Find("Novent/Vertex Toon"), Shader.Find("Novent/Shape Decal"));
+                Shader.Find("Novent/Vertex Toon"), Shader.Find("Novent/Shape Decal"),
+                Shader.Find("Novent/Driftlife Composite"));
             EditorUtility.SetDirty(catalog);
             AssetDatabase.SaveAssetIfDirty(catalog);
 
@@ -57,6 +66,21 @@ namespace Novent.Editor.Art
                     $"e.g. {string.Join(", ", new List<string>(missing).GetRange(0, Mathf.Min(5, missing.Count)))}.");
             }
             Debug.Log($"Visual catalog rebuilt: {rows.Count} entries at {path}.", catalog);
+        }
+
+        private static void BindJoints(VisualRow row)
+        {
+            var data = AssetDatabase.LoadAssetAtPath<TextAsset>($"{DriftlifeRig.DataFolder}/{row.Id}.json");
+            if (data == null || !DriftlifeRig.TryRead(data.text, out var rig))
+            {
+                return;
+            }
+            row.Entry.JointData = data;
+            row.Entry.JointAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>(PlaceholderArtFolder.Root + rig.AtlasPath);
+            if (!string.IsNullOrEmpty(rig.OutlinePath))
+            {
+                row.Entry.JointOutline = AssetDatabase.LoadAssetAtPath<Texture2D>(PlaceholderArtFolder.Root + rig.OutlinePath);
+            }
         }
 
         private static bool Fill(VisualEntry entry, ArtBinding binding)

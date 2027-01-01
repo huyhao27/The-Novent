@@ -65,6 +65,10 @@ namespace Novent.Gameplay.Visuals.Art
 
             foreach (var row in rows)
             {
+                if (ArtImportRules.IsCreatureAtlas(row.Path))
+                {
+                    continue;
+                }
                 var parts = row.Stem.Split('_');
                 if (row.Path.StartsWith("Creatures/", StringComparison.Ordinal) && parts.Length >= 3)
                 {

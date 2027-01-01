@@ -14,6 +14,9 @@ namespace Novent.Gameplay.Shared.Visuals
         public GameObject Prefab;
 
         public Sprite Sprite;
+        public TextAsset JointData;
+        public Texture2D JointAtlas;
+        public Texture2D JointOutline;
         public Texture2D TopTexture;
         public Texture2D SideTexture;
 

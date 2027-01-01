@@ -1,4 +1,5 @@
 using UnityEngine;
+using Novent.Gameplay.Visuals.Creatures;
 
 namespace Novent.Gameplay.Visuals
 {
@@ -9,17 +10,30 @@ namespace Novent.Gameplay.Visuals
     public sealed class BillboardSprite : MonoBehaviour
     {
         private static readonly int s_color = Shader.PropertyToID("_Color");
+        private static readonly int s_mainTex = Shader.PropertyToID("_MainTex");
+        private static readonly int s_jointed = Shader.PropertyToID("_Jointed");
 
         private MeshRenderer _renderer;
         private MeshFilter _filter;
         private MaterialPropertyBlock _block;
         private Quaternion _rotation = Quaternion.identity;
+        private RenderTexture _composite;
 
         public void Show(VisualAssets assets, Sprite sprite, bool isFlat, bool isFlipped)
         {
             EnsureRenderer();
+            _composite = null;
             _filter.sharedMesh = assets.Billboard(sprite, isFlat, isFlipped);
             _renderer.sharedMaterial = assets.Cutout(sprite.texture);
+            _renderer.enabled = true;
+        }
+
+        internal void ShowJoints(VisualAssets assets, DriftlifePicture picture, bool isFlipped)
+        {
+            EnsureRenderer();
+            _composite = picture.Texture;
+            _filter.sharedMesh = isFlipped ? picture.Flipped : picture.Normal;
+            _renderer.sharedMaterial = assets.Cutout(null);
             _renderer.enabled = true;
         }
 
@@ -35,13 +49,19 @@ namespace Novent.Gameplay.Visuals
         {
             EnsureRenderer();
             // A property block takes the renderer out of the SRP batch, so only tinted ones carry it.
-            if (tint == Color.white)
+            if (tint == Color.white && _composite == null)
             {
                 _renderer.SetPropertyBlock(null);
                 return;
             }
             _block ??= new MaterialPropertyBlock();
+            _block.Clear();
             _block.SetColor(s_color, tint);
+            if (_composite != null)
+            {
+                _block.SetTexture(s_mainTex, _composite);
+                _block.SetFloat(s_jointed, 1f);
+            }
             _renderer.SetPropertyBlock(_block);
         }
 
@@ -74,5 +94,6 @@ namespace Novent.Gameplay.Visuals
                 _renderer = VisualAssets.CreateRenderer("Billboard", transform, out _filter);
             }
         }
+
     }
 }

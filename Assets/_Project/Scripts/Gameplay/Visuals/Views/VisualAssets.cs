@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Visuals;
+using Novent.Gameplay.Visuals.Creatures;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -19,6 +20,7 @@ namespace Novent.Gameplay.Visuals
         private readonly Dictionary<(Sprite, bool, bool), Mesh> _billboards = new();
         private readonly Dictionary<(Sprite, int, bool), Mesh> _cells = new();
         private readonly Dictionary<Texture, Material> _blends = new();
+        private readonly Dictionary<VisualEntry, DriftlifeRig> _rigs = new();
         private readonly List<Object> _owned = new();
         private readonly Shader _cutoutShader;
         private readonly Shader _solidShader;
@@ -27,6 +29,8 @@ namespace Novent.Gameplay.Visuals
         private Shader _blendShader;
         private Material _toon;
         private Material _decal;
+        private readonly Shader _driftlifeCompositor;
+        private Material _driftlifeMaterial;
 
         public VisualAssets(VisualCatalog catalog, VisualsSettings settings)
         {
@@ -36,9 +40,38 @@ namespace Novent.Gameplay.Visuals
             _solidShader = Pick(catalog != null ? catalog.SolidShader : null, "Novent/Solid Block");
             _toonShader = Pick(catalog != null ? catalog.ToonShader : null, "Novent/Vertex Toon");
             _decalShader = Pick(catalog != null ? catalog.DecalShader : null, "Novent/Shape Decal");
+            _driftlifeCompositor = catalog != null ? catalog.DriftlifeCompositor : null;
         }
 
         public VisualsSettings Settings { get; }
+
+        internal DriftlifeRig RigFor(VisualEntry entry)
+        {
+            if (_driftlifeCompositor == null || !_driftlifeCompositor.isSupported || entry.JointData == null ||
+                entry.JointAtlas == null || !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGB32))
+            {
+                return null;
+            }
+            if (!_rigs.TryGetValue(entry, out var rig))
+            {
+                if (!DriftlifeRig.TryRead(entry.JointData.text, out rig) || !rig.Fits(entry.JointAtlas) ||
+                    (!string.IsNullOrEmpty(rig.OutlinePath) && !rig.Fits(entry.JointOutline)))
+                {
+                    rig = null;
+                }
+                _rigs.Add(entry, rig);
+            }
+            return rig;
+        }
+
+        internal DriftlifePicture CreateJointPicture(DriftlifeRig rig, VisualEntry entry)
+        {
+            if (_driftlifeMaterial == null)
+            {
+                _driftlifeMaterial = Own(new Material(_driftlifeCompositor));
+            }
+            return new DriftlifePicture(rig, entry.JointAtlas, entry.JointOutline, _driftlifeMaterial);
+        }
 
         public Material Toon => _toon != null ? _toon : _toon = Own(new Material(_toonShader));
 
@@ -118,6 +151,8 @@ namespace Novent.Gameplay.Visuals
             _solids.Clear();
             _billboards.Clear();
             _cells.Clear();
+            _rigs.Clear();
+            _driftlifeMaterial = null;
             _blends.Clear();
             _toon = null;
             _decal = null;
