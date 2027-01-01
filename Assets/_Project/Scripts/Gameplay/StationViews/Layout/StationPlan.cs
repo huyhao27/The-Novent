@@ -73,6 +73,19 @@ namespace Novent.Gameplay.StationViews
 
         public IReadOnlyList<StationResident> Residents => _residents;
 
+        /// <summary>The room a person works in, or null for somebody unknown.</summary>
+        public string RoomOfWork(string residentId)
+        {
+            foreach (var resident in _residents)
+            {
+                if (resident.Plan.Id == residentId)
+                {
+                    return resident.Plan.RoomId;
+                }
+            }
+            return null;
+        }
+
         public IReadOnlyList<SteamPlan> Steam => _settings.Steam;
 
         /// <summary>Throws naming the id when the layout refers to a space it does not have.</summary>

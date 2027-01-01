@@ -137,6 +137,7 @@ namespace Novent.Gameplay.StationViews
             EventBus<MilestoneReachedEvent>.Subscribe(HandleMilestoneReached);
             EventBus<StoryChangedEvent>.Subscribe(HandleStoryChanged);
             EventBus<DialogueLineShownEvent>.Subscribe(HandleLineShown);
+            EventBus<ResidentTalkedEvent>.Subscribe(HandleResidentTalked);
         }
 
         private void OnDisable()
@@ -151,6 +152,7 @@ namespace Novent.Gameplay.StationViews
             EventBus<MilestoneReachedEvent>.Unsubscribe(HandleMilestoneReached);
             EventBus<StoryChangedEvent>.Unsubscribe(HandleStoryChanged);
             EventBus<DialogueLineShownEvent>.Unsubscribe(HandleLineShown);
+            EventBus<ResidentTalkedEvent>.Unsubscribe(HandleResidentTalked);
             LeaveStation();
             RimLight.Clear();
         }
@@ -231,7 +233,8 @@ namespace Novent.Gameplay.StationViews
             var settled = Services.Get<StationArrival>().SettledResidents;
             foreach (var resident in _plan.Residents)
             {
-                _residents.Add(new ResidentView(resident, settled, factory, markers, text, _settings, transform));
+                _residents.Add(new ResidentView(resident, settled, factory, Services.Get<IVisualCatalog>(), markers, text, _settings,
+                    _plan, transform));
             }
             _body = factory.CreateCharacter(transform, CharacterId(), _settings.CharacterAccent);
             ActorLayer.Lift(_body.Root);
@@ -339,10 +342,51 @@ namespace Novent.Gameplay.StationViews
             _body.SetSeenThrough(_presence.IsInside && _rooms.Hides(_walker.Position));
             var prompts = _interactions.Prompts;
             var talkingTo = prompts.Count > 0 && prompts[0].Kind == InteractionKinds.Talk ? prompts[0].TargetId : null;
+            StepResidents(Time.deltaTime);
             foreach (var resident in _residents)
             {
-                resident.Draw(_rooms.ShareOf(resident.RoomId), _walker.Position, time, Time.deltaTime, _canvas.Comfort.IsMotionReduced, talkingTo);
+                resident.Draw(_rooms.ShareOf(resident.SpaceId), _walker.Position, time, Time.deltaTime, _canvas.Comfort.IsMotionReduced, talkingTo);
             }
+        }
+
+        private void StepResidents(float deltaTime)
+        {
+            var phase = Services.Get<IDayCycle>().Phase;
+            Vector2? player = _presence.IsInside ? _walker.Position : null;
+            ResidentRoutine first = null;
+            foreach (var resident in _residents)
+            {
+                var routine = resident.Routine;
+                if (routine == null || !resident.IsHere)
+                {
+                    continue;
+                }
+
+                var isGuided = _guide.Hint.RoomId == _plan.RoomOfWork(routine.Id);
+                routine.Step(deltaTime, player, phase == DayPhase.Evening, phase == DayPhase.Sleep, isGuided);
+                if (first != null)
+                {
+                    ResidentRoutine.Meet(first, routine);
+                }
+                first = routine;
+            }
+        }
+
+        private ResidentRoutine RoutineOf(string id)
+        {
+            foreach (var resident in _residents)
+            {
+                if (resident.Routine?.Id == id)
+                {
+                    return resident.Routine;
+                }
+            }
+            return null;
+        }
+
+        private void HandleResidentTalked(ResidentTalkedEvent e)
+        {
+            RoutineOf(e.SpeakerId)?.Talk(false);
         }
 
         private void DrawSigns(in ViewWindow window, float time)
@@ -413,10 +457,22 @@ namespace Novent.Gameplay.StationViews
             Vector2? speaker = null;
             foreach (var resident in _plan != null ? _plan.Residents : Array.Empty<StationResident>())
             {
-                if (resident.Plan.Id == e.SpeakerId && _rooms != null && resident.IsIn(_rooms.Current))
+                if (resident.Plan.Id == e.SpeakerId && _rooms != null && resident.IsHere
+                    && (resident.RoomId ?? StationLayoutSettings.Hub) == _rooms.Current)
                 {
                     speaker = resident.Position;
                 }
+            }
+            if (e.LineId == null)
+            {
+                foreach (var view in _residents)
+                {
+                    view.Routine?.EndTalk();
+                }
+            }
+            else
+            {
+                RoutineOf(e.SpeakerId)?.Talk(true);
             }
             _view?.Listen(speaker, true);
         }

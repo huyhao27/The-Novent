@@ -53,6 +53,7 @@ namespace Novent.Gameplay.Visuals
         private string _clip;
         private string _toolClip;
         private float _toolWeight;
+        private float _headTurn;
         private float _clipLength;
         private float _clipTime;
         private bool _isToolInUse;
@@ -78,7 +79,9 @@ namespace Novent.Gameplay.Visuals
         private void Awake()
         {
             _block = new MaterialPropertyBlock();
-            _socket = Find(_space.transform, "toolSocket");
+            // The people of the station have no space suit.
+            _suit = _space != null ? CharacterSuit.Space : CharacterSuit.Station;
+            _socket = _space != null ? Find(_space.transform, "toolSocket") : null;
             if (_socket != null)
             {
                 foreach (Transform tool in _socket)
@@ -91,13 +94,19 @@ namespace Novent.Gameplay.Visuals
             var animators = new[] { _space, _station };
             for (var suit = 0; suit < animators.Length; suit++)
             {
+                if (animators[suit] == null)
+                {
+                    _spines[suit] = new Transform[s_spine.Length];
+                    continue;
+                }
+
                 _spines[suit] = Array.ConvertAll(s_spine, bone => Find(animators[suit].transform, bone));
                 // Bones are turned after the clip; a culled animator would leave the turn to pile up.
                 animators[suit].cullingMode = AnimatorCullingMode.AlwaysAnimate;
             }
 
             GetComponentsInChildren(true, _bodies);
-            _station.gameObject.SetActive(false);
+            _station.gameObject.SetActive(_space == null);
         }
 
         // The stages lift people over the light sheet. The model goes back under it to take the light and the
@@ -112,7 +121,7 @@ namespace Novent.Gameplay.Visuals
 
         public void SetSuit(CharacterSuit suit)
         {
-            if (_suit == suit)
+            if (_suit == suit || _space == null)
             {
                 return;
             }
@@ -158,6 +167,11 @@ namespace Novent.Gameplay.Visuals
             {
                 _aim = direction;
             }
+        }
+
+        public void SetHeadTurn(float degrees)
+        {
+            _headTurn = degrees;
         }
 
         public void SetHeldTool(string toolId, int level)
@@ -417,6 +431,9 @@ namespace Novent.Gameplay.Visuals
             {
                 bone.rotation = share * bone.rotation;
             }
+
+            var head = spine[spine.Length - 1];
+            head.rotation = Quaternion.AngleAxis(_headTurn, Vector3.up) * head.rotation;
         }
 
         // A second copy of each part that draws only where the body itself is hidden (stencil).

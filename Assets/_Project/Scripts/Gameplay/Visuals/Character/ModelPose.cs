@@ -23,6 +23,9 @@ namespace Novent.Gameplay.Visuals
                 {
                     CharacterPose.Walk => "Walk",
                     CharacterPose.Jog => "Run",
+                    CharacterPose.Work => "Work",
+                    CharacterPose.Rest => "Rest",
+                    CharacterPose.Sit => "Sit",
                     _ => "Stand"
                 };
             }
