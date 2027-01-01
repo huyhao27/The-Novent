@@ -6,7 +6,6 @@ using Novent.Core;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Player;
-using Novent.Gameplay.Shared.Story;
 using Unity.Collections;
 using Unity.Netcode;
 
@@ -24,7 +23,6 @@ namespace Novent.Net
         private const int MaxPlayers = 8;
         private const int BufferSize = 1200;
         private const string StateName = "Novent.Trip";
-        private const string StoryName = "Novent.Story";
         // 10 states a second at the default tick, and all of them again every 3 s: a client that
         // was not listening yet, or joined just now, needs nothing else.
         private const int StateEveryTicks = 3;
@@ -33,8 +31,6 @@ namespace Novent.Net
         private readonly NetworkManager _network;
         private readonly Func<ICrewMirror> _crew;
         private readonly Func<ITripMirror> _trip;
-        private readonly Func<ISyncedStory> _story;
-        private byte[] _sentStory;
         private readonly Dictionary<ulong, CrewSample> _latest = new();
         private readonly List<CrewSample> _all = new(MaxPlayers);
         private readonly List<CrewSample> _others = new(MaxPlayers);
@@ -51,15 +47,13 @@ namespace Novent.Net
         public CrewRelay(NetworkManager network, Func<ulong, PlayerId> playerOf = null)
             : this(network,
                 () => Services.TryGet<ICrewMirror>(out var crew) ? crew : null,
-                () => Services.TryGet<ITripMirror>(out var trip) ? trip : null, playerOf,
-                () => Services.TryGet<ISyncedStory>(out var story) ? story : null)
+                () => Services.TryGet<ITripMirror>(out var trip) ? trip : null, playerOf)
         {
         }
 
         public CrewRelay(NetworkManager network, Func<ICrewMirror> crew, Func<ITripMirror> trip,
-            Func<ulong, PlayerId> playerOf = null, Func<ISyncedStory> story = null)
+            Func<ulong, PlayerId> playerOf = null)
         {
-            _story = story ?? (() => null);
             _playerOf = playerOf ?? (id => new PlayerId(id));
             _network = network != null ? network : throw new ArgumentNullException(nameof(network));
             _crew = crew ?? throw new ArgumentNullException(nameof(crew));
@@ -72,8 +66,6 @@ namespace Novent.Net
             {
                 _network.CustomMessagingManager.RegisterNamedMessageHandler(DownName, HandleDown);
                 _network.CustomMessagingManager.RegisterNamedMessageHandler(StateName, HandleState);
-                _network.CustomMessagingManager.RegisterNamedMessageHandler(StoryName, HandleStory);
-                _story()?.ResetMirror();
             }
             _network.NetworkTickSystem.Tick += Send;
         }
@@ -87,7 +79,6 @@ namespace Novent.Net
             _network.CustomMessagingManager?.UnregisterNamedMessageHandler(UpName);
             _network.CustomMessagingManager?.UnregisterNamedMessageHandler(DownName);
             _network.CustomMessagingManager?.UnregisterNamedMessageHandler(StateName);
-            _network.CustomMessagingManager?.UnregisterNamedMessageHandler(StoryName);
             _pending.Clear();
             _latest.Clear();
             _others.Clear();
@@ -175,15 +166,9 @@ namespace Novent.Net
             {
                 _listeners = connected.Count;
                 _sent.Clear();
-                _sentStory = null;
             }
-            if (connected.Count < 2 || _ticks % StateEveryTicks != 0)
-            {
-                return;
-            }
-            SendStory();
             var trip = _trip();
-            if (trip == null)
+            if (connected.Count < 2 || _ticks % StateEveryTicks != 0 || trip == null)
             {
                 return;
             }
@@ -204,48 +189,6 @@ namespace Novent.Net
                 _sent[parts[i].SyncKey] = data;
                 Send(parts[i].SyncKey, header.TripIndex, data);
             }
-        }
-
-        private void SendStory()
-        {
-            var story = _story();
-            if (story == null)
-            {
-                return;
-            }
-            _stream.SetLength(0);
-            using (var binary = new BinaryWriter(_stream, Encoding.UTF8, true))
-            {
-                story.WriteSync(binary);
-            }
-            var data = _stream.ToArray();
-            if (_sentStory != null && Same(_sentStory, data))
-            {
-                return;
-            }
-            _sentStory = data;
-
-            using var writer = new FastBufferWriter(sizeof(int) + data.Length, Allocator.Temp);
-            writer.WriteValueSafe(data.Length);
-            writer.WriteBytesSafe(data);
-            var connected = _network.ConnectedClientsIds;
-            for (var i = 0; i < connected.Count; i++)
-            {
-                if (connected[i] != NetworkManager.ServerClientId)
-                {
-                    _network.CustomMessagingManager.SendNamedMessage(
-                        StoryName, connected[i], writer, NetworkDelivery.ReliableFragmentedSequenced);
-                }
-            }
-        }
-
-        private void HandleStory(ulong senderId, FastBufferReader reader)
-        {
-            reader.ReadValueSafe(out int length);
-            var data = new byte[length];
-            reader.ReadBytesSafe(ref data, length);
-            using var binary = new BinaryReader(new MemoryStream(data));
-            _story()?.ReadSync(binary);
         }
 
         private byte[] Capture(ITripSynced part)
