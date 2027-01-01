@@ -21,7 +21,7 @@ namespace Novent.DevTools.Play
     /// <summary>
     /// Lets a script steer a development build started with -novent-drive file: write one order to the file,
     /// the game takes it, deletes the file and logs "[Drive] order -> status". Orders are PlayDriver's:
-    /// go x z | use x z kind [id] | fire x z slot seconds | gather item count | home | fight | stop |
+    /// go x z | use x z kind [id] | fire x z slot seconds | share seconds | gather item count | home | fight | stop |
     /// click caption | hold seconds caption | buy entry | cheat name [item] [amount] | teleport x z | crowd |
     /// measure seconds | status. Measure lifts the frame limit and logs "[Measure]" when it is done.
     /// </summary>
@@ -96,6 +96,9 @@ namespace Novent.DevTools.Play
                     return null;
                 case "fire":
                     PlayDriver.Fire(Number(words[1]), Number(words[2]), int.Parse(words[3]), Number(words[4]));
+                    return null;
+                case "share":
+                    PlayDriver.Share(Number(words[1]));
                     return null;
                 case "gather":
                     PlayDriver.Gather(words[1], int.Parse(words[2]));
