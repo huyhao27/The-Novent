@@ -139,6 +139,8 @@ namespace Novent.Gameplay.Player
 
         public float MaxOxygen => _tank.Capacity;
 
+        public float OxygenWarningRatio => _numbers.HalfWarningRatio;
+
         public float BottleRestoreLeft => _tank.BottleRestoreLeft;
 
         public float OxygenDrain => !IsOutside || IsSuffocating || _tank.IsInfinite ? 0f : _numbers.OxygenPerSecond * DrainFactor;
@@ -283,6 +285,10 @@ namespace Novent.Gameplay.Player
             var aim = command.IsAiming ? command.AimOffsetFrom(Position) : Vector2.zero;
             _facing.Step(!IsSuffocating && (command.FirePressed || command.FireHeld), aim, steer, deltaTime);
             ApplyRecoil(steer != Vector2.zero);
+            if (command.IsInputReset)
+            {
+                _dashBufferSteps = 0;
+            }
             var oxygenCost = IsSuffocating ? 0f : TryDash(command.DashPressed, hasControl, steer, deltaTime);
 
             // Once per step and before RimInputFactor: the map tracks the current from these calls.

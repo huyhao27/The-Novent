@@ -81,8 +81,9 @@ namespace Novent.Gameplay.Gear
             {
                 return true;
             }
-            var offset = IsoView.ToScreen(position - rig.Focus);
-            return Mathf.Abs(offset.x) <= rig.HalfView.x && Mathf.Abs(offset.y) <= rig.HalfView.y;
+            var offset = IsoView.ToScreen(position - rig.NormalFocus);
+            var half = rig.NormalHalfView;
+            return Mathf.Abs(offset.x) <= half.x && Mathf.Abs(offset.y) <= half.y;
         }
 
         public void Uninstall()

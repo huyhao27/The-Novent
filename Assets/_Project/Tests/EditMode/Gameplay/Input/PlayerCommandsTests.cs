@@ -21,6 +21,7 @@ namespace Novent.Tests.Gameplay.Input
             public bool DidUseAimPointer { get; set; }
             public float Scroll { get; set; }
             public int DigitPressed { get; set; }
+            public bool IsCameraFilmBlocking { get; set; }
 
             public void SetBaseContext(InputContext context) => Context = context;
             public void PushUI() => Context = InputContext.UI;
@@ -55,6 +56,52 @@ namespace Novent.Tests.Gameplay.Input
             _input.DidUseAimPointer = false;
             _input.Scroll = 0f;
             _input.DigitPressed = 0;
+            _input.IsCameraFilmBlocking = false;
+        }
+
+        [Test]
+        public void Step_FilmStartsAfterSampling_DropsQueuedMovementAndButtons()
+        {
+            _input.Move = Vector2.up;
+            _input.Pressed.Add(InputCommand.Dash);
+            _input.Pressed.Add(InputCommand.Attack);
+            _input.Held.Add(InputCommand.Attack);
+            _commands.Sample(_input, null);
+
+            _input.IsCameraFilmBlocking = true;
+            _commands.Step(0.02f);
+            Assert.That(_commands.Current.Move, Is.EqualTo(Vector2.zero));
+            Assert.That(_commands.Current.DashPressed || _commands.Current.FirePressed || _commands.Current.FireHeld, Is.False);
+            Assert.That(_commands.Current.IsInputReset, Is.True);
+
+            _input.Pressed.Clear();
+            _input.Move = Vector2.zero;
+            _input.IsCameraFilmBlocking = false;
+            Assert.That(SampleAndStep().FireHeld, Is.False);
+
+            _input.Pressed.Add(InputCommand.Attack);
+            Assert.That(SampleAndStep().FireHeld, Is.True);
+        }
+
+        [Test]
+        public void Step_NoSimulationDuringFilm_FirstResumedStepClearsDashAndHeldAttack()
+        {
+            _input.Pressed.Add(InputCommand.Dash);
+            _input.Held.Add(InputCommand.Attack);
+            _commands.Sample(_input, null);
+
+            // No Step while the world is paused. Input can already have unblocked when it resumes.
+            _input.Pressed.Clear();
+            _commands.ResetAfterCameraFilm();
+            var first = SampleAndStep();
+            Assert.That(first.IsInputReset, Is.True);
+            Assert.That(first.DashPressed, Is.False);
+            Assert.That(first.FireHeld, Is.False);
+
+            var second = SampleAndStep();
+            Assert.That(second.IsInputReset, Is.False);
+            Assert.That(second.DashPressed, Is.False);
+            Assert.That(second.FireHeld, Is.False);
         }
 
         private PlayerCommand SampleAndStep()

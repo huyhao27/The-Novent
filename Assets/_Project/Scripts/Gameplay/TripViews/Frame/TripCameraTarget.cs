@@ -54,6 +54,15 @@ namespace Novent.Gameplay.TripViews
             }
         }
 
+        public IFlyer LocalOutside
+        {
+            get
+            {
+                var local = _game.Flyers.Local;
+                return local != null && !_game.Expedition.IsHome(local.Owner) ? local : null;
+            }
+        }
+
         // Null while the local player is still out.
         private IFlyer Watched
         {
@@ -95,7 +104,7 @@ namespace Novent.Gameplay.TripViews
                 return Vector2.zero;
             }
             return AimSlide.Of(
-                pointer - position, pointer - _game.Camera.Focus, _game.Camera.HalfView,
+                pointer - position, pointer - _game.Camera.NormalFocus, _game.Camera.NormalHalfView,
                 belt.Range + _settings.ReachMargin, _settings.MaxLookAhead);
         }
 

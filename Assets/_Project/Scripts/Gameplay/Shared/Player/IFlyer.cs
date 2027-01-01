@@ -47,6 +47,9 @@ namespace Novent.Gameplay.Shared.Player
 
         float MaxOxygen { get; }
 
+        /// <summary>The first Oxy warning, as a share of capacity.</summary>
+        float OxygenWarningRatio => 0.5f;
+
         /// <summary>Oxy lost per second right now, for the fast-drain warning.</summary>
         float OxygenDrain { get; }
 

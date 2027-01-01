@@ -46,7 +46,7 @@ namespace Novent.UI
         private static bool IsAlone()
         {
             return (!Services.TryGet(out IExpedition expedition) || (!expedition.IsCrewTrip && !expedition.HasCrewChoiceDeadline))
-                && (!Services.TryGet(out INetSession session) || session.Players.Count <= 1);
+                && INetSession.IsAlone(Services.TryGet(out INetSession session) ? session : null);
         }
 
         private void ApplyInput(int wanted)

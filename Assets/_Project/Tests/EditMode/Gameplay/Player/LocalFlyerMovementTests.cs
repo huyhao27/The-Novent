@@ -232,6 +232,21 @@ namespace Novent.Tests.Gameplay.Player
         }
 
         [Test]
+        public void Dash_BufferedBeforeFilm_IsCanceledByFirstResumedCommand()
+        {
+            _rig.Launch();
+            var dashes = 0;
+            EventBus<PlayerDashedEvent>.Subscribe(_ => dashes++);
+            _rig.Run(55, new PlayerCommand { DashPressed = true });
+            _rig.Run(1, new PlayerCommand { DashPressed = true });
+            Assert.That(dashes, Is.EqualTo(1));
+
+            _rig.Run(1, new PlayerCommand { IsInputReset = true });
+            _rig.Run(6);
+            Assert.That(dashes, Is.EqualTo(1));
+        }
+
+        [Test]
         public void Dash_OxygenNotAboveItsCost_DoesNothing()
         {
             _rig.Stats.MaxOxygen = _rig.Numbers.DashOxygenCost;

@@ -14,7 +14,9 @@ namespace Novent.Gameplay.Shared.Map
             float height,
             string name = null,
             string note = null,
-            float discoveryRadius = 0f)
+            float discoveryRadius = 0f,
+            Vector2? pathStart = null,
+            Vector2? pathEnd = null)
         {
             Id = id;
             Kind = kind;
@@ -25,6 +27,8 @@ namespace Novent.Gameplay.Shared.Map
             Name = name;
             Note = note;
             DiscoveryRadius = discoveryRadius;
+            PathStart = pathStart ?? position;
+            PathEnd = pathEnd ?? position;
         }
 
         public string Id { get; }
@@ -47,5 +51,8 @@ namespace Novent.Gameplay.Shared.Map
 
         /// <summary>The map screen names the place once someone came this close, u; 0 = always known.</summary>
         public float DiscoveryRadius { get; }
+
+        public Vector2 PathStart { get; }
+        public Vector2 PathEnd { get; }
     }
 }

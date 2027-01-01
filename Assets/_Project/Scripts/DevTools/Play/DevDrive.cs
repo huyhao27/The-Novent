@@ -1,13 +1,20 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using System.IO;
 using Novent.Core;
+using Novent.Core.Events;
 using Novent.Core.Requests;
 using Novent.Core.Session;
+using Novent.Gameplay.Shared.Creatures;
+using Novent.Gameplay.Shared.DevTools;
+using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Shop;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Profiling;
 
 namespace Novent.DevTools.Play
 {
@@ -15,7 +22,8 @@ namespace Novent.DevTools.Play
     /// Lets a script steer a development build started with -novent-drive file: write one order to the file,
     /// the game takes it, deletes the file and logs "[Drive] order -> status". Orders are PlayDriver's:
     /// go x z | use x z kind [id] | fire x z slot seconds | gather item count | home | fight | stop |
-    /// click caption | hold seconds caption | buy entry | status.
+    /// click caption | hold seconds caption | buy entry | cheat name [item] [amount] | teleport x z | crowd |
+    /// measure seconds | status. Measure lifts the frame limit and logs "[Measure]" when it is done.
     /// </summary>
     internal sealed class DevDrive : MonoBehaviour
     {
@@ -39,6 +47,10 @@ namespace Novent.DevTools.Play
 
         private void Update()
         {
+            if (Time.unscaledDeltaTime > 0.03f)
+            {
+                Debug.Log($"[Hitch] {Time.unscaledDeltaTime * 1000f:0}ms at {Time.time:0.00}");
+            }
             if (Time.unscaledTime < _nextPoll)
             {
                 return;
@@ -105,11 +117,82 @@ namespace Novent.DevTools.Play
                 case "buy":
                     Services.Get<IRequestChannel>().Send(new BuyRequest { EntryId = words[1] });
                     return null;
+                case "cheat":
+                    Cheat(new DevCheatRequest
+                    {
+                        Cheat = Enum.Parse<DevCheat>(words[1]),
+                        ItemId = words.Length > 2 ? words[2] : null,
+                        Amount = words.Length > 3 ? int.Parse(words[3]) : 1
+                    });
+                    return null;
+                case "teleport":
+                    Cheat(new DevCheatRequest
+                    {
+                        Cheat = DevCheat.Teleport,
+                        Position = new Vector3(Number(words[1]), 0f, Number(words[2]))
+                    });
+                    return null;
+                case "crowd":
+                    Cheat(new DevCheatRequest { Cheat = DevCheat.Teleport, Position = Crowd(out var near) });
+                    return near + " near";
+                case "measure":
+                    StartCoroutine(Measure(Number(words[1])));
+                    return null;
                 case "status":
                     return null;
                 default:
                     return "unknown order";
             }
+        }
+
+        // Straight to the modules: only for a game alone or the host.
+        private static void Cheat(DevCheatRequest request)
+        {
+            EventBus<DevCheatEvent>.Publish(new DevCheatEvent(Services.Get<INetSession>().LocalPlayer, request));
+        }
+
+        // Where most Driftlife fits on one screen.
+        private static Vector3 Crowd(out int near)
+        {
+            var all = Services.Get<ICreatures>().Active;
+            var best = all.OrderByDescending(one => all.Count(other => Vector2.Distance(one.Position, other.Position) < 8f)).First();
+            near = all.Count(other => Vector2.Distance(best.Position, other.Position) < 8f);
+            return new Vector3(best.Position.x, 0f, best.Position.y);
+        }
+
+        private static IEnumerator Measure(float seconds)
+        {
+            var sync = QualitySettings.vSyncCount;
+            var limit = Application.targetFrameRate;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            yield return new WaitForSecondsRealtime(0.5f);
+            var frames = new List<float>(4096);
+            var collections = GC.CollectionCount(0);
+            for (var end = Time.realtimeSinceStartup + seconds; Time.realtimeSinceStartup < end;)
+            {
+                yield return null;
+                frames.Add(Time.unscaledDeltaTime);
+            }
+            collections = GC.CollectionCount(0) - collections;
+            QualitySettings.vSyncCount = sync;
+            Application.targetFrameRate = limit;
+
+            var total = 0f;
+            foreach (var frame in frames)
+            {
+                total += frame;
+            }
+            frames.Sort();
+            var worst = Mathf.Max(1, frames.Count / 100);
+            var slow = 0f;
+            for (var i = frames.Count - worst; i < frames.Count; i++)
+            {
+                slow += frames[i];
+            }
+            Debug.Log($"[Measure] {Screen.width}x{Screen.height} fps={frames.Count / total:0} low1={worst / slow:0} "
+                + $"worst={frames[^1] * 1000f:0.0}ms gc={collections} unity={Profiler.GetTotalReservedMemoryLong() >> 20}MB "
+                + $"heap={Profiler.GetMonoUsedSizeLong() >> 20}MB boss={(Services.TryGet<ICreatures>(out var creatures) ? creatures.Boss?.Phase : null)}");
         }
 
         private static IEnumerator Hold(string caption, float seconds)

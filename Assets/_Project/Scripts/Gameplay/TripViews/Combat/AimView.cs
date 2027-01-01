@@ -43,7 +43,7 @@ namespace Novent.Gameplay.TripViews
             _ink.Clear();
             var belt = Kit.Game.Gear.Belt;
             if (belt == null || Kit.Game.Flyers.Local == null || Kit.Game.Simulation.IsPaused
-                || Kit.Game.Input?.Context != InputContext.Flight || TripCut.Playing != null)
+                || Kit.Game.Input?.Context != InputContext.Flight || Kit.Game.Film?.IsPlaying == true || TripCut.Playing != null)
             {
                 Hide();
                 return;
