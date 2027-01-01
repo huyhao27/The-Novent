@@ -64,6 +64,96 @@ namespace Novent.Tests
             }
         }
 
+        /// <summary>The wall distance golden2.mjs scripts.</summary>
+        private static double Wall(double g) => 8 + 3 * Math.Cos(g) + 1.5 * Math.Sin(2 * g);
+
+        /// <summary>The same for ScrapmawGolden2.txt, phase 2 (Tools/scrapmaw3d/golden2.mjs).</summary>
+        public void RunPhaseTwo(IEnumerable<string> lines)
+        {
+            var motion = new BossMotion2();
+            var wall = new Func<double, double>(Wall);
+            BossPose2 pose = null;
+            foreach (var line in lines)
+            {
+                if (line.Length == 0 || Failure != null)
+                {
+                    continue;
+                }
+                var words = line.Split(' ');
+                var name = words[0];
+                var v = new double[words.Length - 1];
+                for (var i = 0; i < v.Length; i++)
+                {
+                    v[i] = double.Parse(words[i + 1], CultureInfo.InvariantCulture);
+                }
+                if (name == "in")
+                {
+                    pose = motion.Step(new BossMotion2Input
+                    {
+                        Time = v[0], Dt = v[1], X = v[2], Z = v[3], PlayerX = v[4], PlayerZ = v[5], FaceDeg = v[6],
+                        BodyHp = v[7], IsExposed = v[8] > 0, ExposedTime = v[9], Cracks = (int)v[10], HasCore = true,
+                        CoreX = 48, CoreZ = 6, Attack = (int)v[11], Part = (int)v[12], T = v[13], Telegraph = v[14],
+                        DirDeg = v[15], HasRam = v[16] > 0, RamX = v[17], RamZ = v[18], Wall = wall
+                    });
+                }
+                else
+                {
+                    Check(name, v, Mine(name, motion, pose), 2e-4);
+                }
+            }
+        }
+
+        private static List<double> Mine(string name, BossMotion2 motion, BossPose2 p)
+        {
+            var shape = p.Shape;
+            var list = new List<double>();
+            switch (name)
+            {
+                case "body":
+                    return Rings(shape.Body);
+                case "back":
+                    foreach (var i in Every(shape.Back.Length, 4))
+                    {
+                        list.Add(shape.Back[i].X);
+                        list.Add(shape.Back[i].Y);
+                        list.Add(shape.Back[i].Z);
+                    }
+                    break;
+                case "head":
+                    list.AddRange(new[]
+                    {
+                        shape.Head.X, shape.Head.Y, shape.Head.Z, shape.Tilt, shape.Length, p.Mat, p.Ham, p.Xoe, p.Vo, p.Cracks,
+                        p.CoreGlow, p.Flash, motion.Heading, motion.Opening
+                    });
+                    break;
+                case "numbers":
+                    for (var i = 0; i < BossMotion2Tables.Count; i++)
+                    {
+                        list.Add(motion.Number(i));
+                    }
+                    break;
+                case "claws":
+                    for (var t = 0; t < BossShape2.Claws; t++)
+                    {
+                        var at = motion.ClawAt(t);
+                        list.Add(at.X);
+                        list.Add(at.Y);
+                        list.Add(at.Z);
+                    }
+                    break;
+                default:
+                    foreach (var q in shape.Arms[name[^1] - '0'])
+                    {
+                        list.Add(q.X);
+                        list.Add(q.Y);
+                        list.Add(q.Z);
+                        list.Add(q.W);
+                    }
+                    break;
+            }
+            return list;
+        }
+
         public void Check(string name, double[] web, IReadOnlyList<double> mine, double tolerance)
         {
             Compared++;
