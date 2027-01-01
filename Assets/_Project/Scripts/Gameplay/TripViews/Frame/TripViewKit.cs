@@ -82,6 +82,9 @@ namespace Novent.Gameplay.TripViews
         /// <summary>The player's comfort options, read anew every frame.</summary>
         public IViewComfort Comfort { get; private set; }
 
+        /// <summary>Scrapmaw is drawn wound round the pillar of its room, with a pillar of its own.</summary>
+        public bool IsBossCoiled { get; set; }
+
         public bool IsSteady => Comfort.IsFlickerReduced || Comfort.IsMotionReduced;
 
         /// <summary>Pictures of people, animals and things to take: never darkened.</summary>

@@ -173,8 +173,7 @@ namespace Novent.Gameplay.TripViews
         }
 
         /// <param name="centre">Where the rules have it, the rings are around this.</param>
-        /// <param name="pillar">The pillar of the room, which stays behind.</param>
-        public void Draw(BossPose2 pose, Vector2 centre, Vector2 pillar)
+        public void Draw(BossPose2 pose, Vector2 centre)
         {
             var shape = pose.Shape;
             var ground = new Vector3(centre.x, 0f, centre.y);
@@ -300,7 +299,6 @@ namespace Novent.Gameplay.TripViews
             }
 
             var around = new Bounds(ground, Vector3.one * Reach);
-            DrawPillar(new Vector3(pillar.x, 0f, pillar.y), around);
             // The body skin and the mouth with its teeth are shared with phase 1; its plates and spots stay behind,
             // but for the moment of leaving the nest before they drop.
             foreach (var part in _parts)
@@ -331,21 +329,6 @@ namespace Novent.Gameplay.TripViews
             {
                 var c = _crystal.GetColumn(3);
                 Glow(ground + new Vector3(c.x, c.y, -c.z), (float)pose.CoreGlow, around);
-            }
-        }
-
-        // The painted pillar and the depth that hides what passes behind it, wherever the animal has gone.
-        private void DrawPillar(Vector3 ground, Bounds around)
-        {
-            PlacePainting(ground);
-            Render(_painting, _paintingMaterial, around);
-            foreach (var part in _parts)
-            {
-                if (part.Index < 0)
-                {
-                    part.Material.SetVector(s_pillar, ground);
-                    Render(part.Mesh, part.Material, around);
-                }
             }
         }
 

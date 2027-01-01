@@ -37,7 +37,7 @@ namespace Novent.Gameplay.TripViews
         public override void Refresh(in TripFrame frame)
         {
             // The picture of the chained boss holds the pillar it is wound around.
-            _roomCore?.SetVisible(!(Kit.Game.Creatures.Boss is { Phase: 1 } && Kit.Game.Creatures.TryGet(GameIds.Boss, out _)));
+            _roomCore?.SetVisible(!Kit.IsBossCoiled && !(Kit.Game.Creatures.Boss is { Phase: 1 } && Kit.Game.Creatures.TryGet(GameIds.Boss, out _)));
             ShowRoomCore();
             var settings = Kit.Settings.Ambient;
             for (var i = 0; i < _lamps.Count; i++)

@@ -47,7 +47,6 @@ namespace Novent.Gameplay.TripViews
         private Vector2 _nest;
         private double? _leaving;
         private BossMotion2Input? _last;
-        private Vector2 _pillar;
         private (Vector2 Center, bool IsMirrored)? _corpse;
         private double _corpseTime;
         private bool _hasPaintedChains;
@@ -66,6 +65,7 @@ namespace Novent.Gameplay.TripViews
         public override void Refresh(in TripFrame frame)
         {
             _sinceLoose += frame.DeltaTime;
+            Kit.IsBossCoiled = false;
             var boss = Kit.Game.Creatures.Boss;
             var position = Vector2.zero;
             var isAlive = Kit.Game.Creatures.TryGet(GameIds.Boss, out var body) && boss != null;
@@ -119,10 +119,6 @@ namespace Novent.Gameplay.TripViews
         {
             foreach (var mark in Scene.Marks)
             {
-                if (mark.Id == BossFilmLanding.CoreId)
-                {
-                    _pillar = mark.Position;
-                }
                 if (mark.Kind == AnchorKind)
                 {
                     _anchors.Add((mark, $"{GameIds.Boss}:{mark.Id}", new BodyShader()));
@@ -155,7 +151,6 @@ namespace Novent.Gameplay.TripViews
             _leaving = null;
             _last = null;
             _corpse = null;
-            _pillar = default;
             ReturnSprite();
         }
 
@@ -256,6 +251,7 @@ namespace Novent.Gameplay.TripViews
                 input.Wall = ToWall(position, attack.Direction, attack.Length);
                 _attacks.Draw(attack, frame.Time);
             }
+            Kit.IsBossCoiled = true;
             _coil = _motion.Step(input);
             _model.Draw(_coil, _leaving == null ? position : _nest);
         }
@@ -274,7 +270,7 @@ namespace Novent.Gameplay.TripViews
                 {
                     _model.White[i] = 0f;
                 }
-                _model.Draw(_leave.At(roi.Value), _nest, _nest);
+                _model.Draw(_leave.At(roi.Value), _nest);
                 return;
             }
             _motion2 ??= new BossMotion2();
@@ -356,8 +352,7 @@ namespace Novent.Gameplay.TripViews
             var own = WhiteAt(body.Id, frame.Time);
             _model.White[0] = _model.White[1] = _model.White[2] = _model.White[3] = _model.White[7] = own;
             _last = input;
-            _pillar = boss.RoomCorePosition;
-            _model.Draw(_motion2.Step(input), position, _pillar);
+            _model.Draw(_motion2.Step(input), position);
         }
 
         private void DrawCorpse(Vector2 death, BossFallFrame? fall, in TripFrame frame)
@@ -401,7 +396,7 @@ namespace Novent.Gameplay.TripViews
             {
                 _model.White[i] = 0f;
             }
-            _model.Draw(_motion2.Step(input), new Vector2((float)input.X, (float)input.Z), _pillar);
+            _model.Draw(_motion2.Step(input), new Vector2((float)input.X, (float)input.Z));
         }
 
         // The zone the pillar stands in, as the web clips a strike; the whole map when none holds it.
