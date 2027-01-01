@@ -550,6 +550,35 @@ namespace Novent.Tests.Gameplay.Map
             Assert.That(_map.RimInputFactor, Is.EqualTo(1f));
         }
 
+        [Test]
+        public void Sync_ClientBuiltFromTheSameSeed_ShowsWhatTheHostTookAndSaw()
+        {
+            Begin();
+            var node = _map.Current.Nodes[0];
+            var cache = _map.Current.Caches[0];
+            _map.Take(new PlayerId(1), node);
+            _map.UseCache(new PlayerId(1), cache);
+            var bytes = new System.IO.MemoryStream();
+            using (var writer = new System.IO.BinaryWriter(bytes, System.Text.Encoding.UTF8, true))
+            {
+                _map.WriteSync(writer);
+            }
+
+            var client = new TripMap(
+                MapTestContent.Builder, _progress, _progress, _progress, _progress, () => _crew, Step);
+            client.FollowHost(true);
+            client.BeginTrip(new TripContext(1, 267, DayPhase.Morning));
+            _events.Clear();
+            bytes.Position = 0;
+            client.ReadSync(new System.IO.BinaryReader(bytes));
+
+            Assert.That(client.TryFindNode(node.Id, out var there), Is.True);
+            Assert.That(there.IsDone, Is.True);
+            Assert.That(client.Current.Caches[0].IsUsed, Is.True);
+            Assert.That(_events, Is.EqualTo(new[] { $"cache {cache.Id} {cache.Amount}" }));
+            client.Dispose();
+        }
+
         private void Begin()
         {
             _map.BeginTrip(new TripContext(1, 267, DayPhase.Morning));

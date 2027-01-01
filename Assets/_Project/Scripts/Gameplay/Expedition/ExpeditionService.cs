@@ -38,6 +38,7 @@ namespace Novent.Gameplay.Expedition
         private INetSession _session;
 
         private readonly List<ITripParticipant> _participants = new();
+        private readonly List<ITripSynced> _synced = new();
         private readonly HashSet<PlayerId> _outOfOxygen = new();
         private readonly HashSet<PlayerId> _readyToDepart = new();
         private int _tripIndex;
@@ -579,8 +580,25 @@ namespace Novent.Gameplay.Expedition
                     Seed = trip.Seed,
                     Phase = (int)trip.Phase,
                     SceneId = _crew.Scene?.Id ?? "",
-                    Elapsed = Elapsed
+                    Elapsed = Elapsed,
+                    IsFirstMap = !_station.IsWorking(GameIds.RoomMooring)
                 };
+        }
+
+        public IReadOnlyList<ITripSynced> Synced
+        {
+            get
+            {
+                _synced.Clear();
+                for (var i = 0; Current != null && i < _participants.Count; i++)
+                {
+                    if (_participants[i] is ITripSynced synced)
+                    {
+                        _synced.Add(synced);
+                    }
+                }
+                return _synced;
+            }
         }
 
         // The client joins the trip to fly and to see it; the host alone steps and settles it.
@@ -603,6 +621,7 @@ namespace Novent.Gameplay.Expedition
             Elapsed = header.Elapsed;
             if (Current == null)
             {
+                _crew.FollowMap(header.IsFirstMap);
                 Current = new TripContext(header.TripIndex, header.Seed, (DayPhase)header.Phase);
                 for (var i = 0; i < _participants.Count; i++)
                 {

@@ -50,6 +50,8 @@ namespace Novent.Gameplay.Expedition
 
         public void MoveTo(string sceneId) => (_map() as IMovableMap)?.MoveTo(sceneId);
 
+        public void FollowMap(bool isFirstMap) => (_map() as IMovableMap)?.FollowHost(isFirstMap);
+
         public bool IsLocal(PlayerId player)
         {
             return player == _session().LocalPlayer;

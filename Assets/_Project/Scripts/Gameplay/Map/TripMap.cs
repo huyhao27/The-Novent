@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 using Novent.Core.Events;
 using Novent.Core.Session;
@@ -21,7 +22,7 @@ namespace Novent.Gameplay.Map
     /// The running trip's belt and Cinder, both built at the start, and what changed in them since. Every machine
     /// builds the same map; the changing methods are for the host's request handlers.
     /// </summary>
-    public sealed class TripMap : ITripMap, IMovableMap, ITripParticipant, ISimulationSystem, IDisposable
+    public sealed class TripMap : ITripMap, IMovableMap, ITripSynced, ITripParticipant, ISimulationSystem, IDisposable
     {
         private readonly MapBuilder _builder;
         private readonly IStorage _storage;
@@ -44,6 +45,10 @@ namespace Novent.Gameplay.Map
         private int _usedCaches;
         private MapSolid _slidingDoor;
         private float _slideSeconds;
+        // Set only on a client following the host: which map the host built.
+        private bool? _hostFirstMap;
+        private readonly Dictionary<string, float> _wholeDurability = new();
+        private readonly Dictionary<string, PlayerId> _cacheUsers = new();
 
         public TripMap(
             MapBuilder builder,
@@ -89,7 +94,13 @@ namespace Novent.Gameplay.Map
         private bool IsInBelt => Current != null && Current == _belt;
 
         // Until the mooring room works the map is the first one, fully stocked, on every trip.
-        private bool KeepsDay => _station.IsWorking(GameIds.RoomMooring);
+        private bool KeepsDay => _hostFirstMap.HasValue
+            ? !_hostFirstMap.Value
+            : _station.IsWorking(GameIds.RoomMooring);
+
+        public void FollowHost(bool isFirstMap) => _hostFirstMap = isFirstMap;
+
+        public string SyncKey => "map";
 
         public MapDaySaveData Capture()
         {
@@ -152,6 +163,9 @@ namespace Novent.Gameplay.Map
             _cinder = null;
             _slidingDoor = null;
             _nodes.Clear();
+            _wholeDurability.Clear();
+            _cacheUsers.Clear();
+            _hostFirstMap = null;
             _rim.Reset();
         }
 
@@ -232,6 +246,7 @@ namespace Novent.Gameplay.Map
         public void UseCache(PlayerId player, OxygenCachePoint cache)
         {
             cache.IsUsed = true;
+            _cacheUsers[cache.Id] = player;
             _usedCaches++;
             EventBus<CacheUsedEvent>.Publish(new CacheUsedEvent(player, cache.Id, cache.Amount));
         }
@@ -401,7 +416,15 @@ namespace Novent.Gameplay.Map
         private void ApplyDay()
         {
             _carried = null;
-            if (!KeepsDay || _day.Seed != _seed)
+            _cacheUsers.Clear();
+            _wholeDurability.Clear();
+            foreach (MapNode node in _nodes.Values)
+            {
+                _wholeDurability[node.Id] = node.Durability;
+            }
+
+            // A client's own save says nothing about the host's day; the host's state follows.
+            if (_hostFirstMap.HasValue || !KeepsDay || _day.Seed != _seed)
             {
                 _day = new MapDaySaveData { Seed = _seed };
             }
@@ -443,6 +466,131 @@ namespace Novent.Gameplay.Map
                             site.Lost = loss.Count;
                         }
                     }
+                }
+            }
+        }
+
+        public void WriteSync(BinaryWriter writer)
+        {
+            var changed = new List<MapNode>();
+            foreach (MapNode node in _nodes.Values)
+            {
+                if (node.IsDone || !_wholeDurability.TryGetValue(node.Id, out var whole) || node.Durability < whole)
+                {
+                    changed.Add(node);
+                }
+            }
+
+            writer.Write(changed.Count);
+            foreach (MapNode node in changed)
+            {
+                writer.Write(node.Id);
+                writer.Write(node.IsDone);
+                writer.Write(node.Durability);
+            }
+
+            var scenes = new[] { _belt, _cinder };
+            writer.Write(_seen.Count);
+            foreach (var seen in _seen)
+            {
+                writer.Write(seen);
+            }
+
+            foreach (MapScene scene in scenes)
+            {
+                foreach (OxygenCachePoint cache in scene.Caches)
+                {
+                    writer.Write(cache.IsUsed);
+                    writer.Write(_cacheUsers.TryGetValue(cache.Id, out var user));
+                    writer.Write(user.Value);
+                }
+
+                foreach (BeaconPoint beacon in scene.Beacons)
+                {
+                    writer.Write(beacon.IsKnown);
+                    writer.Write(beacon.IsActive);
+                }
+            }
+
+            foreach (MapSolid door in _cinder.Doors)
+            {
+                writer.Write(door.IsBlocking);
+            }
+
+            foreach (DoorSocket socket in _cinder.Sockets)
+            {
+                writer.Write(socket.IsPowered);
+            }
+        }
+
+        // Both machines built the same map from the same seed, so lists line up by order.
+        public void ReadSync(BinaryReader reader)
+        {
+            for (var count = reader.ReadInt32(); count > 0; count--)
+            {
+                var id = reader.ReadString();
+                var isDone = reader.ReadBoolean();
+                var durability = reader.ReadSingle();
+                if (_nodes.TryGetValue(id, out MapNode node))
+                {
+                    node.IsDone = isDone;
+                    node.Durability = durability;
+                }
+            }
+
+            for (var count = reader.ReadInt32(); count > 0; count--)
+            {
+                _seen.Add(reader.ReadString());
+            }
+
+            foreach (MapScene scene in new[] { _belt, _cinder })
+            {
+                foreach (OxygenCachePoint cache in scene.Caches)
+                {
+                    var isUsed = reader.ReadBoolean();
+                    var hasUser = reader.ReadBoolean();
+                    var user = new PlayerId(reader.ReadUInt64());
+                    if (isUsed && !cache.IsUsed)
+                    {
+                        cache.IsUsed = true;
+                        _usedCaches++;
+                        // The user's own machine refills their tank.
+                        if (hasUser)
+                        {
+                            EventBus<CacheUsedEvent>.Publish(new CacheUsedEvent(user, cache.Id, cache.Amount));
+                        }
+                    }
+                }
+
+                foreach (BeaconPoint beacon in scene.Beacons)
+                {
+                    beacon.IsKnown |= reader.ReadBoolean();
+                    beacon.IsActive |= reader.ReadBoolean();
+                }
+            }
+
+            var isBlocking = new bool[_cinder.Doors.Count];
+            for (var i = 0; i < isBlocking.Length; i++)
+            {
+                isBlocking[i] = reader.ReadBoolean();
+            }
+
+            foreach (DoorSocket socket in _cinder.Sockets)
+            {
+                if (reader.ReadBoolean() && !socket.IsPowered)
+                {
+                    // Slides here too, as on the host.
+                    socket.IsPowered = true;
+                    _slidingDoor = DoorOf(socket.DoorId);
+                    _slideSeconds = 0f;
+                }
+            }
+
+            for (var i = 0; i < isBlocking.Length; i++)
+            {
+                if (!isBlocking[i] && _cinder.Doors[i] != _slidingDoor)
+                {
+                    Open(_cinder.Doors[i].Id);
                 }
             }
         }
