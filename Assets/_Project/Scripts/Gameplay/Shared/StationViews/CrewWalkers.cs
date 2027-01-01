@@ -28,7 +28,8 @@ namespace Novent.Gameplay.Shared.StationViews
             _lift = lift;
         }
 
-        public void Refresh()
+        /// <param name="shareAt">How much of the space at a place is on screen, 0 to 1. Null = always all of it.</param>
+        public void Refresh(Func<Vector2, float> shareAt = null)
         {
             if (!Services.TryGet<IRemoteWalkers>(out var others))
             {
@@ -51,6 +52,13 @@ namespace Novent.Gameplay.Shared.StationViews
                     _shown[walker.Owner] = shown;
                 }
                 shown.View.Refresh();
+                if (shareAt == null)
+                {
+                    continue;
+                }
+                var share = shareAt(shown.View.Position);
+                shown.Body.SetVisible(walker.IsActive && share > 0f);
+                shown.Body.SetAlpha(share);
             }
             Drop(others);
         }

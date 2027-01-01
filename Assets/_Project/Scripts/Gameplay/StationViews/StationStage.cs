@@ -69,6 +69,7 @@ namespace Novent.Gameplay.StationViews
         private ICharacterVisual _body;
         private WalkerView _walker;
         private CrewWalkers _others;
+        private Func<Vector2, float> _shareAt;
         private StationCameraTarget _view;
         private StationRoomViews _rooms;
         private OxygenPumpView _pump;
@@ -180,7 +181,7 @@ namespace Novent.Gameplay.StationViews
         private void Update()
         {
             _walker.Refresh();
-            _others.Refresh();
+            _others.Refresh(_shareAt ??= place => _rooms.ShareOf(_plan.RoomAt(place) ?? StationLayoutSettings.Hub));
             // Gone to the port or outside: the picture stays until the next scene takes over.
             if (_presence.IsInside)
             {
