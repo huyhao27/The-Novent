@@ -11,6 +11,7 @@ using Novent.Gameplay.Shared.Trade;
 using Novent.UI.Menu;
 using Novent.UI.Screens;
 using Novent.UI.Theme;
+using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -39,6 +40,9 @@ namespace Novent.UI.Story
         private float _timeLeft;
         private bool _isWaitingForLine;
         private VipPortBackdrop _backdrop;
+        private BrakeScenePicture _brake;
+        private RawImage _brakeSurface;
+        private float _brakeSecond;
 
         // Elonko's rocket works: before he says so it flies round the port.
         private const string FlightLine = "VO_FIZ_09";
@@ -74,6 +78,11 @@ namespace Novent.UI.Story
                 var isCalm = Services.TryGet<UiSettings>(out var settings) && settings.IsMotionReduced;
                 _backdrop = VipPortBackdrop.Open(_script.SceneId, _theme, isCalm);
             }
+            if (_script != null && _script.SceneId == StoryScenes.BrakeStop)
+            {
+                OpenBrake();
+                return;
+            }
             Show();
         }
 
@@ -91,6 +100,58 @@ namespace Novent.UI.Story
                 _backdrop = null;
             }
             SetHidden(false);
+            CloseBrake();
+        }
+
+        // No words and no voice: only the picture and the button, which waits for the station to stand still.
+        private void OpenBrake()
+        {
+            var isCalm = Services.TryGet<UiSettings>(out var settings) && settings.IsMotionReduced;
+            var surface = new GameObject("BrakeScene", typeof(RectTransform), typeof(RawImage));
+            var area = (RectTransform)surface.transform;
+            area.SetParent(_picture.transform.parent, false);
+            area.SetSiblingIndex(_picture.transform.GetSiblingIndex() + 1);
+            area.anchorMin = Vector2.zero;
+            area.anchorMax = Vector2.one;
+            area.offsetMin = Vector2.zero;
+            area.offsetMax = Vector2.zero;
+            _brakeSurface = surface.GetComponent<RawImage>();
+            _brakeSurface.raycastTarget = false;
+            Services.TryGet<IVisualCatalog>(out var catalog);
+            _brake = new BrakeScenePicture(_brakeSurface, catalog);
+            _brakeSecond = isCalm ? BrakeScene.Length : 0f;
+            SetBoxShown(false);
+            _nextText.Set(_text.Get("ui.dialogue.next"));
+            DrawBrake();
+        }
+
+        private void CloseBrake()
+        {
+            if (_brake == null)
+            {
+                return;
+            }
+            _brake.Dispose();
+            _brake = null;
+            Destroy(_brakeSurface.gameObject);
+            SetBoxShown(true);
+        }
+
+        private void DrawBrake()
+        {
+            var canvas = _brakeSurface.canvas;
+            _brake.Draw(_brakeSecond, _brakeSurface.rectTransform.rect.size * (canvas != null ? canvas.scaleFactor : 1f));
+            _next.gameObject.SetActive(_brakeSecond >= BrakeScene.StillFrom);
+        }
+
+        private void SetBoxShown(bool isShown)
+        {
+            _line.transform.parent.GetComponent<Image>().enabled = isShown;
+            _speaker.transform.parent.gameObject.SetActive(isShown);
+            _line.gameObject.SetActive(isShown);
+            _portrait.gameObject.SetActive(isShown);
+            _picture.gameObject.SetActive(isShown);
+            _skip.gameObject.SetActive(isShown);
         }
 
         // The box steps aside while the ship flies; it still takes the click that skips the flight.
@@ -130,6 +191,11 @@ namespace Novent.UI.Story
             {
                 return;
             }
+            if (_brake != null)
+            {
+                _brakeSecond = Mathf.Min(_brakeSecond + Time.unscaledDeltaTime, BrakeScene.Length);
+                DrawBrake();
+            }
             if (_timeLeft > 0f)
             {
                 _timeLeft -= Time.unscaledDeltaTime;
@@ -155,6 +221,20 @@ namespace Novent.UI.Story
 
         private void Advance()
         {
+            // The first click goes to the last picture, the next one closes.
+            if (_script != null && _brake != null)
+            {
+                if (_brakeSecond < BrakeScene.Length)
+                {
+                    _brakeSecond = BrakeScene.Length;
+                    DrawBrake();
+                }
+                else
+                {
+                    Finish();
+                }
+                return;
+            }
             if (_script != null && _isWaitingForLine && _backdrop != null && _backdrop.IsFlying)
             {
                 EndFlight();

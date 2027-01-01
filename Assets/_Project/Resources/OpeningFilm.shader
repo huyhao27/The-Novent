@@ -75,7 +75,12 @@ Shader "Hidden/Novent/OpeningFilm"
                     #endif
                     color *= picture;
                 }
-                if (_Kind == 2)
+                if (_Kind == 7)
+                {
+                    // The tint in the shape of the picture.
+                    color.a *= tex2D(_MainTex, _Region.xy + float2(x, 1 - y) * _Region.zw).a;
+                }
+                else if (_Kind == 2)
                 {
                     color.a *= 1 - saturate((length(p.uv * 2 - 1) - _Edge) / (1 - _Edge));
                 }

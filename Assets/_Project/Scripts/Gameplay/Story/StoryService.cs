@@ -267,6 +267,10 @@ namespace Novent.Gameplay.Story
             {
                 sceneId = StoryScenes.LinhAfterFirstOrder;
             }
+            if (milestoneId == GameIds.MilestoneMoored)
+            {
+                sceneId = StoryScenes.BrakeStop;
+            }
             Enqueue(sceneId);
         }
 
@@ -276,6 +280,11 @@ namespace Novent.Gameplay.Story
             if (sceneId == null || _scenes.Contains(sceneId))
             {
                 return false;
+            }
+            if (sceneId == StoryScenes.BrakeStop)
+            {
+                _scenes.Add(sceneId);
+                return true;
             }
             foreach (var line in _content.Dialogue)
             {
