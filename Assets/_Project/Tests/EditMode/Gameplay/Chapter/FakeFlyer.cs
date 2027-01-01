@@ -23,6 +23,7 @@ namespace Novent.Tests.Gameplay.Chapter
         public bool IsInvulnerable => false;
         public float Oxygen { get => (float)TankOxygen; set => TankOxygen = value; }
         public double TankOxygen { get; set; } = 100d;
+        public float SilentSeconds { get; set; }
         public bool IsOxygenInfinite => false;
         public float SuffocationSeconds { get; private set; }
         public bool IsSuffocating => SuffocationSeconds > 0f;

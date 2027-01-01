@@ -625,6 +625,23 @@ namespace Novent.Tests.Gameplay.Expedition
         }
 
         [Test]
+        public void Crew_GuestFallsSilent_ClockWaitsUntilTheSeatIsGivenUp()
+        {
+            var guest = DepartWithGuest();
+            guest.Oxygen = 0f;
+            _rig.Step();
+            _rig.Expedition.Step(2f);
+
+            guest.SilentSeconds = 5f;
+            _rig.Expedition.Step(5f);
+            Assert.That(guest.SuffocationSeconds, Is.EqualTo(10f));
+
+            guest.SilentSeconds = 15f;
+            _rig.Step();
+            Assert.That(_rig.Expedition.IsFlying(guest.Owner), Is.False);
+        }
+
+        [Test]
         public void Crew_SuffocatingPlayerReachesCorridor_AndBringsAllCargo()
         {
             var guest = DepartWithGuest();

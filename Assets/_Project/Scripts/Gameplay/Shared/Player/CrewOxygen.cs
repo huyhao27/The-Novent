@@ -5,6 +5,9 @@ namespace Novent.Gameplay.Shared.Player
     /// <summary>Host snapshot of the tank and rescue timers for one trip member.</summary>
     public readonly struct CrewOxygen
     {
+        /// <summary>A player the host has not heard for this long keeps their tank and clock as they are.</summary>
+        public const float SilenceSeconds = 1f;
+
         public CrewOxygen(float oxygen, float bottleRestoreLeft, float suffocationSeconds, float protectionSeconds,
             string sceneId = null, Vector2 position = default, bool isSharing = false)
         {

@@ -85,6 +85,8 @@ namespace Novent.Gameplay.Player
 
         public bool IsDashing => !IsSuffocating && _last.IsDashing;
 
+        public float SilentSeconds { get; private set; }
+
         public bool IsDrilling => _last.IsDrilling;
 
         public bool HasDrillBitten => _last.HasDrillBitten;
@@ -166,6 +168,7 @@ namespace Novent.Gameplay.Player
                 _tank.Drain(numbers.DashOxygenCost);
             }
             _last = sample;
+            SilentSeconds = 0f;
             _track.Hear(sample.Position, sample.Velocity);
             if (dashed)
             {
@@ -177,11 +180,15 @@ namespace Novent.Gameplay.Player
             }
         }
 
-        public void Step(float deltaTime) => _track.Step(deltaTime);
+        public void Step(float deltaTime)
+        {
+            SilentSeconds += deltaTime;
+            _track.Step(deltaTime);
+        }
 
         internal void StepTank(float deltaTime, PlayerNumbers numbers, MapScene scene, bool isTowing)
         {
-            if (_tank == null || IsSuffocating || _tank.IsEmpty)
+            if (_tank == null || IsSuffocating || _tank.IsEmpty || SilentSeconds > CrewOxygen.SilenceSeconds)
             {
                 return;
             }

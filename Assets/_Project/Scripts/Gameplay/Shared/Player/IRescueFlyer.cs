@@ -5,6 +5,10 @@ namespace Novent.Gameplay.Shared.Player
     {
         double TankOxygen { get; set; }
         bool IsOxygenInfinite { get; }
+
+        /// <summary>Seconds since the host last heard this player. The network takes far longer to report a lost one.</summary>
+        float SilentSeconds => 0f;
+
         void ApplyRescueTimers(float suffocationSeconds, float protectionSeconds);
         void ApplyCrewOxygen(in CrewOxygen snapshot);
     }

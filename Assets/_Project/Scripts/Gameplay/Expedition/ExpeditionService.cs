@@ -1103,6 +1103,11 @@ namespace Novent.Gameplay.Expedition
                 {
                     continue;
                 }
+                if (tank.SilentSeconds >= SeatBook.HoldSeconds)
+                {
+                    FailPlayer(player, false);
+                    continue;
+                }
 
                 if (rescue.SuffocationSeconds <= 0d && tank.TankOxygen <= 0d)
                 {
@@ -1160,7 +1165,8 @@ namespace Novent.Gameplay.Expedition
                         rescue.ProtectionSeconds = _rescueSettings.ProtectionSeconds;
                         _crewCheckpointDirty = true;
                     }
-                    else if (!rescue.HasReceivedOxygen && !rescue.StartedThisStep)
+                    else if (!rescue.HasReceivedOxygen && !rescue.StartedThisStep
+                        && !(tank?.SilentSeconds > CrewOxygen.SilenceSeconds))
                     {
                         rescue.SuffocationSeconds = Math.Max(0d, rescue.SuffocationSeconds - seconds);
                         if (rescue.SuffocationSeconds <= 1e-6d)
