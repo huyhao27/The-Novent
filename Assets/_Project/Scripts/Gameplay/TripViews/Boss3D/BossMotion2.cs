@@ -47,6 +47,9 @@ namespace Novent.Gameplay.TripViews
 
         /// <summary>Seconds since the last anchor broke while it is still leaving the nest.</summary>
         public double? Leaving;
+
+        /// <summary>The core broke; stays true for the corpse.</summary>
+        public bool IsDead;
     }
 
     /// <summary>One frame of phase 2: the rings, web axes around (X, Z), and what the head, shell and core do.</summary>
@@ -73,6 +76,11 @@ namespace Novent.Gameplay.TripViews
 
         /// <summary>The neck gathers behind the mouth from this place, stopping this far behind it.</summary>
         public double GatherFrom = 0.8, GatherBack = 0.2 * NO;
+
+        /// <summary>Dying: how far the shell doors have flown, how dull the hide has turned, where they fly to.</summary>
+        public double WingsOff, Pale;
+
+        public readonly P4[] Wings = new P4[2];
     }
 
     /// <summary>
@@ -138,6 +146,8 @@ namespace Novent.Gameplay.TripViews
         private int _lastPart = -1;
         private double? _brakeAt;
         private bool _isLongBrake;
+        private (double At, double Mo, double Vo, double X, double Z)? _death;
+        private double _moveX, _moveZ;
 
         public double Heading => _heading ?? 0;
 
@@ -222,7 +232,7 @@ namespace Novent.Gameplay.TripViews
             }
 
             // Event marks.
-            var attack = input.Attack;
+            var attack = input.IsDead ? -1 : input.Attack;
             var part = input.Part;
             var isAttacking = attack >= 0;
             if (input.BodyHp.HasValue && _lastHp.HasValue && input.BodyHp.Value < _lastHp.Value - 1e-9 && time - _flashAt > 0.33)
@@ -234,7 +244,14 @@ namespace Novent.Gameplay.TripViews
             {
                 _lastHp = input.BodyHp;
             }
-            if (input.IsExposed && !_sit.HasValue)
+            if (input.IsDead && !_death.HasValue)
+            {
+                _death = (time, _mo, _vo, _moveX, _moveZ);
+                _sit = null;
+                _shut = null;
+                _brakeAt = null;
+            }
+            if (input.IsExposed && !input.IsDead && !_sit.HasValue)
             {
                 var g0 = _heading ?? face;
                 _sit = new Sit { X = bx, Z = bz, G0 = g0, G = input.HasRam ? Math.Atan2(input.RamZ - bz, input.RamX - bx) : g0, At = time };
@@ -395,12 +412,26 @@ namespace Novent.Gameplay.TripViews
                     _goal[Table.Ngua] += Value(Table.KhepNgua, h);
                 }
             }
-            else
+            else if (!_death.HasValue)
             {
                 mo = _mo * Math.Exp(-dt / 0.08);
                 vo = _vo * Math.Exp(-dt / 0.05);
             }
-            var isIdle = !isAttacking && !_sit.HasValue && !_brakeAt.HasValue && !roi.HasValue;
+            // Dying. The web also staggers first to a chosen spot while its camera arrives; there is neither here.
+            double dyingFor = 0;
+            if (_death is { } death)
+            {
+                dyingFor = Math.Min(Table.DeathEnd, time - death.At);
+                foreach (var track in Table.Death)
+                {
+                    _goal[track.What] = Value(track.Keys, dyingFor);
+                }
+                mo = Math.Max(death.Mo, Mem((dyingFor - 0.05) / 0.25));
+                vo = Value(Table.DeathDoors, dyingFor) * Math.Max(death.Vo, Mem(dyingFor / 0.2));
+                gGoal = CameraHeading; // the empty chest faces the camera
+                tau = 0.03;
+            }
+            var isIdle = !isAttacking && !_sit.HasValue && !_brakeAt.HasValue && !roi.HasValue && !_death.HasValue;
             if (isIdle)
             {
                 // Lurking: breathing, the tail drawing a figure eight, the body bobbing with the steps.
@@ -465,7 +496,7 @@ namespace Novent.Gameplay.TripViews
             {
                 var d = Goc(gGoal - heading);
                 var step = d * (1 - Math.Exp(-dt / (isAttacking ? 0.075 : 0.1)));
-                var most = (isAttacking || _brakeAt.HasValue ? 720 : 240) * Rad * dt;
+                var most = (isAttacking || _brakeAt.HasValue || _death.HasValue ? 720 : 240) * Rad * dt;
                 heading += Kep(step, -most, most);
                 _heading = heading;
             }
@@ -492,6 +523,29 @@ namespace Novent.Gameplay.TripViews
                 Nang = _p[Table.Nang], Thang = _p[Table.Thang], Phong = _p[Table.Phong]
             };
             BossShape2.Pose(torso, mo, _tail, _posed);
+            if (_death is { } fall)
+            {
+                var w = Value(Table.DeathFall, dyingFor);
+                var wHead = Value(Table.DeathHead, dyingFor);
+                for (var i = 0; i < Marks; i++)
+                {
+                    var q = _posed.Body[i];
+                    var to = Table.CorpseBody[i];
+                    to.W = q.W;
+                    _posed.Body[i] = Tron(q, to, i > 6 ? wHead : w);
+                }
+                _posed.Head = Tron(_posed.Head, Table.CorpseHead, wHead);
+                _posed.Tilt += (Table.CorpseTilt * Rad - _posed.Tilt) * wHead;
+                _posed.Side = Unit(Tron(_posed.Side, Table.CorpseSide, w));
+                for (var t = 0; t < Claws; t++)
+                {
+                    _posed.Shoulder[t] = Tron(_posed.Shoulder[t], Table.CorpseShoulders[t], w);
+                }
+                moveX = fall.X * (1 - w);
+                moveZ = fall.Z * (1 - w);
+            }
+            _moveX = moveX;
+            _moveZ = moveZ;
             var ox = bx + moveX;
             var oz = bz + moveZ;
 
@@ -678,6 +732,15 @@ namespace Novent.Gameplay.TripViews
                 _orders[0] = Holding(new P4(2.4, 2.2, Table.LiftHigh), 0.05);
             }
 
+            if (_death.HasValue)
+            {
+                for (var t = 0; t < Claws; t++)
+                {
+                    var l = BossMotion.Follow(Table.DeathClaws[t], dyingFor);
+                    _orders[t] = Holding(new P4(l.X, l.Y, l.Z), 0.05);
+                }
+            }
+
             var walking = 0;
             for (var t = 0; t < Claws; t++)
             {
@@ -789,8 +852,10 @@ namespace Novent.Gameplay.TripViews
             {
                 var o = _claws[t];
                 var tip = ToBody(o.At, ox, oz, g);
-                var aim = o.IsOnWall ? Unit(new P4(0.05, -0.15, -1))
-                    : _sit.HasValue ? Unit(Tron(Arms[t].Aim, Unit(Base[1].Arms[t][4] - Base[1].Arms[t][3]), mo))
+                var lies = _death.HasValue && dyingFor > 0.7 ? Table.DeathClaws[t][^1].V : (P4?)null;
+                var aim = lies is { } l ? Unit(new P4(l.Y, -0.3, -l.X))
+                    : o.IsOnWall ? Unit(new P4(0.05, -0.15, -1))
+                    : _sit.HasValue || _death.HasValue ? Unit(Tron(Arms[t].Aim, Unit(Base[1].Arms[t][4] - Base[1].Arms[t][3]), mo))
                     : Arms[t].Aim;
                 o.Aim = Unit(Tron(o.Aim, aim, 1 - Math.Exp(-dt / 0.06)));
                 Arm(t, _posed.Shoulder[t], tip, o.Aim, _arms[t]);
@@ -815,12 +880,32 @@ namespace Novent.Gameplay.TripViews
                 look = mat + Kep(Goc(Math.Atan2(input.PlayerZ - bz, input.PlayerX - bx) - mat), -0.7, 0.7);
             }
             var isCracked = input.Cracks >= 2;
-            var tho = input.IsReduced ? (double?)null : time;
+            var tho = input.IsReduced || _death.HasValue ? (double?)null : time;
             Pose.Shape.Build(_posed, _arms, g, moveX, moveZ, _p[Table.Phong], tho * (isCracked ? 1.4 : 1), isCracked ? 0.05 : 0.03);
             // Blinks a second, faster with every crack and at the end, never over three.
             var cracks = Math.Min(3, input.Cracks);
             var rate = Math.Min(3, (cracks == 0 ? 0.8 : cracks == 1 ? 1.4 : cracks == 2 ? 2.1 : 3) * (input.ExposedTime < 2 ? 1.5 : 1));
             _beat = (_beat + rate * dt) % 1;
+
+            if (_death.HasValue)
+            {
+                var headDown = Value(Table.DeathHead, dyingFor);
+                look = mat + Table.CorpseTurn * Rad * headDown;
+                cracks = dyingFor > 0.1 ? 4 : cracks;
+                Pose.WingsOff = Value(Table.DeathWings, dyingFor);
+                Pose.Pale = Value(Table.DeathPale, dyingFor);
+                var c = Math.Cos(g);
+                var s = Math.Sin(g);
+                for (var i = 0; i < 2; i++)
+                {
+                    var q = Table.CorpseWings[i];
+                    Pose.Wings[i] = new P4(q.X * c - q.Z * s + moveX, q.Y, q.X * s + q.Z * c + moveZ);
+                }
+            }
+            else
+            {
+                Pose.WingsOff = Pose.Pale = 0;
+            }
 
             Pose.Mat = look ?? mat;
             Pose.Ham = _p[Table.Ham];

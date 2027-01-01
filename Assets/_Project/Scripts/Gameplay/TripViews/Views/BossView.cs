@@ -46,6 +46,9 @@ namespace Novent.Gameplay.TripViews
         private BossLeave _leave;
         private Vector2 _nest;
         private double? _leaving;
+        // The rules drop the boss the moment its core breaks; the corpse is drawn from what was last seen.
+        private BossMotion2Input? _last;
+        private Vector2 _lastCentre, _lastPillar;
         private bool _hasPaintedChains;
         private int _phase;
         private float _sinceLoose = float.PositiveInfinity;
@@ -92,6 +95,7 @@ namespace Novent.Gameplay.TripViews
             else
             {
                 ReturnSprite();
+                DrawCorpse(frame);
             }
             DrawAnchors(isAlive, position, frame);
         }
@@ -136,6 +140,7 @@ namespace Novent.Gameplay.TripViews
             _coil = null;
             _leave = null;
             _leaving = null;
+            _last = null;
             ReturnSprite();
         }
 
@@ -333,7 +338,30 @@ namespace Novent.Gameplay.TripViews
             }
             var own = WhiteAt(body.Id, frame.Time);
             _model.White[0] = _model.White[1] = _model.White[2] = _model.White[3] = _model.White[7] = own;
-            _model.Draw(_motion2.Step(input), position, boss.RoomCorePosition);
+            _last = input;
+            _lastCentre = position;
+            _lastPillar = boss.RoomCorePosition;
+            _model.Draw(_motion2.Step(input), position, _lastPillar);
+        }
+
+        // Falls where it was fighting and lies there until the room is left.
+        private void DrawCorpse(in TripFrame frame)
+        {
+            if (_model == null || _motion2 == null || _last is not { } input)
+            {
+                return;
+            }
+            input.IsDead = true;
+            input.IsExposed = false;
+            input.Attack = -1;
+            input.Leaving = null;
+            input.Time = frame.Time;
+            input.Dt = frame.DeltaTime;
+            for (var i = 0; i < _model.White.Length; i++)
+            {
+                _model.White[i] = 0f;
+            }
+            _model.Draw(_motion2.Step(input), _lastCentre, _lastPillar);
         }
 
         // The zone the pillar stands in, as the web clips a strike; the whole map when none holds it.

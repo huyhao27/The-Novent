@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Novent.Gameplay.Shared.Cameras;
 using UnityEngine;
 using static Novent.Gameplay.TripViews.BossShape;
@@ -47,6 +48,10 @@ namespace Novent.Gameplay.TripViews
         private readonly P4[] _curve = new P4[4];
         private readonly Matrix4x4[] _many = new Matrix4x4[Many];
         private readonly double _restLength = RestLength();
+        private static readonly int s_pale = Shader.PropertyToID("_Xin");
+
+        private readonly Vector3[] _doorCentre = new Vector3[2];
+        private readonly Quaternion[] _doorFlat = new Quaternion[2];
         private Matrix4x4 _chest, _crystal, _mouth;
         private Mesh _glow;
         private Material _glowMaterial;
@@ -67,8 +72,44 @@ namespace Novent.Gameplay.TripViews
             return length;
         }
 
+        // Centre and facing of each shell door in its hinge frame, to lay it flat once it has flown off.
+        private void MeasureDoors()
+        {
+            var sum = new Vector3[2];
+            var way = new Vector3[2];
+            var count = new int[2];
+            var marks = new List<Vector4>();
+            foreach (var part in _second)
+            {
+                if (part.IsTube)
+                {
+                    continue;
+                }
+                var points = part.Mesh.vertices;
+                var normals = part.Mesh.normals;
+                part.Mesh.GetUVs(3, marks);
+                for (var i = 0; i < marks.Count; i++)
+                {
+                    var door = (int)(marks[i].w + 0.5f) - 1 - Door;
+                    if (door is 0 or 1)
+                    {
+                        sum[door] += points[i];
+                        way[door] += normals[i];
+                        count[door]++;
+                    }
+                }
+            }
+            for (var i = 0; i < 2; i++)
+            {
+                _doorCentre[i] = sum[i] / Math.Max(1, count[i]);
+                _doorFlat[i] = Quaternion.AngleAxis((float)((i == 0 ? 0.5 : 2.2) / Rad), Vector3.up)
+                    * Quaternion.FromToRotation(way[i].normalized, Vector3.up);
+            }
+        }
+
         private void InitSecond()
         {
+            MeasureDoors();
             _glow = new Mesh { name = "ScrapmawGlow" };
             _glow.MarkDynamic();
             _glow.SetVertices(_glowCorners);
@@ -172,9 +213,10 @@ namespace Novent.Gameplay.TripViews
             }
 
             var turn = Goc(pose.Mat + Math.PI / 2);
+            var pale = (float)pose.Pale;
             var open = (float)((pose.Ham > 1 ? pose.Ham : 0.6 + 0.4 * pose.Ham) * NO);
             _mouth = Matrix4x4.Translate(Three(mouth)) * Turn(turn, Vector3.up) * Turn(-nod, Vector3.right)
-                * Matrix4x4.Scale(new Vector3(open, open, (float)NO));
+                * Matrix4x4.Scale(new Vector3(open * (1f + 0.1f * pale), open * (1f - 0.3f * pale), (float)NO));
 
             for (var t = 0; t < BossShape2.Claws; t++)
             {
@@ -220,11 +262,22 @@ namespace Novent.Gameplay.TripViews
                     * Turn(Math.Sign(a) * DoorOpen * pose.Vo * Rad, Vector3.right);
             }
 
+            var fallen = (float)pose.WingsOff;
+            for (var i = 0; i < 2 && fallen > 0f; i++)
+            {
+                var hinge = _many[Door + i];
+                var at = Vector3.LerpUnclamped(hinge.MultiplyPoint3x4(_doorCentre[i]), Three(pose.Wings[i]), fallen)
+                    + Vector3.up * (1.2f * Mathf.Sin(Mathf.PI * fallen));
+                _many[Door + i] = Matrix4x4.TRS(at, Quaternion.Slerp(hinge.rotation, _doorFlat[i], fallen), Vector3.one)
+                    * Matrix4x4.Translate(-_doorCentre[i]);
+            }
+
             var isOpen = !pose.IsArmoured && pose.Vo > 0.02;
             Skin(ChestPlace, 180, out var chestAt, out var along, out var outwards, out _);
             _chest = Basis(Vector3.Cross(along, outwards), along, outwards, chestAt);
             _crystal = _chest * Matrix4x4.Translate(new Vector3(0f, 0f, (float)(-CrystalDepth * NO)));
 
+            Shader.SetGlobalFloat(s_pale, pale);
             Shader.SetGlobalVector(s_pillar, ground);
             Shader.SetGlobalFloat(s_pha, pose.IsArmoured ? 0f : 1f);
             Shader.SetGlobalVector(s_thung, new Vector4(chestAt.x, chestAt.y, chestAt.z, isOpen ? (float)(ChestRadius * NO) : -1f));

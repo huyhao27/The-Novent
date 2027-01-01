@@ -95,6 +95,23 @@ for (let frame = 0; frame <= 60; frame++) {
   row('numbers', Object.values(d.P));
   row('claws', TEN.flatMap((n) => d.chan[n].p));
 }
+// Dying: the core is open after a ram, then breaks.
+dongTac = createDongTac2();
+out.push('reset');
+for (let frame = 0; frame <= 150; frame++) {
+  const time = 120 + frame * dt;
+  const dead = frame >= 30;
+  const boss = { x: core.x - 5, z: core.z + 1, exposed: !dead, exposedTime: 5, cracks: 3, core, state: dead ? 'dead' : 'p2' };
+  const player = { x: core.x - 11, z: core.z + 3 };
+  out.push(`in ${[time, dt, boss.x, boss.z, player.x, player.z, 20, 900, dead ? 0 : 1, 5, 3, -1, 0, 0, 0, 0, 1, boss.x + 4, boss.z, -1, dead ? 1 : 0].join(' ')}`);
+  const d = dongTac.capNhat({ boss, don: null, faceDeg: 20, mauThan: 900, player, D: (g) => wall(g), time, dt, vach: { x: boss.x + 4, z: boss.z } });
+  if (frame % 7 !== 0 && frame !== 150) continue;
+  row('body', d.dang.hang.filter((_, i) => i % 4 === 0 || i === d.dang.hang.length - 1).flat());
+  row('back', d.dang.len.filter((_, i) => i % 4 === 0 || i === d.dang.len.length - 1).flat());
+  TEN.forEach((n, i) => row(`arm${i}`, d.dang.cang[n].flat()));
+  row('death', [...d.dang.dau.slice(0, 3), d.dang.ngua, d.mat, d.ham, d.xoe, d.vo, d.nac, d.giapRoi, d.xac, ...(dead ? [...d.dang.cang.giap0[0].slice(0, 3), ...d.dang.cang.giap1[0].slice(0, 3)] : [])]);
+  row('numbers', Object.values(d.P));
+}
 const folder = join(dirname(fileURLToPath(import.meta.url)), '../../Assets/_Project/Tests/EditMode/Gameplay');
 writeFileSync(join(folder, 'ScrapmawGolden2.txt'), out.join('\n') + '\n');
 console.log(out.length, 'lines');

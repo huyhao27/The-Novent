@@ -31,7 +31,7 @@ Shader "Novent/Scrapmaw"
         float _TeethBig, _TeethSmall;
         float _White[9];
         // Phase 2: loose from the pillar, the hole of the open chest, and the matrices of its many solid parts.
-        float _Pha;
+        float _Pha, _Xin;
         float4 _Thung;
         float3 _ThungDir;
         float4x4 _Mon[18];
@@ -255,6 +255,8 @@ Shader "Novent/Scrapmaw"
                 c += float3(0.5, 0.34, 0.02) * glow * (0.42 + 0.8 * c) * open;
                 c *= lerp(1.0, 0.32, smoothstep(0.66, 0.78, crevice));
                 c = lerp(c, float3(0.114, 0.098, 0.188), smoothstep(0.88, 0.93, crevice));
+                // A dead hide turns dull.
+                c = lerp(c, (0.55 * c + 0.45 * dot(c, float3(0.3, 0.5, 0.2))) * float3(0.78, 0.76, 0.84), _Xin);
                 return half4(Display(lerp(min(c, 1.0), (float3)1, _White[(int)(i.part.x + 0.5)])), 1);
             }
             ENDHLSL

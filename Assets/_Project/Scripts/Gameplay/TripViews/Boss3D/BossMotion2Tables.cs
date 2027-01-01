@@ -170,6 +170,50 @@ namespace Novent.Gameplay.TripViews
             T(Thang, K(1.5, 0.3), K(1.55, 0.7), K(1.75, 0.7), K(2, 0))
         };
 
+        // CHET and XAC: dying, seconds from the core breaking, and the pose the corpse keeps.
+        public const double DeathEnd = 1.75, CorpseTilt = -10, CorpseTurn = 22;
+
+        public static readonly Track[] Death =
+        {
+            T(Ngua, K(0.1, 0), K(0.28, 14), K(0.45, 4)),
+            T(Dau, K(0.1, 0), K(0.28, 26), K(0.5, -6)),
+            T(Lan, K(0, 0)),
+            T(Ha, K(0.1, 0.12), K(0.3, 0.05)),
+            T(Phong, K(1.1, 1), K(1.6, 0.95)),
+            T(Thang, K(0, 0)),
+            T(Nang, K(0, 0)),
+            T(Ngang, K(0, 0)),
+            T(Ham, K(0.1, 1), K(0.25, 1.25), K(1.1, 0.85), K(1.6, 0.7)),
+            T(Rang, K(0.1, 0), K(0.25, 34), K(1.0, 0), K(1.5, -30))
+        };
+
+        public static readonly Key[] DeathDoors = { K(0.1, 1), K(0.3, 1.4), K(0.45, 1.4), K(0.8, 1.75) };
+        public static readonly Key[] DeathFall = { K(0.42, 0), K(1.05, 1, Ease.In), K(1.12, 0.94), K(1.24, 1) };
+        public static readonly Key[] DeathHead = { K(0.62, 0), K(1.24, 1, Ease.In), K(1.32, 0.93), K(1.45, 1) };
+        public static readonly Key[] DeathPale = { K(0.7, 0), K(1.6, 1) };
+        public static readonly Key[] DeathWings = { K(0.4, 0), K(1.0, 1) };
+
+        /// <summary>Claw tips while it goes down, (ahead, aside, height); the last is where they lie.</summary>
+        public static readonly Key[][] DeathClaws =
+        {
+            new[] { V(0.1, 2.6, 3.2, 2.6), V(0.5, 2.8, 2.6, 2.4), V(1.1, 2.8, 0.7, 0.12, Ease.In) },
+            new[] { V(0.1, 2.3, -1.9, 0), V(0.5, 2.4, -2.0, 0), V(1.0, 2.0, -2.7, 0.12, Ease.In) },
+            new[] { V(0.1, 1.6, -3.4, 2.2), V(0.45, 1.4, -3.4, 1.4), V(1.05, -2.6, 0.5, 0.12, Ease.In) }
+        };
+
+        public static readonly P4[] CorpseBody =
+        {
+            new(-2.4, 0.06, 2.85), new(-2.9, 0.26, 2.2), new(-2.75, 0.5, 1.45), new(-1.95, 0.8, 0.8), new(-1.0, 1.05, 0.35),
+            new(-0.1, 1.24, 0.1), new(0.85, 1.3, 0.05), new(1.7, 1.25, -0.15), new(2.35, 1.15, -0.65)
+        };
+
+        public static readonly P4 CorpseHead = new(2.65, 1.02, -1.25);
+        public static readonly P4 CorpseSide = new(0, -0.77, -0.64);
+        public static readonly P4[] CorpseShoulders = { new(0.9, 0.7, -0.95), new(-0.35, 0.75, -0.95), new(0.1, 2.1, 0.5) };
+
+        /// <summary>Where the two shell doors come to lie, body axes.</summary>
+        public static readonly P4[] CorpseWings = { new(-3.2, 0.4, -0.7), new(3.3, 0.4, 2.3) };
+
         // DAM2: the stab of C1, points (ahead, aside, height) along the lane.
         public const double DamXa = 10.7, DamMong = 1.62, DamTruGan = 1.5, DamTruCao = 3.3, DamTruTon = 1.6;
 

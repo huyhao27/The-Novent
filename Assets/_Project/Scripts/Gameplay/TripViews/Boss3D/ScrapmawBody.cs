@@ -299,6 +299,7 @@ namespace Novent.Gameplay.TripViews
             var f = _frame;
             Shader.SetGlobalVector(s_pillar, ground);
             Shader.SetGlobalFloat(s_pha, 0f);
+            Shader.SetGlobalFloat(s_pale, 0f);
             Shader.SetGlobalVector(s_thung, new Vector4(0f, 0f, 0f, -1f));
             Shader.SetGlobalVector(s_hong, new Vector4((float)f.HongX, (float)f.HongY, (float)f.HongZ, (float)(DauR * NO)));
             Shader.SetGlobalVector(s_hongDir, new Vector3((float)f.HongDirX, (float)f.HongDirY, (float)f.HongDirZ));

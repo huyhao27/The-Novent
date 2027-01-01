@@ -105,6 +105,23 @@ namespace Novent.Tests
                         pose.GatherFrom, pose.GatherBack, pose.IsArmoured ? 1.0 : 0.0
                     }, 2e-4);
                 }
+                else if (name == "death")
+                {
+                    var s = pose.Shape;
+                    var mine = new List<double>
+                    {
+                        s.Head.X, s.Head.Y, s.Head.Z, s.Tilt, pose.Mat, pose.Ham, pose.Xoe, pose.Vo, pose.Cracks,
+                        pose.WingsOff, pose.Pale
+                    };
+                    if (v.Length > mine.Count)
+                    {
+                        foreach (var wing in pose.Wings)
+                        {
+                            mine.AddRange(new[] { wing.X, wing.Y, wing.Z });
+                        }
+                    }
+                    Check(name, v, mine, 2e-4);
+                }
                 else if (name == "in")
                 {
                     pose = motion.Step(new BossMotion2Input
@@ -113,7 +130,8 @@ namespace Novent.Tests
                         BodyHp = v[7], IsExposed = v[8] > 0, ExposedTime = v[9], Cracks = (int)v[10], HasCore = true,
                         CoreX = 48, CoreZ = 6, Attack = (int)v[11], Part = (int)v[12], T = v[13], Telegraph = v[14],
                         DirDeg = v[15], HasRam = v[16] > 0, RamX = v[17], RamZ = v[18], Wall = wall,
-                        Leaving = v.Length > 19 && v[19] >= 0 ? v[19] : (double?)null
+                        Leaving = v.Length > 19 && v[19] >= 0 ? v[19] : (double?)null,
+                        IsDead = v.Length > 20 && v[20] > 0
                     });
                 }
                 else
