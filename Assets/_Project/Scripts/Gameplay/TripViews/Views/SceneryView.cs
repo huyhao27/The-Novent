@@ -4,6 +4,7 @@ using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Visuals;
+using Novent.Gameplay.Shared.Expedition;
 using UnityEngine;
 
 namespace Novent.Gameplay.TripViews
@@ -17,6 +18,7 @@ namespace Novent.Gameplay.TripViews
         // Enough to bring a glow in front of the painted lamp it belongs to, u.
         private const float GlowNearer = 2f;
         private const string TrumboSignArtId = "PORT_Sign";
+        private const float DoorRim = 2.2f;
         private const string TrumboSignState = "trumbo";
         // On the back wall of the berth: CHO_BANG in render/canh-vip.mjs of web 164.
         private static readonly Vector2 s_trumboSign = new(-0.2f, 41.2f);
@@ -24,6 +26,7 @@ namespace Novent.Gameplay.TripViews
         private readonly List<ISpriteView> _pictures = new();
         private readonly List<Lamp> _lamps = new();
         private ISpriteView _roomCore;
+        private DoorNumbers _door;
         private string _roomCoreState;
 
         public SceneryView(TripViewKit kit)
@@ -59,7 +62,7 @@ namespace Novent.Gameplay.TripViews
         {
             foreach (var piece in Kit.Settings.Scenery)
             {
-                if (piece.SceneId == Scene.Id && !IsInPainting(piece.ArtId) && Kit.TryGetArt(piece.ArtId, piece.State, out var art))
+                if (piece.SceneId == Scene.Id && !IsInPainting(piece.ArtId) && !IsOnDoor(piece) && Kit.TryGetArt(piece.ArtId, piece.State, out var art))
                 {
                     var foot = art.HasAnchor ? art.Anchor : piece.Position;
                     var place = IsoView.PushBack(foot.ToWorld(piece.Height), piece.PushBack);
@@ -96,6 +99,13 @@ namespace Novent.Gameplay.TripViews
                     }
                 }
             }
+        }
+
+        // The south post of the airlock stood where the round door now lies; web 164 took it away.
+        private bool IsOnDoor(SceneryPiece piece)
+        {
+            _door ??= DoorNumbers.Load(Kit.Game.Files);
+            return Scene.Id == SceneIds.Belt && Vector2.Distance(piece.Position, _door.Position) < DoorRim;
         }
 
         protected override void OnLeave()

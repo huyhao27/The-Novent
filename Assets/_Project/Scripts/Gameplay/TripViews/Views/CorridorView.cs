@@ -3,6 +3,7 @@ using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Looks;
 using Novent.Gameplay.Shared.Stage;
+using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 
 namespace Novent.Gameplay.TripViews
@@ -15,12 +16,18 @@ namespace Novent.Gameplay.TripViews
         private const float LampReach = 16f;
         // Lamps further apart than this are not joined by a cable.
         private const float CableReach = 7f;
-        private const float LampRadius = 0.18f;
 
         private static readonly Color s_cable = new Color32(0x5B, 0x5E, 0x7C, 0xFF);
-        private static readonly Color s_body = new Color32(0x14, 0x15, 0x31, 0xFF);
+        private static readonly Color s_shadow = new Color32(0x12, 0x10, 0x28, 0x73);
         private static readonly Color s_gold = new Color32(0xFF, 0xB4, 0x3C, 0xFF);
 
+        private const float PixelsPerUnit = 216f;
+
+        // Size of each lamp picture and how far its point lies above the bottom, px.
+        private static readonly Vector3 s_floorLamp = new(205f, 155f, 77.5f);
+        private static readonly Vector3 s_clampLamp = new(134f, 122f, 58.9f);
+
+        private readonly List<FlatPicture> _pictures = new();
         private List<GuideLamp> _sites;
         private DoorNumbers _door;
 
@@ -47,8 +54,17 @@ namespace Novent.Gameplay.TripViews
             {
                 var lamp = _sites[i];
                 Cable(i);
-                Kit.UnderActors.AddGlow(lamp.Position.ToWorld(0.05f), LampRadius * 1.8f, s_body);
-                if (BuoyLine.IsLit(lamp.Position.y, _door, frame.Time, Kit.Comfort.IsMotionReduced))
+                var isLit = BuoyLine.IsLit(lamp.Position.y, _door, frame.Time, Kit.Comfort.IsMotionReduced);
+                if (i < _pictures.Count)
+                {
+                    Show(_pictures[i], lamp, isLit);
+                }
+                if (lamp.IsInFloor)
+                {
+                    // Contact shadow of a sunk lamp.
+                    Kit.UnderActors.AddSoftEllipse(lamp.Position.ToWorld(0.03f), new Vector2(0.42f, 0.3f), 0f, s_shadow);
+                }
+                if (isLit)
                 {
                     Shine(lamp.Position, frame);
                 }
@@ -62,6 +78,11 @@ namespace Novent.Gameplay.TripViews
             {
                 _door = DoorNumbers.Load(Kit.Game.Files);
                 _sites = BuoyLine.Sites(corridor, _door);
+                var place = Kit.Paintings.Load(PaintedIds.Mooring);
+                for (var i = 0; place != null && i < _sites.Count; i++)
+                {
+                    _pictures.Add(new FlatPicture("Guide Lamp", Kit.Root, place.Shader, false, DrawOrder.Actors - 1));
+                }
             }
         }
 
@@ -84,9 +105,33 @@ namespace Novent.Gameplay.TripViews
             }
         }
 
+        protected override void OnLeave()
+        {
+            foreach (var picture in _pictures)
+            {
+                picture.Hide();
+            }
+        }
+
+        public override void Dispose()
+        {
+            foreach (var picture in _pictures)
+            {
+                picture.Dispose();
+            }
+            _pictures.Clear();
+        }
+
+        private void Show(FlatPicture picture, GuideLamp lamp, bool isLit)
+        {
+            var id = (lamp.IsInFloor ? "GUIDE_FloorLamp_" : "GUIDE_ClampLamp_") + (isLit ? "On" : "Off");
+            var cut = lamp.IsInFloor ? s_floorLamp : s_clampLamp;
+            picture.Show(Kit.Game.Catalog.TryGet(id, VisualStates.Default, out var entry) ? entry.Sprite : null, lamp.Position,
+                FlatPicture.Around(cut.x / 2f, cut.y - cut.z, cut.x, cut.y, PixelsPerUnit));
+        }
+
         private void Shine(Vector2 place, in TripFrame frame)
         {
-            Kit.Shapes.AddGlow(place.ToWorld(0.1f), LampRadius, s_gold);
             var soft = s_gold;
             soft.a = Kit.Settings.Ambient.GlowAlpha;
             Kit.Shapes.AddGlow(place.ToWorld(0.1f), 0.65f, soft);

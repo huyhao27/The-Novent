@@ -1,3 +1,5 @@
+using Novent.Gameplay.Expedition;
+using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Interaction;
 using Novent.Tests.Gameplay.Chapter;
 using NUnit.Framework;
@@ -25,6 +27,19 @@ namespace Novent.Tests.Gameplay.Expedition
             _rig.Step(FakeTripMap.Outside);
             Assert.That(_rig.Prompts(FakeTripMap.InCorridor)[0].Kind, Is.EqualTo(InteractionKinds.Return));
             Assert.That(_rig.Prompts(FakeTripMap.Outside), Is.Empty);
+        }
+
+        [Test]
+        public void RoundDoor_OutsideTheCorridor_IsStillAnExit()
+        {
+            var door = new Vector2(2f, 0f);
+            var numbers = new DoorNumbers { Position = door, EnterRadius = 1.2f };
+            var map = new FakeTripMap();
+            map.Current = map.NewBelt();
+            var recall = new RecallNumbers();
+
+            Assert.That(new WaysHome(() => map, _rig.Requests, recall).IsAtExit(door), Is.False);
+            Assert.That(new WaysHome(() => map, _rig.Requests, recall, new RoundDoor(numbers)).IsAtExit(door), Is.True);
         }
 
         [Test]
