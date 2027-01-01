@@ -83,6 +83,27 @@ namespace Novent.Tests.Gameplay.Input
             Assert.That(SampleAndStep().FireHeld, Is.True);
         }
 
+        [Test]
+        public void Step_NoSimulationDuringFilm_FirstResumedStepClearsDashAndHeldAttack()
+        {
+            _input.Pressed.Add(InputCommand.Dash);
+            _input.Held.Add(InputCommand.Attack);
+            _commands.Sample(_input, null);
+
+            // No Step while the world is paused. Input can already have unblocked when it resumes.
+            _input.Pressed.Clear();
+            _commands.ResetAfterCameraFilm();
+            var first = SampleAndStep();
+            Assert.That(first.IsInputReset, Is.True);
+            Assert.That(first.DashPressed, Is.False);
+            Assert.That(first.FireHeld, Is.False);
+
+            var second = SampleAndStep();
+            Assert.That(second.IsInputReset, Is.False);
+            Assert.That(second.DashPressed, Is.False);
+            Assert.That(second.FireHeld, Is.False);
+        }
+
         private PlayerCommand SampleAndStep()
         {
             _commands.Sample(_input, null);

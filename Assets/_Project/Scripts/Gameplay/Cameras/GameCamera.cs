@@ -3,6 +3,7 @@ using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Input;
 using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Simulation;
 using Novent.Gameplay.Shared.Visuals;
 using UnityEngine;
 
@@ -30,6 +31,7 @@ namespace Novent.Gameplay.Cameras
         private CapturePull _pull;
         private CameraFilm _film;
         private IGameInput _input;
+        private IPlayerCommands _commands;
         private int _filmStartFrame;
         private float _dialogueShare;
         private Vector2? _dialoguePartner;
@@ -149,7 +151,7 @@ namespace Novent.Gameplay.Cameras
                 return;
             }
 
-            var body = BossFilmLanding.Find(scene, point, player, _settings);
+            var body = BossFilmLanding.Find(scene, point);
             _film.OpenBoss(VisibleFrame(), PlayerFrame(player), point, body.Center, FilmAspect, body.IsMirrored);
             BeginFilm();
         }
@@ -171,6 +173,10 @@ namespace Novent.Gameplay.Cameras
             {
                 Services.TryGet(out _input);
             }
+            if (_commands == null)
+            {
+                Services.TryGet(out _commands);
+            }
             _input?.SetCameraFilmInput(true);
             _pull.Reset();
         }
@@ -178,6 +184,7 @@ namespace Novent.Gameplay.Cameras
         private void RestorePlayerFrame()
         {
             _input?.SetCameraFilmInput(false);
+            _commands?.ResetAfterCameraFilm();
             _pull.Reset();
             if (_target != null)
             {
@@ -200,7 +207,8 @@ namespace Novent.Gameplay.Cameras
             _follow = new CameraFollow(_settings);
             _shake = new CameraShake();
             _pull = new CapturePull(_settings.Capture);
-            _film = new CameraFilm(_settings);
+            Services.TryGet(out ISimulation simulation);
+            _film = new CameraFilm(_settings, simulation);
             _camera = GetComponent<Camera>();
             _camera.orthographic = true;
             _zoom = new CameraZoom(_settings.Size);
@@ -222,6 +230,16 @@ namespace Novent.Gameplay.Cameras
             Services.Register<IAimProjector>(this);
             Services.Register<ICameraFilm>(this);
             _isRegistered = true;
+        }
+
+        private void Update()
+        {
+            _film.RefreshPause();
+        }
+
+        private void OnDisable()
+        {
+            Interrupt();
         }
 
         private void LateUpdate()
@@ -264,9 +282,9 @@ namespace Novent.Gameplay.Cameras
 
         private void OnDestroy()
         {
+            Interrupt();
             if (_isRegistered)
             {
-                _input?.SetCameraFilmInput(false);
                 Services.Unregister<ICameraFilm>();
                 Services.Unregister<ICameraRig>();
                 Services.Unregister<IAimProjector>();

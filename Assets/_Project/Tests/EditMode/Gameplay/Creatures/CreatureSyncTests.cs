@@ -132,6 +132,7 @@ namespace Novent.Tests.Gameplay.Creatures
             ReadBossFall(position);
             ReadBossFall(position);
             Assert.That(_guest.System.BossFall, Is.Null);
+            Assert.That(_guest.System.BossDeathPosition, Is.EqualTo(position));
         }
 
         private void ReadBossFall(Vector2? position)

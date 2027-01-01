@@ -26,7 +26,7 @@ namespace Novent.Tests.Gameplay.Gear.Fakes
         public InteractionHold? Hold => null;
         public IInteractionActor Actor => null;
 
-        public void SetPaused(object token, bool isPaused)
+        public void SetPaused(object token, bool isPaused, bool affectsAudio = true)
         {
         }
 

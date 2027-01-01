@@ -1,5 +1,7 @@
+using Novent.Core;
+using Novent.Core.Session;
 using Novent.Gameplay.Shared.Cameras;
-using Novent.Gameplay.Shared.Cameras;
+using Novent.Gameplay.Shared.Simulation;
 using UnityEngine;
 
 namespace Novent.Gameplay.Cameras
@@ -25,6 +27,9 @@ namespace Novent.Gameplay.Cameras
         }
 
         private readonly CameraSettings _settings;
+        private readonly ISimulation _simulation;
+        private INetSession _session;
+        private bool _isPaused;
         private string _waitingFor;
         private float _readyFor;
         private Frame _from;
@@ -45,10 +50,47 @@ namespace Novent.Gameplay.Cameras
         private Vector2 _body;
         private bool _isBodyMirrored;
 
-        public CameraFilm(CameraSettings settings)
+        public CameraFilm(CameraSettings settings, ISimulation simulation = null)
         {
             _settings = settings;
+            _simulation = simulation;
         }
+
+        internal void RefreshPause()
+        {
+            if (_simulation == null)
+            {
+                return;
+            }
+
+            INetSession session = null;
+            if (IsPlaying)
+            {
+                Services.TryGet(out session);
+            }
+            if (_session != session)
+            {
+                if (_session != null)
+                {
+                    _session.PlayerJoined -= HandleCrewChanged;
+                    _session.PlayerLeft -= HandleCrewChanged;
+                }
+                _session = session;
+                if (_session != null)
+                {
+                    _session.PlayerJoined += HandleCrewChanged;
+                    _session.PlayerLeft += HandleCrewChanged;
+                }
+            }
+            var isPaused = IsPlaying && INetSession.IsAlone(_session);
+            if (_isPaused != isPaused)
+            {
+                _simulation.SetPaused(this, isPaused, affectsAudio: false);
+                _isPaused = isPaused;
+            }
+        }
+
+        private void HandleCrewChanged(PlayerId _) => RefreshPause();
 
         public bool IsPlaying { get; private set; }
         public bool HasFrame => IsPlaying || _isReturning;
@@ -68,8 +110,11 @@ namespace Novent.Gameplay.Cameras
                 var time = _elapsed - Mathf.Min(_elapsed, _settings.FilmBossSlowSeconds) * (1f - _settings.FilmBossSlowRate);
                 var wait = Mathf.Clamp(_out - slow - _settings.FilmBossFallStarts, 0f, _settings.FilmBossFallWait);
                 var share = Ease(time - _settings.FilmBossFallStarts - wait, _settings.FilmBossFallTravel);
+                var isApproaching = _elapsed < _out || (_elapsed < _out + _hold
+                    && (Current.Focus != _shot.Focus || Current.Size != _shot.Size));
                 return new BossFallFrame(Vector2.Lerp(death, _body, share),
-                    _settings.FilmBossFallTilt * share * (_isBodyMirrored ? -1f : 1f), share >= 1f, _isBodyMirrored);
+                    _settings.FilmBossFallTilt * share * (_isBodyMirrored ? -1f : 1f), share >= 1f, _isBodyMirrored,
+                    _body, isApproaching, _elapsed < _settings.FilmBossSlowSeconds ? _settings.FilmBossSlowRate : 1f);
             }
         }
 
@@ -140,6 +185,7 @@ namespace Novent.Gameplay.Cameras
         {
             _isReturning = easeBack && HasFrame;
             IsPlaying = false;
+            RefreshPause();
             _death = null;
             _hasReturnPlan = false;
             _waitingFor = null;
@@ -227,6 +273,7 @@ namespace Novent.Gameplay.Cameras
             _skipAfter = skipAfter;
             _title = title;
             IsPlaying = true;
+            RefreshPause();
         }
 
         private static float Ease(float elapsed, float seconds)

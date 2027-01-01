@@ -89,7 +89,7 @@ namespace Novent.Gameplay.TripViews
 
             var scene = _game.Map.Current;
             var hasFlightInput = _game.Input == null || _game.Input.Context == InputContext.Flight;
-            if (justFell && scene.Id == SceneIds.Cinder && hasFlightInput)
+            if (justFell && scene.Id == SceneIds.Cinder && hasFlightInput && BossFilmLanding.IsInArena(scene, player.Position))
             {
                 _film.ShowBossFall(fall.Value, player.Position, scene);
                 _wasPlaying = _film.IsPlaying;

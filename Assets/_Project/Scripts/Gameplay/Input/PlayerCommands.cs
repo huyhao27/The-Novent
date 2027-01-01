@@ -36,6 +36,7 @@ namespace Novent.Gameplay.Input
         private bool _isRecallPressed;
         private bool _isBottlePressed;
         private bool _isSharePressed;
+        private bool _needsFilmReset;
 
         /// <param name="readHoldFacts">Read once per step; null = keys are always held by hand.</param>
         public PlayerCommands(Func<HoldFacts> readHoldFacts = null)
@@ -69,11 +70,7 @@ namespace Novent.Gameplay.Input
             }
             if (input == null || input.Context == InputContext.UI || input.IsCameraFilmBlocking)
             {
-                _frame = default;
-                // A key or click that was busy with a panel must be let go before it drives the game.
-                _isFireStale = _isInteractStale = _isRecallStale = _isBottleStale = _isShareStale = true;
-                _isRecallPressed = _isBottlePressed = _isSharePressed = false;
-                ReleaseTaps();
+                ClearControls();
                 return;
             }
 
@@ -155,13 +152,11 @@ namespace Novent.Gameplay.Input
 
         public void Step(float deltaTime)
         {
-            if (_aimInput?.IsCameraFilmBlocking == true)
+            if (_needsFilmReset || _aimInput?.IsCameraFilmBlocking == true)
             {
-                _frame = default;
+                ClearControls();
                 Current = new PlayerCommand { IsInputReset = true };
-                _isFireStale = _isInteractStale = _isRecallStale = _isBottleStale = _isShareStale = true;
-                ReleaseTaps();
-                _isRecallPressed = _isBottlePressed = _isSharePressed = false;
+                _needsFilmReset = false;
                 return;
             }
             if (_override != null)
@@ -182,6 +177,20 @@ namespace Novent.Gameplay.Input
             _frame.SlotStep = 0;
             _frame.Digit = 0;
             _isRecallPressed = _isBottlePressed = _isSharePressed = false;
+        }
+
+        public void ResetAfterCameraFilm()
+        {
+            ClearControls();
+            _needsFilmReset = true;
+        }
+
+        private void ClearControls()
+        {
+            _frame = default;
+            _isFireStale = _isInteractStale = _isRecallStale = _isBottleStale = _isShareStale = true;
+            _isRecallPressed = _isBottlePressed = _isSharePressed = false;
+            ReleaseTaps();
         }
 
         /// <summary>Screen directions to the XZ plane for a camera turned by yaw; length at most 1.</summary>

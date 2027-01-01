@@ -19,6 +19,8 @@ namespace Novent.Core.Session
         /// <summary>Chosen by the host and shared with every client; feeds SeededRandom.</summary>
         int WorldSeed { get; }
 
+        static bool IsAlone(INetSession session) => session == null || session.Players.Count <= 1;
+
         event Action<PlayerId> PlayerJoined;
 
         event Action<PlayerId> PlayerLeft;

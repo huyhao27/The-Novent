@@ -50,6 +50,9 @@ namespace Novent.Gameplay.TripViews
 
         /// <summary>The core broke; stays true for the corpse.</summary>
         public bool IsDead;
+
+        public (double X, double Z)? DeathLanding;
+        public bool IsCorpseMirrored, IsCorpseSettled, IsDeathFilmed, IsCameraApproaching;
     }
 
     /// <summary>One frame of phase 2: the rings, web axes around (X, Z), and what the head, shell and core do.</summary>
@@ -90,6 +93,7 @@ namespace Novent.Gameplay.TripViews
     public sealed class BossMotion2
     {
         private const double CameraHeading = -135 * Rad;
+        private const double FullTurn = 2 * Math.PI;
 
         private enum Gait { Planted, Walking, Held }
 
@@ -148,6 +152,7 @@ namespace Novent.Gameplay.TripViews
         private bool _isLongBrake;
         private (double At, double Mo, double Vo, double X, double Z)? _death;
         private double _moveX, _moveZ;
+        private double _deathHeld, _deathStepShare;
 
         public double Heading => _heading ?? 0;
 
@@ -246,7 +251,17 @@ namespace Novent.Gameplay.TripViews
             }
             if (input.IsDead && !_death.HasValue)
             {
-                _death = (time, _mo, _vo, _moveX, _moveZ);
+                _death = (input.IsCorpseSettled ? time - Table.DeathEnd : time, _mo, _vo, _moveX, _moveZ);
+                if (input.IsDeathFilmed && !input.IsReduced && input.DeathLanding is { } landing)
+                {
+                    var dx = landing.X - bx - _moveX;
+                    var dz = landing.Z - bz - _moveZ;
+                    var distance = Math.Sqrt(dx * dx + dz * dz);
+                    if (distance > Table.DeathStepNear)
+                    {
+                        _deathStepShare = 1 - Table.DeathStepNear / distance;
+                    }
+                }
                 _sit = null;
                 _shut = null;
                 _brakeAt = null;
@@ -417,14 +432,34 @@ namespace Novent.Gameplay.TripViews
                 mo = _mo * Math.Exp(-dt / 0.08);
                 vo = _vo * Math.Exp(-dt / 0.05);
             }
-            // Dying. The web also staggers first to a chosen spot while its camera arrives; there is neither here.
             double dyingFor = 0;
+            var deathStep = 0.0;
+            var corpseSide = input.IsCorpseMirrored ? -1 : 1;
+            var corpseX = (input.DeathLanding?.X ?? bx) - bx;
+            var corpseZ = (input.DeathLanding?.Z ?? bz) - bz;
             if (_death is { } death)
             {
-                dyingFor = Math.Min(Table.DeathEnd, time - death.At);
+                var age = time - death.At - _deathHeld;
+                var excess = Math.Max(0, age - Table.DeathHoldAt);
+                if (input.IsDeathFilmed && !input.IsReduced)
+                {
+                    // P3 can take longer than the web shot due to the camera's pan and zoom limits.
+                    var hold = input.IsCameraApproaching ? excess
+                        : _deathStepShare > 0 ? Math.Min(excess, Math.Max(0, Table.DeathStepSeconds - _deathHeld)) : 0;
+                    _deathHeld += hold;
+                    age -= hold;
+                }
+                dyingFor = Math.Min(Table.DeathEnd, age);
+                deathStep = Kep(_deathHeld / Table.DeathStepSeconds);
                 foreach (var track in Table.Death)
                 {
                     _goal[track.What] = Value(track.Keys, dyingFor);
+                }
+                _goal[Table.Lan] += Table.DeathHoldWobble * Math.Sin(_deathHeld * FullTurn * Table.DeathHoldHz)
+                    * (1 - Value(Table.DeathFall, dyingFor));
+                if (_deathStepShare > 0 && deathStep < 1)
+                {
+                    _goal[Table.Ha] += Table.DeathStepBob * Math.Abs(Math.Sin(deathStep * FullTurn));
                 }
                 mo = Math.Max(death.Mo, Mem((dyingFor - 0.05) / 0.25));
                 vo = Value(Table.DeathDoors, dyingFor) * Math.Max(death.Vo, Mem(dyingFor / 0.2));
@@ -530,19 +565,22 @@ namespace Novent.Gameplay.TripViews
                 for (var i = 0; i < Marks; i++)
                 {
                     var q = _posed.Body[i];
-                    var to = Table.CorpseBody[i];
+                    var to = MirrorCorpse(Table.CorpseBody[i], corpseSide);
                     to.W = q.W;
                     _posed.Body[i] = Tron(q, to, i > 6 ? wHead : w);
                 }
-                _posed.Head = Tron(_posed.Head, Table.CorpseHead, wHead);
+                _posed.Head = Tron(_posed.Head, MirrorCorpse(Table.CorpseHead, corpseSide), wHead);
                 _posed.Tilt += (Table.CorpseTilt * Rad - _posed.Tilt) * wHead;
-                _posed.Side = Unit(Tron(_posed.Side, Table.CorpseSide, w));
+                _posed.Side = Unit(Tron(_posed.Side, MirrorCorpse(Table.CorpseSide, corpseSide), w));
                 for (var t = 0; t < Claws; t++)
                 {
-                    _posed.Shoulder[t] = Tron(_posed.Shoulder[t], Table.CorpseShoulders[t], w);
+                    var shoulder = Table.CorpseShoulders[CorpseClaw(t, corpseSide)];
+                    _posed.Shoulder[t] = Tron(_posed.Shoulder[t], MirrorCorpse(shoulder, corpseSide), w);
                 }
-                moveX = fall.X * (1 - w);
-                moveZ = fall.Z * (1 - w);
+                var twoSteps = deathStep < 0.5 ? Mem(deathStep * 2) / 2 : 0.5 + Mem(deathStep * 2 - 1) / 2;
+                var share = w + (1 - w) * _deathStepShare * twoSteps;
+                moveX = fall.X * (1 - share) + corpseX * share;
+                moveZ = fall.Z * (1 - share) + corpseZ * share;
             }
             _moveX = moveX;
             _moveZ = moveZ;
@@ -732,12 +770,28 @@ namespace Novent.Gameplay.TripViews
                 _orders[0] = Holding(new P4(2.4, 2.2, Table.LiftHigh), 0.05);
             }
 
-            if (_death.HasValue)
+            if (_death is { } dead)
             {
                 for (var t = 0; t < Claws; t++)
                 {
-                    var l = BossMotion.Follow(Table.DeathClaws[t], dyingFor);
-                    _orders[t] = Holding(new P4(l.X, l.Y, l.Z), 0.05);
+                    _orders[t] = Holding(DeathClawAt(t, corpseSide, dyingFor), 0.05);
+                }
+                if (_deathStepShare > 0 && deathStep > 0 && dyingFor <= Table.DeathHoldAt + 0.02)
+                {
+                    var stepping = (int)(deathStep * 2);
+                    for (var t = 0; t < Table.DeathStepClaws.Length; t++)
+                    {
+                        var share = _deathStepShare * (t + 1) / 2;
+                        var stepX = bx + dead.X * (1 - share) + corpseX * share;
+                        var stepZ = bz + dead.Z * (1 - share) + corpseZ * share;
+                        _orders[t] = t == stepping
+                            ? new Command
+                            {
+                                Kind = Order.Reach, IsSitting = true, Long = Table.DeathStepSeconds * 0.42,
+                                To = ToWorld(InBody(Table.DeathStepClaws[t]), stepX, stepZ, g)
+                            }
+                            : new Command { Kind = Order.Pin };
+                    }
                 }
             }
 
@@ -852,7 +906,7 @@ namespace Novent.Gameplay.TripViews
             {
                 var o = _claws[t];
                 var tip = ToBody(o.At, ox, oz, g);
-                var lies = _death.HasValue && dyingFor > 0.7 ? Table.DeathClaws[t][^1].V : (P4?)null;
+                var lies = _death.HasValue && dyingFor > 0.7 ? DeathClawEnd(t, corpseSide) : (P4?)null;
                 var aim = lies is { } l ? Unit(new P4(l.Y, -0.3, -l.X))
                     : o.IsOnWall ? Unit(new P4(0.05, -0.15, -1))
                     : _sit.HasValue || _death.HasValue ? Unit(Tron(Arms[t].Aim, Unit(Base[1].Arms[t][4] - Base[1].Arms[t][3]), mo))
@@ -890,7 +944,7 @@ namespace Novent.Gameplay.TripViews
             if (_death.HasValue)
             {
                 var headDown = Value(Table.DeathHead, dyingFor);
-                look = mat + Table.CorpseTurn * Rad * headDown;
+                look = mat + corpseSide * Table.CorpseTurn * Rad * headDown;
                 cracks = dyingFor > 0.1 ? 4 : cracks;
                 Pose.WingsOff = Value(Table.DeathWings, dyingFor);
                 Pose.Pale = Value(Table.DeathPale, dyingFor);
@@ -917,6 +971,29 @@ namespace Novent.Gameplay.TripViews
             var since = time - _flashAt;
             Pose.Flash = (since >= 0 && since < 0.16 ? 0.85 * Math.Min(1, (0.16 - since) / 0.1) : 0) * (input.IsReduced ? 0.5 : 1);
             return Pose;
+        }
+
+        private static int CorpseClaw(int claw, int side) => side < 0 && claw < 2 ? 1 - claw : claw;
+
+        private static P4 MirrorCorpse(P4 point, int side) => new(point.X * side, point.Y, point.Z, point.W);
+
+        private static P4 DeathClawEnd(int claw, int side)
+        {
+            var end = Table.DeathClaws[CorpseClaw(claw, side)][^1].V;
+            return new P4(end.X, end.Y * side, end.Z);
+        }
+
+        private static P4 DeathClawAt(int claw, int side, double time)
+        {
+            var track = Table.DeathClaws[claw];
+            var before = track[^2];
+            if (side > 0 || time <= before.T)
+            {
+                return BossMotion.Follow(track, time);
+            }
+
+            var share = Kep((time - before.T) / (track[^1].T - before.T));
+            return Tron(before.V, DeathClawEnd(claw, side), share * share * share);
         }
 
         private static Command Holding(P4 to, double tau) => new() { Kind = Order.Hold, To = to, Tau = tau };

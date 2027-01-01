@@ -83,10 +83,12 @@ namespace Novent.Gameplay.Creatures
             : _current?.Boss == null || _current.Boss.IsDefeated ? null : _current.Boss;
 
         private Vector2? _bossFall;
-        private Vector2? _mirroredBossFall;
-        private bool _hasReceivedFall;
+        private Vector2? _mirroredBossDeath;
+        private bool _canShowMirroredFall;
 
-        public Vector2? BossFall => _session().IsHost ? _bossFall : _mirroredBossFall;
+        public Vector2? BossFall => _session().IsHost ? _bossFall : _canShowMirroredFall ? _mirroredBossDeath : null;
+
+        public Vector2? BossDeathPosition => _session().IsHost ? _bossFall : _mirroredBossDeath;
 
         public int Order => SimulationOrder.Creatures;
 
@@ -119,8 +121,8 @@ namespace Novent.Gameplay.Creatures
             _remoteHits.Clear();
             _hitSequence = 0;
             _lastHitTaken = 0;
-            _bossFall = _mirroredBossFall = null;
-            _hasReceivedFall = false;
+            _bossFall = _mirroredBossDeath = null;
+            _canShowMirroredFall = false;
             _hasHostState = false;
             RefreshActive();
         }
@@ -377,13 +379,12 @@ namespace Novent.Gameplay.Creatures
 
             if (reader.ReadBoolean())
             {
-                var fall = reader.ReadVector2();
-                if (_hasHostState && !_hasReceivedFall)
+                if (!_mirroredBossDeath.HasValue)
                 {
-                    _mirroredBossFall = fall;
+                    // A first snapshot can describe a defeat that happened before the client joined.
+                    _canShowMirroredFall = _hasHostState;
                 }
-                // A first snapshot can describe a defeat that happened before the client joined.
-                _hasReceivedFall = true;
+                _mirroredBossDeath = reader.ReadVector2();
             }
 
             TakeHits(reader);

@@ -44,9 +44,6 @@ namespace Novent.Gameplay.Cameras
         [Min(1f)] public float FilmPlaceSize = 7f;
         [Min(1f)] public float FilmBossSize = 4.8f;
         [Min(0f)] public float FilmBossHeight = 0.8f;
-        [Min(0.01f)] public float FilmBodySearchStep = 0.2f;
-        [Min(0f)] public float FilmBodySearchInset = 1f;
-        [Min(0f)] public float FilmBodyBlockingPenalty = 1.8f;
         [Min(0f)] public float FilmBossSlowSeconds = 0.6f;
         [Range(0f, 1f)] public float FilmBossSlowRate = 0.4f;
         [Min(0f)] public float FilmBossFallStarts = 0.42f;

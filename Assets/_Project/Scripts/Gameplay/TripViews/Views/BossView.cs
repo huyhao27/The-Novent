@@ -46,9 +46,10 @@ namespace Novent.Gameplay.TripViews
         private BossLeave _leave;
         private Vector2 _nest;
         private double? _leaving;
-        // The rules drop the boss the moment its core breaks; the corpse is drawn from what was last seen.
         private BossMotion2Input? _last;
-        private Vector2 _lastCentre, _lastPillar;
+        private Vector2 _pillar;
+        private (Vector2 Center, bool IsMirrored)? _corpse;
+        private double _corpseTime;
         private bool _hasPaintedChains;
         private int _phase;
         private float _sinceLoose = float.PositiveInfinity;
@@ -70,6 +71,11 @@ namespace Novent.Gameplay.TripViews
             var isAlive = Kit.Game.Creatures.TryGet(GameIds.Boss, out var body) && boss != null;
             if (isAlive)
             {
+                if (_corpse.HasValue)
+                {
+                    _corpse = null;
+                    _motion2 = null;
+                }
                 position = Vector2.LerpUnclamped(body.PreviousPosition, body.Position, frame.Alpha);
                 if (_model == null)
                 {
@@ -92,21 +98,13 @@ namespace Novent.Gameplay.TripViews
                 }
                 DrawRoomCore(boss, frame);
             }
-            else if (Kit.Game.Film?.BossFall is { } fall)
+            else if (Scene.Id == SceneIds.Cinder && Kit.Game.Creatures.BossDeathPosition is { } death)
             {
-                _body ??= Kit.Sprites.Rent();
-                var pose = fall.HasLanded ? VisualStates.OfMood(CreatureMood.Dead)
-                    : BossLook.BodyState(2, CreatureMood.Chasing, false, false, _isRight);
-                _body.Show(GameIds.Boss, pose);
-                _body.SetPosition(fall.Position);
-                _body.SetTilt(fall.HasLanded ? 0f : fall.Tilt);
-                _body.SetFlip(fall.HasLanded && fall.IsMirrored);
-                _bodyShader.Apply(_body, Vector3.zero, 0f, 0f);
+                DrawCorpse(death, Kit.Game.Film?.BossFall, frame);
             }
             else
             {
                 ReturnSprite();
-                DrawCorpse(frame);
             }
             DrawAnchors(isAlive, position, frame);
         }
@@ -121,6 +119,10 @@ namespace Novent.Gameplay.TripViews
         {
             foreach (var mark in Scene.Marks)
             {
+                if (mark.Id == BossFilmLanding.CoreId)
+                {
+                    _pillar = mark.Position;
+                }
                 if (mark.Kind == AnchorKind)
                 {
                     _anchors.Add((mark, $"{GameIds.Boss}:{mark.Id}", new BodyShader()));
@@ -152,6 +154,8 @@ namespace Novent.Gameplay.TripViews
             _leave = null;
             _leaving = null;
             _last = null;
+            _corpse = null;
+            _pillar = default;
             ReturnSprite();
         }
 
@@ -352,29 +356,52 @@ namespace Novent.Gameplay.TripViews
             var own = WhiteAt(body.Id, frame.Time);
             _model.White[0] = _model.White[1] = _model.White[2] = _model.White[3] = _model.White[7] = own;
             _last = input;
-            _lastCentre = position;
-            _lastPillar = boss.RoomCorePosition;
-            _model.Draw(_motion2.Step(input), position, _lastPillar);
+            _pillar = boss.RoomCorePosition;
+            _model.Draw(_motion2.Step(input), position, _pillar);
         }
 
-        // Falls where it was fighting and lies there until the room is left.
-        private void DrawCorpse(in TripFrame frame)
+        private void DrawCorpse(Vector2 death, BossFallFrame? fall, in TripFrame frame)
         {
-            if (_model == null || _motion2 == null || _last is not { } input)
+            var isFirstFrame = !_corpse.HasValue;
+            _corpse ??= fall is { } shot ? (shot.Landing, shot.IsMirrored) : BossFilmLanding.Find(Scene, death);
+            var (landing, isMirrored) = _corpse.Value;
+            if (_model == null)
             {
+                var hasLanded = fall?.HasLanded ?? true;
+                _body ??= Kit.Sprites.Rent();
+                var pose = hasLanded ? VisualStates.OfMood(CreatureMood.Dead)
+                    : BossLook.BodyState(2, CreatureMood.Chasing, false, false, _isRight);
+                _body.Show(GameIds.Boss, pose);
+                _body.SetPosition(fall?.Position ?? landing);
+                _body.SetTilt(hasLanded ? 0f : fall.Value.Tilt);
+                _body.SetFlip(hasLanded && isMirrored);
+                _bodyShader.Apply(_body, Vector3.zero, 0f, 0f);
                 return;
             }
+
+            ReturnSprite();
+            _motion2 ??= new BossMotion2();
+            var input = _last ?? new BossMotion2Input { X = death.x, Z = death.y };
             input.IsDead = true;
             input.IsExposed = false;
             input.Attack = -1;
+            input.HasRam = false;
             input.Leaving = null;
-            input.Time = frame.Time;
-            input.Dt = frame.DeltaTime;
+            input.IsReduced = Kit.Comfort.IsMotionReduced;
+            input.DeathLanding = (landing.x, landing.y);
+            input.IsCorpseMirrored = isMirrored;
+            input.IsDeathFilmed = fall.HasValue;
+            input.IsCameraApproaching = fall?.IsCameraApproaching == true;
+            // A late arrival has no living pose to fall from.
+            input.IsCorpseSettled = isFirstFrame && !_last.HasValue && !fall.HasValue;
+            input.Dt = input.IsCorpseSettled ? BossMotion2Tables.DeathEnd : frame.DeltaTime * (fall?.MotionRate ?? 1f);
+            _corpseTime = isFirstFrame ? frame.Time : _corpseTime + input.Dt;
+            input.Time = _corpseTime;
             for (var i = 0; i < _model.White.Length; i++)
             {
                 _model.White[i] = 0f;
             }
-            _model.Draw(_motion2.Step(input), _lastCentre, _lastPillar);
+            _model.Draw(_motion2.Step(input), new Vector2((float)input.X, (float)input.Z), _pillar);
         }
 
         // The zone the pillar stands in, as the web clips a strike; the whole map when none holds it.
