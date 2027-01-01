@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Security.Cryptography;
 using System.Text;
 using Novent.Core;
 using Novent.Core.Requests;
@@ -379,8 +380,16 @@ namespace Novent.Net
             return Services.TryGet<ICharacterChoice>(out var choice) ? CharacterRoster.IndexOf(choice.LocalCharacterId) : (byte)0;
         }
 
-        private static string LocalProfile()
+        /// <summary>Dev only: a second game on one machine is its own player under this name.</summary>
+        public string ProfileName { get; set; }
+
+        private string LocalProfile()
         {
+            if (ProfileName != null)
+            {
+                using var md5 = MD5.Create();
+                return new Guid(md5.ComputeHash(Encoding.UTF8.GetBytes(ProfileName))).ToString("N");
+            }
             var profile = PlayerPrefs.GetString(ProfilePreference);
             if (Guid.TryParseExact(profile, "N", out _))
             {
