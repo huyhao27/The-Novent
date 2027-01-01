@@ -312,7 +312,7 @@ namespace Novent.Gameplay.TripViews
                 material.SetMatrix(s_model, _solids[part.Index]);
                 material.SetMatrix(s_normalModel, _solids[part.Index].inverse.transpose);
             }
-    }
+        }
 
         private static void Render(Mesh mesh, Material material, Bounds bounds)
         {
