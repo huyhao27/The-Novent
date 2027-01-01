@@ -258,6 +258,7 @@ namespace Novent.Editor.UI
             draft.Show("_title", kit.Write(UiNodes.Item(box, "Title"), TextStyle.Title, ColorRole.Text, TextAnchor.UpperCenter));
             draft.Show("_items", draft.FlowList(box, "Items", UiItemBuilder.MenuButton, 10f));
             draft.Show("_note", kit.Write(UiNodes.Item(box, "Note"), TextStyle.Small, ColorRole.TextSecondary, TextAnchor.UpperCenter));
+            draft.Show("_close", draft.CornerClose(box));
             draft.Save();
         }
 

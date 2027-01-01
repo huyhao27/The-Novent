@@ -118,7 +118,7 @@ namespace Novent.Editor.UI
             UiFields.Set(reset.transform.Find(UiWidgetBuilder.KeyText).gameObject.AddComponent<LocalizedText>(),
                 "_key", "ui.key.Reset");
             draft.Show("_extra", reset);
-            draft.Show("_close", draft.CloseButton(foot));
+            draft.Show("_close", draft.CornerClose(box));
             draft.Save();
         }
 

@@ -1,7 +1,9 @@
 ﻿using Novent.Core;
+using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Storage;
+using Novent.Gameplay.Shared.Story;
 using Novent.UI.Flow;
 using Novent.UI.Map;
 using Novent.UI.Station;
@@ -31,6 +33,7 @@ namespace Novent.UI.Hud
 
         private PanelService _panels;
         private ITripMap _tripMap;
+        private IStory _story;
         private IDayCycle _cycle;
         private IStorage _storage;
         private UiSettings _preferences;
@@ -51,6 +54,7 @@ namespace Novent.UI.Hud
             _shownTally.Forget();
             Services.TryGet(out _panels);
             Services.TryGet(out _tripMap);
+            Services.TryGet(out _story);
             Wire(_notebook, () => _panels.Open<NotebookPanel>());
             Wire(_storageButton, () => _panels.Open<StoragePanel>());
             Wire(_map, () => _panels.Open<WorldMapPanel>());
@@ -97,6 +101,13 @@ namespace Novent.UI.Hud
             if (_shownTally.Changes(_storage.Tally))
             {
                 _tally.Set(Text.Tally(_storage.Tally));
+            }
+            // Between the first order and Linh, Tikko's drawing goes into the notebook.
+            if (_notebook != null && _story != null && _panels != null && _panels.Top == null
+                && _story.HasReached(GameIds.MilestoneFirstOrder) && !_story.HasReached(GameIds.MilestoneLinh))
+            {
+                TikkoDrawingFly.PlayOnce((RectTransform)_notebook.transform,
+                    _preferences != null && _preferences.IsMotionReduced);
             }
             if (_needle != null)
             {

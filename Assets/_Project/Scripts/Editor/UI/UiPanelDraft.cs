@@ -80,11 +80,11 @@ namespace Novent.Editor.UI
             rect.anchorMin = rect.anchorMax = Vector2.one;
             rect.pivot = new Vector2(0.5f, 0.5f);
             rect.anchoredPosition = new Vector2(-inset, -inset);
-            var layout = rect.GetComponent<LayoutElement>();
-            if (layout != null)
-            {
-                layout.ignoreLayout = true;
-            }
+            // Inside a column box it must stay in the corner.
+            var layout = rect.TryGetComponent<LayoutElement>(out var existing)
+                ? existing
+                : rect.gameObject.AddComponent<LayoutElement>();
+            layout.ignoreLayout = true;
             return button;
         }
 
