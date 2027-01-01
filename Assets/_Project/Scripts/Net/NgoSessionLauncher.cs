@@ -6,6 +6,7 @@ using Novent.Core;
 using Novent.Core.Requests;
 using Novent.Core.Scenes;
 using Novent.Core.Session;
+using Novent.Gameplay.Shared.Story;
 using Novent.Gameplay.Shared.Visuals;
 using Unity.Collections;
 using Unity.Netcode;
@@ -243,6 +244,11 @@ namespace Novent.Net
             _network.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(
                 Application.version + ProfileSeparator + LocalProfile() + ProfileSeparator + LocalCharacter());
             _network.CustomMessagingManager?.UnregisterNamedMessageHandler(SessionDataMessage);
+            // Before the host's scene loads: a guest's own wake-up must not open there.
+            if (Services.TryGet<ISyncedStory>(out var story))
+            {
+                story.ResetMirror();
+            }
             if (!_network.StartClient())
             {
                 Fail(mode, false, SessionError.ConnectionFailed);

@@ -106,7 +106,7 @@ namespace Novent.Gameplay.TripViews
         };
 
         // theoMoc over numbers or points; a wall key takes its X from the strike.
-        private static P4 Follow(Table.Key[] keys, double t, double wall = 0)
+        internal static P4 Follow(Table.Key[] keys, double t, double wall = 0)
         {
             P4 At(in Table.Key key) => key.IsWall ? new P4(wall, key.V.Y, key.V.Z) : key.V;
             if (t <= keys[0].T)

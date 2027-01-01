@@ -32,6 +32,17 @@ namespace Novent.Tests
             Assert.Greater(replay.Compared, 500);
         }
 
+        // Lurking, three charges, ram and core open, stab, tail, cracks.
+        [Test]
+        public void PhaseTwoMotionFollowsTheWeb()
+        {
+            var replay = new ScrapmawReplay();
+            replay.RunPhaseTwo(File.ReadLines("Assets/_Project/Tests/EditMode/Gameplay/ScrapmawGolden2.txt"));
+
+            Assert.IsNull(replay.Failure);
+            Assert.Greater(replay.Compared, 1000);
+        }
+
         [Test]
         public void MeshesAndShadersLoad()
         {

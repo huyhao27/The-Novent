@@ -77,8 +77,9 @@ namespace Novent.UI
         internal void Close()
         {
             IsOpen = false;
-            SetVisible(false);
             OnClosed();
+            // Last: a panel that tidies up its own alpha must not come back into sight.
+            SetVisible(false);
         }
 
         /// <summary>Out of sight but still open: a HUD under a screen, a panel under a full screen one.</summary>
