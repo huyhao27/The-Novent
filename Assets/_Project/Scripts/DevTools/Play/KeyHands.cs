@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Novent.Core;
 using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Common;
@@ -24,6 +26,7 @@ namespace Novent.DevTools.Play
 
         private readonly Keyboard _keyboard;
         private readonly Mouse _mouse;
+        private readonly List<InputDevice> _realDevices;
         private readonly InputSettings.BackgroundBehavior _background;
         private readonly InputSettings.EditorInputBehaviorInPlayMode _editor;
         private Vector2 _pointer;
@@ -37,6 +40,9 @@ namespace Novent.DevTools.Play
             // The Game view has no focus while tests run.
             settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            // With these settings whatever somebody types anywhere on this computer would play along.
+            _realDevices = InputSystem.devices.Where(device => device.enabled && device is (Keyboard or Pointer or Gamepad)).ToList();
+            _realDevices.ForEach(device => InputSystem.DisableDevice(device));
             _keyboard = InputSystem.AddDevice<Keyboard>("Play Check Keyboard");
             _mouse = InputSystem.AddDevice<Mouse>("Play Check Mouse");
         }
@@ -45,6 +51,7 @@ namespace Novent.DevTools.Play
         {
             InputSystem.RemoveDevice(_keyboard);
             InputSystem.RemoveDevice(_mouse);
+            _realDevices.ForEach(InputSystem.EnableDevice);
             InputSystem.settings.backgroundBehavior = _background;
             InputSystem.settings.editorInputBehaviorInPlayMode = _editor;
         }
