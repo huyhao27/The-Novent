@@ -14,7 +14,7 @@ namespace Novent.DevTools.Play
     /// <summary>
     /// Lets a script steer a development build started with -novent-drive file: write one order to the file,
     /// the game takes it, deletes the file and logs "[Drive] order -> status". Orders are PlayDriver's:
-    /// go x z | use x z kind | fire x z slot seconds | gather item count | home | fight | stop |
+    /// go x z | use x z kind [id] | fire x z slot seconds | gather item count | home | fight | stop |
     /// click caption | hold seconds caption | buy entry | status.
     /// </summary>
     internal sealed class DevDrive : MonoBehaviour
@@ -80,7 +80,7 @@ namespace Novent.DevTools.Play
                     PlayDriver.Go(Number(words[1]), Number(words[2]));
                     return null;
                 case "use":
-                    PlayDriver.Use(Number(words[1]), Number(words[2]), words[3]);
+                    PlayDriver.Use(Number(words[1]), Number(words[2]), words[3], words.Length > 4 ? words[4] : null);
                     return null;
                 case "fire":
                     PlayDriver.Fire(Number(words[1]), Number(words[2]), int.Parse(words[3]), Number(words[4]));
