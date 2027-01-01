@@ -74,6 +74,7 @@ namespace Novent.Gameplay.TripViews
             var motion = Kit.Settings.Motion;
             var floats = Kit.Floats;
             var isFrozen = creature.Mood == CreatureMood.Stasis;
+            var hasJoints = animal.HasJoints && creature.Mood != CreatureMood.Dead;
             var step = Kit.Vfx.IsHolding ? 0f : frame.DeltaTime;
             var pace = CreatureFlourish.Pace(creature.Hp, creature.MaxHp, Kit.Settings.Flourish.WeakPace);
             animal.Time += step * pace / (isFrozen ? floats.StasisPeriod : 1f);
@@ -103,28 +104,33 @@ namespace Novent.Gameplay.TripViews
                 animal.State = state;
             }
 
-            var posture = PostureOf(creature, position, animal, isFrozen, step * pace, frame);
+            var posture = PostureOf(creature, position, animal, isFrozen, hasJoints, step * pace, frame);
             var side = animal.IsRight ? 1f : -1f;
             tilt += posture.Tilt * side + animal.Bank * floats.Bank(creature.SpeciesId);
             var scale = animal.Scale;
-            if (!isFrozen && !Kit.Comfort.IsMotionReduced)
+            if (!hasJoints && !isFrozen && !Kit.Comfort.IsMotionReduced)
             {
                 scale *= CreatureFlourish.Pop(animal.SincePose, Kit.Settings.Flourish);
             }
 
             var sprite = animal.Sprite;
             sprite.SetFlip(animal.IsRight == motion.CreatureArtFacesLeft);
-            sprite.Show(creature.SpeciesId, state);
             posture.ApplyStretch(sprite, scale);
+            sprite.SetPosition(posture.MovePlane(position), posture.MoveHeight(motion.CreatureHeight + pose.Height));
+            var isJointed = hasJoints && sprite.ShowJoints(creature.SpeciesId, creature.Mood, frame.Time,
+                animal.SinceHit, animal.PhaseOffset, Kit.Comfort.IsMotionReduced, frame.Window);
+            if (!isJointed)
+            {
+                sprite.Show(creature.SpeciesId, state);
+            }
             sprite.SetTilt(tilt);
             sprite.SetTint(animal.Tint);
             var flourish = Kit.Settings.Flourish;
             var flash = Mathf.Clamp01(animal.FlashLeft / motion.HitFlashSeconds);
-            var wave = isFrozen || Kit.Comfort.IsMotionReduced
+            var wave = isJointed || isFrozen || Kit.Comfort.IsMotionReduced
                 ? Vector3.zero
                 : CreatureFlourish.Wave(creature.SpeciesId, animal.Beat, flourish);
             animal.Shader.Apply(sprite, wave, flourish.HitWhite * flash, flourish.HitRim * flash);
-            sprite.SetPosition(posture.MovePlane(position), posture.MoveHeight(motion.CreatureHeight + pose.Height));
             if (Kit.IsNight)
             {
                 Kit.Shapes.AddGlow(position.ToWorld(motion.CreatureHeight),
@@ -133,7 +139,7 @@ namespace Novent.Gameplay.TripViews
         }
 
         private Posture PostureOf(
-            ICreature creature, Vector2 position, Animal animal, bool isFrozen, float step, in TripFrame frame)
+            ICreature creature, Vector2 position, Animal animal, bool isFrozen, bool hasJoints, float step, in TripFrame frame)
         {
             var settings = Kit.Settings.Flourish;
             var posture = Posture.Rest;
@@ -149,7 +155,8 @@ namespace Novent.Gameplay.TripViews
             animal.Beat += step * (isHurried ? settings.HurryRate : 1f);
             animal.Bank = CreatureFlourish.Bank(animal.Bank, animal.LastFacing, facing, frame.DeltaTime, settings);
             animal.LastFacing = facing;
-            CreatureFlourish.Swim(ref posture, animal.Style, animal.Beat, Kit.Floats.WingSquash(creature.SpeciesId));
+            var wingSquash = hasJoints ? 0f : Kit.Floats.WingSquash(creature.SpeciesId);
+            CreatureFlourish.Swim(ref posture, animal.Style, animal.Beat, wingSquash);
             if (creature.Mood == CreatureMood.Telegraphing)
             {
                 posture.Shift.x += Mathf.Sin(settings.WarnShakeRate * frame.Time) * settings.WarnShake;
@@ -189,17 +196,21 @@ namespace Novent.Gameplay.TripViews
                 Kit.HasStateArt(creature.SpeciesId, VisualStates.Attack2);
             var flourish = Kit.Settings.Flourish;
             var dark = StableHash.Share(StableHash.Seed(id), 0, ShadeSalt) * flourish.ShadeSpread;
+            var sprite = Kit.Sprites.Rent();
+            var phaseOffset = StableHash.Share(id);
             return new Animal
             {
-                Sprite = Kit.Sprites.Rent(),
+                Sprite = sprite,
                 Style = CreatureFlourish.StyleOf(flourish.Swimmers, creature?.SpeciesId),
                 // Two of a kind never beat together.
-                Beat = StableHash.Share(id) * BeatSpread,
+                Beat = phaseOffset * BeatSpread,
+                PhaseOffset = phaseOffset,
                 Tint = Color.Lerp(Color.white, flourish.Shade, dark),
                 LastFacing = creature?.Facing ?? Vector2.zero,
                 SinceHit = float.PositiveInfinity,
                 Scale = CreatureLook.ScaleOf(id, Kit.Settings.Motion.CreatureSizeSpread),
-                HasAreaArt = hasAreaArt
+                HasAreaArt = hasAreaArt,
+                HasJoints = creature != null && sprite.HasJoints(creature.SpeciesId)
             };
         }
 
@@ -230,9 +241,11 @@ namespace Novent.Gameplay.TripViews
             public string State;
             public float Scale;
             public bool HasAreaArt;
+            public bool HasJoints;
             public bool IsRight;
             public float Time;
             public float Beat;
+            public float PhaseOffset;
             public float Bank;
             public Vector2 LastFacing;
             public float SinceHit;

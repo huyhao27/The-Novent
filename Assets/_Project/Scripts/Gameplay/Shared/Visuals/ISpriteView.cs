@@ -1,3 +1,5 @@
+using Novent.Gameplay.Shared.Creatures;
+using Novent.Gameplay.Shared.Stage;
 using UnityEngine;
 
 namespace Novent.Gameplay.Shared.Visuals
@@ -9,6 +11,11 @@ namespace Novent.Gameplay.Shared.Visuals
 
         /// <summary>Shows an id in a state; an id without art shows a gray box.</summary>
         void Show(string id, string state);
+
+        bool HasJoints(string id) => false;
+
+        bool ShowJoints(string id, CreatureMood mood, float time, float sinceHit, float phaseOffset,
+            bool isReduced, in ViewWindow window) => false;
 
         /// <summary>Position on the play plane, with an optional height above it.</summary>
         void SetPosition(Vector2 plane, float height = 0f);

@@ -21,6 +21,7 @@ namespace Novent.Gameplay.Visuals
         [SerializeField] private Shader _solidShader;
         [SerializeField] private Shader _toonShader;
         [SerializeField] private Shader _decalShader;
+        [SerializeField] private Shader _driftlifeCompositor;
 
         private VisualTable _table;
 
@@ -32,6 +33,8 @@ namespace Novent.Gameplay.Visuals
 
         public Shader DecalShader => _decalShader;
 
+        public Shader DriftlifeCompositor => _driftlifeCompositor;
+
         public bool TryGet(string id, string state, out VisualEntry entry)
         {
             if (_table == null)
@@ -42,13 +45,15 @@ namespace Novent.Gameplay.Visuals
         }
 
         /// <summary>For the Editor builder.</summary>
-        public void SetGenerated(List<VisualRow> rows, Shader cutout, Shader solid, Shader toon, Shader decal)
+        public void SetGenerated(List<VisualRow> rows, Shader cutout, Shader solid, Shader toon, Shader decal,
+            Shader driftlifeCompositor = null)
         {
             _generated = rows;
             _cutoutShader = cutout;
             _solidShader = solid;
             _toonShader = toon;
             _decalShader = decal;
+            _driftlifeCompositor = driftlifeCompositor;
             _table = null;
         }
 
