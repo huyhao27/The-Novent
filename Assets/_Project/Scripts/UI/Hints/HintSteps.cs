@@ -37,6 +37,8 @@ namespace Novent.UI.Hints
             },
             new("container", facts => Flying(facts) && facts.NearContainer.HasValue)
                 { IsSilent = true, Target = facts => facts.NearContainer, Learned = facts => facts.Opened > 0 },
+            new("shoot", facts => Flying(facts) && facts.NearBuoy.HasValue)
+                { Target = facts => facts.NearBuoy, IsPerTrip = true },
             new("pick", facts => Flying(facts) && facts.NearLoose.HasValue)
                 { IsSilent = true, Target = facts => facts.NearLoose, Learned = facts => facts.Picked > 0 },
             new("bag", facts => Flying(facts) && facts.Picked >= 3)
@@ -74,6 +76,7 @@ namespace Novent.UI.Hints
             {
                 "dodge" => new TextRef(key, new TextRef("ui.keys.4")),
                 "move" => new TextRef(key, new TextRef("ui.keys.0")),
+                "shoot" => new TextRef(key, new TextRef("ui.keys.1")),
                 "drill" => new TextRef(key, new TextRef("ui.keys.1")),
                 "drill-slot" => new TextRef(key, drillSlot),
                 "container" or "pick" => new TextRef(key, new TextRef("ui.key.Interact")),
