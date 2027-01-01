@@ -39,6 +39,8 @@ namespace Novent.Net
         private NgoSession _session;
         private RequestRelay _requestRelay;
         private CrewRelay _crewRelay;
+        private readonly Dictionary<ulong, (PlayerId Id, int Seat)> _members = new();
+        private SeatBook _seats;
         private HostOptions _hostOptions;
         // Bumped by every start and Leave so a late timeout of an abandoned join is ignored.
         private int _attempt;
@@ -350,12 +352,15 @@ namespace Novent.Net
                 reason = DisconnectReasons.VersionMismatch;
             }
 
-            else if (_playerProfiles.ContainsValue(profile.ToString("N")))
+            else if (_playerProfiles.ContainsValue(profile.ToString("N"))
+                || _seats == null || !_seats.TryJoin(profile.ToString("N"), Time.realtimeSinceStartupAsDouble,
+                    out var player, out var seat))
             {
                 reason = DisconnectReasons.RoomFull;
             }
             else
             {
+                _members[request.ClientNetworkId] = (player, seat);
                 _playerProfiles[request.ClientNetworkId] = profile.ToString("N");
                 _characters[request.ClientNetworkId] = character;
             }
@@ -401,8 +406,14 @@ namespace Novent.Net
             }
             else if (data.EventType == ConnectionEvent.ClientDisconnected && network.IsServer)
             {
+                // Runs before the session drops the player, so the profile is still known.
+                if (_playerProfiles.TryGetValue(data.ClientId, out var profile))
+                {
+                    _seats?.Leave(profile, Time.realtimeSinceStartupAsDouble);
+                }
                 if (_session == null)
                 {
+                    _members.Remove(data.ClientId);
                     _playerProfiles.Remove(data.ClientId);
                     _characters.Remove(data.ClientId);
                 }
@@ -422,13 +433,17 @@ namespace Novent.Net
         private void SendSessionData(ulong clientId)
         {
             var ids = _network.ConnectedClientsIds;
-            using var writer = new FastBufferWriter(sizeof(int) * 2 + (sizeof(ulong) + sizeof(byte)) * ids.Count, Allocator.Temp);
+            using var writer = new FastBufferWriter(
+                sizeof(int) * 2 + (sizeof(ulong) * 2 + sizeof(byte) * 2) * ids.Count, Allocator.Temp);
             writer.WriteValueSafe(_hostOptions.WorldSeed);
             writer.WriteValueSafe(ids.Count);
             for (var i = 0; i < ids.Count; i++)
             {
                 writer.WriteValueSafe(ids[i]);
                 writer.WriteValueSafe(_characters.TryGetValue(ids[i], out var index) ? index : (byte)0);
+                var member = _members.TryGetValue(ids[i], out var known) ? known : (new PlayerId(ids[i]), 0);
+                writer.WriteValueSafe(member.Item1.Value);
+                writer.WriteValueSafe((byte)member.Item2);
             }
             _network.CustomMessagingManager.SendNamedMessage(SessionDataMessage, clientId, writer, NetworkDelivery.Reliable);
         }
@@ -447,13 +462,20 @@ namespace Novent.Net
             {
                 reader.ReadValueSafe(out ulong id);
                 reader.ReadValueSafe(out byte index);
+                reader.ReadValueSafe(out ulong player);
+                reader.ReadValueSafe(out byte seat);
                 ids.Add(id);
                 _characters[id] = index;
+                _members[id] = (new PlayerId(player), seat);
             }
             if (Status.State == SessionState.Starting)
             {
                 BeginSession(seed, ids);
                 SetStatus(WithState(SessionState.Running, SessionError.None));
+            }
+            else
+            {
+                _session?.AddKnownPlayers(ids);
             }
         }
 
@@ -497,8 +519,12 @@ namespace Novent.Net
             if (_network.IsServer)
             {
                 _characters[NetworkManager.ServerClientId] = LocalCharacter();
+                // Not by profile: a second game on this machine shares it and must not get this seat.
+                _seats = new SeatBook(_hostOptions.MaxPlayers);
+                _seats.TryJoin("host", Time.realtimeSinceStartupAsDouble, out var host, out var seat);
+                _members[NetworkManager.ServerClientId] = (host, seat);
             }
-            _session = new NgoSession(_network, seed, _playerProfiles, _characters);
+            _session = new NgoSession(_network, seed, _playerProfiles, _characters, _members);
             if (knownClients != null)
             {
                 _session.AddKnownPlayers(knownClients);
@@ -507,9 +533,9 @@ namespace Novent.Net
             Services.Register<INetSession>(_session);
             if (Services.TryGet<RequestChannel>(out var requests))
             {
-                _requestRelay = new RequestRelay(_network, requests);
+                _requestRelay = new RequestRelay(_network, requests, _session.PlayerOf);
             }
-            _crewRelay = new CrewRelay(_network);
+            _crewRelay = new CrewRelay(_network, _session.PlayerOf);
             if (Services.TryGet<SceneLoader>(out var scenes))
             {
                 // Clients never load gameplay scenes themselves; NGO moves them with the host.
@@ -524,6 +550,8 @@ namespace Novent.Net
         {
             _playerProfiles.Clear();
             _characters.Clear();
+            _members.Clear();
+            _seats = null;
             if (_session == null)
             {
                 return;
@@ -586,6 +614,11 @@ namespace Novent.Net
         private void SetStatus(SessionStatus status)
         {
             Status = status;
+            if (Services.TryGet<RequestChannel>(out var channel))
+            {
+                channel.IsClosed = status.State == SessionState.Stopping
+                    || status.State == SessionState.Starting && !status.IsHost;
+            }
             Debug.Log($"{LogPrefix} -> {status}");
             StatusChanged?.Invoke(status);
         }

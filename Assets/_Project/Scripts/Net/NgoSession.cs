@@ -10,7 +10,7 @@ namespace Novent.Net
     /// INetSession over a running NetworkManager. Player ids are NGO client ids wrapped in PlayerId,
     /// so the host is always PlayerId(0) like in OfflineSession.
     /// </summary>
-    public sealed class NgoSession : INetSession, IPlayerProfiles, ICharacterAssignments, IDisposable
+    public sealed class NgoSession : INetSession, ISeats, IPlayerProfiles, ICharacterAssignments, IDisposable
     {
         private readonly NetworkManager _network;
         private readonly List<PlayerId> _players = new();
@@ -18,9 +18,14 @@ namespace Novent.Net
         private readonly Dictionary<ulong, string> _profiles;
         private readonly Dictionary<ulong, byte> _characters;
 
+        private readonly Dictionary<ulong, (PlayerId Id, int Seat)> _members;
+
+        /// <param name="members">Connection to player and seat, filled by the host and sent to clients.
+        /// Null = the connection id is the player.</param>
         public NgoSession(NetworkManager network, int worldSeed, Dictionary<ulong, string> profiles = null,
-            Dictionary<ulong, byte> characters = null)
+            Dictionary<ulong, byte> characters = null, Dictionary<ulong, (PlayerId Id, int Seat)> members = null)
         {
+            _members = members;
             _network = network ?? throw new ArgumentNullException(nameof(network));
             WorldSeed = worldSeed;
             _profiles = profiles;
@@ -30,14 +35,39 @@ namespace Novent.Net
             {
                 foreach (var clientId in _network.ConnectedClientsIds)
                 {
-                    Add(new PlayerId(clientId));
+                    Add(clientId);
                 }
             }
         }
 
         public bool IsHost => _network.IsServer;
 
-        public PlayerId LocalPlayer => new(_network.LocalClientId);
+        public PlayerId LocalPlayer => PlayerOf(_network.LocalClientId);
+
+        public PlayerId PlayerOf(ulong clientId)
+        {
+            return _members != null && _members.TryGetValue(clientId, out var member) ? member.Id : new PlayerId(clientId);
+        }
+
+        public int SeatOf(PlayerId player)
+        {
+            return _members != null && _members.TryGetValue(ClientOf(player), out var member) ? member.Seat : 0;
+        }
+
+        private ulong ClientOf(PlayerId player)
+        {
+            if (_members != null)
+            {
+                foreach (var pair in _members)
+                {
+                    if (pair.Value.Id == player)
+                    {
+                        return pair.Key;
+                    }
+                }
+            }
+            return player.Value;
+        }
 
         public IReadOnlyList<PlayerId> Players => _players;
 
@@ -45,12 +75,12 @@ namespace Novent.Net
 
         public string ProfileOf(PlayerId player)
         {
-            return _profiles != null && _profiles.TryGetValue(player.Value, out var profile) ? profile : player.ToString();
+            return _profiles != null && _profiles.TryGetValue(ClientOf(player), out var profile) ? profile : player.ToString();
         }
 
         public bool TryGetCharacter(PlayerId player, out string id)
         {
-            if (_characters != null && _characters.TryGetValue(player.Value, out var index))
+            if (_characters != null && _characters.TryGetValue(ClientOf(player), out var index))
             {
                 id = CharacterRoster.At(index);
                 return true;
@@ -68,7 +98,7 @@ namespace Novent.Net
         {
             foreach (var clientId in clientIds)
             {
-                Add(new PlayerId(clientId));
+                Add(clientId);
             }
         }
 
@@ -83,20 +113,26 @@ namespace Novent.Net
             {
                 case ConnectionEvent.ClientConnected:
                     // On the host this is a new client; on a client it is only ever ourselves.
-                    Add(new PlayerId(data.ClientId));
+                    Add(data.ClientId);
                     break;
                 case ConnectionEvent.PeerConnected:
-                    Add(new PlayerId(data.ClientId));
+                    Add(data.ClientId);
                     break;
                 case ConnectionEvent.ClientDisconnected:
                 case ConnectionEvent.PeerDisconnected:
-                    Remove(new PlayerId(data.ClientId));
+                    Remove(data.ClientId);
                     break;
             }
         }
 
-        private void Add(PlayerId player)
+        private void Add(ulong clientId)
         {
+            // A peer the host has not described yet comes with the next session data.
+            if (_members != null && !_members.ContainsKey(clientId))
+            {
+                return;
+            }
+            var player = PlayerOf(clientId);
             if (_players.Contains(player))
             {
                 return;
@@ -105,14 +141,16 @@ namespace Novent.Net
             PlayerJoined?.Invoke(player);
         }
 
-        private void Remove(PlayerId player)
+        private void Remove(ulong clientId)
         {
+            var player = PlayerOf(clientId);
             if (_players.Remove(player))
             {
                 PlayerLeft?.Invoke(player);
             }
-            _profiles?.Remove(player.Value);
-            _characters?.Remove(player.Value);
+            _profiles?.Remove(clientId);
+            _characters?.Remove(clientId);
+            _members?.Remove(clientId);
         }
     }
 }

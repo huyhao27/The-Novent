@@ -39,6 +39,12 @@ namespace Novent.Core.Requests
         /// <summary>Set by Novent.Net while this machine is a client; null when it is solo or the host.</summary>
         public IRequestForwarder Forwarder { get; set; }
 
+        /// <summary>
+        /// Set while this machine is joining or leaving a session: a request sent then would run
+        /// here as if the player were alone, so it is dropped.
+        /// </summary>
+        public bool IsClosed { get; set; }
+
         public void Register<TRequest>(RequestHandler<TRequest> handler) where TRequest : struct
         {
             if (handler == null)
@@ -63,6 +69,10 @@ namespace Novent.Core.Requests
 
         public void Send<TRequest>(TRequest request) where TRequest : struct
         {
+            if (IsClosed)
+            {
+                return;
+            }
             if (Forwarder != null)
             {
                 Forwarder.Forward(request);

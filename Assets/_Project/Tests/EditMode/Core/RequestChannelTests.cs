@@ -33,6 +33,18 @@ namespace Novent.Tests.Core
         }
 
         [Test]
+        public void Send_WhileClosed_RunsNothing()
+        {
+            var calls = 0;
+            _channel.Register<PickUpRequest>((_, _) => calls++);
+            _channel.IsClosed = true;
+
+            _channel.Send(new PickUpRequest { ItemId = "ore_copper" });
+
+            Assert.That(calls, Is.Zero);
+        }
+
+        [Test]
         public void Send_RunsHandlerWithRequestAndLocalPlayer()
         {
             PlayerId? sender = null;

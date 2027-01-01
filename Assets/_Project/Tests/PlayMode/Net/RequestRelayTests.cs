@@ -120,7 +120,7 @@ namespace Novent.Tests.Net
             Assert.That(_handled, Is.Empty);
         }
 
-        private void SendRaw(uint serial, string json)
+        private void SendRaw(ulong serial, string json)
         {
             using var writer = new FastBufferWriter(1024, Allocator.Temp);
             writer.WriteValueSafe(serial);

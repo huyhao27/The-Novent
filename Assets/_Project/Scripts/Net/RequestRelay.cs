@@ -20,22 +20,26 @@ namespace Novent.Net
         // The largest real request is a trade menu, far below this; anything bigger is a broken client.
         private const int MaxJsonLength = 8192;
         private const int MaxTypeNameLength = 512;
-        private const int RequestHeaderSize = 3 * sizeof(uint);
+        private const int RequestHeaderSize = sizeof(ulong) + 2 * sizeof(uint);
         private const int MaxRequestSize = RequestHeaderSize + (MaxTypeNameLength + MaxJsonLength) * sizeof(char);
 
         private readonly NetworkManager _network;
         private readonly RequestChannel _requests;
-        private readonly Dictionary<ulong, uint> _lastSerials = new();
-        private uint _serial;
+        private readonly Func<ulong, PlayerId> _playerOf;
+        // By player, not by connection: someone who comes back carries the same number on.
+        private readonly Dictionary<PlayerId, ulong> _lastSerials = new();
+        // Starts from the clock so that it keeps growing after a reconnect or a restarted game.
+        private ulong _serial = (ulong)DateTime.UtcNow.Ticks;
 
-        public RequestRelay(NetworkManager network, RequestChannel requests)
+        /// <param name="playerOf">Who a connection is; null = the connection id itself.</param>
+        public RequestRelay(NetworkManager network, RequestChannel requests, Func<ulong, PlayerId> playerOf = null)
         {
+            _playerOf = playerOf ?? (id => new PlayerId(id));
             _network = network != null ? network : throw new ArgumentNullException(nameof(network));
             _requests = requests ?? throw new ArgumentNullException(nameof(requests));
             if (_network.IsServer)
             {
                 _network.CustomMessagingManager.RegisterNamedMessageHandler(MessageName, HandleRequest);
-                _network.OnClientDisconnectCallback += HandleClientDisconnected;
             }
             else
             {
@@ -53,7 +57,7 @@ namespace Novent.Net
                 return;
             }
             using var writer = new FastBufferWriter(
-                sizeof(uint) + FastBufferWriter.GetWriteSize(typeName) + FastBufferWriter.GetWriteSize(json), Allocator.Temp);
+                sizeof(ulong) + FastBufferWriter.GetWriteSize(typeName) + FastBufferWriter.GetWriteSize(json), Allocator.Temp);
             writer.WriteValueSafe(++_serial);
             writer.WriteValueSafe(typeName);
             writer.WriteValueSafe(json);
@@ -70,7 +74,6 @@ namespace Novent.Net
             }
             // Null once the NetworkManager has shut down; its handlers went with it.
             _network.CustomMessagingManager?.UnregisterNamedMessageHandler(MessageName);
-            _network.OnClientDisconnectCallback -= HandleClientDisconnected;
         }
 
         private void HandleRequest(ulong senderId, FastBufferReader reader)
@@ -82,7 +85,7 @@ namespace Novent.Net
                 return;
             }
 
-            reader.ReadValueSafe(out uint serial);
+            reader.ReadValueSafe(out ulong serial);
             var stringsStart = reader.Position;
             if (!TrySkipString(reader, MaxTypeNameLength) || !TrySkipString(reader, MaxJsonLength) ||
                 reader.Position != reader.Length)
@@ -94,14 +97,15 @@ namespace Novent.Net
             reader.Seek(stringsStart);
             reader.ReadValueSafe(out string typeName);
             reader.ReadValueSafe(out string json);
-            // Serials only grow and messages arrive in order, so one number per client is enough.
-            if (_lastSerials.TryGetValue(senderId, out var last) && serial <= last)
+            // Serials only grow and messages arrive in order, so one number per player is enough.
+            var sender = _playerOf(senderId);
+            if (_lastSerials.TryGetValue(sender, out var last) && serial <= last)
             {
                 Debug.LogWarning($"{LogPrefix} {typeName} #{serial} from client {senderId} dropped: already handled.");
                 return;
             }
-            _lastSerials[senderId] = serial;
-            _requests.DeliverJson(new PlayerId(senderId), typeName, json);
+            _lastSerials[sender] = serial;
+            _requests.DeliverJson(sender, typeName, json);
         }
 
         private static bool TrySkipString(FastBufferReader reader, int maxLength)
@@ -122,11 +126,6 @@ namespace Novent.Net
 
             reader.Seek(reader.Position + (int)length * sizeof(char));
             return true;
-        }
-
-        private void HandleClientDisconnected(ulong clientId)
-        {
-            _lastSerials.Remove(clientId);
         }
     }
 }

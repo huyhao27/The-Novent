@@ -44,7 +44,7 @@ namespace Novent.Gameplay.TripViews
             var flyers = Kit.Game.Flyers.All;
             for (var i = 0; i < flyers.Count; i++)
             {
-                Draw(flyers[i], i, frame);
+                Draw(flyers[i], SeatIndex(flyers[i].Owner, i), frame);
             }
             _bodies.End();
         }
@@ -116,6 +116,13 @@ namespace Novent.Gameplay.TripViews
             _trails[flyer.Owner] = trail;
         }
 
+        // The seat, so every machine gives a player the same color; the draw order alone when unseated.
+        private int SeatIndex(PlayerId player, int index)
+        {
+            var seat = (_session as ISeats)?.SeatOf(player) ?? 0;
+            return seat > 0 ? seat - 1 : index;
+        }
+
         private static int LevelOf(string toolId)
         {
             return toolId != null && Services.TryGet<IEquipment>(out var equipment) ? equipment.LevelOf(toolId) : 0;
@@ -124,11 +131,12 @@ namespace Novent.Gameplay.TripViews
         private ICharacterVisual Create((PlayerId Player, string Character) key)
         {
             var flyers = Kit.Game.Flyers.All;
-            var seat = 0;
-            while (seat < flyers.Count - 1 && flyers[seat].Owner != key.Player)
+            var index = 0;
+            while (index < flyers.Count - 1 && flyers[index].Owner != key.Player)
             {
-                seat++;
+                index++;
             }
+            var seat = SeatIndex(key.Player, index);
             var body = Kit.Game.Factory.CreateCharacter(Kit.Root, key.Character, AccentOf(seat));
             BrightSprite.Lift(body.Root);
             return body;

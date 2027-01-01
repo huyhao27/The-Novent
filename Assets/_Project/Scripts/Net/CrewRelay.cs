@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Novent.Core;
+using Novent.Core.Session;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Player;
 using Unity.Collections;
@@ -27,15 +28,19 @@ namespace Novent.Net
         private readonly List<CrewSample> _all = new(MaxPlayers);
         private readonly List<CrewSample> _others = new(MaxPlayers);
 
-        public CrewRelay(NetworkManager network)
+        private readonly Func<ulong, PlayerId> _playerOf;
+
+        public CrewRelay(NetworkManager network, Func<ulong, PlayerId> playerOf = null)
             : this(network,
                 () => Services.TryGet<ICrewMirror>(out var crew) ? crew : null,
-                () => Services.TryGet<ITripMirror>(out var trip) ? trip : null)
+                () => Services.TryGet<ITripMirror>(out var trip) ? trip : null, playerOf)
         {
         }
 
-        public CrewRelay(NetworkManager network, Func<ICrewMirror> crew, Func<ITripMirror> trip)
+        public CrewRelay(NetworkManager network, Func<ICrewMirror> crew, Func<ITripMirror> trip,
+            Func<ulong, PlayerId> playerOf = null)
         {
+            _playerOf = playerOf ?? (id => new PlayerId(id));
             _network = network != null ? network : throw new ArgumentNullException(nameof(network));
             _crew = crew ?? throw new ArgumentNullException(nameof(crew));
             _trip = trip ?? throw new ArgumentNullException(nameof(trip));
@@ -142,7 +147,7 @@ namespace Novent.Net
             try
             {
                 var sample = CrewCodec.Read(ref reader);
-                sample.Player = senderId;
+                sample.Player = _playerOf(senderId).Value;
                 _latest[senderId] = sample;
             }
             catch (OverflowException)
