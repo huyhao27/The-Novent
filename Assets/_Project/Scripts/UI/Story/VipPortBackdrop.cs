@@ -47,7 +47,8 @@ namespace Novent.UI.Story
             var scaler = root.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, ReferenceHeight);
-            scaler.matchWidthOrHeight = 1f;
+            // Covers any screen: a wider one cuts the top and bottom of the painting, never leaves its sides bare.
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Shrink;
             var backdrop = root.AddComponent<VipPortBackdrop>();
             backdrop._theme = theme;
             backdrop._isCalm = isCalm;
