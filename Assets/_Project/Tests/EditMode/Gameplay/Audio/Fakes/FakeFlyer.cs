@@ -8,7 +8,11 @@ namespace Novent.Tests.Gameplay.Audio
     /// <summary>The local player outside, and the only one.</summary>
     internal sealed class FakeFlyer : IFlyer, IFlyers
     {
-        public PlayerId Owner => PlayerId.Local;
+        public PlayerId Owner { get; set; } = PlayerId.Local;
+
+        public IFlyer Other { get; set; }
+        public bool IsDrilling { get; set; }
+        public bool HasDrillBitten { get; set; }
 
         public Vector2 Position { get; set; }
 
@@ -48,11 +52,11 @@ namespace Novent.Tests.Gameplay.Audio
 
         public IFlyer Local => this;
 
-        public IReadOnlyList<IFlyer> All => new IFlyer[] { this };
+        public IReadOnlyList<IFlyer> All => Other == null ? new IFlyer[] { this } : new[] { this, Other };
 
         public bool TryGet(PlayerId player, out IFlyer flyer)
         {
-            flyer = player == Owner ? this : null;
+            flyer = player == Owner ? this : Other?.Owner == player ? Other : null;
             return flyer != null;
         }
 

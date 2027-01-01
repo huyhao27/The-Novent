@@ -13,6 +13,9 @@ namespace Novent.Gameplay.Shared.Audio
         HintShown = 7,
 
         /// <summary>A button was pressed that is locked because Tally is short.</summary>
-        NotEnoughTally = 8
+        NotEnoughTally = 8,
+        ConfirmBoxOpened = 9,
+        TradeReportOpened = 10,
+        ChapterEndOpened = 11
     }
 }

@@ -65,7 +65,14 @@ namespace Novent.Gameplay.Storage
 
         public bool TryTake(IReadOnlyList<ItemAmount> items, int tally = 0)
         {
-            if (tally < 0 || Tally < tally)
+            return TryExchange(items, tally);
+        }
+
+        public bool TryExchange(IReadOnlyList<ItemAmount> items, int tally, ItemAmount output = default,
+            IReadOnlyList<Specimen> specimens = null, Action commit = null)
+        {
+            if (tally < 0 || Tally < tally || output.Quantity < 0
+                || (output.Quantity > 0 && string.IsNullOrEmpty(output.ItemId)))
             {
                 return false;
             }
@@ -73,11 +80,15 @@ namespace Novent.Gameplay.Storage
             _needed.Clear();
             for (var i = 0; i < items.Count; i++)
             {
-                if (items[i].Quantity < 0)
+                if (items[i].Quantity < 0 || string.IsNullOrEmpty(items[i].ItemId))
                 {
                     return false;
                 }
                 _needed.TryGetValue(items[i].ItemId, out var needed);
+                if (items[i].Quantity > int.MaxValue - needed)
+                {
+                    return false;
+                }
                 _needed[items[i].ItemId] = needed + items[i].Quantity;
             }
             foreach (var pair in _needed)
@@ -85,6 +96,28 @@ namespace Novent.Gameplay.Storage
                 if (Count(pair.Key) < pair.Value)
                 {
                     return false;
+                }
+            }
+            var outputCount = 0;
+            if (output.Quantity > 0)
+            {
+                _needed.TryGetValue(output.ItemId, out var taken);
+                var total = (long)Count(output.ItemId) - taken + output.Quantity;
+                if (!IsBlueprint(output.ItemId) && total > int.MaxValue)
+                {
+                    return false;
+                }
+                outputCount = IsBlueprint(output.ItemId) ? 1 : (int)total;
+            }
+            var specimenIds = specimens == null ? null : new HashSet<string>();
+            if (specimens != null)
+            {
+                foreach (var specimen in specimens)
+                {
+                    if (!specimenIds.Add(specimen.Id) || !_specimens.Exists(stored => stored.Id == specimen.Id))
+                    {
+                        return false;
+                    }
                 }
             }
             foreach (var pair in _needed)
@@ -100,7 +133,17 @@ namespace Novent.Gameplay.Storage
                 }
             }
             Tally -= tally;
-            if (_needed.Count > 0 || tally > 0)
+            if (outputCount > 0)
+            {
+                _items[output.ItemId] = outputCount;
+            }
+            if (specimenIds != null)
+            {
+                _specimens.RemoveAll(specimen => specimenIds.Contains(specimen.Id));
+            }
+            var changed = _needed.Count > 0 || tally > 0 || outputCount > 0 || specimenIds?.Count > 0;
+            commit?.Invoke();
+            if (changed)
             {
                 Announce();
             }

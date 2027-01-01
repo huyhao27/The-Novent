@@ -67,6 +67,8 @@ namespace Novent.Gameplay.Shared.Trade
         /// <summary>The product a player carries, or null.</summary>
         string Hand(PlayerId player);
 
+        bool IsWorkingAt(TradeWork work, int dock = 0) => false;
+
         ITradeStats Stats { get; }
     }
 }

@@ -18,6 +18,8 @@ namespace Novent.Gameplay.Shared.Player
         public FlyerState State;
         public bool CanInteract;
         public bool IsDashing;
+        public bool IsDrilling;
+        public bool HasDrillBitten;
         public bool IsInvulnerable;
         public float Oxygen;
         public float MaxOxygen;
@@ -25,5 +27,9 @@ namespace Novent.Gameplay.Shared.Player
         public byte ToolLevel;
         public string TowedPod;
         public float StepRate;
+        public string StationRoom;
+        public bool IsRecalling;
+        public byte RecallCancellations;
+        public float RecallProgress;
     }
 }

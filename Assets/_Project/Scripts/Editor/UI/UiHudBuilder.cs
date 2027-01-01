@@ -61,7 +61,6 @@ namespace Novent.Editor.UI
             Minimap(kit, Part<MinimapPart>(kit, draft, parts, "Minimap"));
             Objective(kit, Part<ObjectivePart>(kit, draft, parts, "Objective"), 290f, false);
             Zone(kit, Part<ZonePart>(kit, draft, parts, "Zone"));
-            Boss(kit, Part<BossPart>(kit, draft, parts, "Boss"));
             Pickups(kit, Part<PickupPart>(kit, draft, parts, "Pickups"));
             Crew(kit, Part<CrewPart>(kit, draft, parts, "Crew"));
             // What the marks beside the flyer keep off.
@@ -323,17 +322,6 @@ namespace Novent.Editor.UI
             var name = kit.Write(UiNodes.At(part, "Name", UiNodes.Top, 0f, EdgeMargin, 900f, 60f), TextStyle.Title, ColorRole.Text, TextAnchor.MiddleCenter);
             Fill(part, "_name", name);
             name.gameObject.SetActive(false);
-        }
-
-        private static void Boss(UiKit kit, RectTransform part)
-        {
-            var root = UiNodes.At(part, "Root", UiNodes.Top, 0f, EdgeMargin + 64f, 720f, 110f);
-            UiNodes.Column(root, 4f, 0, TextAnchor.UpperCenter);
-            var name = kit.Write(UiNodes.Item(root, "Name"), TextStyle.Heading, ColorRole.Text, TextAnchor.MiddleCenter);
-            var health = SlimBar(kit, UiNodes.Item(root, "Health", height: 20f), ColorRole.Danger);
-            var hint = kit.Write(UiNodes.Item(root, "Hint"), TextStyle.Strong, ColorRole.Warning, TextAnchor.MiddleCenter);
-            Fill(part, "_root", root, "_name", name, "_hint", hint, "_health", health);
-            root.gameObject.SetActive(false);
         }
 
         private static void Pickups(UiKit kit, RectTransform part)

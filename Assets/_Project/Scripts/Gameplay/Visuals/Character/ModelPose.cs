@@ -12,7 +12,8 @@ namespace Novent.Gameplay.Visuals
         /// <summary>Only these clips place the tool and the hands on it.</summary>
         public static bool HoldsTool(CharacterSuit suit, CharacterPose pose, string toolId)
         {
-            return suit == CharacterSuit.Space && toolId != null && pose != CharacterPose.Dash && pose != CharacterPose.Stunned;
+            return suit == CharacterSuit.Space && toolId != null && pose != CharacterPose.Dash && pose != CharacterPose.Stunned
+                && pose != CharacterPose.Suffocating;
         }
 
         public static string ClipOf(CharacterSuit suit, CharacterPose pose, string toolId, bool isInUse)
@@ -40,6 +41,7 @@ namespace Novent.Gameplay.Visuals
                 CharacterPose.Fly => "Fly",
                 CharacterPose.Dash => "Dash",
                 CharacterPose.Stunned => "Hit",
+                CharacterPose.Suffocating => "Suffocate",
                 _ => "Float"
             };
         }

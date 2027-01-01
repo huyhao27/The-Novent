@@ -12,6 +12,13 @@ namespace Novent.Tests.Gameplay.Audio
 
         public Dictionary<string, int> LoopVariants { get; } = new();
 
+        public Dictionary<string, (float Volume, float Pitch, float Fade)> Layers { get; } = new();
+
+        public void LoopLayer(string id, string key, float volume, float pitch, float seconds)
+        {
+            Layers[key] = (volume, pitch, seconds);
+        }
+
         public int LastVariant { get; private set; }
 
         public float LastVolume { get; private set; }

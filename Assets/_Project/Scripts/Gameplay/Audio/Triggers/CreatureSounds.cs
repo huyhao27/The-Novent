@@ -33,6 +33,7 @@ namespace Novent.Gameplay.Audio
         private bool _wasFighting;
         private bool _wasDischarging;
         private int _anchorsLeft;
+        private int? _impactSequence;
 
         public CreatureSounds(SoundWorld world, ISounds sounds, CueSettings settings)
         {
@@ -131,11 +132,17 @@ namespace Novent.Gameplay.Audio
             if (boss == null)
             {
                 _boss = null;
+                _impactSequence = null;
                 return;
             }
             var isDischarging = boss.RoomCoreAttack.HasValue && !boss.RoomCoreAttack.Value.IsActive;
             if (boss == _boss)
             {
+                if (boss.LastImpact is { } impact && impact.Sequence != _impactSequence && !impact.IsPillar
+                    && _world.Flyer is { } listener && UnityEngine.Vector2.Distance(listener.Position, impact.Point) <= 14f)
+                {
+                    _sounds.Play(SoundIds.DoorThumping);
+                }
                 if (boss.IsFighting && !_wasFighting)
                 {
                     _sounds.Play(SoundIds.EnemyAlert, BossVoice);
@@ -153,6 +160,7 @@ namespace Novent.Gameplay.Audio
                     _sounds.Play(SoundIds.CoreDischarge);
                 }
             }
+            _impactSequence = boss.LastImpact?.Sequence;
             _boss = boss;
             _wasFighting = boss.IsFighting;
             _wasDischarging = isDischarging;

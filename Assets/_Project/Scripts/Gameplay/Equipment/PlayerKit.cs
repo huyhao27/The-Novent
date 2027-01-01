@@ -14,6 +14,10 @@ namespace Novent.Gameplay.Equipment
             _slots[0] = fixedTool;
         }
 
+        public Dictionary<string, int> Levels { get; } = new();
+
+        public List<string> Selectable { get; } = new();
+
         public IReadOnlyList<string> Slots => _slots;
 
         public int ChosenBottles { get; set; }

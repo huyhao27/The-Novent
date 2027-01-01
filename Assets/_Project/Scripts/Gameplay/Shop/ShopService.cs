@@ -27,6 +27,7 @@ namespace Novent.Gameplay.Shop
         private readonly IStation _station;
         private readonly IStationAccess _access;
         private readonly IStory _story;
+        private bool? _expandedOffers;
         private readonly Dictionary<string, ShopPurchase> _purchases = new();
         private readonly List<ShopEntryDef> _allOffers = new();
         private readonly List<ShopEntryDef> _earlyOffers = new();
@@ -69,7 +70,9 @@ namespace Novent.Gameplay.Shop
         }
 
         public IReadOnlyList<ShopEntryDef> Offers
-            => _story.HasReached(GameIds.MilestoneFirstOrder) ? _allOffers : _earlyOffers;
+            => HasExpandedOffers ? _allOffers : _earlyOffers;
+
+        private bool HasExpandedOffers => _expandedOffers ?? _story.HasReached(GameIds.MilestoneFirstOrder);
 
         public int Remaining(string entryId)
         {
@@ -90,7 +93,11 @@ namespace Novent.Gameplay.Shop
 
         public Verdict CheckBuy(string entryId)
         {
-            var access = _access.CheckInside();
+            return CheckBuy(entryId, _access.CheckInside());
+        }
+
+        private Verdict CheckBuy(string entryId, Verdict access)
+        {
             if (!access.IsOk)
             {
                 return access;
@@ -103,7 +110,7 @@ namespace Novent.Gameplay.Shop
             {
                 return Verdict.No("shop.unknown");
             }
-            if (entry.NeedsFirstOrder && !_story.HasReached(GameIds.MilestoneFirstOrder))
+            if (entry.NeedsFirstOrder && !HasExpandedOffers)
             {
                 return Verdict.No("shop.after-first-order");
             }
@@ -127,6 +134,7 @@ namespace Novent.Gameplay.Shop
         /// <param name="data">Null for a new world: nothing bought yet.</param>
         public void Restore(ShopSaveData data)
         {
+            _expandedOffers = null;
             _purchases.Clear();
             if (data == null)
             {
@@ -138,6 +146,17 @@ namespace Novent.Gameplay.Shop
             }
         }
 
+        public ShopSnapshot CaptureSnapshot()
+        {
+            return new ShopSnapshot { Stock = Capture(), HasExpandedOffers = HasExpandedOffers };
+        }
+
+        public void ApplySnapshot(ShopSnapshot snapshot)
+        {
+            Restore(snapshot?.Stock);
+            _expandedOffers = snapshot?.HasExpandedOffers;
+        }
+
         public void Dispose()
         {
             _requests.Unregister<BuyRequest>(HandleBuy);
@@ -146,29 +165,33 @@ namespace Novent.Gameplay.Shop
 
         private void HandleBuy(PlayerId sender, BuyRequest request)
         {
-            if (!CheckBuy(request.EntryId).IsOk)
+            if (!StationDenial.IsAllowed(sender, CheckBuy(request.EntryId, _access.CheckInside(sender, GameIds.RoomComms))))
             {
                 return;
             }
             var entry = _content.ShopEntries.Get(request.EntryId);
-            if (!_storage.TrySpendTally(entry.Price))
+            _purchases.TryGetValue(entry.Id, out var bought);
+            if (!_storage.TryExchange(Array.Empty<ItemAmount>(), entry.Price, new ItemAmount(entry.ItemId, entry.Quantity),
+                commit: () => _purchases[entry.Id] = new ShopPurchase
+                {
+                    EntryId = entry.Id,
+                    Today = bought.Today + 1,
+                    Total = bought.Total + 1
+                }))
             {
+                StationDenial.IsAllowed(sender, Verdict.No("storage.not-enough"));
                 return;
             }
-            _purchases.TryGetValue(entry.Id, out var bought);
-            _purchases[entry.Id] = new ShopPurchase
-            {
-                EntryId = entry.Id,
-                Today = bought.Today + 1,
-                Total = bought.Total + 1
-            };
-            _storage.Add(entry.ItemId, entry.Quantity);
             EventBus<ItemBoughtEvent>.Publish(new ItemBoughtEvent(entry.Id));
             EventBus<CheckpointReachedEvent>.Publish(new CheckpointReachedEvent());
         }
 
         private void HandleDayStarted(DayStartedEvent e)
         {
+            if (_expandedOffers.HasValue)
+            {
+                return;
+            }
             foreach (var entryId in new List<string>(_purchases.Keys))
             {
                 var purchase = _purchases[entryId];

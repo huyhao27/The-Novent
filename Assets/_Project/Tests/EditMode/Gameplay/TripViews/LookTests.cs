@@ -78,6 +78,12 @@ namespace Novent.Tests.Gameplay.TripViews
         }
 
         [Test]
+        public void PoseOf_OutOfOxy_BeatsEveryState()
+        {
+            Assert.That(PlayerLook.PoseOf(FlyerState.Stunned, 5f, true), Is.EqualTo(CharacterPose.Suffocating));
+        }
+
+        [Test]
         public void DashTrail_OneDash_LeavesTwoPictures()
         {
             var trail = new DashTrail();

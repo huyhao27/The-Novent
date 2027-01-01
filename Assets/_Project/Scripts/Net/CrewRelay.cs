@@ -4,6 +4,9 @@ using System.IO;
 using System.Text;
 using Novent.Core;
 using Novent.Core.Session;
+using Novent.Core.Events;
+using Novent.Gameplay.Shared.Events;
+using UnityEngine;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Player;
 using Unity.Collections;
@@ -22,6 +25,7 @@ namespace Novent.Net
         private const string DownName = "Novent.CrewAll";
         private const int MaxPlayers = 8;
         private const int BufferSize = 1200;
+        private const string SoundName = "Novent.WorldSound";
         private const string StateName = "Novent.Trip";
         // 10 states a second at the default tick, and all of them again every 3 s: a client that
         // was not listening yet, or joined just now, needs nothing else.
@@ -61,11 +65,13 @@ namespace Novent.Net
             if (_network.IsServer)
             {
                 _network.CustomMessagingManager.RegisterNamedMessageHandler(UpName, HandleUp);
+                EventBus<WorldSoundEvent>.Subscribe(SendSound);
             }
             else
             {
                 _network.CustomMessagingManager.RegisterNamedMessageHandler(DownName, HandleDown);
                 _network.CustomMessagingManager.RegisterNamedMessageHandler(StateName, HandleState);
+                _network.CustomMessagingManager.RegisterNamedMessageHandler(SoundName, HandleSound);
             }
             _network.NetworkTickSystem.Tick += Send;
         }
@@ -79,10 +85,51 @@ namespace Novent.Net
             _network.CustomMessagingManager?.UnregisterNamedMessageHandler(UpName);
             _network.CustomMessagingManager?.UnregisterNamedMessageHandler(DownName);
             _network.CustomMessagingManager?.UnregisterNamedMessageHandler(StateName);
+            _network.CustomMessagingManager?.UnregisterNamedMessageHandler(SoundName);
+            EventBus<WorldSoundEvent>.Unsubscribe(SendSound);
             _pending.Clear();
             _latest.Clear();
             _others.Clear();
             _crew()?.Apply(_others);
+        }
+
+        private void SendSound(WorldSoundEvent cue)
+        {
+            var clients = _network.ConnectedClientsIds;
+            if (clients.Count < 2)
+            {
+                return;
+            }
+            using var writer = new FastBufferWriter(192, Allocator.Temp);
+            writer.WriteValueSafe(cue.Id, true);
+            writer.WriteValueSafe(cue.Place, true);
+            writer.WriteValueSafe(cue.Position);
+            writer.WriteValueSafe(cue.Volume);
+            writer.WriteValueSafe(cue.Pitch);
+            writer.WriteValueSafe(cue.FadeSeconds);
+            for (var i = 0; i < clients.Count; i++)
+            {
+                if (clients[i] != NetworkManager.ServerClientId)
+                {
+                    _network.CustomMessagingManager.SendNamedMessage(SoundName, clients[i], writer,
+                        cue.FadeSeconds > 0f ? NetworkDelivery.Unreliable : NetworkDelivery.ReliableSequenced);
+                }
+            }
+        }
+
+        private static void HandleSound(ulong sender, FastBufferReader reader)
+        {
+            if (sender != NetworkManager.ServerClientId)
+            {
+                return;
+            }
+            reader.ReadValueSafe(out string id, true);
+            reader.ReadValueSafe(out string place, true);
+            reader.ReadValueSafe(out Vector2 position);
+            reader.ReadValueSafe(out float volume);
+            reader.ReadValueSafe(out float pitch);
+            reader.ReadValueSafe(out float fade);
+            EventBus<WorldSoundEvent>.Publish(new WorldSoundEvent(id, place, position, volume, pitch, fade));
         }
 
         private void Send()

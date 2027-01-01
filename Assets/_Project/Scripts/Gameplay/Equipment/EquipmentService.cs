@@ -15,12 +15,11 @@ using Novent.Gameplay.Shared.Story;
 
 namespace Novent.Gameplay.Equipment
 {
-    /// <summary>
-    /// Tools and suit levels belong to the crew; which tools and bottles go on the next trip is each
-    /// player's own choice.
-    /// </summary>
+    /// <summary>Suit upgrades and station keys belong to the crew. Weapons and tools belong to each player.</summary>
     public sealed class EquipmentService : IEquipmentAuthority, IDisposable
     {
+        private const string HostKit = "";
+
         private readonly IContentDatabase _content;
         private readonly IRequestChannel _requests;
         private readonly IStorageAuthority _storage;
@@ -33,10 +32,11 @@ namespace Novent.Gameplay.Equipment
         private readonly int _maxBottlesPerTrip;
 
         private readonly Dictionary<string, int> _levels = new();
-        private readonly Dictionary<PlayerId, PlayerKit> _kits = new();
-        private readonly List<string> _selectable = new();
+        private readonly Dictionary<string, PlayerKit> _kits = new();
+        private readonly Dictionary<PlayerId, string> _profileKeys = new();
+        private readonly Dictionary<PlayerId, PlayerKit> _remoteKits = new();
         private FlyerStats _stats;
-        private bool _isUpgrading;
+        private bool _canBuyTools;
 
         public EquipmentService(
             IContentDatabase content,
@@ -67,13 +67,23 @@ namespace Novent.Gameplay.Equipment
             EventBus<DevCheatEvent>.Subscribe(HandleDevCheat);
         }
 
-        public IReadOnlyList<string> SelectableTools => _selectable;
+        public IReadOnlyList<string> SelectableTools => KitOf(_session().LocalPlayer).Selectable;
 
         public int MaxBottles => Math.Min(_maxBottlesPerTrip, _storage.Count(GameIds.OxygenBottle));
 
         public int LevelOf(string targetId)
         {
-            return targetId != null && _levels.TryGetValue(targetId, out var level) ? level : 0;
+            return LevelOf(_session().LocalPlayer, targetId);
+        }
+
+        public int LevelOf(PlayerId player, string targetId)
+        {
+            if (targetId == null)
+            {
+                return 0;
+            }
+            var levels = IsPersonal(targetId) ? KitOf(player).Levels : _levels;
+            return levels.TryGetValue(targetId, out var level) ? level : 0;
         }
 
         public bool Owns(string toolId)
@@ -104,18 +114,19 @@ namespace Novent.Gameplay.Equipment
             {
                 return Verdict.No("equipment.not-owned");
             }
-            return CheckUpgrade(upgrade, canRefineMissing, out _);
+            return CheckUpgrade(_session().LocalPlayer, upgrade, canRefineMissing, out _, false);
         }
 
-        private Verdict CheckUpgrade(UpgradeDef upgrade, bool canRefineMissing, out MaterialPlan cost)
+        private Verdict CheckUpgrade(PlayerId player, UpgradeDef upgrade, bool canRefineMissing,
+            out MaterialPlan cost, bool checkReach = true)
         {
             cost = null;
-            var access = _access.CheckInside();
+            var access = checkReach ? _access.CheckInside(player, GameIds.RoomWorkshop) : _access.CheckInside();
             if (!access.IsOk)
             {
                 return access;
             }
-            var level = LevelOf(upgrade.TargetId);
+            var level = LevelOf(player, upgrade.TargetId);
             if (level >= upgrade.ToLevel)
             {
                 return Verdict.No("equipment.already-upgraded");
@@ -135,7 +146,7 @@ namespace Novent.Gameplay.Equipment
                 {
                     return Verdict.No("workshop.need-blueprint");
                 }
-                if (blueprint == null && !_story.HasReached(GameIds.MilestoneFirstOrder))
+                if (blueprint == null && !CanBuyTools)
                 {
                     return Verdict.No("equipment.after-first-sale");
                 }
@@ -148,19 +159,21 @@ namespace Novent.Gameplay.Equipment
             return cost.IsAffordable ? Verdict.Ok : Verdict.No("storage.not-enough");
         }
 
-        public void Grant(string toolId)
+        private bool CanBuyTools => _session().IsHost ? _story.HasReached(GameIds.MilestoneFirstOrder) : _canBuyTools;
+
+        public void Grant(string toolId) => Grant(_session().LocalPlayer, toolId);
+
+        public void Grant(PlayerId player, string toolId)
         {
-            if (!_content.Equipment.TryGet(toolId, out _) || Owns(toolId))
+            if (!_content.Equipment.TryGet(toolId, out _) || LevelOf(player, toolId) > 0)
             {
                 return;
             }
-            SetLevel(toolId, 1);
-            if (_selectable.Contains(toolId))
+            var kit = KitOf(player);
+            SetLevel(kit, toolId, 1);
+            if (kit.Selectable.Contains(toolId))
             {
-                foreach (var kit in _kits.Values)
-                {
-                    kit.PlaceInFreeSlot(toolId);
-                }
+                kit.PlaceInFreeSlot(toolId);
             }
             Announce();
         }
@@ -190,40 +203,96 @@ namespace Novent.Gameplay.Equipment
 
         public EquipmentSaveData Capture()
         {
-            var data = new EquipmentSaveData();
-            foreach (var pair in _levels)
+            var host = CaptureKit(KitOf(_session().LocalPlayer));
+            var data = new EquipmentSaveData { Loadout = host.Loadout, Bottles = host.Bottles };
+            WriteLevels(_levels, data.Levels);
+            data.Levels.AddRange(host.Levels);
+            foreach (var pair in _kits)
             {
-                data.Levels.Add(new EquipmentLevel { TargetId = pair.Key, Level = pair.Value });
+                if (pair.Key != HostKit)
+                {
+                    var kit = CaptureKit(pair.Value);
+                    kit.Profile = pair.Key;
+                    kit.PackedBottles = -1;
+                    data.GuestKits.Add(kit);
+                }
             }
-            var kit = KitOf(_session().LocalPlayer);
-            data.Loadout.AddRange(kit.Slots);
-            data.Bottles = kit.ChosenBottles;
             return data;
         }
 
-        /// <param name="data">Null for a new world: the starting tools, no upgrades.</param>
         public void Restore(EquipmentSaveData data)
+        {
+            ResetLevels();
+            if (data != null)
+            {
+                _kits[HostKit] = RestoreKit(new PlayerKitSaveData
+                {
+                    Levels = data.Levels, Loadout = data.Loadout, Bottles = data.Bottles
+                });
+                foreach (var kit in data.GuestKits ?? new List<PlayerKitSaveData>())
+                {
+                    if (!string.IsNullOrEmpty(kit.Profile))
+                    {
+                        _kits[kit.Profile] = RestoreKit(kit);
+                    }
+                }
+            }
+            UpdateStats();
+            Announce();
+        }
+
+        public EquipmentSnapshot CaptureSnapshot()
+        {
+            var snapshot = new EquipmentSnapshot { CanBuyTools = CanBuyTools };
+            WriteLevels(_levels, snapshot.SharedLevels);
+            var session = _session();
+            var players = (session as IPlayerProfiles)?.ApprovedPlayers ?? session.Players;
+            foreach (var player in players)
+            {
+                var kit = CaptureKit(KitOf(player));
+                kit.Player = player.Value;
+                snapshot.Kits.Add(kit);
+            }
+            return snapshot;
+        }
+
+        public void ApplySnapshot(EquipmentSnapshot snapshot)
+        {
+            ResetLevels();
+            _canBuyTools = snapshot?.CanBuyTools ?? false;
+            if (snapshot != null)
+            {
+                foreach (var level in snapshot.SharedLevels)
+                {
+                    _levels[level.TargetId] = level.Level;
+                }
+                foreach (var kit in snapshot.Kits)
+                {
+                    _remoteKits[new PlayerId(kit.Player)] = RestoreKit(kit);
+                }
+            }
+            UpdateStats();
+            Announce();
+        }
+
+        private void ResetLevels()
         {
             _levels.Clear();
             _kits.Clear();
-            _selectable.Clear();
+            _profileKeys.Clear();
+            _remoteKits.Clear();
             foreach (var tool in _content.Equipment.All)
             {
-                if (tool.IsStarting)
+                if (tool.IsStarting && tool.IsKey)
                 {
-                    SetLevel(tool.Id, 1);
+                    _levels[tool.Id] = 1;
                 }
             }
-            if (data != null)
-            {
-                foreach (var entry in data.Levels)
-                {
-                    SetLevel(entry.TargetId, entry.Level);
-                }
-                RestoreKit(data);
-            }
-            _stats = _statsTable.Read(LevelOf);
-            Announce();
+        }
+
+        private void UpdateStats()
+        {
+            _stats = _statsTable.Read(id => _levels.TryGetValue(id, out var level) ? level : 0);
         }
 
         public void Dispose()
@@ -234,101 +303,159 @@ namespace Novent.Gameplay.Equipment
             EventBus<DevCheatEvent>.Unsubscribe(HandleDevCheat);
         }
 
-        private void RestoreKit(EquipmentSaveData data)
+        private static PlayerKitSaveData CaptureKit(PlayerKit kit)
         {
-            var kit = new PlayerKit(GameIds.PlasmaTether) { ChosenBottles = data.Bottles };
+            var data = new PlayerKitSaveData { Bottles = kit.ChosenBottles, PackedBottles = kit.PackedBottles ?? -1 };
+            data.Loadout.AddRange(kit.Slots);
+            WriteLevels(kit.Levels, data.Levels);
+            return data;
+        }
+
+        private static void WriteLevels(Dictionary<string, int> levels, List<EquipmentLevel> destination)
+        {
+            foreach (var pair in levels)
+            {
+                destination.Add(new EquipmentLevel { TargetId = pair.Key, Level = pair.Value });
+            }
+        }
+
+        private PlayerKit RestoreKit(PlayerKitSaveData data)
+        {
+            var kit = CreateKit(false);
+            kit.ChosenBottles = data.Bottles;
+            kit.PackedBottles = data.PackedBottles < 0 ? null : data.PackedBottles;
+            foreach (var entry in data.Levels)
+            {
+                SetLevel(kit, entry.TargetId, entry.Level);
+            }
             for (var i = 1; i < data.Loadout.Count && i < PlayerKit.SlotCount; i++)
             {
-                // JsonUtility writes an empty slot as "".
-                if (_selectable.Contains(data.Loadout[i]))
+                if (kit.Selectable.Contains(data.Loadout[i]))
                 {
                     kit.Place(i, data.Loadout[i]);
                 }
             }
-            _kits[_session().LocalPlayer] = kit;
+            return kit;
         }
 
-        private PlayerKit KitOf(PlayerId player)
+        private PlayerKit CreateKit(bool fillSlots)
         {
-            if (!_kits.TryGetValue(player, out var kit))
+            var kit = new PlayerKit(GameIds.PlasmaTether);
+            foreach (var tool in _content.Equipment.All)
             {
-                kit = new PlayerKit(GameIds.PlasmaTether);
-                foreach (var tool in _content.Equipment.All)
+                if (tool.IsStarting && !tool.IsKey)
                 {
-                    if (tool.IsStarting && _selectable.Contains(tool.Id))
+                    SetLevel(kit, tool.Id, 1);
+                    if (fillSlots && kit.Selectable.Contains(tool.Id))
                     {
                         kit.PlaceInFreeSlot(tool.Id);
                     }
                 }
-                foreach (var toolId in _selectable)
-                {
-                    kit.PlaceInFreeSlot(toolId);
-                }
-                _kits.Add(player, kit);
             }
             return kit;
         }
 
-        private void SetLevel(string targetId, int level)
+        private PlayerKit KitOf(PlayerId player)
         {
-            _levels[targetId] = level;
-            if (level > 0 && targetId != GameIds.PlasmaTether && !_selectable.Contains(targetId)
-                && _content.Equipment.TryGet(targetId, out var tool) && !tool.IsKey)
+            var session = _session();
+            if (!session.IsHost)
             {
-                _selectable.Add(targetId);
-                _selectable.Sort(string.CompareOrdinal);
+                if (!_remoteKits.TryGetValue(player, out var remote))
+                {
+                    _remoteKits[player] = remote = CreateKit(true);
+                }
+                return remote;
+            }
+            // SeatBook assigns returning profiles the same identity even when their connection changes.
+            if (!_profileKeys.TryGetValue(player, out var key))
+            {
+                key = player == session.LocalPlayer ? HostKit
+                    : session is IPlayerProfiles profiles ? profiles.ProfileOf(player) : player.ToString();
+                _profileKeys[player] = key;
+            }
+            if (!_kits.TryGetValue(key, out var kit))
+            {
+                _kits[key] = kit = CreateKit(true);
+            }
+            return kit;
+        }
+
+        private bool IsPersonal(string targetId)
+        {
+            return _content.Equipment.TryGet(targetId, out var tool) && !tool.IsKey;
+        }
+
+        private void SetLevel(PlayerKit kit, string targetId, int level)
+        {
+            if (!IsPersonal(targetId))
+            {
+                _levels[targetId] = level;
+                return;
+            }
+            kit.Levels[targetId] = level;
+            if (level > 0 && targetId != GameIds.PlasmaTether && !kit.Selectable.Contains(targetId))
+            {
+                kit.Selectable.Add(targetId);
+                kit.Selectable.Sort(string.CompareOrdinal);
             }
         }
 
         private void HandleUpgrade(PlayerId sender, UpgradeRequest request)
         {
-            if (!_session().IsHost || _isUpgrading || request.UpgradeId == null
-                || !_content.Upgrades.TryGet(request.UpgradeId, out var upgrade)
-                || !CheckUpgrade(upgrade, request.CanRefineMissing, out var cost).IsOk)
+            if (!_session().IsHost)
             {
                 return;
             }
-
-            // Storage change listeners run synchronously, before this level has been applied.
-            _isUpgrading = true;
-            try
+            var requested = request.UpgradeId != null && _content.Upgrades.TryGet(request.UpgradeId, out var upgrade)
+                ? upgrade : null;
+            MaterialPlan cost = null;
+            var verdict = requested == null ? Verdict.No("equipment.not-owned")
+                : CheckUpgrade(sender, requested, request.CanRefineMissing, out cost);
+            if (!StationDenial.IsAllowed(sender, verdict))
             {
-                if (!_storage.TryTake(cost.Taken, upgrade.Price))
-                {
-                    return;
-                }
-                var buyerKit = upgrade.IsToolPurchase ? KitOf(sender) : null;
-                SetLevel(upgrade.TargetId, upgrade.ToLevel);
-                if (buyerKit != null && _selectable.Contains(upgrade.TargetId))
-                {
-                    buyerKit.PlaceInFreeSlot(upgrade.TargetId);
-                }
-                _stats = _statsTable.Read(LevelOf);
-                Announce();
-                SaveSoon();
+                return;
             }
-            finally
+            var kit = KitOf(sender);
+            if (!_storage.TryExchange(cost.Taken, requested.Price, commit: () =>
             {
-                _isUpgrading = false;
+                SetLevel(kit, requested.TargetId, requested.ToLevel);
+                if (requested.IsToolPurchase && kit.Selectable.Contains(requested.TargetId))
+                {
+                    kit.PlaceInFreeSlot(requested.TargetId);
+                }
+                UpdateStats();
+            }))
+            {
+                StationDenial.IsAllowed(sender, Verdict.No("storage.not-enough"));
+                return;
             }
+            Announce();
+            if (!requested.IsToolPurchase)
+            {
+                EventBus<EquipmentUpgradedEvent>.Publish(new EquipmentUpgradedEvent());
+            }
+            SaveSoon();
         }
 
         private void HandleSetLoadout(PlayerId sender, SetLoadoutRequest request)
         {
             var toolId = string.IsNullOrEmpty(request.ToolId) ? null : request.ToolId;
-            if (request.Slot <= 0 || request.Slot >= PlayerKit.SlotCount || !_access.CheckInside().IsOk
-                || (toolId != null && !_selectable.Contains(toolId)))
+            var kit = KitOf(sender);
+            if (request.Slot <= 0 || request.Slot >= PlayerKit.SlotCount
+                || !StationDenial.IsAllowed(sender, _access.CheckInside(sender, StationRooms.Airlock))
+                || !StationDenial.IsAllowed(sender, toolId == null || kit.Selectable.Contains(toolId)
+                    ? Verdict.Ok : Verdict.No("equipment.not-owned")))
             {
                 return;
             }
-            KitOf(sender).Place(request.Slot, toolId);
+            kit.Place(request.Slot, toolId);
             Announce();
             SaveSoon();
         }
 
         private void HandleSetBottles(PlayerId sender, SetBottlesRequest request)
         {
-            if (request.Count < 0 || request.Count > MaxBottles || !_access.CheckInside().IsOk)
+            if (request.Count < 0 || request.Count > MaxBottles || !StationDenial.IsAllowed(sender, _access.CheckInside(sender, StationRooms.Airlock)))
             {
                 return;
             }

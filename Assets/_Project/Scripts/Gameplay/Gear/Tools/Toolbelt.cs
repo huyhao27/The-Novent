@@ -192,6 +192,9 @@ namespace Novent.Gameplay.Gear.Tools
 
         public AimGuide Guide { get; private set; }
 
+        public bool HasDrillBitten => ActiveToolId == GameIds.MiningDrill
+            && _tools[ActiveIndex] is MiningTool { HasBitten: true };
+
         public bool IsMiningToolSelected => _tools[ActiveIndex] is MiningTool;
 
         public Vector2 AssistStickAim(Vector2 origin, Vector2 direction)

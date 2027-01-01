@@ -37,7 +37,7 @@ namespace Novent.Gameplay.Audio
         public bool HasClip(string id, int variant)
         {
             var clips = _library.Sound(id)?.Clips;
-            return clips != null && variant < clips.Count && clips[variant] != null;
+            return clips != null && variant >= 0 && variant < clips.Count && clips[variant] != null;
         }
 
         public int Start(SoundDef sound, int variant, bool isLoop, float volume, float pitch)

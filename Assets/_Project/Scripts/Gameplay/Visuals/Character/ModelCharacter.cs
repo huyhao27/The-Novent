@@ -21,12 +21,27 @@ namespace Novent.Gameplay.Visuals
         private const float ChestHeight = 0.9f;
         private const float GhostSeconds = 0.32f;
         private const float GhostAlpha = 0.8f;
+        // Web 164 while out of Oxy: a pale red over the whole body and a fast, small roll of the trunk.
+        // 0.15, not the web's 0.45: for a crewmate it lasts, and white cloth in pale red read as bare skin.
+        private const float ChokeTint = 0.15f;
+        private const float ChokeShake = 0.04f * Mathf.Rad2Deg;
+        private const float ChokeShakeRate = 26f;
 
+        // StationMovement FootContactLength: u the floor passes under one foot.
+        private const float FootContact = 0.5f;
+        private const float MostContact = 0.64f;
+
+        // Reduced motion: hanging things are pushed this much as hard, as on the web.
+        private const float CalmSwing = 0.3f;
+
+        private static readonly string[] s_legs = { "P", "T" };
         private static readonly string[] s_spine = { "song1", "song2", "song3", "dau" };
         private static readonly int s_stride = Animator.StringToHash("Stride");
         private static readonly int s_once = Animator.StringToHash("Once");
         private static readonly int s_alpha = Shader.PropertyToID("_Alpha");
         private static readonly int s_color = Shader.PropertyToID("_Color");
+        private static readonly int s_choke = Shader.PropertyToID("_Choke");
+        private static readonly int s_chokeLine = Shader.PropertyToID("_ChokeLine");
 
         [SerializeField] private Animator _space;
         [SerializeField] private Animator _station;
@@ -40,6 +55,14 @@ namespace Novent.Gameplay.Visuals
         private readonly Dictionary<string, Transform> _tools = new();
         private readonly Transform[][] _spines = new Transform[2][];
         private Transform _socket;
+        // Station legs of a player, right then left: thigh, shin, foot, the helper at the knee.
+        private readonly Transform[][] _legs = new Transform[2][];
+        private readonly FootLock[] _feet = { new(), new() };
+        private float _stride;
+        private float _lastStride;
+        private float _contact = MostContact;
+        private float _speed;
+        private readonly List<Hung>[] _hung = { new(), new() };
         private Transform _tool;
         private MaterialPropertyBlock _block;
         private CharacterSuit _suit;
@@ -105,6 +128,22 @@ namespace Novent.Gameplay.Visuals
                 animators[suit].cullingMode = AnimatorCullingMode.AlwaysAnimate;
             }
 
+            // Residents have no space suit and keep their clips as they are.
+            for (var i = 0; i < 2 && _space != null && _station != null; i++)
+            {
+                var root = _station.transform;
+                var side = s_legs[i];
+                _legs[i] = new[] { Find(root, "dui" + side), Find(root, "ongChan" + side), Find(root, "banChan" + side), Find(root, "goiPhu" + side) };
+            }
+
+            for (var suit = 0; suit < animators.Length && _space != null; suit++)
+            {
+                if (animators[suit] != null)
+                {
+                    FindHung(animators[suit].transform, (CharacterSuit)suit == CharacterSuit.Station, _hung[suit]);
+                }
+            }
+
             GetComponentsInChildren(true, _bodies);
             _station.gameObject.SetActive(_space == null);
         }
@@ -131,6 +170,7 @@ namespace Novent.Gameplay.Visuals
             _station.gameObject.SetActive(suit == CharacterSuit.Station);
             _clip = null;
             _toolClip = null;
+            ResetHung();
         }
 
         public void SetPosition(Vector2 plane, float height = 0f)
@@ -146,6 +186,7 @@ namespace Novent.Gameplay.Visuals
 
         public void SetStride(float phase)
         {
+            _stride = phase;
             if (Body.isActiveAndEnabled)
             {
                 Body.SetFloat(s_stride, Mathf.Repeat(phase, 1f));
@@ -199,6 +240,11 @@ namespace Novent.Gameplay.Visuals
         public void SetAlpha(float alpha)
         {
             _block.SetFloat(s_alpha, alpha);
+            var isChoking = _pose == CharacterPose.Suffocating;
+            _block.SetFloat(s_choke, isChoking ? ChokeTint : 0f);
+            // One beat a second.
+            var beat = ViewComfort.Current.IsMotionReduced ? 1f : 0.65f + 0.35f * Mathf.Sin(Time.time * 2f * Mathf.PI);
+            _block.SetFloat(s_chokeLine, isChoking ? beat : 0f);
             foreach (var body in _bodies)
             {
                 body.SetPropertyBlock(_block);
@@ -314,7 +360,135 @@ namespace Novent.Gameplay.Visuals
         private void LateUpdate()
         {
             Twist();
+            PlantFeet(Time.deltaTime);
+            SwingHung(Time.deltaTime);
             DrawFaint();
+        }
+
+        // The pocket in space, Viet's coat flaps and chest lamp and Niamh's hip box on the station.
+        private static void FindHung(Transform body, bool isStation, List<Hung> hung)
+        {
+            var hips = Find(body, "hong");
+            // Niamh is the one with a box on her station hip; her pocket swings a little faster.
+            var isNiamh = Find(body.parent, "hopHong") != null;
+            void Add(string name, float rate, float damping, float most, Transform thigh = null, bool isHeld = false)
+            {
+                var bone = Find(body, name);
+                if (bone != null)
+                {
+                    hung.Add(new Hung { Bone = bone, Hips = hips, Thigh = thigh, Rate = rate, Damping = damping, Most = most, IsHeld = isHeld });
+                }
+            }
+
+            if (!isStation)
+            {
+                Add("tuiHong", isNiamh ? 2.6f : 2.2f, 0.28f, 16f);
+                return;
+            }
+
+            Add("vatP", 2.6f, 0.3f, 26f, Find(body, "duiP"), true);
+            Add("vatT", 2.4f, 0.3f, 26f, Find(body, "duiT"), true);
+            Add("denNguc", 2.9f, 0.25f, 8f, null, true);
+            Add("hopHong", 3f, 0.3f, 6f, null, true);
+        }
+
+        private void ResetHung()
+        {
+            foreach (var hung in _hung)
+            {
+                foreach (var item in hung)
+                {
+                    item.Spring.Reset();
+                }
+            }
+        }
+
+        // Over the clip's own keys, once the body is where it will be drawn.
+        private void SwingHung(float delta)
+        {
+            var strength = ViewComfort.Current.IsMotionReduced ? CalmSwing : 1f;
+            var forward = transform.forward;
+            var right = transform.right;
+            foreach (var item in _hung[(int)_suit])
+            {
+                item.Spring.Push(item.Bone.position, forward, right, delta, strength);
+                var swing = item.Spring.Step(item.Rate, item.Damping, item.Most, delta);
+                var back = swing.x;
+                if (item.IsHeld)
+                {
+                    // Hangs straight though the hips lean, never into the body, and a raised thigh throws it up.
+                    var lean = item.Hips != null ? Mathf.Asin(Mathf.Clamp(Vector3.Dot(item.Hips.up, forward), -1f, 1f)) * Mathf.Rad2Deg : 0f;
+                    var raised = 0f;
+                    if (item.Thigh != null && item.Thigh.childCount > 0)
+                    {
+                        var leg = item.Thigh.GetChild(item.Thigh.childCount - 1).position - item.Thigh.position;
+                        raised = Mathf.Atan2(Vector3.Dot(leg, forward), -leg.y) * Mathf.Rad2Deg;
+                    }
+                    back = Mathf.Min(back - lean * 0.7f, -Mathf.Max(0f, raised - 0.2f * Mathf.Rad2Deg) * 0.5f);
+                }
+
+                // Bones rest unturned: +x tips the hanging end back, -z to the wearer's left.
+                item.Bone.localRotation = Quaternion.AngleAxis(back, Vector3.right) * Quaternion.AngleAxis(-swing.y, Vector3.forward);
+            }
+        }
+
+        private void PlantFeet(float delta)
+        {
+            if (_legs[0] == null || _suit != CharacterSuit.Station || (_clip != "Stand" && _clip != "Walk" && _clip != "Run"))
+            {
+                _feet[0].Reset();
+                _feet[1].Reset();
+                return;
+            }
+
+            for (var i = 0; i < 2; i++)
+            {
+                var leg = _legs[i];
+                if (leg[0] == null || leg[1] == null || leg[2] == null)
+                {
+                    continue;
+                }
+
+                var ankle = leg[2].position;
+                var phase = Mathf.Repeat(_stride - FootLock.ClipLead - 0.5f * i, 1f);
+                var at = _feet[i].Step(new Vector2(ankle.x, ankle.z), _speed > MovingSpeed, phase, _contact,
+                    _feet[1 - i].IsPlanted, delta, out var lift);
+                Reach(leg, new Vector3(at.x, ankle.y + lift * leg[0].lossyScale.y, at.y));
+            }
+        }
+
+        // Two bones to a point, the knee bending the way the clip had it; the sole keeps its angle.
+        private void Reach(Transform[] leg, Vector3 target)
+        {
+            var (thigh, shin, foot, knee) = (leg[0], leg[1], leg[2], leg[3]);
+            var flat = foot.rotation;
+            var upper = shin.position - thigh.position;
+            var lower = foot.position - shin.position;
+            var a = upper.magnitude;
+            var b = lower.magnitude;
+            if (a < 1e-5f || b < 1e-5f)
+            {
+                return;
+            }
+
+            var far = Mathf.Clamp((target - thigh.position).magnitude, Mathf.Abs(a - b) + 1e-4f, (a + b) * 0.9995f);
+            var axis = Vector3.Cross(upper, lower);
+            if (axis.sqrMagnitude < 1e-10f)
+            {
+                axis = transform.right;
+            }
+
+            var bend = 180f - Mathf.Acos(Mathf.Clamp((a * a + b * b - far * far) / (2f * a * b), -1f, 1f)) * Mathf.Rad2Deg;
+            var before = shin.localRotation;
+            shin.rotation = Quaternion.AngleAxis(bend - Vector3.Angle(upper, lower), axis.normalized) * shin.rotation;
+            if (knee != null)
+            {
+                knee.localRotation = Quaternion.Slerp(Quaternion.identity, shin.localRotation * Quaternion.Inverse(before), 0.5f)
+                    * knee.localRotation;
+            }
+
+            thigh.rotation = Quaternion.FromToRotation(foot.position - thigh.position, target - thigh.position) * thigh.rotation;
+            foot.rotation = flat;
         }
 
         // Legs go the way of travel, else where the body faces.
@@ -325,6 +499,22 @@ namespace Novent.Gameplay.Visuals
             var isMoving = !isJump && delta > 0f && step.magnitude > MovingSpeed * delta;
             _lastPlane = _plane;
             _isPlaced = true;
+            _speed = isMoving ? step.magnitude / delta : 0f;
+            if (isJump)
+            {
+                _feet[0].Reset();
+                _feet[1].Reset();
+                ResetHung();
+            }
+
+            // How long a double step is follows from how far the body went while the clip advanced.
+            var advanced = Mathf.Repeat(_stride - _lastStride, 1f);
+            _lastStride = _stride;
+            if (isMoving && advanced > 0.001f && advanced < 0.5f)
+            {
+                var length = step.magnitude / advanced;
+                _contact = Mathf.Lerp(_contact, Mathf.Min(MostContact, FootContact / Mathf.Max(0.12f, length)), 1f - Mathf.Exp(-10f * delta));
+            }
 
             var wanted = isMoving ? step : _facing;
             var from = new Vector3(_hips.x, 0f, _hips.y);
@@ -426,6 +616,12 @@ namespace Novent.Gameplay.Visuals
                 _socket.SetPositionAndRotation(pivot + turn * (_socket.position - pivot), turn * _socket.rotation);
             }
 
+            if (_pose == CharacterPose.Suffocating && !ViewComfort.Current.IsMotionReduced)
+            {
+                var roll = Mathf.Sin(Time.time * ChokeShakeRate) * ChokeShake;
+                spine[0].rotation = Quaternion.AngleAxis(roll, transform.forward) * spine[0].rotation;
+            }
+
             var share = Quaternion.AngleAxis(twist / spine.Length, Vector3.up);
             foreach (var bone in spine)
             {
@@ -522,6 +718,14 @@ namespace Novent.Gameplay.Visuals
             }
 
             return null;
+        }
+
+        private sealed class Hung
+        {
+            public readonly HangSpring Spring = new();
+            public Transform Bone, Hips, Thigh;
+            public float Rate, Damping, Most;
+            public bool IsHeld;
         }
 
         private sealed class Ghost

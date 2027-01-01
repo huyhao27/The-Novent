@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Audio;
 using Novent.UI.Flow;
+using Novent.UI.Screens;
+using Novent.UI.Story;
 using Novent.UI.Map;
 using Novent.UI.Menu;
 using Novent.UI.Station;
@@ -32,7 +34,19 @@ namespace Novent.UI
             {
                 return;
             }
-            if (top != null && s_heard.Contains(top))
+            if (top == typeof(ConfirmPanel))
+            {
+                UiSounds.Cue(UiCue.ConfirmBoxOpened);
+            }
+            else if (top == typeof(TradeReportPanel))
+            {
+                UiSounds.Cue(UiCue.TradeReportOpened);
+            }
+            else if (top == typeof(ChapterEndPanel))
+            {
+                UiSounds.Cue(UiCue.ChapterEndOpened);
+            }
+            else if (top != null && s_heard.Contains(top))
             {
                 UiSounds.Cue(UiCue.PanelOpened);
             }

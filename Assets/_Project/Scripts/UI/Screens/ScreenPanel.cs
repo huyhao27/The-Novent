@@ -124,6 +124,7 @@ namespace Novent.UI.Screens
         // rebuilding on all of them is cheaper than keeping a list per screen correct.
         private void Subscribe()
         {
+            EventBus<StationStateChangedEvent>.Subscribe(HandleStationState);
             EventBus<StorageChangedEvent>.Subscribe(HandleStorage);
             EventBus<EquipmentChangedEvent>.Subscribe(HandleEquipment);
             EventBus<StoryChangedEvent>.Subscribe(HandleStory);
@@ -135,6 +136,7 @@ namespace Novent.UI.Screens
 
         private void Unsubscribe()
         {
+            EventBus<StationStateChangedEvent>.Unsubscribe(HandleStationState);
             EventBus<StorageChangedEvent>.Unsubscribe(HandleStorage);
             EventBus<EquipmentChangedEvent>.Unsubscribe(HandleEquipment);
             EventBus<StoryChangedEvent>.Unsubscribe(HandleStory);
@@ -143,6 +145,8 @@ namespace Novent.UI.Screens
             EventBus<LootCollectedEvent>.Unsubscribe(HandleLoot);
             EventBus<TripEndedEvent>.Unsubscribe(HandleTrip);
         }
+
+        private void HandleStationState(StationStateChangedEvent e) => _isDirty = true;
 
         private void HandleStorage(StorageChangedEvent e)
         {

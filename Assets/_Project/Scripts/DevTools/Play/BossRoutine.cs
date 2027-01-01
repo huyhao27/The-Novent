@@ -9,7 +9,7 @@ using Novent.Gameplay.Shared.Interaction;
 using Novent.Gameplay.Shared.Map;
 using UnityEngine;
 
-namespace Novent.Editor.Play
+namespace Novent.DevTools.Play
 {
     /// <summary>
     /// Scrapmaw in the running game: anchors with the Tether from outside its sweep, then baits the lunge or the

@@ -586,7 +586,7 @@ namespace Novent.Gameplay.Trade
 
         private void HandlePick(PlayerId sender, PickModuleRequest request)
         {
-            if (IsInReach(sender, PortSpotKind.Dock, request.Dock))
+            if (IsInReachForModuleOrWaste(sender, PortSpotKind.Dock, request.Dock))
             {
                 _session.PickModule(request.Dock, request.Module);
             }
@@ -594,10 +594,17 @@ namespace Novent.Gameplay.Trade
 
         private void HandleDispose(PlayerId sender, DisposeWasteRequest request)
         {
-            if (IsInReach(sender, PortSpotKind.Waste, 0))
+            if (IsInReachForModuleOrWaste(sender, PortSpotKind.Waste, 0))
             {
                 _session.DisposeWaste();
             }
+        }
+
+        private bool IsInReachForModuleOrWaste(PlayerId sender, PortSpotKind kind, int index)
+        {
+            return _session != null && StationDenial.IsAllowed(sender,
+                Presence == null || Presence.IsInReachForModuleOrWaste(sender, kind, index)
+                    ? Verdict.Ok : Verdict.No("gear.too-far"));
         }
 
         private void HandleReset(PlayerId sender, ResetDockRequest request)

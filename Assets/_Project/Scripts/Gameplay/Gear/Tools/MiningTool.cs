@@ -31,6 +31,7 @@ namespace Novent.Gameplay.Gear.Tools
         }
 
         public string Id { get; }
+        public bool HasBitten { get; private set; }
         public float Range => _stats.Range;
         public float CooldownRatio => _targetId != null && _intervalSteps > 0 ? 1f - _steps / (float)_intervalSteps : 0f;
         public int Ammo => Unlimited;
@@ -71,6 +72,7 @@ namespace Novent.Gameplay.Gear.Tools
             if (_targetId != node.Id)
             {
                 _targetId = node.Id;
+                HasBitten = false;
                 _steps = 0;
             }
             _intervalSteps = SimulationSteps.From(_stats.HitInterval, step.DeltaTime);
@@ -78,6 +80,7 @@ namespace Novent.Gameplay.Gear.Tools
             if (_steps >= _intervalSteps)
             {
                 _steps = 0;
+                HasBitten = true;
                 _context.PublishBite(Id, node);
                 _context.Requests.Send(new DamageNodeRequest { NodeId = node.Id, Amount = _stats.Damage });
             }
@@ -86,6 +89,7 @@ namespace Novent.Gameplay.Gear.Tools
         public void Release()
         {
             _targetId = null;
+            HasBitten = false;
             _steps = 0;
         }
 

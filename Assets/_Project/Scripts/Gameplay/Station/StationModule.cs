@@ -33,7 +33,8 @@ namespace Novent.Gameplay.Station
         {
             var access = new StationAccess(
                 () => Services.TryGet<IExpedition>(out var expedition) ? expedition : null,
-                () => Services.TryGet<ITrade>(out var trade) ? trade : null);
+                () => Services.TryGet<ITrade>(out var trade) ? trade : null,
+                () => Services.TryGet<IStationReach>(out var reach) ? reach : null);
             _station = new StationService(
                 Services.Get<IContentDatabase>(),
                 Services.Get<IRequestChannel>(),
@@ -45,10 +46,12 @@ namespace Novent.Gameplay.Station
                 Services.Get<SaveService>(), StationSaveData.Key, _station.Capture, _station.Restore);
             Services.Register<IStationAccess>(access);
             Services.Register<IStation>(_station);
+            Services.Register(StationStateSection<IStation>.Create(_station.CaptureSnapshot, _station.ApplySnapshot));
         }
 
         public void Uninstall()
         {
+            Services.Unregister<StationStateSection<IStation>>();
             Services.Unregister<IStation>();
             Services.Unregister<IStationAccess>();
             _section?.Dispose();

@@ -165,7 +165,28 @@ namespace Novent.Tests.Gameplay.Audio
             Assert.That(_mixer.Play("takes", 9), Is.False);
             Assert.DoesNotThrow(() => _mixer.Loop("nothing", 1f));
             Assert.That(_mixer.Speak("nothing"), Is.False);
+            _output.LoseClips("line");
+            Assert.That(_mixer.Speak("line"), Is.False);
+            Assert.That(_mixer.SpeakGuest("line"), Is.False);
+            Assert.DoesNotThrow(() => _mixer.LoopLayer("nothing", "room.2", 1f, 0.83f, 0.6f));
             Assert.That(_output.Started, Is.Empty);
+        }
+
+        [Test]
+        public void LoopLayer_UsesTheSameCatalogClipAndFadesIndependently()
+        {
+            _mixer.Loop("hum", 1f, seconds: 0.6f);
+            _mixer.LoopLayer("hum", "hum.2", 1f, 0.83f, 0.6f);
+            Wait(0.6f);
+            Assert.That(_output.Started, Has.Count.EqualTo(2));
+            Assert.That(_output.Started[0].Pitch, Is.EqualTo(1f));
+            Assert.That(_output.Started[1].Pitch, Is.EqualTo(0.83f));
+
+            _mixer.Loop("hum", 0f, seconds: 0.6f);
+            var before = _output.Started[0].Volume;
+            Wait(0.6f);
+            Assert.That(_output.Started[0].Volume, Is.LessThan(before));
+            Assert.That(_output.Started[1].Volume, Is.GreaterThan(_output.Started[0].Volume));
         }
 
         [Test]

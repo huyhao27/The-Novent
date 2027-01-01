@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Novent.Core.Events;
+using Novent.Gameplay.Shared.Audio;
 using Novent.Gameplay.Shared.Events;
+using Novent.Gameplay.Shared.Flow;
 using Novent.Gameplay.Shared.Trade;
 using UnityEngine;
 
@@ -31,6 +33,20 @@ namespace Novent.Gameplay.Audio
         private bool _wasWasteFull;
         private int _delivered;
         private int _streak;
+        private int _tips;
+        private readonly Dictionary<int, bool> _wasJammed = new();
+        private readonly HashSet<int> _serviceRequests = new();
+        private readonly HashSet<int> _waiting = new();
+        private string _guestLine;
+        private int? _rankBefore;
+        private double _now;
+        private double? _rankAt;
+        private double _sendLoopsAt;
+        private bool _sendsLoops;
+        private bool _rankIncreased;
+        private double _deliveryStart = double.NegativeInfinity;
+        private int _deliveriesInBurst;
+        private readonly Queue<(double At, string Id, Vector2? Position, float Pitch, string Replaces)> _deliverySounds = new();
 
         public PortSounds(SoundWorld world, ISounds sounds, VoiceDirector voice, CueSettings settings)
         {
@@ -42,6 +58,11 @@ namespace Novent.Gameplay.Audio
             EventBus<TradeShipServedEvent>.Subscribe(HandleServed);
             EventBus<TradeShipLeftEvent>.Subscribe(HandleLeft);
             EventBus<TradeServiceDoneEvent>.Subscribe(HandleServiceDone);
+            EventBus<TradeEndedEvent>.Subscribe(HandleEnded);
+            EventBus<TradeProductTakenEvent>.Subscribe(HandleTaken);
+            EventBus<UiCueEvent>.Subscribe(HandleUiCue);
+            EventBus<TradeDeliveryRejectedEvent>.Subscribe(HandleTradeDeliveryRejected);
+            EventBus<TradeServiceMistakeEvent>.Subscribe(HandleMistake);
         }
 
         /// <summary>The tutorial's ship has its order and thanks the crew.</summary>
@@ -53,16 +74,38 @@ namespace Novent.Gameplay.Audio
             EventBus<TradeShipServedEvent>.Unsubscribe(HandleServed);
             EventBus<TradeShipLeftEvent>.Unsubscribe(HandleLeft);
             EventBus<TradeServiceDoneEvent>.Unsubscribe(HandleServiceDone);
+            EventBus<TradeEndedEvent>.Unsubscribe(HandleEnded);
+            EventBus<TradeProductTakenEvent>.Unsubscribe(HandleTaken);
+            EventBus<UiCueEvent>.Unsubscribe(HandleUiCue);
+            EventBus<TradeDeliveryRejectedEvent>.Unsubscribe(HandleTradeDeliveryRejected);
+            EventBus<TradeServiceMistakeEvent>.Unsubscribe(HandleMistake);
         }
 
-        public void Step()
+        public void Step(float deltaTime = 0f)
         {
+            _now += deltaTime;
+            while (_deliverySounds.Count > 0 && _deliverySounds.Peek().At <= _now)
+            {
+                var cue = _deliverySounds.Dequeue();
+                PlayAtPort(cue.Id, cue.Position, cue.Pitch, cue.Replaces);
+            }
+            if (_rankAt.HasValue && _now >= _rankAt.Value)
+            {
+                _rankAt = null;
+                _sounds.Play(SoundIds.PortRankUp);
+            }
             var port = _world.Port;
+            _sendsLoops = port != null && _now >= _sendLoopsAt;
+            if (_sendsLoops)
+            {
+                _sendLoopsAt = _now + 0.1;
+            }
             LoopMachine(_world.IsPaused ? null : port);
             IsTikkoThanking = false;
             if (port == null)
             {
                 _session = null;
+                ListenToGuest();
                 return;
             }
             var isNew = port != _session;
@@ -71,13 +114,102 @@ namespace Novent.Gameplay.Audio
                 _session = port;
                 _ships.Clear();
                 _hurried.Clear();
+                _wasJammed.Clear();
+                _serviceRequests.Clear();
+                _waiting.Clear();
+                _rankBefore = _world.Trade?.HighestRank;
+                _tips = port.Stats.Tips;
             }
             ListenToMachine(port, isNew);
+            ListenToCounter(port);
+            ListenToGuest();
             for (var i = 0; i < port.Docks.Count; i++)
             {
-                if (port.Docks[i].Ship != null)
+                var dock = port.Docks[i];
+                if (_wasJammed.TryGetValue(dock.Index, out var jammed) && jammed != dock.NeedsReset)
                 {
-                    ListenToShip(port, port.Docks[i].Index, port.Docks[i].Ship);
+                    PlayAtPort(dock.NeedsReset ? SoundIds.DockStuck : SoundIds.DockReset, _world.Trade?.Layout?.Dock(dock.Index));
+                }
+                _wasJammed[dock.Index] = dock.NeedsReset;
+                if (dock.Ship != null)
+                {
+                    ListenToShip(port, dock.Index, dock.Ship);
+                }
+            }
+        }
+
+        private void ListenToGuest()
+        {
+            var guest = _world.Place == nameof(GameScene.Port) || _world.Port != null
+                ? _world.VipTrade?.VisitLineId : null;
+            if (guest == null || (guest != _guestLine && _voice.SayGuest(guest)))
+            {
+                _guestLine = guest;
+            }
+        }
+
+        private void PlayAtPort(string id, Vector2? source = null, float pitch = 1f, string replaces = null)
+        {
+            var position = source ?? _world.Trade?.Layout?.Floor.center;
+            if (CanHear(position))
+            {
+                _sounds.Play(id, pitch: pitch, replaces: replaces);
+            }
+            if (position.HasValue)
+            {
+                EventBus<WorldSoundEvent>.Publish(new WorldSoundEvent(id, nameof(GameScene.Port), position.Value, pitch: pitch));
+            }
+        }
+
+        private void LoopAtPort(string id, float volume, float pitch = 1f, float seconds = 0.12f, Vector2? source = null)
+        {
+            var position = source ?? _world.Trade?.Layout?.Floor.center;
+            _sounds.Loop(id, CanHear(position) ? volume : 0f, pitch, seconds: seconds);
+            if (_sendsLoops && volume > 0f && position.HasValue)
+            {
+                EventBus<WorldSoundEvent>.Publish(new WorldSoundEvent(id, nameof(GameScene.Port), position.Value,
+                    volume, pitch, seconds));
+            }
+        }
+
+        private bool CanHear(Vector2? position)
+        {
+            var listener = _world.Interactions?.Actor?.Position;
+            return !position.HasValue || !listener.HasValue
+                || Vector2.Distance(listener.Value, position.Value) <= SoundWorld.HearingRange;
+        }
+
+        private void PlayDelivery(string id, Vector2? source = null, float pitch = 1f, string replaces = null)
+        {
+            // Web 164 groups up to three delivery sounds in 0.3 s, staggered by 80 ms.
+            if (_now - _deliveryStart > 0.3)
+            {
+                _deliveryStart = _now;
+                _deliveriesInBurst = 0;
+            }
+            if (_deliveriesInBurst == 0)
+            {
+                PlayAtPort(id, source, pitch, replaces);
+            }
+            else if (_deliveriesInBurst < 3)
+            {
+                _deliverySounds.Enqueue((_now + 0.08 * _deliveriesInBurst, id, source, pitch, replaces));
+            }
+            _deliveriesInBurst++;
+        }
+
+        private void ListenToCounter(ITradeSession port)
+        {
+            if (port.Stats.Tips > _tips)
+            {
+                PlayDelivery(SoundIds.TipChime);
+            }
+            _tips = port.Stats.Tips;
+            foreach (var ship in port.Queue)
+            {
+                if (_waiting.Add(ship.Id))
+                {
+                    PlayAtPort(SoundIds.ShipWaiting);
                 }
             }
         }
@@ -90,12 +222,51 @@ namespace Novent.Gameplay.Audio
         private void LoopMachine(ITradeSession port)
         {
             var isMaking = port != null && port.JobProductKey != null && !port.IsOverheated;
-            var isCooling = port != null && _world.Interactions?.Hold is { } hold
-                && hold.Option.Kind == TradeInteractionKinds.Cool;
+            var isCooling = port != null && (port.IsWorkingAt(TradeWork.Cooling)
+                || _world.Interactions?.Hold?.Option.Kind == TradeInteractionKinds.Cool);
             var isHot = port != null && !port.IsOverheated && port.Heat > 0f && port.Heat >= port.HeatWarning;
-            _sounds.Loop(SoundIds.FabricatorLoop, isMaking ? 1f : 0f);
-            _sounds.Loop(SoundIds.CoolingVent, isCooling ? 1f : 0f, seconds: 0.06f);
-            _sounds.Loop(SoundIds.HeatWarning, isHot ? 1f : 0f);
+            LoopAtPort(SoundIds.FabricatorLoop, isMaking ? 1f : 0f, source: _world.Trade?.Layout?.Fabricator);
+            LoopAtPort(SoundIds.CoolingVent, isCooling ? 1f : 0f, seconds: 0.06f, source: _world.Trade?.Layout?.Cooling);
+            LoopAtPort(SoundIds.HeatWarning, isHot ? 1f : 0f, source: _world.Trade?.Layout?.Fabricator);
+
+            var action = port != null ? _world.Interactions?.Hold?.Option : null;
+            ITradeService recharge = null;
+            ITradeService hull = null;
+            Vector2? rechargePosition = null;
+            Vector2? hullPosition = null;
+            var patience = 1f;
+            if (port != null)
+            {
+                foreach (var dock in port.Docks)
+                {
+                    var isLocalService = action.HasValue && action.Value.Kind == TradeInteractionKinds.Service
+                        && !string.IsNullOrEmpty(action.Value.TargetId) && action.Value.TargetId[0] - '0' == dock.Index;
+                    if ((isLocalService || port.IsWorkingAt(TradeWork.Service, dock.Index)) && dock.Ship?.Service is { } service)
+                    {
+                        var position = isLocalService ? action?.Position : _world.Trade?.Layout?.Dock(dock.Index);
+                        if (service.Kind == ServiceKind.Recharge)
+                        {
+                            recharge = service;
+                            rechargePosition = position;
+                        }
+                        else if (service.Kind == ServiceKind.Hull)
+                        {
+                            hull = service;
+                            hullPosition = position;
+                        }
+                    }
+                    if (dock.Ship?.State == ShipState.Waiting && dock.Ship.Order is { } order && order.PatienceMax > 0f)
+                    {
+                        patience = Mathf.Min(patience, order.Patience / order.PatienceMax);
+                    }
+                }
+            }
+            LoopAtPort(SoundIds.WastePress, action?.Kind == TradeInteractionKinds.Dispose ? 1f : 0f, seconds: 0.06f, source: action?.Position);
+            LoopAtPort(SoundIds.RechargeLoop, recharge != null ? 1f : 0f,
+                0.8f + 0.5f * (recharge?.Progress ?? 0f), seconds: 0.06f, source: rechargePosition);
+            LoopAtPort(SoundIds.HullWeld, hull != null ? 1f : 0f, seconds: 0.06f, source: hullPosition);
+            LoopAtPort(SoundIds.DockTimer, patience <= _settings.LeavingShare ? 1f : 0f,
+                1f + 0.5f * Mathf.Max(0f, 1f - patience / _settings.LeavingShare));
         }
 
         private void ListenToMachine(ITradeSession port, bool isNew)
@@ -107,16 +278,16 @@ namespace Novent.Gameplay.Audio
                 // The same product can follow itself; then only the progress starts over.
                 if (_job != null && (port.JobProductKey != _job || port.JobProgress < _jobProgress))
                 {
-                    _sounds.Play(SoundIds.ProductReady);
+                    PlayAtPort(SoundIds.ProductReady);
                     _voice.Say(LineGroup.ProductReady);
                 }
                 if ((port.IsOverheated && !_wasOverheated) || (isWasteFull && !_wasWasteFull))
                 {
-                    _sounds.Play(SoundIds.MachineStop);
+                    PlayAtPort(SoundIds.MachineStop);
                 }
                 if (delivered > _delivered)
                 {
-                    _sounds.Play(SoundIds.DeliveryAccepted);
+                    PlayDelivery(SoundIds.DeliveryAccepted);
                 }
             }
             if (port.IsOverheated && (isNew || !_wasOverheated))
@@ -132,6 +303,14 @@ namespace Novent.Gameplay.Audio
 
         private void ListenToShip(ITradeSession port, int dock, ITradeShip ship)
         {
+            if (ship.Service?.State == ServiceState.Offered && _serviceRequests.Add(ship.Id))
+            {
+                PlayAtPort(SoundIds.ServiceRequest, _world.Trade?.Layout?.Dock(dock));
+            }
+            if (ship.Service?.State != ServiceState.Offered)
+            {
+                _serviceRequests.Remove(ship.Id);
+            }
             var isKnown = _ships.TryGetValue(ship.Id, out var last);
             var isTikko = port.Stage == TradeStage.Tutorial && ship.TypeId == SmallShip;
             if (!isKnown || last != ship.State)
@@ -141,6 +320,10 @@ namespace Novent.Gameplay.Audio
                 {
                     _sounds.Play(SoundIds.ShipDock, ship.TypeId == SmallShip ? 0 : 1);
                     _voice.Say(LineGroup.ShipArrived);
+                    if (isTikko)
+                    {
+                        PlayAtPort(SoundIds.OruEngine, _world.Trade?.Layout?.Dock(dock));
+                    }
                 }
                 else if (isKnown && last == ShipState.Waiting)
                 {
@@ -164,7 +347,7 @@ namespace Novent.Gameplay.Audio
             }
             else if (!isServed)
             {
-                _sounds.Play(SoundIds.ShipLeft);
+                PlayAtPort(SoundIds.ShipLeft);
             }
         }
 
@@ -186,9 +369,13 @@ namespace Novent.Gameplay.Audio
         private void HandleStarted(TradeStartedEvent e)
         {
             _streak = 0;
+            _deliverySounds.Clear();
+            _deliveryStart = double.NegativeInfinity;
+            _rankIncreased = false;
+            _rankAt = null;
             _fastDocks.Clear();
             _servedDocks.Clear();
-            _sounds.Play(SoundIds.SessionStart);
+            PlayAtPort(SoundIds.SessionStart);
         }
 
         private void HandleServed(TradeShipServedEvent e)
@@ -210,13 +397,56 @@ namespace Novent.Gameplay.Audio
             {
                 var pitch = 1f + _settings.StreakPitch * Mathf.Min(_streak, _settings.MaxStreak);
                 _streak++;
-                _sounds.Play(SoundIds.ShipServed, pitch: pitch);
+                PlayDelivery(SoundIds.ShipServed, _world.Trade?.Layout?.Dock(e.Dock), pitch);
+            }
+        }
+
+        private void HandleTaken(TradeProductTakenEvent e)
+        {
+            PlayAtPort(SoundIds.ProductTake, _world.Trade?.Layout?.Counter(e.Slot));
+        }
+
+        private void HandleTradeDeliveryRejected(TradeDeliveryRejectedEvent e)
+        {
+            PlayAtPort(SoundIds.DeliveryWrong, _world.Trade?.Layout?.Dock(e.Dock),
+                replaces: e.Player == _world.LocalPlayer ? SoundIds.UiClick : null);
+        }
+
+        private void HandleEnded(TradeEndedEvent e)
+        {
+            var report = _world.Trade?.LastReport;
+            if (report == null)
+            {
+                return;
+            }
+            PlayAtPort(SoundIds.SessionEnd);
+            _rankIncreased = report.HighestRank > _rankBefore;
+        }
+
+        private void HandleUiCue(UiCueEvent e)
+        {
+            if (e.Cue == UiCue.TradeReportOpened && _rankIncreased)
+            {
+                _rankAt = _now + 1.5;
+                _rankIncreased = false;
+            }
+        }
+
+        private void HandleMistake(TradeServiceMistakeEvent e)
+        {
+            if (e.Kind == ServiceKind.Recharge)
+            {
+                PlayAtPort(SoundIds.RechargeSlip, _world.Trade?.Layout?.Dock(e.Dock));
+            }
+            else if (e.Kind == ServiceKind.Diagnosis)
+            {
+                _sounds.Play(SoundIds.DiagnosticWrong, replaces: SoundIds.UiClick);
             }
         }
 
         private void HandleServiceDone(TradeServiceDoneEvent e)
         {
-            _sounds.Play(SoundIds.TallyCoin);
+            PlayDelivery(SoundIds.ServiceComplete, _world.Trade?.Layout?.Dock(e.Dock), replaces: SoundIds.UiClick);
         }
     }
 }

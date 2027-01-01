@@ -26,6 +26,7 @@ namespace Novent.Gameplay.Station
         private readonly IStory _story;
         private readonly IStationAccess _access;
         private readonly HashSet<string> _repaired = new();
+        private HashSet<string> _repairable;
 
         public StationService(
             IContentDatabase content,
@@ -52,20 +53,26 @@ namespace Novent.Gameplay.Station
 
         public Verdict CheckRepair(string roomId)
         {
+            return CheckRepair(roomId, _access.CheckInside(), out _);
+        }
+
+        private Verdict CheckRepair(string roomId, Verdict access, out MaterialPlan plan)
+        {
+            plan = null;
             if (!TryGetBroken(roomId, out var room))
             {
                 return Verdict.No("station.already-working");
             }
-            var access = _access.CheckInside();
             if (!access.IsOk)
             {
                 return access;
             }
-            if (room.RequiredMilestoneId != null && !_story.HasReached(room.RequiredMilestoneId))
+            if (!CanRepair(room))
             {
                 return Verdict.No(room.LockedReasonKey);
             }
-            return PlanRepair(roomId).IsAffordable ? Verdict.Ok : Verdict.No("storage.not-enough");
+            plan = PlanRepair(roomId);
+            return plan.IsAffordable ? Verdict.Ok : Verdict.No("storage.not-enough");
         }
 
         public MaterialPlan PlanRepair(string roomId)
@@ -84,11 +91,37 @@ namespace Novent.Gameplay.Station
         /// <param name="data">Null for a new world: every repairable room is broken.</param>
         public void Restore(StationSaveData data)
         {
+            _repairable = null;
             _repaired.Clear();
             if (data != null)
             {
                 _repaired.UnionWith(data.RepairedRooms);
             }
+        }
+
+        public StationSnapshot CaptureSnapshot()
+        {
+            var snapshot = new StationSnapshot { Rooms = Capture() };
+            foreach (var room in _content.Rooms.All)
+            {
+                if (room.RepairRecipeId != null && CanRepair(room))
+                {
+                    snapshot.Repairable.Add(room.Id);
+                }
+            }
+            return snapshot;
+        }
+
+        public void ApplySnapshot(StationSnapshot snapshot)
+        {
+            Restore(snapshot?.Rooms);
+            _repairable = snapshot == null ? null : new HashSet<string>(snapshot.Repairable);
+        }
+
+        private bool CanRepair(RoomDef room)
+        {
+            return _repairable?.Contains(room.Id)
+                ?? (room.RequiredMilestoneId == null || _story.HasReached(room.RequiredMilestoneId));
         }
 
         public void Dispose()
@@ -106,23 +139,30 @@ namespace Novent.Gameplay.Station
 
         private void HandleRepair(PlayerId sender, RepairRoomRequest request)
         {
-            if (CheckRepair(request.RoomId).IsOk && _storage.TryTake(PlanRepair(request.RoomId).Taken))
+            var verdict = CheckRepair(request.RoomId, _access.CheckInside(sender, request.RoomId), out var plan);
+            if (!StationDenial.IsAllowed(sender, verdict))
             {
-                Finish(request.RoomId);
+                return;
             }
+            if (!_storage.TryExchange(plan.Taken, 0, commit: () => _repaired.Add(request.RoomId)))
+            {
+                StationDenial.IsAllowed(sender, Verdict.No("storage.not-enough"));
+                return;
+            }
+            AnnounceRepair(request.RoomId);
         }
 
         private void HandleDevCheat(DevCheatEvent e)
         {
             if (e.Request.Cheat == DevCheat.RepairRoom && TryGetBroken(e.Request.ItemId, out _))
             {
-                Finish(e.Request.ItemId);
+                _repaired.Add(e.Request.ItemId);
+                AnnounceRepair(e.Request.ItemId);
             }
         }
 
-        private void Finish(string roomId)
+        private void AnnounceRepair(string roomId)
         {
-            _repaired.Add(roomId);
             EventBus<RoomRepairedEvent>.Publish(new RoomRepairedEvent(roomId));
             EventBus<CheckpointReachedEvent>.Publish(new CheckpointReachedEvent());
         }

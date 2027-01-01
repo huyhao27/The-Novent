@@ -10,7 +10,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.UI;
 
-namespace Novent.Editor.Play
+namespace Novent.DevTools.Play
 {
     /// <summary>
     /// Turns what a play check wants to do into keys and a mouse, so that it goes through the game's own input:
