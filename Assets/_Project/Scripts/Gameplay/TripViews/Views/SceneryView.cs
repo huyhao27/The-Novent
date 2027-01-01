@@ -83,7 +83,12 @@ namespace Novent.Gameplay.TripViews
             }
             if (Scene.Id == SceneIds.Belt && Kit.Game.VipTrade is { HasTrumboSign: true })
             {
-                Add(TrumboSignArtId, TrumboSignState, s_trumboSign.ToWorld(), Kit.SceneryTint(Scene.Id, s_trumboSign));
+                // Lit by its own warm lamp (DEN_BANG in web 164).
+                _lamps.Add(new Lamp
+                {
+                    Picture = Add(TrumboSignArtId, TrumboSignState, s_trumboSign.ToWorld(), Color.white), Foot = s_trumboSign, Height = 1f,
+                    Bulb = IsoView.PushBack(s_trumboSign.ToWorld(1f), -GlowNearer)
+                });
             }
             foreach (var mark in Scene.Marks)
             {

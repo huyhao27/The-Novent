@@ -1,7 +1,6 @@
-using Novent.Gameplay.Shared.Trade;
 using UnityEngine;
 
-namespace Novent.Gameplay.TradeViews
+namespace Novent.Gameplay.Shared.Trade
 {
     /// <summary>Which side of the room a dock opens to, read from where its spot is.</summary>
     public readonly struct DockSide

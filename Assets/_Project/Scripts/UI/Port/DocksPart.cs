@@ -19,7 +19,10 @@ namespace Novent.UI.Port
         [Tooltip("Pictures a trader speaks in until Linh is there, one per dock.")]
         [SerializeField] private RawImage[] _bubbles = Array.Empty<RawImage>();
 
-        // From the dock ring to the upper left corner of a bubble: its tail ends beside the ship (oBong in web 164).
+        [Tooltip("From a dock ring to the middle of its ship, in u; as ShipOffset of the port views.")]
+        [SerializeField] private float _shipDistance = 2.1f;
+
+        // From the ship to the upper left corner of a bubble: its tail ends beside the ship (oBong in web 164).
         private static readonly Vector2 s_bubbleOffset = new(-100f, 127f);
 
         private int _servicePay;
@@ -71,8 +74,12 @@ namespace Novent.UI.Port
         private void ShowBubble(RawImage bubble, TradeStage stage, ITradeDock dock)
         {
             var point = Vector2.zero;
-            var isShown = !_isTranslated && bubble.texture != null && dock?.Ship != null && Trade.Layout != null
-                && ScreenAnchor.TryProject(_area, Trade.Layout.Dock(dock.Index), 1f, out point);
+            var isShown = !_isTranslated && bubble.texture != null && dock?.Ship != null && Trade.Layout != null;
+            if (isShown)
+            {
+                var ship = Trade.Layout.Dock(dock.Index) + DockSide.Of(Trade.Layout, dock.Index).Outward * _shipDistance;
+                isShown = ScreenAnchor.TryProject(_area, ship, 1f, out point);
+            }
             SetActive(bubble, isShown);
             if (isShown)
             {

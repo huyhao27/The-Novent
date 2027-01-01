@@ -57,7 +57,7 @@ namespace Novent.Gameplay.TradeViews
             _portrait.SetScale(settings.PortraitScale);
             var card = CardOf(layout, index, settings);
             PortPlacement.PlaceCard(_portrait, card, settings.PortraitAt);
-            _speechLabel = kit.CreateLabel(card, settings.SpeechHeight, hasPlate: false);
+            _speechLabel = kit.CreateLabel(card, settings.SpeechHeight);
             _speechLabel.SetText(speech);
             _speechLabel.SetVisible(false);
             // On the side of the ring away from the ship's own picture.

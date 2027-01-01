@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Novent.Core;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Visuals;
@@ -15,6 +16,10 @@ namespace Novent.UI.Menu
         private readonly MenuButton[] _cards = new MenuButton[CharacterRoster.Count];
         private readonly CharacterPoster[] _posters = new CharacterPoster[CharacterRoster.Count];
         private readonly CharacterPoster[] _borders = new CharacterPoster[CharacterRoster.Count];
+        private readonly List<ItemModel> _modes = new();
+        private readonly List<(Image Plate, TextMeshProUGUI Label)> _modeLooks = new();
+        private readonly List<MenuButton> _modeButtons = new();
+        private PlayMode _mode;
         private MenuCanvas _canvas;
         private UiText _text;
         private UiSettings _settings;
@@ -45,6 +50,7 @@ namespace Novent.UI.Menu
             }
             _isStarting = false;
             _error.text = "";
+            ChooseMode(PlayMode.Alone);
             Pick(CharacterRoster.IndexOf(_settings.LocalCharacterId));
             DrawCards(0, true);
         }
@@ -58,13 +64,14 @@ namespace Novent.UI.Menu
             {
                 BuildCard(i);
             }
-            _canvas.Label(frame, "Roster note", new Rect(520, 803, 880, 44), _text.Get("ui.character.same"), 23, TextAlignmentOptions.Center);
-            var start = MakeButton("Start", new Rect(760, 864, 400, 72), _text.Get("ui.menu.start"), "ButtonPrimary_Normal", MenuCanvas.Accent, MenuCanvas.Ink);
+            _canvas.Label(frame, "Roster note", new Rect(520, 796, 880, 36), _text.Get("ui.character.same"), 23, TextAlignmentOptions.Center);
+            BuildModes();
+            var start = MakeButton("Start", new Rect(760, 900, 400, 66), _text.Get("ui.menu.start"), "ButtonPrimary_Normal", MenuCanvas.Accent, MenuCanvas.Ink);
             start.onClick.AddListener(Create);
             var back = MakeButton("Close", new Rect(1862, 10, 48, 48), "×", null, new Color32(43, 49, 97, 255), MenuCanvas.Paper);
             back.onClick.AddListener(() => Panels.Close(this));
             UiSounds.MarkBack(back);
-            _error = _canvas.Label(frame, "Error", new Rect(520, 943, 880, 43), "", 24, TextAlignmentOptions.Center);
+            _error = _canvas.Label(frame, "Error", new Rect(1180, 912, 640, 43), "", 24, TextAlignmentOptions.MidlineLeft);
             BuildHints(frame);
             for (var i = 0; i < _cards.Length; i++)
             {
@@ -73,12 +80,56 @@ namespace Novent.UI.Menu
                     mode = Navigation.Mode.Explicit,
                     selectOnLeft = i > 0 ? _cards[i - 1] : null,
                     selectOnRight = i + 1 < _cards.Length ? _cards[i + 1] : null,
-                    selectOnDown = start,
+                    selectOnDown = _modeButtons[0],
                     selectOnUp = back
                 };
             }
-            start.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = _cards[0] };
+            for (var i = 0; i < _modeButtons.Count; i++)
+            {
+                _modeButtons[i].navigation = new Navigation
+                {
+                    mode = Navigation.Mode.Explicit,
+                    selectOnLeft = i > 0 ? _modeButtons[i - 1] : null,
+                    selectOnRight = i + 1 < _modeButtons.Count ? _modeButtons[i + 1] : null,
+                    selectOnDown = start,
+                    selectOnUp = _cards[0]
+                };
+            }
+            start.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = _modeButtons[0] };
             back.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnDown = _cards[0] };
+        }
+
+        // Alone, online or LAN. Not in the web version, which has no co-op.
+        private void BuildModes()
+        {
+            const float width = 250f;
+            const float gap = 12f;
+            PlayModeTabs.Add(_modes, _text, PlayMode.Alone);
+            var left = (MenuCanvas.Width - _modes.Count * width - (_modes.Count - 1) * gap) / 2f;
+            for (var i = 0; i < _modes.Count; i++)
+            {
+                var mode = PlayModeTabs.Read(_modes[i].Id);
+                var bounds = new Rect(left + i * (width + gap), 838f, width, 46f);
+                var rect = MenuCanvas.Rect(_canvas.Frame, "Mode", bounds.x, bounds.y, bounds.width, bounds.height);
+                var plate = MenuCanvas.Image(rect, "Background", new Rect(0, 0, width, bounds.height), null, Color.white);
+                var label = _canvas.Label(rect, "Text", new Rect(0, 0, width, bounds.height), _modes[i].Title, 23, TextAlignmentOptions.Center, true);
+                var button = MenuCanvas.Button(rect, plate);
+                button.transition = Selectable.Transition.ColorTint;
+                button.onClick.AddListener(() => ChooseMode(mode));
+                _modeButtons.Add(button);
+                _modeLooks.Add((plate, label));
+            }
+        }
+
+        private void ChooseMode(PlayMode mode)
+        {
+            _mode = mode;
+            for (var i = 0; i < _modes.Count; i++)
+            {
+                var isChosen = PlayModeTabs.Read(_modes[i].Id) == mode;
+                _modeLooks[i].Plate.color = isChosen ? MenuCanvas.Paper : new Color32(43, 49, 97, 255);
+                _modeLooks[i].Label.color = isChosen ? MenuCanvas.Ink : MenuCanvas.Paper;
+            }
         }
 
         private void BuildHints(Transform frame)
@@ -163,7 +214,7 @@ namespace Novent.UI.Menu
             _isStarting = true;
             var name = WorldNameRules.Suggest(_worlds, _text.Get("ui.create.default-name"));
             var id = CharacterRoster.At(_selected);
-            if (_starter.TryCreate(name, PlayMode.Alone, () => _settings.LocalCharacterId = id))
+            if (_starter.TryCreate(name, _mode, () => _settings.LocalCharacterId = id))
             {
                 Panels.Open<LoadingPanel>();
                 return;

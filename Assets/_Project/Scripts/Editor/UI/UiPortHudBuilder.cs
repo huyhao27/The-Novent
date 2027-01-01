@@ -113,7 +113,7 @@ namespace Novent.Editor.UI
 
         private static void Menu(UiKit kit, RectTransform part)
         {
-            var box = UiNodes.At(part, "Box", UiNodes.BottomLeft, LeftColumn, EdgeOffset, 294f, 240f);
+            var box = UiNodes.At(part, "Box", UiNodes.BottomLeft, LeftColumn, EdgeOffset, 326f, 240f);
             kit.Paint(box, "PanelSub_Small", ColorRole.HudBack);
             UiNodes.Column(box, 6f, 18, TextAnchor.LowerLeft);
             UiNodes.Hug(box, false, true);
@@ -246,7 +246,7 @@ namespace Novent.Editor.UI
 
         private static void Hand(UiKit kit, RectTransform part)
         {
-            var column = UiNodes.At(part, "Column", UiNodes.Bottom, 0f, 356f, 900f, 130f);
+            var column = UiNodes.At(part, "Column", UiNodes.Bottom, 350f, EdgeOffset, 900f, 130f);
             UiNodes.Column(column, 8f, 0, TextAnchor.LowerCenter, false);
             UiHudBuilder.Fill(part,
                 "_advice", kit.Add<UiToast>(column, UiWidgetBuilder.Toast, "Advice"),

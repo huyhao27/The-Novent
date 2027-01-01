@@ -49,7 +49,7 @@ namespace Novent.Gameplay.TradeViews
             return sprite;
         }
 
-        public IWorldLabel CreateLabel(Vector2 plane, float height, bool hasPlate = true,
+        public IWorldLabel CreateLabel(Vector2 plane, float height, bool hasPlate = false,
             TextAnchor anchor = TextAnchor.MiddleCenter)
         {
             var label = Markers.CreateLabel(Root, Settings.TextSize, hasPlate, anchor);

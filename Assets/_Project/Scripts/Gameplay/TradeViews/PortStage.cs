@@ -144,7 +144,7 @@ namespace Novent.Gameplay.TradeViews
             // A room made by hand wins over the painting.
             _painting = _settings.RoomPrefab == null ? PortPainting.Open(layout, _settings, transform) : null;
             var kit = new PortKit(factory, Services.Get<IWorldMarkers>(), texts, _settings, transform, _painting != null);
-            _vipSpeech = kit.CreateLabel(_vipSpeechPlace, _settings.SpeechHeight);
+            _vipSpeech = kit.CreateLabel(_vipSpeechPlace, _settings.SpeechHeight, hasPlate: true);
             _vipSpeech.SetVisible(false);
             _vipShip = new VipShipView(kit, layout, _vip);
 
