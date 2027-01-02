@@ -18,13 +18,24 @@ namespace Novent.UI.Station
                 Services.Get<IDayCycle>(),
                 Services.Get<ITrade>(),
                 Sleep,
-                SkipPhase);
+                SkipPhase,
+                Services.Get<ITradePreparation>());
         }
 
         private void Sleep()
         {
             if (TryVoteToSkipEvening())
             {
+                return;
+            }
+            var day = Services.Get<IDayCycle>();
+            var trade = Services.Get<ITradePreparation>();
+            if (day.Phase == DayPhase.Sleep && trade.IsCoop)
+            {
+                Services.Get<IRequestChannel>().Send(new VoteSkipEveningRequest
+                {
+                    Day = day.Day, IsSleep = true, IsYes = !trade.IsReadyToSleep
+                });
                 return;
             }
             if (Services.Get<INetSession>().IsHost)

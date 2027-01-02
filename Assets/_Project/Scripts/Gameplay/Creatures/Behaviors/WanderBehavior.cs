@@ -64,6 +64,10 @@ namespace Novent.Gameplay.Creatures
                 var angle = creature.Random.Range(0f, Mathf.PI * 2f);
                 var distance = creature.Random.Value01() * definition.Ai.PatrolRadius;
                 var point = creature.Roaming.Home + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * distance;
+                if (context.Navigation.IsInsideAirlock(point, body.Radius))
+                {
+                    continue;
+                }
                 var ahead = isSchooling ? Vector2.Dot(point - body.Position, body.Facing) : 0f;
                 var isClear = context.Navigation.Water.IsClear(body.Position, point, body.Radius);
                 if (isClear == isBestClear ? ahead > bestAhead : isClear)

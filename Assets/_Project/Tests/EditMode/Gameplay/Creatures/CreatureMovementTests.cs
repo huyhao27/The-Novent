@@ -1,9 +1,11 @@
 using System.Collections.Generic;
 using Novent.Core.Events;
 using Novent.Gameplay.Creatures;
+using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Creatures;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Map;
+using Novent.Gameplay.Shared.Story;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -27,6 +29,34 @@ namespace Novent.Tests.Gameplay.Creatures
         public void TearDown()
         {
             _world.Dispose();
+        }
+
+        [Test]
+        public void Patrol_AirlockGoal_SkirtsTheRingAndCanSwimAway()
+        {
+            _world.Dispose();
+            _world = new CreatureTestWorld(isExact: true, useProjectTables: true);
+            _world.AddPlayer(23f, 23f);
+            var scene = CreatureTestWorld.Belt(CreatureTestWorld.Site("DL-G01", 23f, 20f, 1));
+            scene.AirlockPoint = new Vector2(10f, 20f);
+            scene.CreatureEmberRadius = 10f;
+            _world.StartTrip(scene);
+            var moth = _world.Animal(0);
+            moth.Roaming.Goal = scene.AirlockPoint;
+            moth.Roaming.GoalSeconds = 20f;
+
+            _world.Run(4f);
+
+            Assert.That(moth.Position.x, Is.GreaterThanOrEqualTo(20f + moth.Body.Radius - 0.001f));
+            Assert.That(moth.Position.x, Is.LessThan(23f));
+            Assert.That(scene.Geometry.IsFree(scene.AirlockPoint.Value, moth.Body.Radius), Is.True);
+
+            var edge = moth.Position.x;
+            moth.Roaming.Goal = new Vector2(28f, 20f);
+            moth.Roaming.GoalSeconds = 20f;
+            _world.Run(1f);
+
+            Assert.That(moth.Position.x, Is.GreaterThan(edge));
         }
 
         [Test]
@@ -167,6 +197,79 @@ namespace Novent.Tests.Gameplay.Creatures
 
             Assert.That(moth.IsAsleep, Is.False);
             Assert.That(moth.Mood, Is.EqualTo(CreatureMood.Fleeing));
+        }
+
+        [Test]
+        public void CaptureLesson_AfterMooring_StopsOnlyNearestDriftmothForTwentySeconds()
+        {
+            _world.Story.Reach(GameIds.MilestoneMoored);
+            _world.AddPlayer(10f, 22f);
+            _world.StartTrip(CreatureTestWorld.Belt(CreatureTestWorld.Site("DL-G01", 10f, 20f, 2)));
+            _world.Place(1, 13f, 20f, 0f);
+            var nearest = _world.Animal(0);
+            var other = _world.Animal(1);
+            var start = nearest.Position;
+            var otherStart = other.Position;
+            _world.Step();
+            _world.Hit(nearest.Id, 1f);
+            other.SetMode(CreatureMode.Fleeing, 1f);
+
+            _world.Run(19.96f);
+            Assert.That(nearest.Position, Is.EqualTo(start));
+            Assert.That(other.Position, Is.Not.EqualTo(otherStart));
+            Assert.That(_world.Story.HasFlag(StoryFlags.CaptureLessonDone), Is.False);
+
+            _world.Step();
+            Assert.That(_world.Story.HasFlag(StoryFlags.CaptureLessonDone), Is.True);
+            Assert.That(nearest.Position, Is.EqualTo(start));
+            nearest.SetMode(CreatureMode.Fleeing, 1f);
+            _world.Step();
+            Assert.That(nearest.Position, Is.Not.EqualTo(start));
+        }
+
+        [Test]
+        public void CaptureLesson_LeavingRange_PausesCountdownForTheSameDriftmoth()
+        {
+            _world.Story.Reach(GameIds.MilestoneMoored);
+            var flyer = _world.AddPlayer(10f, 22f);
+            _world.StartTrip(CreatureTestWorld.Belt(CreatureTestWorld.Site("DL-G01", 10f, 20f, 1)));
+            var animal = _world.Animal(0);
+            _world.Run(10f);
+            var start = animal.Position;
+
+            flyer.Position = start + (Vector2.up * 8f);
+            _world.Run(20f);
+            Assert.That(animal.Position, Is.EqualTo(start));
+            Assert.That(_world.Story.HasFlag(StoryFlags.CaptureLessonDone), Is.False);
+
+            flyer.Position = animal.Position + Vector2.up;
+            _world.Run(9.98f);
+            Assert.That(animal.Position, Is.EqualTo(start));
+            Assert.That(_world.Story.HasFlag(StoryFlags.CaptureLessonDone), Is.False);
+            _world.Step();
+            Assert.That(_world.Story.HasFlag(StoryFlags.CaptureLessonDone), Is.True);
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, true)]
+        public void CaptureLesson_BeforeMooringOrAfterLearning_DriftmothKeepsSwimming(bool isMoored, bool hasLearned)
+        {
+            if (isMoored)
+            {
+                _world.Story.Reach(GameIds.MilestoneMoored);
+            }
+            if (hasLearned)
+            {
+                _world.Story.SetFlag(StoryFlags.CaptureLessonDone);
+            }
+            _world.AddPlayer(10f, 22f);
+            _world.StartTrip(CreatureTestWorld.Belt(CreatureTestWorld.Site("DL-G01", 10f, 20f, 1)));
+            var animal = _world.Animal(0);
+            var start = animal.Position;
+            animal.SetMode(CreatureMode.Fleeing, 1f);
+            _world.Step();
+
+            Assert.That(animal.Position, Is.Not.EqualTo(start));
         }
 
         private Creature StartEel(Vector2 player, params MapSolid[] solids)

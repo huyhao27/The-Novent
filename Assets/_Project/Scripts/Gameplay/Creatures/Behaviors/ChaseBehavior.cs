@@ -24,9 +24,10 @@ namespace Novent.Gameplay.Creatures
             }
             var prey = creature.Awareness.Target.Position;
             var isInSight = context.Geometry.HasLineOfSight(creature.Body.Position, prey);
-            if (isInSight && Vector2.Distance(creature.Body.Position, prey) <= context.Settings.StandOffDistance)
+            if (isInSight && !context.Navigation.IsInsideAirlock(prey, creature.Body.Radius)
+                && Vector2.Distance(creature.Body.Position, prey) <= context.Settings.StandOffDistance)
             {
-                creature.Motor.Circle(prey, context.Geometry, deltaTime);
+                creature.Motor.Circle(prey, context.Navigation.Geometry, deltaTime);
             }
             else
             {

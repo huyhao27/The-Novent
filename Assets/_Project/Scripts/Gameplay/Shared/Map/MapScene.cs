@@ -19,6 +19,9 @@ namespace Novent.Gameplay.Shared.Map
         /// <summary>The station's airlock, what distance from the station is measured from; null in Cinder.</summary>
         public Vector2? AirlockPoint { get; set; }
 
+        /// <summary>Airlock clearance for free Driftlife, u; zero where there is no exclusion.</summary>
+        public float CreatureEmberRadius { get; set; }
+
         /// <summary>Safe corridor by the station where a trip ends; null in Cinder.</summary>
         public Rect? ReturnArea { get; set; }
 

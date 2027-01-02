@@ -154,7 +154,10 @@ namespace Novent.Tests.Gameplay.Chapter
                     Expedition.Step(Expedition.PumpFullSeconds);
                 }
             }
-            Requests.Send(new StartTripRequest());
+            foreach (var player in Session.Players)
+            {
+                Requests.Deliver(player, new StartTripRequest());
+            }
             Step(FakeTripMap.Outside);
         }
 

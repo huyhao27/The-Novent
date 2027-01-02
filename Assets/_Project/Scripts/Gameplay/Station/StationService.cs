@@ -121,7 +121,8 @@ namespace Novent.Gameplay.Station
         private bool CanRepair(RoomDef room)
         {
             return _repairable?.Contains(room.Id)
-                ?? (room.RequiredMilestoneId == null || _story.HasReached(room.RequiredMilestoneId));
+                ?? ((room.RequiredMilestoneId == null || _story.HasReached(room.RequiredMilestoneId))
+                    && (room.Id != GameIds.RoomEngine || _story.HasReached(GameIds.MilestoneFirstCall)));
         }
 
         public void Dispose()

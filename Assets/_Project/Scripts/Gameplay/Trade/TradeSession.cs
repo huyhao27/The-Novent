@@ -364,13 +364,12 @@ namespace Novent.Gameplay.Trade
             }
         }
 
-        /// <summary>A player left: their product goes back to the counter, or the stash when it is full.</summary>
-        public void Release(PlayerId player)
+        /// <summary>Stops a departing player's work and returns their product unless their seat is held.</summary>
+        public void Release(PlayerId player, bool keepProduct = false)
         {
             _soundHolds.Stop(player, out _, out _);
             StopWork(player, true);
-            var hand = _state.Hand(player);
-            if (hand == null)
+            if (keepProduct || _state.Hand(player) == null)
             {
                 return;
             }

@@ -38,7 +38,7 @@ namespace Novent.Tests.Gameplay.Trade
         public ITradeRandom RandomOverride;
         public ITradeRandom ServiceRandomOverride;
 
-        public TradeRig(INetSession session = null, IRemoteWalkers remoteWalkers = null, bool clearEvents = true)
+        public TradeRig(INetSession session = null, IRemoteWalkers remoteWalkers = null, bool clearEvents = true, Func<double> clock = null)
         {
             if (clearEvents)
             {
@@ -48,7 +48,7 @@ namespace Novent.Tests.Gameplay.Trade
             var settings = new TradeSettings();
             Trade = new TradeService(Requests, Content, Storage, Crew, Crew, Crew, Save,
                 () => session, _ => RandomOverride ?? Random, _ => ServiceRandomOverride ?? ServiceRandom,
-                _ => ProfessionRandom, settings);
+                _ => ProfessionRandom, settings, clock);
             Trade.Presence = new PortControls(Trade, Walker, Interactions, Commands, Requests, settings, Trade.Balance, remoteWalkers);
             EventBus<TradeEndedEvent>.Subscribe(Ended.Add);
         }

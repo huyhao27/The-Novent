@@ -28,6 +28,9 @@ namespace Novent.Gameplay.Map.Scenes
         private const double HazardPhaseStep = 0.37;
         // The remains wait beside the core, clear of its collider.
         private const double BossRemainsOffset = 2.5;
+        // Clearance used by the web's boss-loot placement and its room search.
+        private const float BossLootClearance = 0.5f;
+        private const float BossLootSearchStep = 0.2f;
 
         private readonly MapData _data;
         private readonly BeltGenerator _generator;
@@ -106,11 +109,11 @@ namespace Novent.Gameplay.Map.Scenes
             };
         }
 
-        /// <summary>The boss room's box and the boss's remains, which appear where it fell.</summary>
+        /// <summary>The boss room's box and loot, with the loot in clear water near the fall.</summary>
         public IReadOnlyList<MapNode> BuildBossLoot(uint seed, Vector2 position, Func<string, bool> isHome)
         {
             return _nodes.CreateBossLoot(
-                seed, NodeFactory.BossBox(_data.Cinder), new MapPoint(position.x, position.y), true, isHome);
+                seed, NodeFactory.BossBox(_data.Cinder), ClearBossLootPosition(position), true, isHome);
         }
 
         /// <summary>The same when the boss fell on an earlier trip: only the core is left of it, until it is home.</summary>
@@ -119,6 +122,48 @@ namespace Novent.Gameplay.Map.Scenes
             MapPoint core = _data.Cinder.Prop("CORE").Position;
             return _nodes.CreateBossLoot(
                 seed, NodeFactory.BossBox(_data.Cinder), new MapPoint(core.X - BossRemainsOffset, core.Z), false, isHome);
+        }
+
+        private MapPoint ClearBossLootPosition(Vector2 preferred)
+        {
+            CinderData cinder = _data.Cinder;
+            Rect room = cinder.Zones.Find(zone => zone.Id == "C6").Area.ToRect();
+            List<MapSolid> solids = cinder.Solids.ConvertAll(solid => solid.ToSolid());
+            var geometry = new MapGeometry(solids, room);
+            MapSolid pillar = solids.Find(solid => solid.Id == "CINDER:CORE" && solid.IsCircle);
+            if (Fits(preferred))
+            {
+                return new MapPoint(preferred.x, preferred.y);
+            }
+
+            Vector2 best = preferred;
+            float bestDistance = float.PositiveInfinity;
+            for (float x = room.xMin + BossLootClearance; x < room.xMax; x += BossLootSearchStep)
+            {
+                for (float z = room.yMin + BossLootClearance; z < room.yMax; z += BossLootSearchStep)
+                {
+                    var point = new Vector2(x, z);
+                    float distance = (point - preferred).sqrMagnitude;
+                    if (distance < bestDistance && Fits(point))
+                    {
+                        best = point;
+                        bestDistance = distance;
+                    }
+                }
+            }
+            return new MapPoint(best.x, best.y);
+
+            bool Fits(Vector2 point)
+            {
+                if (!geometry.IsFree(point, BossLootClearance))
+                {
+                    return false;
+                }
+                // The camera looks along +X/+Z. Avoid the pillar's silhouette on its far side.
+                Vector2 offset = pillar == null ? Vector2.zero : point - pillar.Center;
+                return pillar == null || offset.x + offset.y <= 0f
+                    || Mathf.Abs(offset.x - offset.y) / Mathf.Sqrt(2f) >= pillar.Radius + BossLootClearance;
+            }
         }
 
         private static IReadOnlyList<DoorSocket> SocketsOf(List<MapSolid> doors, List<MapSolid> solids)
@@ -173,6 +218,7 @@ namespace Novent.Gameplay.Map.Scenes
                 Geometry = new MapGeometry(solids.ConvertAll(solid => solid.ToSolid()), belt.Bounds.ToRect()),
                 Spawn = belt.PlayerStart.ToVector(),
                 AirlockPoint = belt.PlayerStart.ToVector(),
+                CreatureEmberRadius = (float)belt.Spawns.CreaturePlacement.EmberRadius,
                 SpawnFacingDegrees = (float)belt.PlayerFacingDegrees,
                 ReturnArea = belt.Corridor.ToRect(),
                 Outline = belt.Outline.ToPoints(),
@@ -198,13 +244,14 @@ namespace Novent.Gameplay.Map.Scenes
         {
             List<MapMark> marks = _data.Belt.Places.ConvertAll(place =>
             {
-                string kind = place.PocketId == null ? place.Kind
-                    : plan.OpenPockets.Contains(place.PocketId) ? "PocketOpen" : "PocketClosed";
+                string kind = place.Pocket == null ? place.Kind
+                    : plan.OpenPockets.Contains(place.Pocket.Id) ? "PocketOpen" : "PocketClosed";
                 var center = new MapPoint((place.From.X + place.To.X) / 2, (place.From.Z + place.To.Z) / 2);
                 // A long place is measured from its middle, so the radius grows by half its length.
                 double radius = place.DiscoveryRadius > 0 ? place.DiscoveryRadius + center.DistanceTo(place.To) : 0;
                 return new MapMark(place.Id, kind, center.ToVector(), Vector2.zero, 0f, 0f, place.Name, place.Note,
-                    (float)radius, place.From.ToVector(), place.To.ToVector());
+                    (float)radius, place.From.ToVector(), place.To.ToVector(),
+                    place.Pocket?.Mouths.ConvertAll(mouth => mouth.Center.ToVector()));
             });
             marks.AddRange(plan.Sights.ConvertAll(sight => new MapMark(
                 sight.Id,

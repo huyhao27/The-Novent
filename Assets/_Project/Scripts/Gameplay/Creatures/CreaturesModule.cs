@@ -15,6 +15,7 @@ using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Simulation;
 using Novent.Gameplay.Shared.Story;
+using Novent.Gameplay.Shared.Storage;
 using UnityEngine;
 
 namespace Novent.Gameplay.Creatures
@@ -25,8 +26,8 @@ namespace Novent.Gameplay.Creatures
     {
         private static readonly Type[] s_required =
         {
-            typeof(IContentDatabase), typeof(IFlyers), typeof(IStory), typeof(INetSession),
-            typeof(IRequestChannel), typeof(IEquipment), typeof(ISimulation), typeof(IExpedition), typeof(SaveService)
+            typeof(IContentDatabase), typeof(IFlyers), typeof(IStoryAuthority), typeof(INetSession),
+            typeof(IRequestChannel), typeof(IEquipment), typeof(ISimulation), typeof(IExpedition), typeof(SaveService), typeof(IStorage)
         };
 
         [Tooltip("Empty = default settings.")]
@@ -45,11 +46,12 @@ namespace Novent.Gameplay.Creatures
             _system = new CreatureSystem(
                 Services.Get<IContentDatabase>(),
                 Services.Get<IFlyers>(),
-                Services.Get<IStory>(),
+                Services.Get<IStoryAuthority>(),
                 () => Services.Get<INetSession>(),
                 settings,
                 BehaviorRegistry.CreateDefault(),
-                expedition.IsHome);
+                expedition.IsHome,
+                Services.Get<IStorage>());
             _bossRetries = new WorldSection<BossRetrySaveData>(Services.Get<SaveService>(), "bossRetries",
                 _system.CaptureBossRetries, _system.RestoreBossRetries);
             EventBus<TripEndedEvent>.Subscribe(HandleTripEnded);

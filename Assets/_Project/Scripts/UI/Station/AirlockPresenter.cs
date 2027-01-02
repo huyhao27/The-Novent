@@ -135,12 +135,13 @@ namespace Novent.UI.Station
             for (var i = 0; i < players.Count; i++)
             {
                 var player = players[i];
-                if (player != _player() && _oxygen.OxygenOf(player).IsPumping)
+                var status = _oxygen.OxygenOf(player);
+                if ((players.Count > 1 && status.IsReadyToDepart) || (player != _player() && status.IsPumping))
                 {
                     model.Lines.Add(new ItemModel
                     {
                         Id = player.ToString(),
-                        Title = Text.Get("ui.airlock.pumping", i + 1)
+                        Title = Text.Get(status.IsReadyToDepart ? "ui.airlock.ready" : "ui.airlock.pumping", i + 1)
                     });
                 }
             }
@@ -157,14 +158,16 @@ namespace Novent.UI.Station
                 _isPumping = false;
             }
             var tap = _isTapToHold();
+            var canCancel = players.Count > 1 && tank.IsReadyToDepart;
             model.Primary = new ActionModel
             {
-                Text = Text.Get(tank.IsFull ? (isNight ? "ui.airlock.go-night" : "ui.airlock.go")
+                Text = Text.Get(canCancel ? "ui.trade-menu.cancel-ready"
+                    : tank.IsFull ? (isNight ? "ui.airlock.go-night" : "ui.airlock.go")
                     : _isPumping && tap ? "ui.airlock.stop-pump"
                     : tap ? "ui.airlock.tap-pump" : "ui.airlock.hold-pump"),
                 IsEnabled = verdict.IsOk,
                 Reason = Text.Reason(verdict),
-                Pressed = tank.IsFull ? Ready : TogglePump,
+                Pressed = canCancel ? CancelReady : tank.IsFull ? Ready : TogglePump,
                 PointerHeld = !tank.IsFull && !tap ? StartPump : null,
                 PointerReleased = !tank.IsFull && !tap ? StopPump : null,
                 Progress = tank.IsFull ? null : PumpedShare
@@ -201,6 +204,12 @@ namespace Novent.UI.Station
                 _isPumping = false;
                 _requests.Send(new PumpOxygenRequest { DepartWhenFull = true });
             }
+        }
+
+        private void CancelReady()
+        {
+            CancelDeparture();
+            Host.Refresh();
         }
 
         private void Ready()

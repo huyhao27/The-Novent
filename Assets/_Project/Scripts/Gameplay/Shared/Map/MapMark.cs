@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Novent.Gameplay.Shared.Map
@@ -16,7 +17,8 @@ namespace Novent.Gameplay.Shared.Map
             string note = null,
             float discoveryRadius = 0f,
             Vector2? pathStart = null,
-            Vector2? pathEnd = null)
+            Vector2? pathEnd = null,
+            IReadOnlyList<Vector2> pocketMouths = null)
         {
             Id = id;
             Kind = kind;
@@ -29,6 +31,7 @@ namespace Novent.Gameplay.Shared.Map
             DiscoveryRadius = discoveryRadius;
             PathStart = pathStart ?? position;
             PathEnd = pathEnd ?? position;
+            PocketMouths = pocketMouths;
         }
 
         public string Id { get; }
@@ -51,6 +54,9 @@ namespace Novent.Gameplay.Shared.Map
 
         /// <summary>The map screen names the place once someone came this close, u; 0 = always known.</summary>
         public float DiscoveryRadius { get; }
+
+        /// <summary>Points that uncover this pocket; null for other marks.</summary>
+        public IReadOnlyList<Vector2> PocketMouths { get; }
 
         public Vector2 PathStart { get; }
         public Vector2 PathEnd { get; }

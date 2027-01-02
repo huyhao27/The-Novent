@@ -10,6 +10,7 @@ using Novent.Gameplay.Shared.Content;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Story;
 using Novent.Gameplay.Shared.Trade;
+using static Novent.Gameplay.Story.StorySaveData;
 
 namespace Novent.Gameplay.Story
 {
@@ -32,9 +33,7 @@ namespace Novent.Gameplay.Story
         private readonly HashSet<string> _flags = new();
         private readonly List<string> _scenes = new();
         private readonly SceneQueue _hostScenes = new();
-        // PlayerId belongs to the profile's seat book, so reconnecting with a new connection keeps this queue.
-        private readonly Dictionary<PlayerId, SceneQueue> _guestScenes = new();
-        private readonly HashSet<PlayerId> _chapterEndAudience = new();
+        private readonly Dictionary<string, SceneQueue> _guestScenes = new();
         private readonly HashSet<string> _finishedOnGuest = new();
         private INetSession _hostSession;
         private string _worldStoryId;
@@ -47,6 +46,30 @@ namespace Novent.Gameplay.Story
         {
             private readonly List<(string Id, bool IsVip)> _pending = new();
             private readonly HashSet<string> _offered = new();
+
+            public ChapterReadState ChapterEnd { get; set; }
+
+            public PlayerScenes Capture(string profile)
+            {
+                var data = new PlayerScenes { Profile = profile, ChapterEnd = ChapterEnd };
+                foreach (var scene in _pending)
+                {
+                    data.Pending.Add(new PendingScene { Id = scene.Id, IsVip = scene.IsVip });
+                }
+                data.Seen.AddRange(_offered);
+                data.Seen.RemoveAll(id => _pending.Exists(scene => scene.Id == id));
+                return data;
+            }
+
+            public void Restore(PlayerScenes data)
+            {
+                foreach (var scene in data.Pending)
+                {
+                    Add(scene.Id, scene.IsVip);
+                }
+                _offered.UnionWith(data.Seen);
+                ChapterEnd = data.ChapterEnd;
+            }
 
             public (string Id, bool IsVip) Next(bool isSolo = false)
             {
@@ -88,6 +111,7 @@ namespace Novent.Gameplay.Story
             {
                 _pending.Clear();
                 _offered.Clear();
+                ChapterEnd = ChapterReadState.Unoffered;
             }
         }
 
@@ -162,7 +186,7 @@ namespace Novent.Gameplay.Story
 
         public bool HasPendingChapterEnd => !IsHost || _isMirrored ? _hasMirrorChapterEnd && !_hasFinishedMirrorChapterEnd
             : HasReached(GameIds.MilestoneChapterEnd)
-                && _chapterEndAudience.Contains(_session()?.LocalPlayer ?? PlayerId.Local);
+                && _hostScenes.ChapterEnd == ChapterReadState.Pending;
 
         public void RememberSceneFinished(string sceneId)
         {
@@ -234,13 +258,16 @@ namespace Novent.Gameplay.Story
             if (milestoneId == GameIds.MilestoneChapterEnd)
             {
                 var session = RefreshAudience();
-                if (session == null)
+                _hostScenes.ChapterEnd = ChapterReadState.Pending;
+                if (session != null)
                 {
-                    _chapterEndAudience.Add(PlayerId.Local);
-                }
-                else
-                {
-                    _chapterEndAudience.UnionWith(session.Players);
+                    foreach (var player in session.Players)
+                    {
+                        if (player != session.LocalPlayer)
+                        {
+                            GuestQueue(ProfileOf(session, player)).ChapterEnd = ChapterReadState.Pending;
+                        }
+                    }
                 }
             }
             Announce();
@@ -277,11 +304,22 @@ namespace Novent.Gameplay.Story
 
         public StorySaveData Capture()
         {
+            var session = RefreshAudience();
+            RestoreHostVipScene();
+            var profiles = new List<PlayerScenes>
+            {
+                _hostScenes.Capture(ProfileOf(session, session?.LocalPlayer ?? PlayerId.Local))
+            };
+            foreach (var (profile, queue) in _guestScenes)
+            {
+                profiles.Add(queue.Capture(profile));
+            }
             return new StorySaveData
             {
                 Milestones = new List<string>(_reached),
                 Flags = new List<string>(_flags),
-                Scenes = new List<string>(_scenes)
+                Scenes = new List<string>(_scenes),
+                Profiles = profiles
             };
         }
 
@@ -293,7 +331,6 @@ namespace Novent.Gameplay.Story
             _worldStoryId = Guid.NewGuid().ToString("N");
             _guestScenes.Clear();
             _hostScenes.Clear();
-            _chapterEndAudience.Clear();
             _reached.Clear();
             _flags.Clear();
             _scenes.Clear();
@@ -310,17 +347,30 @@ namespace Novent.Gameplay.Story
                 {
                     _flags.Add(StoryFlags.TikkoDrawing);
                 }
-                foreach (var sceneId in data.Scenes)
+                if (data.Profiles is { Count: > 0 })
                 {
-                    if (sceneId != GameIds.MilestoneFirstOrder || HasReached(GameIds.MilestoneLinh))
+                    _scenes.AddRange(data.Scenes);
+                    var hostProfile = ProfileOf(_hostSession, _hostSession?.LocalPlayer ?? PlayerId.Local);
+                    foreach (var player in data.Profiles)
                     {
-                        Enqueue(sceneId, hostOnly: true);
+                        var queue = player.Profile == hostProfile ? _hostScenes : GuestQueue(player.Profile);
+                        queue.Restore(player);
                     }
                 }
-            }
-            if (HasReached(GameIds.MilestoneChapterEnd) && !HasFlag(StoryFlags.ChapterEndSeen))
-            {
-                _chapterEndAudience.Add(_session()?.LocalPlayer ?? PlayerId.Local);
+                else
+                {
+                    foreach (var sceneId in data.Scenes)
+                    {
+                        if (sceneId != GameIds.MilestoneFirstOrder || HasReached(GameIds.MilestoneLinh))
+                        {
+                            Enqueue(sceneId, hostOnly: true);
+                        }
+                    }
+                    if (HasReached(GameIds.MilestoneChapterEnd) && !HasFlag(StoryFlags.ChapterEndSeen))
+                    {
+                        _hostScenes.ChapterEnd = ChapterReadState.Pending;
+                    }
+                }
             }
             FindCurrentMilestone();
             Announce();
@@ -333,7 +383,7 @@ namespace Novent.Gameplay.Story
             _flags.Clear();
             _scenes.Clear();
             _hostScenes.Clear();
-            _chapterEndAudience.Clear();
+            _guestScenes.Clear();
             _mirrorScene = null;
             _hasMirrorChapterEnd = false;
             _isMirrored = false;
@@ -348,8 +398,9 @@ namespace Novent.Gameplay.Story
             Write(writer, _reached);
             Write(writer, _flags);
             Write(writer, _scenes);
-            writer.Write(_guestScenes.TryGetValue(player, out var queue) ? queue.Next().Id ?? "" : "");
-            writer.Write(_chapterEndAudience.Contains(player));
+            var queue = QueueOf(_hostSession, player);
+            writer.Write(queue?.Next().Id ?? "");
+            writer.Write(queue?.ChapterEnd == ChapterReadState.Pending);
         }
 
         public void ReadSync(BinaryReader reader)
@@ -481,15 +532,8 @@ namespace Novent.Gameplay.Story
             var session = _session();
             if (_hostSession != session)
             {
-                var wasEligible = _chapterEndAudience.Contains(_hostSession?.LocalPlayer ?? PlayerId.Local);
                 _hostSession = session;
                 _worldStoryId = Guid.NewGuid().ToString("N");
-                _guestScenes.Clear();
-                _chapterEndAudience.Clear();
-                if (wasEligible)
-                {
-                    _chapterEndAudience.Add(session?.LocalPlayer ?? PlayerId.Local);
-                }
             }
             return session;
         }
@@ -508,12 +552,24 @@ namespace Novent.Gameplay.Story
                 {
                     continue;
                 }
-                if (!_guestScenes.TryGetValue(player, out var queue))
-                {
-                    _guestScenes[player] = queue = new SceneQueue();
-                }
-                queue.Add(sceneId, isVip);
+                GuestQueue(ProfileOf(session, player)).Add(sceneId, isVip);
             }
+        }
+
+        private static string ProfileOf(INetSession session, PlayerId player) =>
+            (session as IPlayerProfiles)?.ProfileOf(player) ?? player.ToString();
+
+        private SceneQueue QueueOf(INetSession session, PlayerId player) =>
+            player == (session?.LocalPlayer ?? PlayerId.Local) ? _hostScenes
+                : _guestScenes.GetValueOrDefault(ProfileOf(session, player));
+
+        private SceneQueue GuestQueue(string profile)
+        {
+            if (!_guestScenes.TryGetValue(profile, out var queue))
+            {
+                _guestScenes[profile] = queue = new SceneQueue();
+            }
+            return queue;
         }
 
         private void RestoreHostVipScene()
@@ -579,7 +635,7 @@ namespace Novent.Gameplay.Story
             {
                 RestoreHostVipScene();
             }
-            var queue = isLocal ? _hostScenes : _guestScenes.GetValueOrDefault(sender);
+            var queue = QueueOf(session, sender);
             var sceneId = request.SceneId;
             var isSolo = INetSession.IsAlone(session) && _guestScenes.Count == 0;
             if (sceneId == null || queue == null || queue.Next(isSolo).Id != sceneId)
@@ -629,10 +685,14 @@ namespace Novent.Gameplay.Story
             }
             var session = RefreshAudience();
             if ((session == null || session.Players.Contains(sender))
-                && _chapterEndAudience.Remove(sender) && !HasFlag(StoryFlags.ChapterEndSeen))
+                && QueueOf(session, sender) is { ChapterEnd: ChapterReadState.Pending } queue)
             {
-                SetFlag(StoryFlags.ChapterEndSeen);
-                EventBus<CheckpointReachedEvent>.Publish(new CheckpointReachedEvent());
+                queue.ChapterEnd = ChapterReadState.Seen;
+                if (!HasFlag(StoryFlags.ChapterEndSeen))
+                {
+                    SetFlag(StoryFlags.ChapterEndSeen);
+                    EventBus<CheckpointReachedEvent>.Publish(new CheckpointReachedEvent());
+                }
             }
         }
     }

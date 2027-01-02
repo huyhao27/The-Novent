@@ -97,7 +97,9 @@ namespace Novent.Gameplay.Creatures
         /// <summary>Calm and far from every player: it is not stepped until someone comes near or it is disturbed.</summary>
         public bool IsAsleep { get; private set; }
 
-        public bool CanBePushed => !IsAsleep && !IsStunned && !Attacks.Run.IsRunning;
+        internal bool IsCaptureLessonTarget { get; set; }
+
+        public bool CanBePushed => !IsCaptureLessonTarget && !IsAsleep && !IsStunned && !Attacks.Run.IsRunning;
 
         /// <summary>Swimming in formation behind this one; null = on its own.</summary>
         public Creature Leader { get; private set; }
@@ -172,6 +174,7 @@ namespace Novent.Gameplay.Creatures
         {
             Holder = holder;
             _heldSeconds = 0f;
+            Motor.Restart();
             // A caught animal starts nothing new; a rush already under way runs out.
             if (Attacks.Run.Phase == AttackPhase.Telegraph)
             {
@@ -182,6 +185,7 @@ namespace Novent.Gameplay.Creatures
         public void Release()
         {
             Holder = null;
+            Motor.Restart();
         }
 
         /// <summary>It left the map: dead or in someone's Cargo.</summary>
@@ -224,7 +228,14 @@ namespace Novent.Gameplay.Creatures
             else
             {
                 ModeSeconds = StepTimer.CountDown(ModeSeconds, deltaTime);
-                Species.Think(this, context, deltaTime);
+                if (IsCaptureLessonTarget)
+                {
+                    Body.Stop();
+                }
+                else
+                {
+                    Species.Think(this, context, deltaTime);
+                }
             }
 
             if (Group.Confinement.HasValue)

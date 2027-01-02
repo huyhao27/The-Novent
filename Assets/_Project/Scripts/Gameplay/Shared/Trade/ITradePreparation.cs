@@ -13,5 +13,6 @@ namespace Novent.Gameplay.Shared.Trade
         int SkipRevision { get; }
         bool IsSkipPending { get; }
         bool HasVotedToSkip { get; }
+        bool IsReadyToSleep { get; }
     }
 }

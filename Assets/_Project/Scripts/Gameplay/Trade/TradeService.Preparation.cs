@@ -14,12 +14,14 @@ namespace Novent.Gameplay.Trade
         private readonly HashSet<PlayerId> _skipYes = new();
         private MenuLine[] _draft;
         private int _preparationDay;
+        private DayPhase _preparationPhase;
         private int _menuRevision;
         private int _skipRevision;
         private bool _isCoopSession;
         private int _previousCrewCount;
 
         public Func<PlayerId, bool> IsAtStation { get; set; }
+        public Func<PlayerId, bool> CanReachBed { get; set; }
         public Func<bool> IsPortScene { get; set; }
 
         public bool IsCoop => !_net().IsHost || _net().Players.Count > 1;
@@ -31,6 +33,7 @@ namespace Novent.Gameplay.Trade
         public int SkipRevision => _skipRevision;
         public bool IsSkipPending => _skipYes.Count > 0;
         public bool HasVotedToSkip => _skipYes.Contains(_net().LocalPlayer);
+        public bool IsReadyToSleep => _preparationPhase == DayPhase.Sleep && HasVotedToSkip;
 
         private bool IsMember(PlayerId player)
         {
@@ -133,13 +136,24 @@ namespace Novent.Gameplay.Trade
 
         private void HandleSkipVote(PlayerId sender, VoteSkipEveningRequest request)
         {
-            if (!MayVote(sender, request.Day) || request.Revision != _skipRevision || !_day.CheckSkip().IsOk)
+            var canVote = request.IsSleep
+                ? IsMember(sender) && request.Day == _day.Day && _day.Phase == DayPhase.Sleep
+                    && (!request.IsYes || (!IsRunning && _day.CheckSleep().IsOk && CanReachBed?.Invoke(sender) != false))
+                : MayVote(sender, request.Day) && _day.CheckSkip().IsOk;
+            if (!canVote || (!request.IsSleep && request.Revision != _skipRevision))
             {
                 return;
             }
             if (!request.IsYes)
             {
-                if (IsSkipPending)
+                if (request.IsSleep)
+                {
+                    if (_preparationPhase == DayPhase.Sleep && _skipYes.Remove(sender))
+                    {
+                        PublishPreparation();
+                    }
+                }
+                else if (IsSkipPending)
                 {
                     _skipYes.Clear();
                     _skipRevision++;
@@ -147,7 +161,19 @@ namespace Novent.Gameplay.Trade
                 }
                 return;
             }
-            EnsureDraft();
+            if (request.IsSleep)
+            {
+                if (_preparationPhase != DayPhase.Sleep || _preparationDay != _day.Day)
+                {
+                    ResetPreparation();
+                    _preparationDay = _day.Day;
+                    _preparationPhase = DayPhase.Sleep;
+                }
+            }
+            else
+            {
+                EnsureDraft();
+            }
             _ready.Clear();
             _skipYes.Add(sender);
             StepPreparation();
@@ -156,10 +182,11 @@ namespace Novent.Gameplay.Trade
 
         private void EnsureDraft()
         {
-            if (_preparationDay != _day.Day)
+            if (_preparationDay != _day.Day || _preparationPhase != DayPhase.Evening)
             {
                 ResetPreparation();
                 _preparationDay = _day.Day;
+                _preparationPhase = DayPhase.Evening;
             }
             if (_draft != null)
             {
@@ -173,7 +200,9 @@ namespace Novent.Gameplay.Trade
 
         private void StepPreparation()
         {
-            if (_day.Phase != DayPhase.Evening || _session != null)
+            var isSleep = _day.Phase == DayPhase.Sleep;
+            if (_session != null || (isSleep ? _preparationPhase != DayPhase.Sleep || _preparationDay != _day.Day
+                : _day.Phase != DayPhase.Evening))
             {
                 if (_draft != null || IsSkipPending)
                 {
@@ -181,13 +210,17 @@ namespace Novent.Gameplay.Trade
                 }
                 return;
             }
-            if (!IsCoop && _ready.Count == 0 && !IsSkipPending)
+            if (isSleep ? !IsSkipPending : !IsCoop && _ready.Count == 0 && !IsSkipPending)
             {
                 return;
             }
-            EnsureDraft();
+            if (!isSleep)
+            {
+                EnsureDraft();
+            }
             var removedReady = _ready.RemoveWhere(player => !IsMember(player));
-            var removedSkip = _skipYes.RemoveWhere(player => !IsMember(player));
+            var removedSkip = _skipYes.RemoveWhere(player => !IsMember(player)
+                || isSleep && CanReachBed?.Invoke(player) == false);
             if (removedSkip > 0 && !IsSkipPending)
             {
                 _skipRevision++;
@@ -203,12 +236,19 @@ namespace Novent.Gameplay.Trade
             {
                 return;
             }
-            if (_skipYes.Count == count && _day.CheckSkip().IsOk && !IsRunning)
+            if (_skipYes.Count == count && (isSleep ? _day.CheckSleep() : _day.CheckSkip()).IsOk && !IsRunning)
             {
                 ResetPreparation();
-                _day.CompletePhase();
+                if (isSleep)
+                {
+                    _day.CompleteSleep();
+                }
+                else
+                {
+                    _day.CompletePhase();
+                }
             }
-            else if (_ready.Count == count)
+            else if (!isSleep && _ready.Count == count)
             {
                 if (!TryOpen(_draft))
                 {

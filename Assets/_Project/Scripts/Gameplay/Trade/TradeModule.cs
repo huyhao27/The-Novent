@@ -72,6 +72,8 @@ namespace Novent.Gameplay.Trade
                 Services.TryGet(out IStationAccess access) ? access.CheckInside() : Verdict.Ok;
             _service.IsAtStation = player => !Services.TryGet<IStationAccess>(out var access)
                 || access.CheckInside(player).IsOk;
+            _service.CanReachBed = player => !Services.TryGet<IStationAccess>(out var access)
+                || access.CheckInside(player, StationRooms.CryoPods).IsOk;
             _service.IsPortScene = () => Services.TryGet<ISceneFlow>(out var flow) && flow.Current == GameScene.Port;
             Services.Register<ITrade>(_service);
             Services.Register<ITradePreparation>(_service);

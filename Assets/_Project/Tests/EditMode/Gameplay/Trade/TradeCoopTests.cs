@@ -23,13 +23,15 @@ namespace Novent.Tests.Gameplay.Trade
         private CrewSession _net;
         private CrewWalkers _walkers;
         private TradeRig _host;
+        private double _now;
 
         [SetUp]
         public void SetUp()
         {
             _net = new CrewSession(true);
             _walkers = new CrewWalkers();
-            _host = new TradeRig(_net, _walkers);
+            _now = 0d;
+            _host = new TradeRig(_net, _walkers, clock: () => _now);
             _host.Stock("RES-101", 200);
             _host.Crew.Milestones.Add(GameIds.MilestoneFirstOrder);
             _host.Trade.Step(TradeRig.Step);
@@ -176,6 +178,43 @@ namespace Novent.Tests.Gameplay.Trade
             Assert.That(_host.Crew.Phase, Is.EqualTo(DayPhase.Sleep));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Sleep_OnlyOnlinePlayersAtTheirBedsCanAdvanceTheDay(bool guestLeaves)
+        {
+            _host.Crew.CompletePhase();
+            var day = _host.Crew.Day;
+            var vote = new VoteSkipEveningRequest { Day = day, IsYes = true, IsSleep = true };
+            _host.Trade.CanReachBed = player => player != s_guest;
+            _host.Requests.Send(vote);
+            SendGuest(vote);
+
+            Assert.That(_host.Trade.IsReadyToSleep, Is.True);
+            Assert.That(_host.Crew.Day, Is.EqualTo(day));
+
+            if (guestLeaves)
+            {
+                _net.RemoveGuest();
+                Assert.That(((ISimulationSystem)_host.Trade).IsRunning, Is.True);
+                _host.Trade.Step(TradeRig.Step);
+            }
+            else
+            {
+                _host.Trade.CanReachBed = _ => true;
+                var cancel = vote;
+                cancel.IsYes = false;
+                _host.Requests.Send(cancel);
+
+                SendGuest(vote);
+                Assert.That(_host.Crew.Day, Is.EqualTo(day));
+
+                _host.Requests.Send(vote);
+            }
+
+            Assert.That(_host.Crew.Day, Is.EqualTo(day + 1));
+            Assert.That(_host.Crew.Phase, Is.EqualTo(DayPhase.Morning));
+        }
+
         [Test]
         public void Open_SoloAndDuoUseTableDemandAndSameProductPriceAndCraftTime()
         {
@@ -204,6 +243,12 @@ namespace Novent.Tests.Gameplay.Trade
             var time = session.Time;
 
             _net.RemoveGuest();
+            _now = SeatBook.HoldSeconds;
+            _host.Trade.Step(TradeRig.Step);
+            Assert.That(session.Hand(s_guest), Is.EqualTo(Product));
+            Assert.That(session.Stash.ContainsKey(Product), Is.False);
+
+            _now += TradeRig.Step;
             _host.Trade.Step(TradeRig.Step);
             _host.Trade.Step(TradeRig.Step);
 
@@ -212,6 +257,58 @@ namespace Novent.Tests.Gameplay.Trade
             Assert.That(session.Hand(s_guest), Is.Null);
             Assert.That(session.Stash[Product], Is.EqualTo(1));
             CollectionAssert.AllItemsAreNotNull(session.Counter);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Rejoin_BeforeOrAfterSeatHold_OnlyEarlyGuestKeepsProduct(bool isLate)
+        {
+            Open();
+            var session = _host.Session;
+            session.State.Hands.Add(s_guest, Product);
+
+            _net.RemoveGuest();
+            _host.Trade.Step(TradeRig.Step);
+            _now = SeatBook.HoldSeconds + (isLate ? TradeRig.Step : -TradeRig.Step);
+            _net.AddGuest();
+            _host.Trade.Step(TradeRig.Step);
+
+            Assert.That(session.Hand(s_guest), Is.EqualTo(isLate ? null : Product));
+            Assert.That(session.Counter[0], Is.EqualTo(isLate ? Product : null));
+            Assert.That(session.Counter[1], Is.Null);
+            Assert.That(session.Stash.ContainsKey(Product), Is.False);
+        }
+
+        [Test]
+        public void LeaveVoluntarily_ReturnsProductImmediately()
+        {
+            Open();
+            var session = _host.Session;
+            session.State.Hands.Add(s_guest, Product);
+
+            _net.RemoveGuest(isVoluntary: true);
+
+            Assert.That(session.Hand(s_guest), Is.Null);
+            Assert.That(session.Counter[0], Is.EqualTo(Product));
+        }
+
+        [Test]
+        public void Settle_DuringSeatHold_ReturnsProductToStorage()
+        {
+            Open();
+            var session = _host.Session;
+            session.State.Hands.Add(s_guest, Product);
+            _net.RemoveGuest();
+
+            session.State.Time = session.State.Duration;
+            _host.Trade.Step(TradeRig.Step);
+            Assert.That(_host.Session, Is.Null);
+            Assert.That(_host.Storage.Count(Product), Is.EqualTo(1));
+
+            _now = SeatBook.HoldSeconds + TradeRig.Step;
+            _net.AddGuest();
+            _host.Trade.Step(TradeRig.Step);
+            Assert.That(_host.Storage.Count(Product), Is.EqualTo(1));
         }
 
         [Test]
@@ -407,10 +504,26 @@ namespace Novent.Tests.Gameplay.Trade
             public PlayerId LocalPlayer => IsHost ? PlayerId.Local : s_guest;
             public IReadOnlyList<PlayerId> Players => _players;
             public int WorldSeed => 7;
-            public event Action<PlayerId> PlayerJoined { add { } remove { } }
-            public event Action<PlayerId> PlayerLeft { add { } remove { } }
+            public event Action<PlayerId> PlayerJoined;
+            public event Action<PlayerId> PlayerLeft;
 
-            public void RemoveGuest() => _players.Remove(s_guest);
+            private bool _isVoluntary;
+
+            public bool IsLeavingVoluntarily(PlayerId player) => player == s_guest && _isVoluntary;
+
+            public void RemoveGuest(bool isVoluntary = false)
+            {
+                _isVoluntary = isVoluntary;
+                _players.Remove(s_guest);
+                PlayerLeft?.Invoke(s_guest);
+                _isVoluntary = false;
+            }
+
+            public void AddGuest()
+            {
+                _players.Add(s_guest);
+                PlayerJoined?.Invoke(s_guest);
+            }
         }
 
         private sealed class CrewWalkers : IRemoteWalkers

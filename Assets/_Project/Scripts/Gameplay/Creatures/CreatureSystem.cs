@@ -27,9 +27,14 @@ namespace Novent.Gameplay.Creatures
         private const string RandomStream = "creatures";
         private const string ScalingTable = "CombatScalingProfile";
         private const string BossHpScaleField = "BossHPScale";
+        // Web 164, creature/index.mjs: DAY_BAT.
+        private const string CaptureLessonSpecies = "DL-G01";
+        private const float CaptureLessonRange = 7f;
+        private const float CaptureLessonSeconds = 20f;
 
         private readonly IContentDatabase _content;
-        private readonly IStory _story;
+        private readonly IStoryAuthority _story;
+        private readonly IStorage _storage;
         private readonly Func<INetSession> _session;
         private readonly CreaturesSettings _settings;
         private readonly FlyerTargets _targets;
@@ -41,6 +46,8 @@ namespace Novent.Gameplay.Creatures
         private CreatureSpace _current;
         private bool _wasFightingAtTripEnd;
         private float _stepSeconds;
+        private Creature _captureLesson;
+        private double _captureLessonTimeLeft;
 
         // Client side: what the host last said is alive here.
         private readonly Dictionary<string, CreatureMirror> _mirrors = new();
@@ -64,11 +71,12 @@ namespace Novent.Gameplay.Creatures
         private readonly List<ICreature> _near = new();
 
         /// <param name="session">Read on every use: hosting and joining replace the session.</param>
-        public CreatureSystem(IContentDatabase content, IFlyers flyers, IStory story, Func<INetSession> session,
-            CreaturesSettings settings, BehaviorRegistry behaviors, Predicate<PlayerId> isHome = null)
+        public CreatureSystem(IContentDatabase content, IFlyers flyers, IStoryAuthority story, Func<INetSession> session,
+            CreaturesSettings settings, BehaviorRegistry behaviors, Predicate<PlayerId> isHome = null, IStorage storage = null)
         {
             _content = content;
             _story = story;
+            _storage = storage;
             _session = session;
             _settings = settings;
             _flyers = flyers;
@@ -148,6 +156,10 @@ namespace Novent.Gameplay.Creatures
                 return;
             }
 
+            if (_captureLesson != null)
+            {
+                _captureLesson.IsCaptureLessonTarget = false;
+            }
             _current?.ReleaseAll();
             if (!_spaces.TryGetValue(scene.Id, out _current))
             {
@@ -164,6 +176,7 @@ namespace Novent.Gameplay.Creatures
             {
                 _wasFightingAtTripEnd |= space.Boss?.IsFighting == true;
             }
+            _captureLesson = null;
             _trip = null;
             _spaces.Clear();
             _current = null;
@@ -201,12 +214,86 @@ namespace Novent.Gameplay.Creatures
             }
 
             _stepSeconds = deltaTime;
+            UpdateCaptureLesson();
             _current.Step(deltaTime);
+            // It waits for a player who flew off: only time spent beside it counts.
+            if (_captureLesson is { IsCaptureLessonTarget: true } && IsNearCaptureLesson())
+            {
+                _captureLessonTimeLeft -= deltaTime;
+                if (_captureLessonTimeLeft <= StepTimer.Tolerance)
+                {
+                    FinishCaptureLesson();
+                }
+            }
             foreach (var space in _spaces.Values)
             {
                 space.Boss?.Step(deltaTime, space == _current);
             }
             _current.KeepGroupsApart();
+        }
+
+        private void UpdateCaptureLesson()
+        {
+            if (!_story.HasReached(GameIds.MilestoneMoored) || _story.HasFlag(StoryFlags.CaptureLessonDone))
+            {
+                if (_captureLesson != null)
+                {
+                    _captureLesson.IsCaptureLessonTarget = false;
+                    _captureLesson = null;
+                }
+                return;
+            }
+            if (_captureLesson != null)
+            {
+                _captureLesson.IsCaptureLessonTarget = _current.Find(_captureLesson.Id) == _captureLesson;
+                return;
+            }
+
+            // Older worlds have no capture flag, but may already have brought a specimen home.
+            if (_story.HasFlag(StoryFlags.FirstPerfectCatch) || _storage?.Specimens.Count > 0)
+            {
+                _story.SetFlag(StoryFlags.CaptureLessonDone);
+                return;
+            }
+            var best = CaptureLessonRange * CaptureLessonRange;
+            foreach (var creature in _current.Creatures)
+            {
+                if (creature.SpeciesId != CaptureLessonSpecies || !creature.IsFree)
+                {
+                    continue;
+                }
+                var flyer = _targets.Nearest(creature.Position);
+                if (flyer == null)
+                {
+                    continue;
+                }
+                var distance = (flyer.Position - creature.Position).sqrMagnitude;
+                if (distance <= best && (_captureLesson == null || distance < best))
+                {
+                    _captureLesson = creature;
+                    best = distance;
+                }
+            }
+            if (_captureLesson != null)
+            {
+                _captureLesson.SetMode(CreatureMode.Calm);
+                _captureLesson.IsCaptureLessonTarget = true;
+                _captureLessonTimeLeft = CaptureLessonSeconds;
+            }
+        }
+
+        private bool IsNearCaptureLesson()
+        {
+            var flyer = _targets.Nearest(_captureLesson.Position);
+            return flyer != null
+                && (flyer.Position - _captureLesson.Position).sqrMagnitude <= CaptureLessonRange * CaptureLessonRange;
+        }
+
+        private void FinishCaptureLesson()
+        {
+            _captureLesson.IsCaptureLessonTarget = false;
+            _captureLesson = null;
+            _story.SetFlag(StoryFlags.CaptureLessonDone);
         }
 
         public void Damage(PlayerId player, string creatureId, float amount, string toolId)
@@ -471,7 +558,10 @@ namespace Novent.Gameplay.Creatures
             if (creature != null && !creature.Holder.HasValue)
             {
                 creature.Hold(player);
-                creature.Species.ReactToHarm(creature, _targets.Of(player), _current.Context);
+                if (creature.Species.Definition.Population.IsGroupAggro)
+                {
+                    creature.Species.ReactToHarm(creature, _targets.Of(player), _current.Context);
+                }
             }
         }
 
@@ -500,6 +590,7 @@ namespace Novent.Gameplay.Creatures
             {
                 return;
             }
+            _story.SetFlag(StoryFlags.CaptureLessonDone);
             Remove(creature);
             var specimen = SpecimenOf(creature, isLive: true, StarsFor(creature.Hp / creature.MaxHp));
             EventBus<CreatureCapturedEvent>.Publish(
@@ -508,7 +599,8 @@ namespace Novent.Gameplay.Creatures
 
         private CreatureSpace Populate(MapScene scene)
         {
-            var space = new CreatureSpace(scene.Id, scene.Geometry, _targets, _attacks, _settings);
+            var space = new CreatureSpace(scene.Id, scene.Geometry, _targets, _attacks, _settings,
+                scene.AirlockPoint, scene.CreatureEmberRadius);
             for (var i = 0; i < scene.Creatures.Count; i++)
             {
                 _spawner.Spawn(space, scene.Creatures[i], _random);
@@ -574,6 +666,10 @@ namespace Novent.Gameplay.Creatures
 
         private void Remove(Creature creature)
         {
+            if (creature == _captureLesson)
+            {
+                FinishCaptureLesson();
+            }
             _current.Remove(creature);
             RefreshActive();
         }

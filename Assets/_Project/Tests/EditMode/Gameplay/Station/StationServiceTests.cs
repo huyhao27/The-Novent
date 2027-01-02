@@ -53,12 +53,31 @@ namespace Novent.Tests.Gameplay.Station
         public void Engine_WithRawInsteadOfComponents_IsNotRefinedForYou()
         {
             _rig.Cheat(DevCheat.ReachMilestone, GameIds.MilestoneFirstOrder);
+            _rig.Cheat(DevCheat.ReachMilestone, GameIds.MilestoneFirstCall);
             _rig.Give(
                 new ItemAmount(GameIds.Valve, 1), new ItemAmount(GameIds.BossCore, 1),
                 new ItemAmount("RES-101", 99), new ItemAmount("RES-103", 99));
 
-            Assert.That(_rig.Station.CheckRepair(GameIds.RoomEngine).IsOk, Is.False);
+            Assert.That(_rig.Station.CheckRepair(GameIds.RoomEngine).Reason.Key, Is.EqualTo("storage.not-enough"));
             Assert.That(_rig.Station.PlanRepair(GameIds.RoomEngine).Missing.Count, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Engine_FirstOrderDone_RequiresBothPortRooms()
+        {
+            _rig.Cheat(DevCheat.ReachMilestone, GameIds.MilestoneFirstOrder);
+            _rig.Cheat(DevCheat.RepairRoom, GameIds.RoomComms);
+            _rig.Give(_rig.RepairCost(GameIds.RoomEngine));
+
+            Assert.That(_rig.Station.CheckRepair(GameIds.RoomEngine).Reason.Key, Is.EqualTo("room.locked.ENG1"));
+            CollectionAssert.DoesNotContain(_rig.Station.CaptureSnapshot().Repairable, GameIds.RoomEngine);
+            _rig.Repair(GameIds.RoomEngine);
+            Assert.That(_rig.Station.IsWorking(GameIds.RoomEngine), Is.False);
+
+            _rig.Cheat(DevCheat.RepairRoom, GameIds.RoomPort);
+
+            Assert.That(_rig.Station.CheckRepair(GameIds.RoomEngine).IsOk, Is.True);
+            CollectionAssert.Contains(_rig.Station.CaptureSnapshot().Repairable, GameIds.RoomEngine);
         }
 
         [Test]

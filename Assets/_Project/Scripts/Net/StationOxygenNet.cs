@@ -68,7 +68,8 @@ namespace Novent.Net
                 var tank = _oxygen.OxygenOf(players[i]);
                 var data = new StationOxygenData
                 {
-                    Player = tank.Player.Value, Amount = tank.Amount, Capacity = tank.Capacity, IsPumping = tank.IsPumping
+                    Player = tank.Player.Value, Amount = tank.Amount, Capacity = tank.Capacity,
+                    IsPumping = tank.IsPumping, IsReadyToDepart = tank.IsReadyToDepart
                 };
                 if (i == _tanks.Count)
                 {
@@ -88,7 +89,8 @@ namespace Novent.Net
             _snapshot.Clear();
             foreach (var tank in _tanks)
             {
-                _snapshot.Add(new StationOxygenState(new PlayerId(tank.Player), tank.Amount, tank.Capacity, tank.IsPumping));
+                _snapshot.Add(new StationOxygenState(new PlayerId(tank.Player), tank.Amount, tank.Capacity,
+                    tank.IsPumping, tank.IsReadyToDepart));
             }
             _oxygen.ApplySnapshot(_snapshot);
         }

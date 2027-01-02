@@ -30,6 +30,7 @@ namespace Novent.Net
         private const string ProfilePreference = "novent.station-player-profile";
         private const char ProfileSeparator = '|';
         private const string SessionDataMessage = "Novent.SessionData";
+        private const string LeaveMessage = "Novent.Leave";
         private const string LogPrefix = "[Net]";
         // DTLS: encrypted Relay traffic, supported on every desktop platform the game ships on.
         private const string RelayProtocol = "dtls";
@@ -218,6 +219,12 @@ namespace Novent.Net
                 EndSession();
                 SetStatus(SessionStatus.Idle);
                 return;
+            }
+            if (!_network.IsServer && Status.State == SessionState.Running)
+            {
+                using var writer = new FastBufferWriter(sizeof(byte), Allocator.Temp);
+                _network.CustomMessagingManager.SendNamedMessage(LeaveMessage, NetworkManager.ServerClientId,
+                    writer, NetworkDelivery.ReliableSequenced);
             }
             SetStatus(WithState(SessionState.Stopping, SessionError.None));
             _network.Shutdown();
@@ -574,6 +581,10 @@ namespace Novent.Net
                 _members[NetworkManager.ServerClientId] = (host, seat);
             }
             _session = new NgoSession(_network, seed, _playerProfiles, _characters, _members);
+            if (_network.IsServer)
+            {
+                _network.CustomMessagingManager.RegisterNamedMessageHandler(LeaveMessage, HandleLeave);
+            }
             // The host must keep stepping when either player switches windows.
             _ranInBackgroundBeforeSession = Application.runInBackground;
             _session.PlayerJoined += HandleBackgroundCrewChanged;
@@ -605,6 +616,16 @@ namespace Novent.Net
             Debug.Log($"{LogPrefix} Session: local {_session.LocalPlayer}, {_session.Players.Count} player(s), seed {seed}, scene {SceneManager.GetActiveScene().name}");
         }
 
+        private void HandleLeave(ulong sender, FastBufferReader reader)
+        {
+            if (sender != NetworkManager.ServerClientId && _playerProfiles.TryGetValue(sender, out var profile))
+            {
+                _seats.Leave(profile, Time.realtimeSinceStartupAsDouble);
+                _session.Drop(sender, isVoluntary: true);
+                _network.DisconnectClient(sender);
+            }
+        }
+
         private void HandleBackgroundCrewChanged(PlayerId _)
         {
             Application.runInBackground = _ranInBackgroundBeforeSession || !INetSession.IsAlone(_session);
@@ -626,6 +647,7 @@ namespace Novent.Net
             {
                 _network.SceneManager.OnSceneEvent -= HandleSceneEvent;
             }
+            _network.CustomMessagingManager?.UnregisterNamedMessageHandler(LeaveMessage);
             _session.PlayerJoined -= HandleBackgroundCrewChanged;
             _session.PlayerLeft -= HandleBackgroundCrewChanged;
             _session.Dispose();

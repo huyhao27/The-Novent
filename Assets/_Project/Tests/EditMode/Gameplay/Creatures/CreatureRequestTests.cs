@@ -135,6 +135,20 @@ namespace Novent.Tests.Gameplay.Creatures
             Assert.That(_world.Animal(0).Mood, Is.Not.EqualTo(CreatureMood.Stasis).And.Not.EqualTo(CreatureMood.Calm));
         }
 
+        [TestCase("DL-G01", CreatureMood.Calm, CreatureMood.Fleeing)]
+        [TestCase("DL-G04", CreatureMood.Alert, CreatureMood.Alert)]
+        public void Hold_OneOfTheGroup_OnlySwarmReactsBeforeRelease(string species, CreatureMood held, CreatureMood released)
+        {
+            Start(species, 2);
+
+            _world.Hold("S:0", true);
+            Assert.That(_world.Animal(0).Holder, Is.EqualTo(PlayerId.Local));
+            Assert.That(_world.Animal(1).Mood, Is.EqualTo(held));
+
+            _world.Hold("S:0", false);
+            Assert.That(_world.Animal(1).Mood, Is.EqualTo(released));
+        }
+
         [Test]
         public void Hold_ByTwoPlayers_FirstKeepsIt()
         {

@@ -9,16 +9,19 @@ namespace Novent.UI.Station
     {
         private readonly IDayCycle _day;
         private readonly ITrade _trade;
+        private readonly ITradePreparation _preparation;
         private readonly Action _slept;
         private readonly Action _skipped;
 
         /// <param name="slept">Goes to bed. Runs after the screen has closed, so it cannot be pressed twice.</param>
         /// <param name="skipped">Skips the rest of this phase, likewise.</param>
-        public SleepPresenter(UiText text, IScreenHost host, IDayCycle day, ITrade trade, Action slept, Action skipped)
+        public SleepPresenter(UiText text, IScreenHost host, IDayCycle day, ITrade trade, Action slept, Action skipped,
+            ITradePreparation preparation)
             : base(text, host)
         {
             _day = day;
             _trade = trade;
+            _preparation = preparation;
             _slept = slept;
             _skipped = skipped;
         }
@@ -27,6 +30,7 @@ namespace Novent.UI.Station
         {
             var sleep = _day.CheckSleep();
             var skip = _day.CheckSkip();
+            var isCrewSleep = _day.Phase == DayPhase.Sleep && _preparation.IsCoop;
             var model = new ScreenModel
             {
                 Title = Text.Get("ui.sleep.title"),
@@ -37,7 +41,8 @@ namespace Novent.UI.Station
                 Note = _trade.CheckOpen().IsOk ? Text.Get("ui.sleep.no-trade-yet") : null,
                 Primary = new ActionModel
                 {
-                    Text = Text.Get("ui.sleep.sleep"),
+                    Text = Text.Get(isCrewSleep && _preparation.IsReadyToSleep ? "ui.trade-menu.cancel-ready"
+                        : isCrewSleep ? "ui.trade-menu.ready" : "ui.sleep.sleep"),
                     IsEnabled = sleep.IsOk,
                     Reason = Text.Reason(sleep),
                     Pressed = () => CloseAnd(_slept)

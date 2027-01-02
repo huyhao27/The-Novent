@@ -101,7 +101,7 @@ namespace Novent.Gameplay.Creatures
                 }
                 Recover(run);
             }
-            else if (isRam && stops && (obstacle == Obstacle.Wall || obstacle == Obstacle.Pillar))
+            else if (isRam && stops)
             {
                 var isPillar = obstacle == Obstacle.Pillar;
                 var point = ContactPoint(run.Direction, isPillar);

@@ -45,7 +45,8 @@ namespace Novent.Gameplay.Creatures
             for (var i = 0; i < _members.Count; i++)
             {
                 var member = _members[i];
-                var isSwimming = !member.IsAsleep && member.Mode == CreatureMode.Calm && member.IsFree && !member.Attacks.Run.IsRunning;
+                var isSwimming = !member.IsCaptureLessonTarget && !member.IsAsleep
+                    && member.Mode == CreatureMode.Calm && member.IsFree && !member.Attacks.Run.IsRunning;
                 if (!isSwimming || leader == null)
                 {
                     member.Follow(null, 0);
@@ -57,7 +58,7 @@ namespace Novent.Gameplay.Creatures
         }
 
         /// <summary>Pushes overlapping members apart, except stunned, attacking and sleeping ones.</summary>
-        public void KeepApart(IMapGeometry geometry)
+        public void KeepApart(IMapGeometry geometry, IMapGeometry freeGeometry)
         {
             var spacing = Species.Definition.Population.SeparationDistance;
             for (var i = 0; i < _members.Count; i++)
@@ -78,8 +79,8 @@ namespace Novent.Gameplay.Creatures
                         continue;
                     }
                     var push = (distance > 1e-6f ? offset / distance : Vector2.right) * (overlap * 0.5f);
-                    a.Body.Position = geometry.Slide(a.Body.Position, -push, a.Body.Radius);
-                    b.Body.Position = geometry.Slide(b.Body.Position, push, b.Body.Radius);
+                    a.Body.Position = (a.Holder.HasValue ? geometry : freeGeometry).Slide(a.Body.Position, -push, a.Body.Radius);
+                    b.Body.Position = (b.Holder.HasValue ? geometry : freeGeometry).Slide(b.Body.Position, push, b.Body.Radius);
                 }
             }
         }

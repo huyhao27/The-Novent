@@ -27,7 +27,7 @@ namespace Novent.Gameplay.Creatures
             {
                 if (Vector2.Distance(body.Position, holder.Position) > settings.StruggleStopDistance)
                 {
-                    _creature.Motor.MoveTo(holder.Position, species.Definition.Movement.DriftSpeed, context.Navigation, deltaTime);
+                    _creature.Motor.MoveTo(holder.Position, species.Definition.Movement.DriftSpeed, context.HeldNavigation, deltaTime);
                 }
                 else
                 {
@@ -48,7 +48,7 @@ namespace Novent.Gameplay.Creatures
             var line = isPullingHome ? homeward : body.Position - holder.Position;
             var radians = (CreatureBody.AngleOf(line) + _twistDegrees) * Mathf.Deg2Rad;
             var direction = new Vector2(Mathf.Cos(radians), Mathf.Sin(radians));
-            _creature.Motor.Move(direction, species.StruggleSpeed, context.Navigation, deltaTime);
+            _creature.Motor.Move(direction, species.StruggleSpeed, context.HeldNavigation, deltaTime);
         }
     }
 }

@@ -112,9 +112,13 @@ namespace Novent.Net
 
         public event Action<PlayerId> PlayerLeft;
 
+        private PlayerId? _voluntaryDeparture;
+
+        public bool IsLeavingVoluntarily(PlayerId player) => _voluntaryDeparture == player;
+
         /// <summary>Client side: the peers the host listed when this client connected.</summary>
         /// <summary>Host: the same player is back on a new connection, so the old one is gone already.</summary>
-        public void Drop(ulong clientId) => Remove(clientId);
+        public void Drop(ulong clientId, bool isVoluntary = false) => Remove(clientId, isVoluntary);
 
         public void AddKnownPlayers(IEnumerable<ulong> clientIds)
         {
@@ -163,7 +167,7 @@ namespace Novent.Net
             PlayerJoined?.Invoke(player);
         }
 
-        private void Remove(ulong clientId)
+        private void Remove(ulong clientId, bool isVoluntary = false)
         {
             // Dropped before: its number could now pass for another player's id.
             if (_members != null && !_members.ContainsKey(clientId))
@@ -174,7 +178,15 @@ namespace Novent.Net
             var player = PlayerOf(clientId);
             if (_players.Remove(player))
             {
-                PlayerLeft?.Invoke(player);
+                _voluntaryDeparture = isVoluntary ? player : null;
+                try
+                {
+                    PlayerLeft?.Invoke(player);
+                }
+                finally
+                {
+                    _voluntaryDeparture = null;
+                }
             }
             _profiles?.Remove(clientId);
             _characters?.Remove(clientId);

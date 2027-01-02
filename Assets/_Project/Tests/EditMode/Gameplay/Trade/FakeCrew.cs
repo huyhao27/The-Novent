@@ -43,6 +43,8 @@ namespace Novent.Tests.Gameplay.Trade
 
         public void CompletePhase() => Phase = DayPhase.Sleep;
 
+        public void CompleteSleep() => Set(Day + 1, DayPhase.Morning);
+
         public void Set(int day, DayPhase phase)
         {
             Day = day;

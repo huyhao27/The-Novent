@@ -4,6 +4,7 @@ using System.IO;
 using Novent.Core.Events;
 using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
+using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Trade;
 
@@ -27,6 +28,7 @@ namespace Novent.Gameplay.Trade
             writer.Write(SessionsPlayed);
             writer.Write(_menuRevision);
             writer.Write(_skipRevision);
+            writer.Write((int)_preparationPhase);
             writer.Write(_draft?.Length ?? -1);
             if (_draft != null)
             {
@@ -65,6 +67,7 @@ namespace Novent.Gameplay.Trade
             _viewSessionsPlayed = reader.ReadInt32();
             _menuRevision = reader.ReadInt32();
             _skipRevision = reader.ReadInt32();
+            _preparationPhase = (DayPhase)reader.ReadInt32();
             var length = reader.ReadInt32();
             _draft = length < 0 ? null : new MenuLine[length];
             for (var i = 0; i < length; i++)
@@ -107,8 +110,8 @@ namespace Novent.Gameplay.Trade
             }
         }
 
-        private (int, int, int, bool, int, bool, bool) PreparationStamp() =>
-            (_menuRevision, _skipRevision, ReadyCount, IsReady, _skipYes.Count, HasVotedToSkip, _draft != null);
+        private (int, int, DayPhase, int, bool, int, bool, bool) PreparationStamp() =>
+            (_menuRevision, _skipRevision, _preparationPhase, ReadyCount, IsReady, _skipYes.Count, HasVotedToSkip, _draft != null);
 
         public void ClearSync()
         {

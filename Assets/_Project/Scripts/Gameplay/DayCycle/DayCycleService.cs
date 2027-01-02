@@ -31,7 +31,7 @@ namespace Novent.Gameplay.DayCycle
 
         public Func<bool> TryQueueBeforeSleep { get; set; }
 
-        public Func<bool> NeedsEveningVote { get; set; }
+        public Func<bool> NeedsCrewVote { get; set; }
 
         public DayPhase Phase { get; private set; }
 
@@ -126,18 +126,25 @@ namespace Novent.Gameplay.DayCycle
 
         private void HandleSkip(PlayerId sender, SkipPhaseRequest request)
         {
-            if (request.Day == Day && request.Phase == Phase && CheckSkip().IsOk && !IsEveningVoteRequired())
+            if (request.Day == Day && request.Phase == Phase && CheckSkip().IsOk
+                && !(Phase == DayPhase.Evening && NeedsCrewVote?.Invoke() == true))
             {
                 CompletePhase();
             }
         }
 
-        private bool IsEveningVoteRequired() => Phase == DayPhase.Evening && NeedsEveningVote?.Invoke() == true;
-
         private void HandleSleep(PlayerId sender, SleepRequest request)
         {
-            if (!IsEveningVoteRequired() && StationDenial.IsAllowed(sender, CheckSleep(_access.CheckInside(sender, StationRooms.CryoPods)))
-                && TryQueueBeforeSleep?.Invoke() != true)
+            if (NeedsCrewVote?.Invoke() != true
+                && StationDenial.IsAllowed(sender, CheckSleep(_access.CheckInside(sender, StationRooms.CryoPods))))
+            {
+                CompleteSleep();
+            }
+        }
+
+        public void CompleteSleep()
+        {
+            if (CheckSleep().IsOk && TryQueueBeforeSleep?.Invoke() != true)
             {
                 Set(Day + 1, DayPhase.Morning);
                 EventBus<CheckpointReachedEvent>.Publish(new CheckpointReachedEvent());

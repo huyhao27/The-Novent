@@ -61,7 +61,7 @@ namespace Novent.Gameplay.Creatures
             var offset = flyer.Position - attacker.Position;
             if (run.Definition.Type == AttackShapes.Line)
             {
-                return InStrip(offset, run.Direction, run.Definition.Length, run.Definition.Width / 2f, flyer.Radius)
+                return InStrip(offset, run.Direction, run.Reach(attacker.Radius), run.Definition.Width / 2f, flyer.Radius)
                     && (run.IgnoresSight || geometry.HasLineOfSight(attacker.Position, flyer.Position));
             }
             if (nose > 0f && InStrip(offset, run.Direction, nose, run.Reach(attacker.Radius), flyer.Radius))

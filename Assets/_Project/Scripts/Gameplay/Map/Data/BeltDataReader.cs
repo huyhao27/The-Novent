@@ -380,23 +380,24 @@ namespace Novent.Gameplay.Map.Data
             return places;
         }
 
-        // One mark per mouth: coming near any of them names the pocket.
         private void AddPockets(List<PlaceData> places, double discoveryRadius)
         {
             foreach (PocketData pocket in _shape["Pockets"].Map(ReadPocket))
             {
-                for (int i = 0; i < pocket.Mouths.Count; i++)
+                if (pocket.Mouths.Count == 0)
                 {
-                    MapPoint mouth = pocket.Mouths[i].Center;
-                    places.Add(Named(pocket.Name, new PlaceData
-                    {
-                        Id = i == 0 ? pocket.Id : $"{pocket.Id}:{i + 1}",
-                        PocketId = pocket.Id,
-                        From = mouth,
-                        To = mouth,
-                        DiscoveryRadius = discoveryRadius
-                    }));
+                    continue;
                 }
+
+                MapPoint mouth = pocket.Mouths[0].Center;
+                places.Add(Named(pocket.Name, new PlaceData
+                {
+                    Id = pocket.Id,
+                    Pocket = pocket,
+                    From = mouth,
+                    To = mouth,
+                    DiscoveryRadius = discoveryRadius
+                }));
             }
         }
 

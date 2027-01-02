@@ -43,13 +43,14 @@ namespace Novent.Gameplay.Creatures
 
         public bool HasHitAnyone => _struck.Count > 0;
 
-        /// <summary>Half width of a dash, or the reach of the other shapes; the warning and the hit use the same number.</summary>
+        /// <summary>Half width of a dash, or the reach of the other shapes from the attacker centre; the warning and the hit use the same number.</summary>
         public float Reach(float bodyRadius)
         {
             return Definition.Type switch
             {
                 AttackShapes.Dash => Mathf.Max(bodyRadius, Definition.Width / 2f),
                 AttackShapes.Area => Definition.Radius,
+                AttackShapes.Line => Definition.Length + bodyRadius,
                 _ => Definition.Length
             };
         }
@@ -110,7 +111,7 @@ namespace Novent.Gameplay.Creatures
                 Definition.Type,
                 isDash && isActive ? Origin : body.Position,
                 Direction,
-                Definition.Length,
+                Definition.Type == AttackShapes.Line ? Reach(body.Radius) : Definition.Length,
                 isDash ? Reach(body.Radius) * 2f : Definition.Width,
                 Definition.Radius,
                 Definition.Angle,

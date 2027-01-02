@@ -36,6 +36,8 @@ namespace Novent.Gameplay.Trade
         private readonly MenuPlanner _planner;
         private readonly PortLayout _layout;
         private readonly List<PlayerId> _carriers = new();
+        private readonly Dictionary<PlayerId, double> _heldUntil = new();
+        private readonly Func<double> _clock;
         private readonly IContentDatabase _content;
         private readonly VipCustomers _vip;
 
@@ -51,7 +53,7 @@ namespace Novent.Gameplay.Trade
         public TradeService(IRequestChannel requests, IContentDatabase content, IStorageAuthority storage,
             IStoryAuthority story, IDayCycleAuthority day, IStation station, SaveService save,
             Func<INetSession> net, Func<int, ITradeRandom> random, Func<int, ITradeRandom> serviceRandom,
-            Func<int, ITradeRandom> professionRandom, TradeSettings settings)
+            Func<int, ITradeRandom> professionRandom, TradeSettings settings, Func<double> clock = null)
         {
             _requests = requests;
             _content = content;
@@ -61,6 +63,7 @@ namespace Novent.Gameplay.Trade
             _station = station;
             _save = save;
             _net = net;
+            _clock = clock ?? (() => UnityEngine.Time.realtimeSinceStartupAsDouble);
             _random = random;
             _serviceRandom = serviceRandom;
             _professionRandom = professionRandom;
@@ -111,7 +114,8 @@ namespace Novent.Gameplay.Trade
         public bool IsRunning => Session != null || _isAbandonPending;
 
         bool ISimulationSystem.IsRunning => IsRunning || _hasEnteredReplica
-            || (_net().IsHost && _day.Phase == DayPhase.Evening && (IsCoop || _ready.Count > 0 || IsSkipPending));
+            || (_net().IsHost && (IsSkipPending || _draft != null
+                || _day.Phase == DayPhase.Evening && IsCoop));
 
         public ITradeSession Session => _net().IsHost ? _session : _replica;
 
@@ -444,6 +448,7 @@ namespace Novent.Gameplay.Trade
             _session = new TradeSession(state, menu, plan.FromStock, players, Rank);
             _sessionCrew = _net();
             _sessionCrew.PlayerLeft += HandlePortPlayerLeft;
+            _sessionCrew.PlayerJoined += HandlePortPlayerJoined;
             _vip.StartSession(_sessionCrew.WorldSeed, state);
             _data.isSessionOpen = true;
             LastReport = null;
@@ -543,15 +548,33 @@ namespace Novent.Gameplay.Trade
             EventBus<TradeEndedEvent>.Publish(new TradeEndedEvent(0, 0, false));
         }
 
-        private void HandlePortPlayerLeft(PlayerId player) => _session?.Release(player);
+        private void HandlePortPlayerLeft(PlayerId player)
+        {
+            var keepProduct = !_sessionCrew.IsLeavingVoluntarily(player) && _session.Hand(player) != null;
+            if (keepProduct)
+            {
+                _heldUntil[player] = _clock() + SeatBook.HoldSeconds;
+            }
+            _session.Release(player, keepProduct);
+        }
+
+        private void HandlePortPlayerJoined(PlayerId player)
+        {
+            if (_heldUntil.Remove(player, out var deadline) && _clock() > deadline)
+            {
+                _session.Release(player);
+            }
+        }
 
         private void ClearSession()
         {
             if (_sessionCrew != null)
             {
                 _sessionCrew.PlayerLeft -= HandlePortPlayerLeft;
+                _sessionCrew.PlayerJoined -= HandlePortPlayerJoined;
                 _sessionCrew = null;
             }
+            _heldUntil.Clear();
             _session = null;
         }
 
@@ -571,10 +594,12 @@ namespace Novent.Gameplay.Trade
         private void ReleaseGonePlayers()
         {
             _session.Participants(_carriers);
+            var now = _clock();
             foreach (var player in _carriers)
             {
-                if (!IsMember(player))
+                if (!IsMember(player) && (!_heldUntil.TryGetValue(player, out var deadline) || now > deadline))
                 {
+                    _heldUntil.Remove(player);
                     _session.Release(player);
                 }
             }

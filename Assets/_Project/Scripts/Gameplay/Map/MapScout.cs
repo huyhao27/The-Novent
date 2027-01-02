@@ -5,6 +5,7 @@ using Novent.Gameplay.Shared.Map;
 using Novent.Gameplay.Shared.Player;
 using Novent.Gameplay.Shared.Simulation;
 using Novent.Gameplay.Shared.Station;
+using UnityEngine;
 
 namespace Novent.Gameplay.Map
 {
@@ -61,6 +62,10 @@ namespace Novent.Gameplay.Map
                         _fog.Areas.Add(_regions[r].Id);
                     }
                 }
+                if (isMarking)
+                {
+                    DiscoverPockets(scene, from);
+                }
                 for (var n = 0; isMarking && n < scene.Nodes.Count; n++)
                 {
                     var node = scene.Nodes[n];
@@ -68,6 +73,28 @@ namespace Novent.Gameplay.Map
                         && (node.Position - from).sqrMagnitude <= _radius * _radius)
                     {
                         _map.Seen.Add(node.Id);
+                    }
+                }
+            }
+        }
+
+        private void DiscoverPockets(MapScene scene, Vector2 from)
+        {
+            foreach (var mark in scene.Marks)
+            {
+                var mouths = mark.PocketMouths;
+                if (mouths == null || _map.Seen.Contains(mark.Id))
+                {
+                    continue;
+                }
+                for (var i = 0; i < mouths.Count; i++)
+                {
+                    // Earlier saves stored an individual key for each secondary mouth.
+                    if ((mouths[i] - from).sqrMagnitude <= mark.DiscoveryRadius * mark.DiscoveryRadius
+                        || (i > 0 && _map.Seen.Contains($"{mark.Id}:{i + 1}")))
+                    {
+                        _map.Seen.Add(mark.Id);
+                        break;
                     }
                 }
             }
