@@ -65,7 +65,8 @@ namespace Novent.Tests.Gameplay.Station
         [Test]
         public void Engine_FirstOrderDone_RequiresBothPortRooms()
         {
-            _rig.Cheat(DevCheat.ReachMilestone, GameIds.MilestoneFirstOrder);
+            // The cheat would reach the earlier milestones too, the first call among them.
+            _rig.Story.Reach(GameIds.MilestoneFirstOrder);
             _rig.Cheat(DevCheat.RepairRoom, GameIds.RoomComms);
             _rig.Give(_rig.RepairCost(GameIds.RoomEngine));
 

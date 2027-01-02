@@ -56,7 +56,8 @@ namespace Novent.Tests.Play
         public void SetUp()
         {
             // The developer's own worlds stay as they are, also after a run that was cut off.
-            _saves = Path.Combine(Application.persistentDataPath, "saves");
+            _saves = DevArgs.Parse(System.Environment.GetCommandLineArgs()).SavesFolder
+                ?? Path.Combine(Application.persistentDataPath, "saves");
             _kept = _saves + "-before-key-play";
             if (!Directory.Exists(_kept) && Directory.Exists(_saves))
             {
