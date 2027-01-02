@@ -2,7 +2,7 @@ using Novent.Gameplay.Shared.Common;
 
 namespace Novent.Gameplay.Shared.Story
 {
-    /// <summary>Chapter milestones, story flags, dialogue queue and the current objective. Shared, saved.</summary>
+    /// <summary>Shared chapter progress and the local player's dialogue.</summary>
     public interface IStory
     {
         bool HasReached(string milestoneId);
@@ -17,5 +17,13 @@ namespace Novent.Gameplay.Shared.Story
 
         /// <summary>Dialogue scene to play next in the station; null = none.</summary>
         string PendingSceneId { get; }
+
+        string DialogueSessionId => null;
+
+        bool HasPendingChapterEnd => HasReached(GameIds.MilestoneChapterEnd) && !HasFlag(StoryFlags.ChapterEndSeen);
+
+        void RememberSceneFinished(string sceneId) { }
+
+        void RememberChapterEndFinished() { }
     }
 }

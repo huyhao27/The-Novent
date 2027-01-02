@@ -238,7 +238,7 @@ namespace Novent.Editor.Scenes
             var scaler = ui.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = s_referenceResolution;
-            scaler.matchWidthOrHeight = 1f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             var root = ui.AddComponent<UIRoot>();
             var registries = AssetDatabase.FindAssets("t:PanelRegistry");
             if (registries.Length > 0)

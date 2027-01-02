@@ -46,6 +46,9 @@ namespace Novent.UI.Screens
                 case ScreenId.HowToPlay:
                     panels.Open<HowToPlayPanel>();
                     break;
+                case ScreenId.Credits:
+                    panels.Open<CreditsPanel>();
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(screen), screen, "No panel shows this screen.");
             }

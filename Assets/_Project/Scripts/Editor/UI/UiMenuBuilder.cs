@@ -21,6 +21,7 @@ namespace Novent.Editor.UI
         {
             MainMenu(kit);
             HowToPlay(kit);
+            Credits(kit);
             Worlds(kit);
             Settings(kit);
             CreateWorld(kit);
@@ -47,6 +48,23 @@ namespace Novent.Editor.UI
             UiNodes.Hug(box, false, true);
             KeyGrid(kit, draft, box);
             draft.Show("_note", kit.Write(UiNodes.Item(box, "Note"), TextStyle.Small, ColorRole.TextSecondary));
+            draft.Save();
+        }
+
+        private static void Credits(UiKit kit)
+        {
+            const float width = 1100f;
+            const float left = (UiPanelDraft.FrameWidth - width) * 0.5f;
+            var draft = UiPanelDraft.Start<CreditsPanel>(kit, ColorRole.Background);
+            UiFields.Set(draft.Root.GetComponent<CreditsPanel>(), "_isFullScreen", true);
+            draft.Show("_title", kit.Write(UiNodes.At(draft.Frame, "Title", UiNodes.TopLeft,
+                UiPanelDraft.Margin, 26f, width, 60f), TextStyle.Title, ColorRole.Text, TextAnchor.MiddleLeft, false));
+            var box = draft.Box("Box", left, UiPanelDraft.Top, width, 810f, false);
+            kit.Scroll(UiNodes.Fill(box, "Scroll", 40f, 40f, 14f, 40f), out var content);
+            UiNodes.Column(content, 24f);
+            draft.Show("_detailBody", kit.Write(UiNodes.Item(content, "Body"), TextStyle.Body, ColorRole.Text));
+            draft.Show("_note", kit.Write(UiNodes.Item(content, "Notices"), TextStyle.Body, ColorRole.TextSecondary));
+            draft.Footer();
             draft.Save();
         }
 

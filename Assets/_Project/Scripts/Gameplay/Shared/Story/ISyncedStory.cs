@@ -1,4 +1,5 @@
 using System.IO;
+using Novent.Core.Session;
 
 namespace Novent.Gameplay.Shared.Story
 {
@@ -8,7 +9,7 @@ namespace Novent.Gameplay.Shared.Story
         /// <summary>Guest side, on joining: forgets this machine's own story until the host's arrives.</summary>
         void ResetMirror();
 
-        void WriteSync(BinaryWriter writer);
+        void WriteSync(BinaryWriter writer, PlayerId player);
 
         void ReadSync(BinaryReader reader);
     }

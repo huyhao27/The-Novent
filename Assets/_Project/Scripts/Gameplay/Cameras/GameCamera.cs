@@ -1,4 +1,5 @@
 using Novent.Core;
+using Novent.Core.Session;
 using Novent.Gameplay.Shared.Cameras;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Input;
@@ -47,9 +48,9 @@ namespace Novent.Gameplay.Cameras
 
         public Vector2 Focus => _focus;
 
-        public Vector2 HalfView => CameraFraming.HalfView(_camera.orthographicSize, _screenAspect, _settings.MaxAspect);
+        public Vector2 HalfView => CameraFraming.HalfView(_camera.orthographicSize, _screenAspect, CameraSettings.MaxAspect);
 
-        public Vector2 NormalHalfView => CameraFraming.HalfView(_normalSize, _screenAspect, _settings.MaxAspect);
+        public Vector2 NormalHalfView => CameraFraming.HalfView(_normalSize, _screenAspect, CameraSettings.MaxAspect);
         public Vector2 NormalFocus => _normalFocus;
 
         public bool IsPlaying => _film.IsPlaying;
@@ -63,7 +64,7 @@ namespace Novent.Gameplay.Cameras
         public float AirlockRange => _settings.FilmAirlockRange;
         public float PlaceCooldown => _settings.FilmPlaceCooldown;
 
-        private float FilmAspect => Mathf.Min(_screenAspect, _settings.MaxAspect);
+        private float FilmAspect => Mathf.Min(_screenAspect, CameraSettings.MaxAspect);
 
         public float YawDegrees => IsoView.YawDegrees;
 
@@ -134,7 +135,7 @@ namespace Novent.Gameplay.Cameras
 
         public bool WatchPlace(string id, string title, Vector2 point, Vector2 player, float seconds, bool isPictureReady)
         {
-            if (!_film.IsPlaceReady(id, seconds, id != null && !_film.HasFrame && CanPlayFilm) || !isPictureReady)
+            if (!_film.IsPlaceReady(id, seconds, id != null && !_film.HasFrame && CanPlayFilm && IsFlightFilmAllowed) || !isPictureReady)
             {
                 return false;
             }
@@ -146,7 +147,7 @@ namespace Novent.Gameplay.Cameras
 
         public void ShowBossFall(Vector2 point, Vector2 player, MapScene scene)
         {
-            if (!CanPlayFilm)
+            if (!CanPlayFilm || !IsFlightFilmAllowed)
             {
                 return;
             }
@@ -199,6 +200,12 @@ namespace Novent.Gameplay.Cameras
         private static bool IsMotionReduced => ViewComfort.Current.IsMotionReduced;
         private static bool CanPlayFilm => !Application.isMobilePlatform && !IsMotionReduced;
 
+        // The outside shots take flight input and are safe only while the simulation can pause.
+        public static bool CanPlayFlightFilm(INetSession session) => INetSession.IsAlone(session);
+
+        private static bool IsFlightFilmAllowed =>
+            CanPlayFlightFilm(Services.TryGet(out INetSession session) ? session : null);
+
         private float ShakeScale => ViewComfort.Current.IsMotionReduced ? 0f : _settings.ShakeScale;
 
         private void Awake()
@@ -234,6 +241,10 @@ namespace Novent.Gameplay.Cameras
 
         private void Update()
         {
+            if (_film.HasFrame && !IsFlightFilmAllowed)
+            {
+                Interrupt();
+            }
             _film.RefreshPause();
         }
 
@@ -311,7 +322,7 @@ namespace Novent.Gameplay.Cameras
             _dialogueShare = Mathf.MoveTowards(_dialogueShare, partner.HasValue ? 1f : 0f,
                 Mathf.Min(seconds, _settings.DialogueMaxStep) / zoomTravel);
             var focus = DialogueFocus();
-            var halfView = CameraFraming.HalfView(DialogueSize(), _screenAspect, _settings.MaxAspect);
+            var halfView = CameraFraming.HalfView(DialogueSize(), _screenAspect, CameraSettings.MaxAspect);
             _dialogueOffset = Vector2.Lerp(_dialogueOffset, dialogue.SpeakerOffset(focus, halfView),
                 seconds / _settings.DialogueOffsetTime);
         }
@@ -334,7 +345,7 @@ namespace Novent.Gameplay.Cameras
         {
             _focus = _pull.Focus(_follow.Focus, _follow.Bounds);
             var player = _target?.Position ?? _focus;
-            var halfView = CameraFraming.HalfView(_zoom.Size, _screenAspect, _settings.MaxAspect);
+            var halfView = CameraFraming.HalfView(_zoom.Size, _screenAspect, CameraSettings.MaxAspect);
             var size = _zoom.Size / (1f + _pull.SafeZoom(_focus, player, halfView, IsMotionReduced));
             var tremble = _shake.ScreenOffset + _pull.ScreenOffset * ShakeScale;
             var normal = (_focus + _shake.PlaneOffset).ToWorld() + IsoView.Right * tremble.x + IsoView.Up * tremble.y;
@@ -375,10 +386,10 @@ namespace Novent.Gameplay.Cameras
                 return;
             }
             _screenAspect = aspect;
-            _camera.rect = CameraFraming.Viewport(aspect, _settings.MaxAspect);
+            _camera.rect = CameraFraming.Viewport(aspect, CameraSettings.MaxAspect);
             if (_barsCamera != null)
             {
-                _barsCamera.enabled = aspect > _settings.MaxAspect;
+                _barsCamera.enabled = aspect > CameraSettings.MaxAspect;
             }
         }
     }

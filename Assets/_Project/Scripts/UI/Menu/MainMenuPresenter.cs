@@ -13,6 +13,7 @@ namespace Novent.UI.Menu
         private const string Join = "join";
         private const string How = "how";
         private const string Settings = "settings";
+        private const string Credits = "credits";
         private const string Quit = "quit";
 
         private readonly IWorldLibrary _worlds;
@@ -65,6 +66,7 @@ namespace Novent.UI.Menu
             Add(model, Join);
             Add(model, How);
             Add(model, Settings);
+            Add(model, Credits, "ui.menu.credits");
             Add(model, Quit);
             var selected = model.Items.Find(item => item.Id == _selected) ?? model.Items[0];
             selected.IsSelected = true;
@@ -106,6 +108,9 @@ namespace Novent.UI.Menu
                     break;
                 case Settings:
                     Host.Open(ScreenId.Settings);
+                    break;
+                case Credits:
+                    Host.Open(ScreenId.Credits);
                     break;
                 case Quit:
                     Host.Confirm(new ConfirmModel

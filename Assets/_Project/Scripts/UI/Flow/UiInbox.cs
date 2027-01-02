@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using Novent.Core.Events;
+using Novent.Gameplay.Shared.DayCycle;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Flow;
+using Novent.UI.Story;
 using UnityEngine;
 
 namespace Novent.UI.Flow
@@ -16,6 +18,7 @@ namespace Novent.UI.Flow
         private readonly List<NoticePostedEvent> _notices = new();
         private int _noticeFrame = -1;
         private int _openedFrame = -1;
+        private string _dialogueSessionId;
 
         public UiInbox()
         {
@@ -24,6 +27,7 @@ namespace Novent.UI.Flow
             EventBus<TripEndedEvent>.Subscribe(HandleTripEnded);
             EventBus<TradeEndedEvent>.Subscribe(HandleTradeEnded);
             EventBus<DayStartedEvent>.Subscribe(HandleDayStarted);
+            EventBus<DayPhaseChangedEvent>.Subscribe(HandlePhaseChanged);
             EventBus<WorldOpenedEvent>.Subscribe(HandleWorldOpened);
         }
 
@@ -36,6 +40,20 @@ namespace Novent.UI.Flow
 
         /// <summary>The place whose HUD was last on screen; null when a world has just been opened.</summary>
         public GameScene? LastPlace { get; private set; }
+
+        public string RestSceneId { get; set; }
+
+        public DialogueScript ActiveDialogue { get; set; }
+
+        public void FollowDialogueSession(string id)
+        {
+            if (id != null && id != _dialogueSessionId)
+            {
+                _dialogueSessionId = id;
+                RestSceneId = null;
+                ActiveDialogue = null;
+            }
+        }
 
         public void MarkPlace(GameScene? place)
         {
@@ -80,12 +98,14 @@ namespace Novent.UI.Flow
             EventBus<TripEndedEvent>.Unsubscribe(HandleTripEnded);
             EventBus<TradeEndedEvent>.Unsubscribe(HandleTradeEnded);
             EventBus<DayStartedEvent>.Unsubscribe(HandleDayStarted);
+            EventBus<DayPhaseChangedEvent>.Unsubscribe(HandlePhaseChanged);
             EventBus<WorldOpenedEvent>.Unsubscribe(HandleWorldOpened);
         }
 
         private void HandleTripStarted(TripStartedEvent e)
         {
             HasTripReport = false;
+            RestSceneId = null;
         }
 
         private void HandleTripEnded(TripEndedEvent e)
@@ -96,11 +116,21 @@ namespace Novent.UI.Flow
         private void HandleTradeEnded(TradeEndedEvent e)
         {
             HasTradeReport = true;
+            RestSceneId = null;
         }
 
         private void HandleDayStarted(DayStartedEvent e)
         {
             NewDay = e.Day;
+            RestSceneId = null;
+        }
+
+        private void HandlePhaseChanged(DayPhaseChangedEvent e)
+        {
+            if (e.Phase == DayPhase.Sleep)
+            {
+                RestSceneId = null;
+            }
         }
 
         private void HandleWorldOpened(WorldOpenedEvent e)
@@ -109,6 +139,8 @@ namespace Novent.UI.Flow
             HasTradeReport = false;
             NewDay = 0;
             LastPlace = null;
+            RestSceneId = null;
+            ActiveDialogue = null;
             // Notices of this frame, before or after this call, belong to the world: its scene is not there yet.
             _openedFrame = Time.frameCount;
         }

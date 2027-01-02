@@ -25,5 +25,24 @@ namespace Novent.UI.Flow
                 Services.Get<IRequestChannel>(),
                 () => Services.Get<INetSession>());
         }
+
+        private bool _showsTimeRunning;
+        private IExpedition _expedition;
+
+        protected override void OnOpened()
+        {
+            _expedition = Services.Get<IExpedition>();
+            _showsTimeRunning = PausePresenter.TimeRuns(_expedition, Services.Get<INetSession>());
+            base.OnOpened();
+        }
+
+        private void Update()
+        {
+            if (IsOpen && PausePresenter.TimeRuns(_expedition, Services.Get<INetSession>()) != _showsTimeRunning)
+            {
+                _showsTimeRunning = !_showsTimeRunning;
+                Rebuild();
+            }
+        }
     }
 }
