@@ -25,7 +25,7 @@ namespace Novent.Gameplay.Expedition
         public float PumpFullSeconds { get; }
         public bool HasPumps => _pumping.Count > 0;
 
-        public StationOxygenState Of(PlayerId player)
+        public StationOxygenState Of(PlayerId player, bool isReadyToDepart = false)
         {
             if (!_crew.IsHost)
             {
@@ -33,7 +33,8 @@ namespace Novent.Gameplay.Expedition
                     ? snapshot : new StationOxygenState(player, _capacity, _capacity, false);
             }
             var amount = _amounts.TryGetValue(_crew.ProfileOf(player), out var saved) ? saved : _capacity;
-            return new StationOxygenState(player, (float)Math.Min(_capacity, amount), _capacity, _pumping.ContainsKey(player));
+            return new StationOxygenState(player, (float)Math.Min(_capacity, amount), _capacity,
+                _pumping.ContainsKey(player), isReadyToDepart && amount >= _capacity);
         }
 
         public void ApplySnapshot(IReadOnlyList<StationOxygenState> snapshot)
@@ -43,7 +44,7 @@ namespace Novent.Gameplay.Expedition
             {
                 changed |= !_synced.TryGetValue(state.Player, out var previous)
                     || previous.IsFull != state.IsFull || previous.IsPumping != state.IsPumping
-                    || previous.Capacity != state.Capacity;
+                    || previous.Capacity != state.Capacity || previous.IsReadyToDepart != state.IsReadyToDepart;
             }
             _synced.Clear();
             foreach (var state in snapshot)

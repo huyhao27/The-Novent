@@ -45,7 +45,8 @@ namespace Novent.Gameplay.Creatures
             for (var i = 0; i < _members.Count; i++)
             {
                 var member = _members[i];
-                var isSwimming = !member.IsAsleep && member.Mode == CreatureMode.Calm && member.IsFree && !member.Attacks.Run.IsRunning;
+                var isSwimming = !member.IsCaptureLessonTarget && !member.IsAsleep
+                    && member.Mode == CreatureMode.Calm && member.IsFree && !member.Attacks.Run.IsRunning;
                 if (!isSwimming || leader == null)
                 {
                     member.Follow(null, 0);

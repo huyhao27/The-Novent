@@ -202,7 +202,7 @@ namespace Novent.Tests.Gameplay.Expedition
         }
 
         [Test]
-        public void Crew_OneReady_CannotDepartUntilTheOtherTankIsFull()
+        public void Crew_OneReady_CannotDepartUntilTheOtherPlayerIsReady()
         {
             var guest = _rig.Session.Join(7);
             _rig.Depart();
@@ -219,6 +219,33 @@ namespace Novent.Tests.Gameplay.Expedition
             Assert.That(_rig.Expedition.Current, Is.Null);
             _rig.Requests.Deliver(guest, new PumpOxygenRequest { IsPumping = true });
             _rig.Expedition.Step(2f);
+            Assert.That(_rig.Expedition.OxygenOf(guest).IsFull, Is.True);
+            Assert.That(_rig.Expedition.Current, Is.Null);
+
+            _rig.Requests.Deliver(guest, new StartTripRequest());
+            Assert.That(_rig.Expedition.Current, Is.Not.Null);
+        }
+
+        [Test]
+        public void Crew_UnreadyOrDisconnected_UsesOnlyCurrentReadiness()
+        {
+            var guest = _rig.Session.Join(7);
+            _rig.Requests.Send(new StartTripRequest());
+            Assert.That(Tank.IsReadyToDepart, Is.True);
+            Assert.That(_rig.Expedition.Current, Is.Null);
+
+            RequestPump(false, departWhenFull: true);
+            Assert.That(Tank.IsReadyToDepart, Is.False);
+            _rig.Requests.Deliver(guest, new StartTripRequest());
+            Assert.That(_rig.Expedition.Current, Is.Null);
+            _rig.Session.Leave(guest);
+            Assert.That(_rig.Expedition.Current, Is.Null);
+
+            guest = _rig.Session.Join(7);
+            _rig.Requests.Send(new StartTripRequest());
+            Assert.That(_rig.Expedition.Current, Is.Null);
+            _rig.Session.Leave(guest);
+
             Assert.That(_rig.Expedition.Current, Is.Not.Null);
         }
 

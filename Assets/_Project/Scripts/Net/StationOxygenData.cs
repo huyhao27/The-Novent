@@ -9,6 +9,7 @@ namespace Novent.Net
         public float Amount;
         public float Capacity;
         public bool IsPumping;
+        public bool IsReadyToDepart;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -16,12 +17,14 @@ namespace Novent.Net
             serializer.SerializeValue(ref Amount);
             serializer.SerializeValue(ref Capacity);
             serializer.SerializeValue(ref IsPumping);
+            serializer.SerializeValue(ref IsReadyToDepart);
         }
 
         public bool Equals(StationOxygenData other)
         {
             return Player == other.Player && Amount.Equals(other.Amount)
-                && Capacity.Equals(other.Capacity) && IsPumping == other.IsPumping;
+                && Capacity.Equals(other.Capacity) && IsPumping == other.IsPumping
+                && IsReadyToDepart == other.IsReadyToDepart;
         }
     }
 }

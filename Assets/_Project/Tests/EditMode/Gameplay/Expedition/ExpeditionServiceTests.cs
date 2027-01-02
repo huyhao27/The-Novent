@@ -186,11 +186,16 @@ namespace Novent.Tests.Gameplay.Expedition
         }
 
         [Test]
-        public void OutOfOxygen_OneThing_IsKeptWithoutAsking()
+        public void OutOfOxygen_OneThing_WaitsForTheSelection()
         {
             _rig.Depart();
             Carry("RES-101", 9);
             _rig.RunOutOfOxygen();
+
+            Assert.That(_rig.Expedition.LastResult.IsAwaitingChoice, Is.True);
+            Assert.That(_rig.Storage.Count("RES-101"), Is.Zero);
+
+            _rig.Requests.Send(new KeepItemRequest { ItemId = "RES-101" });
 
             Assert.That(_rig.Expedition.LastResult.IsAwaitingChoice, Is.False);
             Assert.That(_rig.Expedition.LastResult.KeptItemId, Is.EqualTo("RES-101"));

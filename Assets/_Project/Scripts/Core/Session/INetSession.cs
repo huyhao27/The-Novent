@@ -24,5 +24,8 @@ namespace Novent.Core.Session
         event Action<PlayerId> PlayerJoined;
 
         event Action<PlayerId> PlayerLeft;
+
+        /// <summary>Whether the player explicitly asked to leave, during the PlayerLeft notification.</summary>
+        bool IsLeavingVoluntarily(PlayerId player) => false;
     }
 }

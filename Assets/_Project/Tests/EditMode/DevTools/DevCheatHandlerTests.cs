@@ -28,6 +28,8 @@ namespace Novent.Tests.DevTools
 
             public void CompletePhase() => throw new NotSupportedException();
 
+            public void CompleteSleep() => throw new NotSupportedException();
+
             public void Set(int day, DayPhase phase)
             {
                 Day = day;

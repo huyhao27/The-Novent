@@ -8,5 +8,6 @@ namespace Novent.Gameplay.Shared.Trade
         public int Day;
         public int Revision;
         public bool IsYes;
+        public bool IsSleep;
     }
 }

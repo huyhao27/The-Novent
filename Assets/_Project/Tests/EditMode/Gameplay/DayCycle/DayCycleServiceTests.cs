@@ -90,6 +90,20 @@ namespace Novent.Tests.Gameplay.DayCycle
         }
 
         [Test]
+        public void Sleep_WhileCrewVoteIsRequired_DirectRequestCannotAdvanceDay()
+        {
+            var guest = _rig.Session.Join(7);
+            _rig.Day.NeedsCrewVote = () => _rig.Session.Players.Count > 1;
+            _rig.Day.Set(1, DayPhase.Sleep);
+
+            _rig.Sleep();
+            _rig.Requests.Deliver(guest, new SleepRequest());
+
+            Assert.That(_rig.Day.Day, Is.EqualTo(1));
+            Assert.That(_rig.Day.Phase, Is.EqualTo(DayPhase.Sleep));
+        }
+
+        [Test]
         public void SkipAndSleep_WhileOut_AreRefused()
         {
             _rig.Day.Set(1, DayPhase.Afternoon);

@@ -136,7 +136,7 @@ namespace Novent.Gameplay.Expedition
 
         public float PumpFullSeconds => _oxygen.PumpFullSeconds;
 
-        public StationOxygenState OxygenOf(PlayerId player) => _oxygen.Of(player);
+        public StationOxygenState OxygenOf(PlayerId player) => _oxygen.Of(player, _readyToDepart.Contains(player));
 
         public void ApplySnapshot(IReadOnlyList<StationOxygenState> snapshot) => _oxygen.ApplySnapshot(snapshot);
 
@@ -452,14 +452,23 @@ namespace Novent.Gameplay.Expedition
                     }
                 }
             }
-            else if (_oxygen.Stop(player))
+            else
             {
-                SaveOxygen();
+                if (_oxygen.Stop(player))
+                {
+                    SaveOxygen();
+                }
+                StationOxygen.Announce();
+                TryStart();
             }
         }
 
         private void HandlePlayerJoined(PlayerId player)
         {
+            if (Current == null)
+            {
+                StationOxygen.Announce();
+            }
             if (!_crew.IsHost || !_rescue.TryGetValue(player, out var rescue) || !rescue.ReconnectBy.HasValue)
             {
                 return;
@@ -538,16 +547,17 @@ namespace Novent.Gameplay.Expedition
             }
             if (request.IsPumping)
             {
-                if (Current == null && CheckPump(request.DepartWhenFull).IsOk)
+                if (Current == null && CheckPump(request.DepartWhenFull).IsOk
+                    && (!request.DepartWhenFull || CanReachAirlock(sender)))
                 {
                     _oxygen.Start(sender, request.DepartWhenFull);
                 }
             }
             else
             {
-                if (request.DepartWhenFull)
+                if (request.DepartWhenFull && _readyToDepart.Remove(sender))
                 {
-                    _readyToDepart.Remove(sender);
+                    StationOxygen.Announce();
                 }
                 if (_oxygen.Stop(sender))
                 {
@@ -571,9 +581,10 @@ namespace Novent.Gameplay.Expedition
                 if (_oxygen.Advance(player, seconds, out var departWhenFull))
                 {
                     completed = true;
-                    if (departWhenFull && CheckDepart().IsOk)
+                    if (departWhenFull && CheckDepart().IsOk && CanReachAirlock(player)
+                        && _readyToDepart.Add(player))
                     {
-                        _readyToDepart.Add(player);
+                        StationOxygen.Announce();
                     }
                 }
             }
@@ -608,22 +619,29 @@ namespace Novent.Gameplay.Expedition
         {
             // A session that began this very frame must not take the new trip for a leftover of the last one.
             FollowSession();
-            if (_crew.IsHost && IsCrewMember(sender) && CheckDepart().IsOk && _oxygen.Of(sender).IsFull)
+            if (_crew.IsHost && IsCrewMember(sender) && CheckDepart().IsOk
+                && CanReachAirlock(sender) && _oxygen.Of(sender).IsFull)
             {
-                _readyToDepart.Add(sender);
+                if (_readyToDepart.Add(sender))
+                {
+                    StationOxygen.Announce();
+                }
                 TryStart();
             }
         }
 
+        private bool CanReachAirlock(PlayerId player) => _crew.Players.Count <= 1
+            || _access.CheckInside(player, StationRooms.Airlock).IsOk;
+
         private void TryStart()
         {
-            if (Current != null || _reports.HasPending || !CheckDepart().IsOk)
+            if (_readyToDepart.Count == 0 || Current != null || _reports.HasPending || !CheckDepart().IsOk)
             {
                 return;
             }
             foreach (var player in _crew.Players)
             {
-                if (!_oxygen.Of(player).IsFull)
+                if (!_readyToDepart.Contains(player) || !_oxygen.Of(player).IsFull || !CanReachAirlock(player))
                 {
                     return;
                 }
@@ -863,7 +881,7 @@ namespace Novent.Gameplay.Expedition
             }
             else if (outcome == TripOutcome.OutOfOxygen)
             {
-                _loot.OfferChoice(result);
+                _loot.OfferChoice(result, requireSelection: true);
             }
             _day.CompletePhase();
             EventBus<TripEndedEvent>.Publish(new TripEndedEvent(result));

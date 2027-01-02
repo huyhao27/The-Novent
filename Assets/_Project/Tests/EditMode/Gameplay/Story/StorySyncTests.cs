@@ -5,8 +5,10 @@ using Novent.Core.Session;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Events;
 using Novent.Gameplay.Shared.Story;
+using Novent.Gameplay.Story;
 using Novent.Tests.Gameplay.Chapter;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Novent.Tests.Gameplay.Story
 {
@@ -170,6 +172,63 @@ namespace Novent.Tests.Gameplay.Story
             Finish(_guestId, StoryScenes.BrakeStop);
             Send();
             Assert.That(_guest.Story.PendingSceneId, Is.Null);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Reopen_ProfileKeepsOnlyItsOwnUnreadScenesAndChapterEnd(bool guestFirst)
+        {
+            _host.Session.Leave(_guestId);
+            _guestId = _host.Session.Join(7, "guest-profile");
+            var first = guestFirst ? _guestId : PlayerId.Local;
+            _host.ReadScenes();
+            _host.Story.QueueScene(StoryScenes.BrakeStop);
+            _host.Story.Reach(GameIds.MilestoneChapterEnd);
+            Finish(first, StoryScenes.BrakeStop);
+            Finish(first, GameIds.MilestoneChapterEnd);
+            _host.Requests.Deliver(first, new FinishChapterRequest());
+            _host.Session.Leave(_guestId);
+
+            var save = JsonUtility.ToJson(_host.Story.Capture());
+            _host.Dispose();
+            _host = new ChapterRig();
+            _host.Story.Restore(JsonUtility.FromJson<StorySaveData>(save));
+
+            _guestId = _host.Session.Join(7, "different-profile");
+            Send();
+            Assert.That(_guest.Story.PendingSceneId, Is.Null);
+            Assert.That(_guest.Story.HasPendingChapterEnd, Is.False);
+
+            _guestId = _host.Session.Join(8, "guest-profile");
+            Send();
+            Assert.That(_host.Story.PendingSceneId, Is.EqualTo(guestFirst ? StoryScenes.BrakeStop : null));
+            Assert.That(_guest.Story.PendingSceneId, Is.EqualTo(guestFirst ? null : StoryScenes.BrakeStop));
+            Assert.That(_host.Story.HasPendingChapterEnd, Is.EqualTo(guestFirst));
+            Assert.That(_guest.Story.HasPendingChapterEnd, Is.EqualTo(!guestFirst));
+
+            var second = guestFirst ? PlayerId.Local : _guestId;
+            Finish(second, StoryScenes.BrakeStop);
+            Send();
+            Assert.That(guestFirst ? _host.Story.PendingSceneId : _guest.Story.PendingSceneId,
+                Is.EqualTo(GameIds.MilestoneChapterEnd));
+            _host.Story.QueueScene(StoryScenes.BrakeStop);
+            Send();
+            Assert.That(guestFirst ? _guest.Story.PendingSceneId : _host.Story.PendingSceneId, Is.Null);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Reopen_WithoutProfiles_RestoresLegacyHostDialogueAndChapterEnd(bool chapterSeen)
+        {
+            var flags = chapterSeen ? "[\"chapter-end-seen\"]" : "[]";
+            var json = "{\"Milestones\":[\"C1.9\"],\"Flags\":" + flags + ",\"Scenes\":[\"C1.9\"]}";
+            _host.Story.Restore(JsonUtility.FromJson<StorySaveData>(json));
+            Send();
+
+            Assert.That(_host.Story.PendingSceneId, Is.EqualTo(GameIds.MilestoneChapterEnd));
+            Assert.That(_host.Story.HasPendingChapterEnd, Is.EqualTo(!chapterSeen));
+            Assert.That(_guest.Story.PendingSceneId, Is.Null);
+            Assert.That(_guest.Story.HasPendingChapterEnd, Is.False);
         }
 
         private void Finish(PlayerId player, string scene) =>

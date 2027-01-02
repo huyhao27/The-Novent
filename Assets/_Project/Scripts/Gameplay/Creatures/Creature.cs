@@ -97,7 +97,9 @@ namespace Novent.Gameplay.Creatures
         /// <summary>Calm and far from every player: it is not stepped until someone comes near or it is disturbed.</summary>
         public bool IsAsleep { get; private set; }
 
-        public bool CanBePushed => !IsAsleep && !IsStunned && !Attacks.Run.IsRunning;
+        internal bool IsCaptureLessonTarget { get; set; }
+
+        public bool CanBePushed => !IsCaptureLessonTarget && !IsAsleep && !IsStunned && !Attacks.Run.IsRunning;
 
         /// <summary>Swimming in formation behind this one; null = on its own.</summary>
         public Creature Leader { get; private set; }
@@ -224,7 +226,14 @@ namespace Novent.Gameplay.Creatures
             else
             {
                 ModeSeconds = StepTimer.CountDown(ModeSeconds, deltaTime);
-                Species.Think(this, context, deltaTime);
+                if (IsCaptureLessonTarget)
+                {
+                    Body.Stop();
+                }
+                else
+                {
+                    Species.Think(this, context, deltaTime);
+                }
             }
 
             if (Group.Confinement.HasValue)
