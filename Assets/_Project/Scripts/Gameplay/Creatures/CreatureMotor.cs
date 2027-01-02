@@ -65,6 +65,15 @@ namespace Novent.Gameplay.Creatures
         /// <summary>Swims to a point, around whatever is in between.</summary>
         public void MoveTo(Vector2 point, float topSpeed, CreatureNavigation navigation, float deltaTime)
         {
+            var goal = navigation.OutsideAirlock(point, _body);
+            if (goal != point && Vector2.Distance(goal, _body.Position) < navigation.Settings.PointArrival
+                && !navigation.IsInsideAirlock(_body.Position, _body.Radius))
+            {
+                _body.Stop();
+                _stuck.Forgive();
+                return;
+            }
+            point = goal;
             if (IsTimeToLook(navigation, deltaTime))
             {
                 _path.Update(navigation, _body.Position, point, _body.Radius, _isWayBlocked);

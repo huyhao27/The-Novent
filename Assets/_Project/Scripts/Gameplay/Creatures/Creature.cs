@@ -174,6 +174,7 @@ namespace Novent.Gameplay.Creatures
         {
             Holder = holder;
             _heldSeconds = 0f;
+            Motor.Restart();
             // A caught animal starts nothing new; a rush already under way runs out.
             if (Attacks.Run.Phase == AttackPhase.Telegraph)
             {
@@ -184,6 +185,7 @@ namespace Novent.Gameplay.Creatures
         public void Release()
         {
             Holder = null;
+            Motor.Restart();
         }
 
         /// <summary>It left the map: dead or in someone's Cargo.</summary>

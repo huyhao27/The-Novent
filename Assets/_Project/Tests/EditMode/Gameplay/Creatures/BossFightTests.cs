@@ -2,7 +2,9 @@ using System.Collections.Generic;
 using System.Linq;
 using Novent.Core.Events;
 using Novent.Core.Session;
+using Novent.Gameplay.Content;
 using Novent.Gameplay.Creatures;
+using Novent.Tests.Gameplay.Content;
 using Novent.Gameplay.Shared.Expedition;
 using Novent.Gameplay.Shared.Common;
 using Novent.Gameplay.Shared.Creatures;
@@ -275,6 +277,47 @@ namespace Novent.Tests.Gameplay.Creatures
             _world.StartTrip(CreatureTestWorld.Cinder());
             Until(() => Run.Phase == AttackPhase.Telegraph);
             Assert.That(Run.TelegraphSeconds, Is.EqualTo(1f));
+        }
+
+        [TestCase("scrapmaw_stab")]
+        [TestCase("scrapmaw_whip")]
+        public void Line_BeyondLengthFromCentre_WarningAndHitReachFromBodyEdge(string id)
+        {
+            var content = new ContentDatabase(ProjectContent.Read("Tables", "*.csv"));
+            var attack = content.Attacks.Get(id);
+            var body = new CreatureBody(new Vector2(10f, 20f), 2f, 0f, 0f);
+            var player = _world.AddPlayer(body.Position.x + attack.Length + body.Radius + 0.1f, body.Position.y);
+            var geometry = CreatureTestWorld.Belt().Geometry;
+            var run = new AttackRun();
+            run.Begin(attack, Vector2.right, ignoresSight: true);
+            Assert.That(run.ToView(body).Value.Length, Is.EqualTo(attack.Length + body.Radius));
+
+            run.Launch(body.Position);
+            new FlyerStriker(_world.Flyers).Strike(run, body, geometry, GameIds.Boss);
+
+            Assert.That(player.Hits, Has.Count.EqualTo(1));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Boss_RamIntoRoomLimit_OpensCoreAndRebounds(bool throughDoor)
+        {
+            StartLoose();
+            Until(() => Run.Definition?.Id == "scrapmaw_charge_wall" && Run.Phase == AttackPhase.Active);
+            // Lock in a direction that reaches the open door, or the arena limit just before its north wall.
+            Fight.Body.Body.Position = new Vector2(43f, throughDoor ? 6f : 9.6f);
+            Run.Direction = throughDoor ? Vector2.left : Vector2.up;
+            if (!throughDoor)
+            {
+                // The room edge is at y=12. Probe the open section with the wall disabled.
+                var wall = Fight.Geometry.Solids.Single(solid => solid.Center == new Vector2(48f, 12f));
+                wall.IsBlocking = false;
+            }
+
+            Until(() => Fight.IsCoreOpen, 1f);
+
+            Assert.That(Fight.IsRebounding, Is.True);
+            Assert.That(Fight.LastImpact.Value.IsPillar, Is.False);
         }
 
         [Test]

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Novent.Gameplay.Shared.Map;
+using UnityEngine;
 
 namespace Novent.Gameplay.Creatures
 {
@@ -13,11 +14,12 @@ namespace Novent.Gameplay.Creatures
         private readonly List<Creature> _creatures = new();
         private readonly CreatureContext _context;
 
-        public CreatureSpace(string sceneId, IMapGeometry geometry, FlyerTargets targets, AttackRunner attacks, CreaturesSettings settings)
+        public CreatureSpace(string sceneId, IMapGeometry geometry, FlyerTargets targets, AttackRunner attacks, CreaturesSettings settings,
+            Vector2? airlock = null, float emberRadius = 0f)
         {
             SceneId = sceneId;
             Geometry = geometry;
-            _context = new CreatureContext(new CreatureNavigation(geometry, settings.Navigation), _groups, targets, attacks, settings);
+            _context = new CreatureContext(new CreatureNavigation(geometry, settings.Navigation, airlock, emberRadius), _groups, targets, attacks, settings);
         }
 
         public string SceneId { get; }
@@ -117,7 +119,7 @@ namespace Novent.Gameplay.Creatures
         {
             for (var i = 0; i < _groups.Count; i++)
             {
-                _groups[i].KeepApart(Geometry);
+                _groups[i].KeepApart(Geometry, _context.Navigation.Geometry);
             }
         }
     }

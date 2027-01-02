@@ -126,6 +126,27 @@ namespace Novent.Tests.Gameplay.Map
         }
 
         [Test]
+        public void Scout_AtSecondPocketMouth_DiscoversOnePocketForTheDay()
+        {
+            var scout = new MapScout(_map, _progress, () => _crew, new MapFog(), 10f, MapTestContent.Builder.Regions);
+            Fly();
+            var pocket = _map.Current.Marks.Single(mark => mark.Id == "NG-4");
+            _flyer.Position = new Vector2(240f, 92f) + Vector2.right * pocket.DiscoveryRadius;
+            _progress.Rooms.Remove(GameIds.RoomMooring);
+            scout.Step(Step);
+            Assert.That(_map.Seen, Has.No.Member(pocket.Id));
+
+            _progress.Rooms.Add(GameIds.RoomMooring);
+            scout.Step(Step);
+            Assert.That(_map.Seen, Has.Member(pocket.Id));
+            Assert.That(_map.Current.Marks.Any(mark => mark.Id == "NG-4:2"), Is.False);
+
+            Land(TripOutcome.Returned);
+            Fly();
+            Assert.That(_map.Seen, Has.Member(pocket.Id));
+        }
+
+        [Test]
         public void Scout_InARegion_NamesItAndEveryRegionHasItsLabel()
         {
             var fog = new MapFog();
@@ -423,6 +444,28 @@ namespace Novent.Tests.Gameplay.Map
             MapNode remains = _map.Current.Nodes.Single(node => node.Id == MapBuilder.BossLootNodeId);
             Assert.That(remains.Loot.Single(item => item.ItemId == GameIds.BossCore).Quantity, Is.EqualTo(1));
             Assert.That(_map.Current.Nodes.Count(node => node.Id == "BOX-C6"), Is.EqualTo(1));
+
+            _flyer.Position = remains.Position;
+            _requests.Send(new TakeNodeRequest { NodeId = remains.Id });
+            Assert.That(remains.IsDone, Is.True);
+        }
+
+        [TestCase(48f, 6f)]
+        [TestCase(50f, 8f)]
+        [TestCase(48f, 11.9f)]
+        public void BossDefeated_FallInAnObstructedSpot_LeavesVisibleCollectibleLoot(float x, float z)
+        {
+            Begin();
+            EnterCinder();
+            var fall = new Vector2(x, z);
+            EventBus<BossDefeatedEvent>.Publish(new BossDefeatedEvent(GameIds.Boss, fall));
+
+            var remains = _map.Current.Nodes.Single(node => node.Id == MapBuilder.BossLootNodeId);
+            var pillar = _map.Current.Geometry.Solids.Single(solid => solid.Id == "CINDER:CORE");
+            var offset = remains.Position - pillar.Center;
+            Assert.That(remains.Position, Is.Not.EqualTo(fall));
+            Assert.That(_map.Current.Geometry.IsFree(remains.Position, 0.5f), Is.True);
+            Assert.That(offset.x + offset.y <= 0f || Mathf.Abs(offset.x - offset.y) / Mathf.Sqrt(2f) >= pillar.Radius, Is.True);
 
             _flyer.Position = remains.Position;
             _requests.Send(new TakeNodeRequest { NodeId = remains.Id });

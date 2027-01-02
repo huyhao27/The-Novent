@@ -9,6 +9,8 @@ namespace Novent.Gameplay.Creatures
         public CreatureContext(CreatureNavigation navigation, IReadOnlyList<CreatureGroup> groups, FlyerTargets targets, AttackRunner attacks, CreaturesSettings settings)
         {
             Navigation = navigation;
+            HeldNavigation = navigation.Geometry == navigation.World
+                ? navigation : new CreatureNavigation(navigation.World, settings.Navigation);
             Groups = groups;
             Targets = targets;
             Attacks = attacks;
@@ -17,7 +19,9 @@ namespace Novent.Gameplay.Creatures
 
         public CreatureNavigation Navigation { get; }
 
-        public IMapGeometry Geometry => Navigation.Geometry;
+        public CreatureNavigation HeldNavigation { get; }
+
+        public IMapGeometry Geometry => Navigation.World;
 
         public IReadOnlyList<CreatureGroup> Groups { get; }
 

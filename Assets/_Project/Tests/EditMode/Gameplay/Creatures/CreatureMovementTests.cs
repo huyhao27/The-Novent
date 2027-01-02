@@ -32,6 +32,34 @@ namespace Novent.Tests.Gameplay.Creatures
         }
 
         [Test]
+        public void Patrol_AirlockGoal_SkirtsTheRingAndCanSwimAway()
+        {
+            _world.Dispose();
+            _world = new CreatureTestWorld(isExact: true, useProjectTables: true);
+            _world.AddPlayer(23f, 23f);
+            var scene = CreatureTestWorld.Belt(CreatureTestWorld.Site("DL-G01", 23f, 20f, 1));
+            scene.AirlockPoint = new Vector2(10f, 20f);
+            scene.CreatureEmberRadius = 10f;
+            _world.StartTrip(scene);
+            var moth = _world.Animal(0);
+            moth.Roaming.Goal = scene.AirlockPoint;
+            moth.Roaming.GoalSeconds = 20f;
+
+            _world.Run(4f);
+
+            Assert.That(moth.Position.x, Is.GreaterThanOrEqualTo(20f + moth.Body.Radius - 0.001f));
+            Assert.That(moth.Position.x, Is.LessThan(23f));
+            Assert.That(scene.Geometry.IsFree(scene.AirlockPoint.Value, moth.Body.Radius), Is.True);
+
+            var edge = moth.Position.x;
+            moth.Roaming.Goal = new Vector2(28f, 20f);
+            moth.Roaming.GoalSeconds = 20f;
+            _world.Run(1f);
+
+            Assert.That(moth.Position.x, Is.GreaterThan(edge));
+        }
+
+        [Test]
         public void Return_WallInBetween_FindsItsWayHome()
         {
             var eel = StartEel(new Vector2(55f, 38f), Wall(20f, 20f, 1f, 16f));

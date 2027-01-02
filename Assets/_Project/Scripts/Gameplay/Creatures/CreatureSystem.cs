@@ -558,7 +558,10 @@ namespace Novent.Gameplay.Creatures
             if (creature != null && !creature.Holder.HasValue)
             {
                 creature.Hold(player);
-                creature.Species.ReactToHarm(creature, _targets.Of(player), _current.Context);
+                if (creature.Species.Definition.Population.IsGroupAggro)
+                {
+                    creature.Species.ReactToHarm(creature, _targets.Of(player), _current.Context);
+                }
             }
         }
 
@@ -596,7 +599,8 @@ namespace Novent.Gameplay.Creatures
 
         private CreatureSpace Populate(MapScene scene)
         {
-            var space = new CreatureSpace(scene.Id, scene.Geometry, _targets, _attacks, _settings);
+            var space = new CreatureSpace(scene.Id, scene.Geometry, _targets, _attacks, _settings,
+                scene.AirlockPoint, scene.CreatureEmberRadius);
             for (var i = 0; i < scene.Creatures.Count; i++)
             {
                 _spawner.Spawn(space, scene.Creatures[i], _random);

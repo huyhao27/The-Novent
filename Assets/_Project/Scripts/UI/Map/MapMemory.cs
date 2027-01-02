@@ -59,7 +59,7 @@ namespace Novent.UI.Map
             for (var i = 0; i < scene.Marks.Count; i++)
             {
                 var mark = scene.Marks[i];
-                if (mark.DiscoveryRadius > 0f && IsWithin(from, mark.Position, mark.DiscoveryRadius))
+                if (mark.PocketMouths == null && mark.DiscoveryRadius > 0f && IsWithin(from, mark.Position, mark.DiscoveryRadius))
                 {
                     Seen.Add(mark.Id);
                 }
